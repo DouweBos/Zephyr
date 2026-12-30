@@ -1,8 +1,10 @@
 //! Placed models as the island level's step 2 edits them (spec/composites/island-level.md): every model a near tile
 //! places, each with a stable id, moved, turned, scaled, removed, added, duplicated and locked through commands.
-//! Until the level's instance files land, the generator still places them and the edits are kept as records over it
-//! (`store`), applied whenever a tile is built.
+//! Where the baked level holds a tile its instance files are edited (`level`); where the generator still places
+//! them (the climb islands) the edits are records over it (`store`), applied whenever a tile is built.
 pub mod commands;
+pub mod junctions;
+pub mod level;
 pub mod store;
 
 use glam::{Mat3, Mat4, Vec3};
@@ -32,6 +34,15 @@ pub struct Placed {
     /// `bake` (placed by the generator), `hand` or `brush:<name>`.
     pub source: String,
     pub locked: bool,
+    /// Where the level keeps it; none for the generator's and records'.
+    pub home: Option<Home>,
+}
+
+/// A level model's file and the near tile that draws it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Home {
+    pub file: (i64, i64),
+    pub drawn: (i64, i64),
 }
 
 /// A record over the generator: a model as edited or added, or a generated one removed.
@@ -103,6 +114,7 @@ impl Placed {
             shape,
             source: v["source"].as_str().unwrap_or("hand").to_string(),
             locked: v["locked"].as_bool().unwrap_or(false),
+            home: None,
             id,
         })
     }
@@ -159,6 +171,7 @@ pub fn generated(id: String, i: &SceneryInstance, ground: f64) -> Placed {
         shape: (!plain).then(|| shape.to_cols_array()),
         source: "bake".into(),
         locked: false,
+        home: None,
     }
 }
 
@@ -182,15 +195,13 @@ pub fn ground(w: &World, x: f64, y: f64) -> f64 {
     w.map.height(x, y)
 }
 
-/// What a near tile places before any record: the baked level's placements where it has them, else the generator's.
-pub fn generator(w: &World, tile: (i64, i64)) -> TileScenery {
-    let key = TileKey::new(1, tile.0, tile.1);
-    w.level.as_ref().and_then(|l| l.scenery(key)).unwrap_or_else(|| meshes::tiles::scenery(key, w))
-}
-
-/// A near tile's models with the records applied: generated ones as edited (or gone), and those moved or added here.
+/// A near tile's models: the level's where it holds the tile, else the generator's with the records applied
+/// (generated ones as edited or gone, and those moved or added here).
 pub fn in_tile(w: &World, records: &Records, tile: (i64, i64)) -> Vec<Placed> {
-    let scenery = generator(w, tile);
+    if level::covered(w, tile) {
+        return level::in_tile(w, tile);
+    }
+    let scenery = meshes::tiles::scenery(TileKey::new(1, tile.0, tile.1), w);
     let ids = generated_ids(tile, &scenery.instances);
     let mut out = Vec::new();
     let mut here = std::collections::BTreeSet::new();
@@ -226,7 +237,7 @@ fn arrivals<'a>(records: &'a Records, tile: (i64, i64), already: impl Fn(&str) -
 
 /// Applies the records to a built tile's placements (near tiles only: the far ones draw the generator's own).
 pub fn apply(w: &World, records: &Records, key: TileKey, scenery: &mut TileScenery) {
-    if key.level > 1 || records.is_empty() {
+    if key.level > 1 || records.is_empty() || level::covered(w, (key.x, key.y)) {
         return;
     }
     let tile = (key.x, key.y);

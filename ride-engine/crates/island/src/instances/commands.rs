@@ -2,7 +2,7 @@
 //! rules check: on land (boats afloat), off the roads, clear of other models' footprints. Undo puts back exactly the
 //! files an edit changed.
 use super::store::{Changes, InstanceStore, R};
-use super::{Placed, Record, Records, TILE_M, degrees, in_tile, model, origin_tile, tile_of};
+use super::{Placed, Record, Records, TILE_M, degrees, in_tile, junctions, level, model, origin_tile, tile_of};
 use meshes::World;
 use meshes::scenery::SceneryKind as K;
 use serde_json::{Value, json};
@@ -29,7 +29,10 @@ impl Step {
 }
 
 pub struct Instances {
+    /// Records over the generator, for the tiles the level doesn't hold.
     pub store: Box<dyn InstanceStore>,
+    /// The baked level whose files hold the rest.
+    pub level: Option<::level::LevelDir>,
     pub undo: Vec<Step>,
     pub redo: Vec<Step>,
 }
@@ -74,6 +77,7 @@ fn footing(kind: u8) -> (f64, Sits) {
         K::Pier | K::Deck | K::Quay => (0.0, Spans),
         K::Boat | K::Sailboat => (2.5, Water),
         K::SeaLane | K::Birds => (0.0, Spans),
+        K::KerbStone | K::GatewayPost | K::Bollard | K::NameSign => (0.3, Roadside),
     }
 }
 
@@ -128,8 +132,16 @@ pub fn check(w: &World, records: &Records, p: &Placed, ignore: &[&str]) -> Optio
     None
 }
 
-/// An instance by id, with the records applied.
-pub fn find(w: &World, records: &Records, id: &str) -> R<Placed> {
+/// An instance by id: from the level's files for a level id, else the generator's with the records applied.
+pub fn find(w: &World, records: &Records, batch: Option<&mut level::Batch>, id: &str) -> R<Placed> {
+    if level::is_level_id(id) {
+        let b = batch.ok_or_else(|| format!("no level holds {id}"))?;
+        let (f, i) = b.find(id)?;
+        if i.levels.is_empty() {
+            return Err(format!("{id} was removed"));
+        }
+        return level::placed(&i, f, w).ok_or_else(|| format!("{id} isn't a model that can be edited"));
+    }
     if let Some(Record::Placed(p)) = records.get(id) {
         return Ok(p.clone());
     }
@@ -172,18 +184,32 @@ pub fn describe(p: &Placed) -> Value {
     v["y"] = json!((p.y / 1000.0 * 1e5).round() / 1e5);
     v["yaw"] = json!(degrees(p.yaw));
     v["tile"] = json!([p.tile().0, p.tile().1]);
+    v["level"] = json!(p.home.is_some());
     v
 }
 
 impl Instances {
     pub fn new(store: Box<dyn InstanceStore>) -> Instances {
-        Instances { store, undo: Vec::new(), redo: Vec::new() }
+        Instances { store, level: None, undo: Vec::new(), redo: Vec::new() }
+    }
+
+    fn push(&mut self, name: &str, args: &Value, before: Changes, after: Changes, tiles: Vec<(i64, i64)>) {
+        self.undo.push(Step { entry: json!({ "command": name, "args": args }), before, after, tiles });
+        self.redo.clear();
     }
 
     /// Runs an instance edit: answers what it did, the instance and the near tiles to rebuild.
     pub fn edit(&mut self, name: &str, args: &Value, w: &World, dry_run: bool, save: bool) -> R<Value> {
+        if name == "set-junction-piece" {
+            let (out, before, after, tiles) = junctions::set(w, self.level.as_ref(), args, dry_run)?;
+            if !dry_run {
+                self.push(name, args, before, after, tiles);
+            }
+            return Ok(out);
+        }
         let mut records = self.store.records().clone();
-        let (placed, tiles) = apply(name, args, w, &mut records)?;
+        let mut batch = self.level.as_ref().map(level::Batch::new);
+        let (placed, tiles) = apply(name, args, w, &mut records, batch.as_mut())?;
         let mut out = json!({ "ok": true, "edit": { "command": name, "args": args } });
         if let Some(p) = &placed {
             out["instance"] = describe(p);
@@ -193,28 +219,47 @@ impl Instances {
             out["saved"] = Value::Null;
             return Ok(out);
         }
-        let (before, after) = self.store.set(records, save)?;
+        let (mut before, mut after) = self.store.set(records, save)?;
+        let mut saved = if save { json!(self.store.location()) } else { Value::Null };
+        if let Some(b) = batch {
+            let (b0, a0) = b.commit(w)?;
+            if !a0.is_empty() {
+                saved = json!(self.level.as_ref().map(|d| d.root.to_string_lossy().into_owned()));
+            }
+            before.extend(b0);
+            after.extend(a0);
+        }
         out["files"] = json!(after.keys().collect::<Vec<_>>());
-        out["saved"] = if save { json!(self.store.location()) } else { Value::Null };
-        self.undo.push(Step { entry: json!({ "command": name, "args": args }), before, after, tiles });
-        self.redo.clear();
+        out["saved"] = saved;
+        self.push(name, args, before, after, tiles);
         Ok(out)
     }
 
     /// Steps back (or forward) one edit: the command and the tiles it touched.
-    pub fn step(&mut self, undo: bool, save: bool) -> R<(String, Vec<(i64, i64)>)> {
+    pub fn step(&mut self, undo: bool, save: bool, w: &World) -> R<(String, Vec<(i64, i64)>)> {
         let step = if undo { self.undo.pop() } else { self.redo.pop() }.ok_or("nothing to undo")?;
-        self.store.restore(if undo { &step.before } else { &step.after }, save)?;
+        let changes = if undo { &step.before } else { &step.after };
+        let records: Changes = changes.iter().filter(|(k, _)| !k.starts_with(level::PREFIX) && *k != junctions::KEY).map(|(k, v)| (k.clone(), v.clone())).collect();
+        if !records.is_empty() {
+            self.store.restore(&records, save)?;
+        }
+        if let Some(dir) = &self.level {
+            level::restore(dir, changes, w)?;
+            junctions::restore(dir, changes, w)?;
+        }
         let out = (step.entry["command"].as_str().unwrap_or("").to_string(), step.tiles.clone());
         if undo { self.redo.push(step) } else { self.undo.push(step) }
         Ok(out)
     }
 
-    /// The instance queries: `instances` round a point, `instance-at` nearest a point, `show-instance` by id.
+    /// The instance queries: `instances` round a point, `instance-at` nearest a point, `show-instance` by id, and
+    /// `junction-piece`.
     pub fn query(&self, name: &str, args: &Value, w: &World) -> R<Value> {
         let records = self.store.records();
+        let mut batch = self.level.as_ref().map(level::Batch::new);
         match name {
-            "show-instance" => Ok(json!({ "instance": describe(&find(w, records, arg_str(args, "id")?)?) })),
+            "junction-piece" => junctions::query(w, args),
+            "show-instance" => Ok(json!({ "instance": describe(&find(w, records, batch.as_mut(), arg_str(args, "id")?)?) })),
             "instances" | "instance-at" => {
                 let (x, y) = (arg_num(args, "x")? * 1000.0, arg_num(args, "y")? * 1000.0);
                 let reach = args["radius"].as_f64().unwrap_or(if name == "instances" { 50.0 } else { 3.0 }).clamp(0.0, 300.0);
@@ -246,104 +291,118 @@ impl Instances {
     }
 }
 
-/// The edit itself on `records`: the instance as it now stands (none once removed) and the near tiles it touched.
-fn apply(name: &str, args: &Value, w: &World, records: &mut Records) -> R<(Option<Placed>, Vec<(i64, i64)>)> {
-    let km = |key: &str| arg_num(args, key).map(|v| v * 1000.0);
-    let put = |records: &mut Records, p: &Placed, ignore: &[&str]| -> R<()> {
-        if let Some(why) = check(w, records, p, ignore) {
-            return Err(why);
+/// The near tiles an edit touched: where the model was drawn and stood, and where it stands now.
+fn touched(old: &Placed, new: Option<&Placed>) -> Vec<(i64, i64)> {
+    let mut out = vec![old.home.map_or(old.tile(), |h| h.drawn)];
+    for t in [Some(old.tile()), new.map(Placed::tile)].into_iter().flatten() {
+        if !out.contains(&t) {
+            out.push(t);
         }
-        records.insert(p.id.clone(), Record::Placed(p.clone()));
-        Ok(())
-    };
+    }
+    out
+}
+
+/// The edit itself, on the level's files where it holds the model, else on `records`: the instance as it now stands
+/// (none once removed) and the near tiles it touched.
+fn apply(name: &str, args: &Value, w: &World, records: &mut Records, mut batch: Option<&mut level::Batch>) -> R<(Option<Placed>, Vec<(i64, i64)>)> {
+    let km = |key: &str| arg_num(args, key).map(|v| v * 1000.0);
+    let ok = |records: &Records, p: &Placed| check(w, records, p, &[]).map_or(Ok(()), Err);
     match name {
-        "add-instance" => {
-            let (kind, variant) = model(arg_str(args, "model")?)?;
-            let p = Placed {
-                id: next_hand_id(records),
-                kind,
-                variant,
-                x: km("x")?,
-                y: km("y")?,
-                yaw: args["yaw"].as_f64().unwrap_or(0.0).to_radians(),
-                scale: scale_ok(args["scale"].as_f64().unwrap_or(1.0))?,
-                lift: 0.0,
-                shape: None,
-                source: "hand".into(),
-                locked: false,
+        "add-instance" | "duplicate-instance" => {
+            let add = name == "add-instance";
+            let mut p = if add {
+                let (kind, variant) = model(arg_str(args, "model")?)?;
+                Placed {
+                    id: String::new(),
+                    kind,
+                    variant,
+                    x: km("x")?,
+                    y: km("y")?,
+                    yaw: args["yaw"].as_f64().unwrap_or(0.0).to_radians(),
+                    scale: scale_ok(args["scale"].as_f64().unwrap_or(1.0))?,
+                    lift: 0.0,
+                    shape: None,
+                    source: "hand".into(),
+                    locked: false,
+                    home: None,
+                }
+            } else {
+                let source = find(w, records, batch.as_deref_mut(), arg_str(args, "id")?)?;
+                Placed { id: String::new(), source: "hand".into(), locked: false, home: None, ..source }
             };
-            put(records, &p, &[])?;
+            if add || args.get("x").is_some() || args.get("y").is_some() {
+                (p.x, p.y) = (km("x")?, km("y")?);
+                ok(records, &p)?;
+            } else {
+                // Beside it, the first side that's clear.
+                let step = (footing(p.kind).0 * p.scale * 2.0 + 1.0).max(2.0);
+                let mut why = String::new();
+                let spot = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].iter().find_map(|(dx, dy)| {
+                    let q = Placed { x: p.x + dx * step, y: p.y + dy * step, ..p.clone() };
+                    ok(records, &q).map(|_| q).map_err(|e| why = e).ok()
+                });
+                p = spot.ok_or_else(|| format!("no clear spot beside {}: {why}", arg_str(args, "id").unwrap_or("")))?;
+            }
+            let p = match batch {
+                Some(b) if level::covered(w, p.tile()) => level::add(b, w, &p)?,
+                _ => {
+                    p.id = next_hand_id(records);
+                    records.insert(p.id.clone(), Record::Placed(p.clone()));
+                    p
+                }
+            };
             Ok((Some(p.clone()), vec![p.tile()]))
         }
         "move-instance" | "turn-instance" | "scale-instance" | "lock-instance" => {
-            let id = arg_str(args, "id")?;
-            let mut p = find(w, records, id)?;
-            let was = p.tile();
+            let old = find(w, records, batch.as_deref_mut(), arg_str(args, "id")?)?;
+            let mut p = old.clone();
             if name != "lock-instance" {
                 unlocked(&p)?;
             }
             match name {
-                "move-instance" => {
-                    p.x = km("x")?;
-                    p.y = km("y")?;
-                }
+                "move-instance" => (p.x, p.y) = (km("x")?, km("y")?),
                 "turn-instance" => p.yaw = arg_num(args, "yaw")?.to_radians(),
                 "scale-instance" => p.scale = scale_ok(arg_num(args, "scale")?)?,
                 _ => p.locked = args["locked"].as_bool().unwrap_or(true),
             }
             if matches!(name, "move-instance" | "scale-instance") {
-                put(records, &p, &[])?;
-            } else {
-                records.insert(p.id.clone(), Record::Placed(p.clone()));
+                ok(records, &p)?;
             }
-            let mut tiles = vec![was];
-            if p.tile() != was {
-                tiles.push(p.tile());
-            }
+            let at = format!("[{:.3}, {:.3}] km", p.x / 1000.0, p.y / 1000.0);
+            let p = match (old.home, batch) {
+                (Some(_), Some(b)) => {
+                    if !level::covered(w, p.tile()) {
+                        return Err(format!("{} can't leave the level: {at} is still generated", old.id));
+                    }
+                    if name == "lock-instance" { level::lock(b, w, &old, p.locked)? } else { level::update(b, w, &old, &p)? }
+                }
+                (Some(_), None) => return Err(format!("no level holds {}", old.id)),
+                (None, b) => {
+                    if b.is_some() && level::covered(w, p.tile()) {
+                        return Err(format!("{} stands on a generated tile and can't move onto the level at {at}", old.id));
+                    }
+                    records.insert(p.id.clone(), Record::Placed(p.clone()));
+                    p
+                }
+            };
+            let tiles = touched(&old, Some(&p));
             Ok((Some(p), tiles))
         }
         "remove-instance" => {
             let id = arg_str(args, "id")?;
-            let p = find(w, records, id)?;
-            unlocked(&p)?;
-            if origin_tile(id).is_some() {
-                records.insert(id.to_string(), Record::Removed(id.to_string()));
-            } else {
-                records.remove(id);
-            }
-            Ok((None, vec![p.tile()]))
-        }
-        "duplicate-instance" => {
-            let source = find(w, records, arg_str(args, "id")?)?;
-            let mut p = Placed { id: next_hand_id(records), source: "hand".into(), locked: false, ..source.clone() };
-            if args.get("x").is_some() || args.get("y").is_some() {
-                p.x = km("x")?;
-                p.y = km("y")?;
-                put(records, &p, &[])?;
-            } else {
-                // Beside it, the first side that's clear.
-                let step = (footing(p.kind).0 * p.scale * 2.0 + 1.0).max(2.0);
-                let mut why = String::new();
-                let placed = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].iter().any(|(dx, dy)| {
-                    let mut q = p.clone();
-                    q.x += dx * step;
-                    q.y += dy * step;
-                    match put(records, &q, &[]) {
-                        Ok(()) => {
-                            p = q;
-                            true
-                        }
-                        Err(e) => {
-                            why = e;
-                            false
-                        }
-                    }
-                });
-                if !placed {
-                    return Err(format!("no clear spot beside {}: {why}", source.id));
+            let old = find(w, records, batch.as_deref_mut(), id)?;
+            unlocked(&old)?;
+            match (old.home, batch) {
+                (Some(_), Some(b)) => level::remove(b, &old)?,
+                (Some(_), None) => return Err(format!("no level holds {id}")),
+                (None, _) if origin_tile(id).is_some() => {
+                    records.insert(id.to_string(), Record::Removed(id.to_string()));
+                }
+                (None, _) => {
+                    records.remove(id);
                 }
             }
-            Ok((Some(p.clone()), vec![p.tile()]))
+            Ok((None, touched(&old, None)))
         }
         _ => Err(format!("no instance command {name}")),
     }

@@ -6,6 +6,7 @@ use crate::edit::{Edit, R};
 use crate::editor::Editor;
 use crate::instances::commands::Instances;
 use crate::json::Json;
+pub use crate::rebake::level_dir;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
@@ -41,21 +42,10 @@ pub struct Tool {
     order: Vec<Which>,
     redo_order: Vec<Which>,
     /// The world built from the design, for the instance commands, by the design's revision.
-    world: Option<(u64, Arc<meshes::World>)>,
-    climbs: Option<Vec<Vec<u8>>>,
+    pub(crate) world: Option<(u64, Arc<meshes::World>)>,
+    pub(crate) climbs: Option<Vec<Vec<u8>>>,
     /// The baked level the world draws its ground and placements from, when there is one (`level_dir`).
     pub level: Option<PathBuf>,
-}
-
-/// The baked level beside a design: `ZEPHYR_ISLAND_LEVEL`, or the repository's `world/level/aeolia` for the shipped
-/// design, when it holds a `level.json`.
-pub fn level_dir(design: &Path, repository: Option<&Path>) -> Option<PathBuf> {
-    let dir = std::env::var("ZEPHYR_ISLAND_LEVEL").map(PathBuf::from).ok().or_else(|| {
-        let repo = repository?;
-        let shipped = repo.join("Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json");
-        (standardized(&shipped) == standardized(design)).then(|| repo.join("world/level/aeolia"))
-    })?;
-    dir.join("level.json").exists().then_some(dir)
 }
 
 /// An absolute path with `.` and `..` folded away, as Foundation's `standardizedFileURL` makes it.
@@ -99,10 +89,11 @@ impl Tool {
         let journal = journal.then(|| journal_path(&design));
         let editor = open(&design, journal.as_deref())?;
         let dir = crate::instances::store::default_dir(&design, repo.as_deref());
-        let instances = Instances::new(Box::new(crate::instances::store::Overlay::open(&dir)));
+        let mut instances = Instances::new(Box::new(crate::instances::store::Overlay::open(&dir)));
         let order = vec![Which::Design; editor.undo_stack.len()];
         let redo_order = vec![Which::Design; editor.redo_stack.len()];
         let level = level_dir(&design, repo.as_deref());
+        instances.level = level.clone().map(level::LevelDir::new);
         let mut tool = Tool { design, editor, journal, autosave, assets: AssetTool::new(repo), instances, order, redo_order, world: None, climbs: None, level };
         tool.restore_instance_journal();
         Ok(tool)
@@ -131,7 +122,9 @@ impl Tool {
 
     /// Keeps the instance records in `store` instead (another folder, or memory), dropping their undo.
     pub fn set_instance_store(&mut self, store: Box<dyn crate::instances::store::InstanceStore>) {
+        let level = self.instances.level.take();
         self.instances = Instances::new(store);
+        self.instances.level = level;
         self.order.retain(|w| *w == Which::Design);
         self.redo_order.retain(|w| *w == Which::Design);
     }
@@ -173,7 +166,16 @@ impl Tool {
     }
 
     pub fn run(&mut self, name: &str, args: &Json, dry_run: bool) -> Output {
-        match self.perform(name, args, dry_run) {
+        let before = self.editor.text();
+        let done = self.perform(name, args, dry_run).and_then(|mut out| {
+            if !dry_run && self.editor.text() != before {
+                if let Some(n) = self.rebake(&before)? {
+                    out.json.put("rebaked", Json::num(n as f64));
+                }
+            }
+            Ok(out)
+        });
+        match done {
             Ok(o) => o,
             Err(e) => Output {
                 json: Json::object(vec![("ok", Json::bool(false)), ("error", Json::str(e))]),
@@ -205,7 +207,7 @@ impl Tool {
                     Ok(Output { json, png: Some(png), is_error: false })
                 }
                 "diff" => Ok(Output::new(Json::object(vec![("diff", Json::str(self.diff()?))]))),
-                "instances" | "instance-at" | "show-instance" => {
+                "instances" | "instance-at" | "show-instance" | "junction-piece" => {
                     let w = self.world()?;
                     let out = self.instances.query(&command.name, &args.to_serde(), &w)?;
                     Ok(Output::new(Json::parse(&out.to_string())?))
@@ -304,7 +306,11 @@ impl Tool {
             let command = stack.last().and_then(|s| s.entry["command"].as_str()).unwrap_or("");
             return Ok(Output::new(Json::object(vec![("ok", Json::bool(true)), (if undo { "undone" } else { "redone" }, Json::str(command)), ("saved", Json::null())])));
         }
-        let (command, tiles) = self.instances.step(undo, self.autosave).map_err(|_| format!("nothing to {name}"))?;
+        if (if undo { &self.instances.undo } else { &self.instances.redo }).is_empty() {
+            return Err(format!("nothing to {name}"));
+        }
+        let w = self.world()?;
+        let (command, tiles) = self.instances.step(undo, self.autosave, &w)?;
         let (from, to) = if undo { (&mut self.order, &mut self.redo_order) } else { (&mut self.redo_order, &mut self.order) };
         from.pop();
         to.push(Which::Instances);

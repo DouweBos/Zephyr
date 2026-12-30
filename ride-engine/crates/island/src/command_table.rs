@@ -302,6 +302,10 @@ fn instances() -> Vec<Command> {
         command("lock-instance", I, "Lock a placed model (or unlock it): brushes leave it be, and it can't be moved or removed while locked.", vec![
             id(), p("locked", Boolean, "true to lock (the default), false to unlock."),
         ]),
+        command("set-junction-piece", I, "Name a junction's piece in the baked level's roads.json; the junction is rebuilt with it.", vec![
+            req("junction", String, "The junction's id."),
+            req("kind", String, "through, t, crossroads, yFork, shallowMerge, miniRoundabout, townSquare, or auto for the pick's own."),
+        ]),
     ]
 }
 
@@ -318,6 +322,11 @@ fn instance_queries() -> Vec<Command> {
             p("model", String, "Only this model (<kind>-<variant>)."),
         ])),
         command("show-instance", Q, "One placed model by id.", vec![req("id", String, "The instance's id.")]),
+        command("junction-piece", Q, "A junction's piece: its type, whether it was named, the pick's own and the types that fit.", vec![
+            p("junction", String, "The junction's id (or give x and y)."),
+            p("x", Number, "km east: the nearest junction."), p("y", Number, "km north."),
+            p("radius", Number, "Metres to look within (30 if unset)."),
+        ]),
     ]
 }
 
