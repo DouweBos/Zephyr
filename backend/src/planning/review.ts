@@ -1,5 +1,5 @@
-// How a ridden session went, for the activity detail: its compliance (saved by the app, or scored here from an imported
-// ride's power) and what the week does about it.
+// How a ridden session went, for the activity detail and a ride's upload answer: its compliance (judged on upload for a
+// workout ridden in Zephyr, scored here from an imported ride's power) and what the week does about it.
 import type { SessionReviewView } from "@zephyr/api";
 import { type Activity, type PlannedSession, scoreImported, verdict, type WorkoutCompliance } from "@zephyr/engine";
 import { derive, type Rider } from "./state";

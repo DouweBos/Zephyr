@@ -160,8 +160,10 @@ export type Changes = z.infer<typeof Changes>;
 export const Activities = z.object({ activities: z.array(z.record(z.string(), z.unknown())) });
 
 /**
- * A ride recorded on a device (the engine's Activity, streams included). The backend scores it again from its streams,
- * so the device's own load figures are discarded, and replans.
+ * A ride recorded on a device (the engine's Activity, streams included): raw data and claims (the session, workout and
+ * route it rode, its route start). The backend scores and judges it from its streams and the plan, so the device's
+ * own figures and verdicts (load, compliance, `sessionTSS`, segment efforts) are discarded, an event result is kept
+ * only as provisional, and the week replans.
  */
 export const ActivityUpload = z.object({
   activity: z.object({ id: z.string(), startDate: z.string(), durationSec: z.number() }).catchall(z.unknown()),
@@ -170,6 +172,47 @@ export type ActivityUpload = z.infer<typeof ActivityUpload>;
 
 /** The rider's effort rating for an activity, 1 to 10. */
 export const ActivityRating = z.object({ sessionRPE: z.number().int().min(1).max(10) });
+
+/** One power-holding interval of a workout as the server judged it. */
+export const ComplianceInterval = z.object({
+  index: z.number().int(),
+  seconds: z.number(),
+  averageWatts: z.number(),
+  targetWatts: z.number(),
+  allOut: z.boolean(),
+});
+
+/** How closely a ride followed its workout (the engine's WorkoutCompliance). */
+export const ComplianceAnswer = z.object({
+  intervals: z.array(ComplianceInterval),
+  loadRatio: z.number().optional(),
+  plannedTSS: z.number().optional(),
+  actualTSS: z.number().optional(),
+  timeInZone: z.record(z.string(), z.number()),
+});
+
+/** The server's verdict on a ridden session. */
+export const SessionReviewAnswer = z.object({
+  sessionId: z.string(),
+  verdict: z.enum(["asPlanned", "overdone", "cutShort"]),
+  compliance: ComplianceAnswer.nullable(),
+});
+
+export const EarnedItem = z.object({ title: z.string(), symbol: z.string() });
+export const LevelAnswer = z.object({ number: z.number().int(), xp: z.number(), startXP: z.number(), nextXP: z.number().optional() });
+
+/** What a ride earned, as the server works it out: its XP and bonus, the level after it and what it reached. */
+export const ProgressMoment = z.object({
+  xp: z.number(),
+  bonus: z.enum(["none", "onPlan", "nailed"]),
+  bonusXP: z.number(),
+  level: LevelAnswer,
+  previousLevel: z.number().int(),
+  unlocks: z.array(EarnedItem),
+  routeBadges: z.array(EarnedItem),
+  achievements: z.array(EarnedItem),
+});
+export type ProgressMoment = z.infer<typeof ProgressMoment>;
 
 /** What a write that replans answers: the plan when it changed, and the activity it stored. */
 export const ReplanAnswer = z.object({
@@ -180,6 +223,10 @@ export const ReplanAnswer = z.object({
   activity: z.unknown().optional(),
   /** Rides an import or upload added to the history (not replaced or already there). */
   added: z.number().int().optional(),
+  /** A device's ride (`PUT /api/activities/:id`, `PUT /api/fit/:id`): the server's verdict on its session, null without one. */
+  review: SessionReviewAnswer.nullable().optional(),
+  /** A device's ride: what it earned; it replaces the figures the device showed provisionally. */
+  progress: ProgressMoment.optional(),
 });
 export type ReplanAnswer = z.infer<typeof ReplanAnswer>;
 

@@ -1,5 +1,7 @@
 // A ride's FIT as the source of its numbers (spec/composites/backend.md): the streams, laps and figures come from the
-// file, and the device's own figures are discarded; what only the device knows (the session it rode, its RPE) stays.
+// file, and the device's own figures are discarded. The verdicts (compliance, the session's load, route and segments)
+// are judged afterwards from these streams (engine/src/ride/judge.ts); what only the device knows (the session and
+// workout it rode, its route and start, its RPE) stays as a claim the judging checks.
 import { type Activity, FITDecodeFailure, type FITRide, readFITRide } from "@zephyr/engine";
 import type { Env } from "../env";
 

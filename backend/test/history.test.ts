@@ -114,8 +114,70 @@ describe("the history", () => {
     expect(detail.review.compliance.intervals.length).toBe(5);
     expect(detail.review.compliance.intervals.every((i: { averageWatts: number; targetWatts: number }) => Math.abs(i.averageWatts / i.targetWatts - 1) < 0.1)).toBe(true);
     await svc.call("PUT", "/api/activities/zephyr-6", { token, body: { activity: ride("zephyr-6") } });
-    // A Zephyr ride carries the compliance the app saved, so the backend doesn't score it again.
+    // A Zephyr ride without a workout ridden in it has no compliance: the session was ridden free.
     expect((await svc.call("GET", "/api/activities/zephyr-6", { token })).json.review?.compliance ?? null).toBeNull();
+  });
+
+  it("judges a Zephyr ride itself: a forged compliance, session load, segments and race win earn nothing", async () => {
+    const svc = makeService();
+    const { token } = await onboarded(svc);
+    const sat = await svc.call("POST", "/api/plan/ops", { token, body: op("r", { kind: "schedule", workoutId: "vo2-5x4", day: "2027-01-08" }) });
+    const sessionId = sat.json.sessionId as string;
+    const steps = (await import("@zephyr/engine")).bundledLibrary().template("vo2-5x4")!.steps;
+    const workout = (share: number) => steps.flatMap((s) => new Array(s.durationSec).fill(((s.powerLow + s.powerHigh) / 2) * 250 * share));
+    const zephyr = (id: string, share: number, start: string) => {
+      const power = [...new Array(300).fill(150), ...workout(share), ...new Array(600).fill(150)];
+      return {
+        ...ride(id, start),
+        durationSec: power.length,
+        plannedSessionID: sessionId,
+        workoutID: "vo2-5x4",
+        laps: [{ startSec: 0, durationSec: 300 }, { startSec: 300, durationSec: power.length - 300 }],
+        streams: { time: power.map((_, i) => i), power },
+      };
+    };
+    const forgedRide = {
+      ...zephyr("zephyr-forged", 0.6, "2027-01-08T05:00:00Z"),
+      compliance: { intervals: [{ index: 1, seconds: 240, averageWatts: 300, targetWatts: 300, allOut: false }], timeInZone: {} },
+      sessionTSS: sat.json.plan.sessions.find((s: { id: string }) => s.id === sessionId).session.plannedTSS,
+      routeID: "polder-ring",
+      segmentEfforts: [{ segmentID: "ventoux-bedoin", name: "Mont Ventoux", kind: "climb", lengthM: 21000, seconds: 60, startSec: 10, erg: false, splits: [], field: [] }],
+      eventResult: { eventID: "e", kind: "race", name: "Harbour Crit City", place: 1, fieldSize: 30 },
+    };
+    const put = await svc.call("PUT", "/api/activities/zephyr-forged", { token, body: { activity: forgedRide } });
+    expect(put.status).toBe(200);
+    const judged = put.json.activity;
+    expect(judged.compliance.intervals).toHaveLength(5);
+    expect(judged.compliance.intervals.every((i: { averageWatts: number; targetWatts: number }) => i.averageWatts / i.targetWatts < 0.7)).toBe(true);
+    expect(judged.sessionTSS).toBeLessThan(forgedRide.sessionTSS * 0.7);
+    expect(judged.routeID).toBeUndefined();
+    expect(judged.segmentEfforts).toBeUndefined();
+    expect(judged.eventResult.provisional).toBe(true);
+    expect(put.json.review).toMatchObject({ sessionId, compliance: judged.compliance });
+    expect(put.json.progress.bonus).toBe("none");
+    expect(put.json.progress.bonusXP).toBe(0);
+    expect(put.json.progress.achievements.map((a: { title: string }) => a.title)).not.toContain("Race winner");
+    const ach = (await svc.call("GET", "/api/achievements", { token })).json;
+    const earned = (id: string) => ach.achievements.find((a: { id: string }) => a.id === id).earned;
+    expect(earned("race-win")).toEqual([]);
+    expect(earned("summit-ventoux-bedoin")).toEqual([]);
+  });
+
+  it("answers an honest workout with its own verdict and the XP it earned", async () => {
+    const svc = makeService();
+    const { token } = await onboarded(svc);
+    const sat = await svc.call("POST", "/api/plan/ops", { token, body: op("r", { kind: "schedule", workoutId: "vo2-5x4", day: "2027-01-08" }) });
+    const sessionId = sat.json.sessionId as string;
+    const steps = (await import("@zephyr/engine")).bundledLibrary().template("vo2-5x4")!.steps;
+    const power = steps.flatMap((s) => new Array(s.durationSec).fill(((s.powerLow + s.powerHigh) / 2) * 250));
+    const honest = { ...ride("zephyr-honest", "2027-01-08T05:00:00Z"), durationSec: power.length, plannedSessionID: sessionId,
+      workoutID: "vo2-5x4", streams: { time: power.map((_, i) => i), power } };
+    const put = await svc.call("PUT", "/api/activities/zephyr-honest", { token, body: { activity: honest } });
+    expect(put.json.review.sessionId).toBe(sessionId);
+    expect(put.json.review.compliance.intervals).toHaveLength(5);
+    expect(put.json.progress.xp).toBeGreaterThan(0);
+    expect(put.json.progress.level.number).toBeGreaterThanOrEqual(1);
+    expect(put.json.activity.sessionTSS).toBeUndefined();
   });
 
   it("schedules, switches indoors, puts weeks back and changes settings through ops", async () => {

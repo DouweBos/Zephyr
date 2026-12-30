@@ -1,6 +1,6 @@
 // Writes besides plan ops that replan, each run inside the rider's lock: onboarding, a check-in, a strength log, a
 // ride from a device or a provider, a ride's FIT, a rating and a deletion.
-import type { ActivityUpload, Checkin, Onboarding, Plan, StrengthUpload } from "@zephyr/api";
+import type { ActivityUpload, Checkin, Onboarding, Plan, SessionReviewView, StrengthUpload } from "@zephyr/api";
 import {
   type Activity,
   type AthleteProfile,
@@ -13,6 +13,9 @@ import {
   fromMs,
   hasPower,
   isNotableMoment,
+  judgeRide,
+  type PlannedSession,
+  type ProgressMoment,
   progressMoment,
   recordCheckIn,
   refreshPlan,
@@ -27,6 +30,7 @@ import { HttpError } from "../http";
 import { notifyRider } from "../push";
 import { withStoredFIT } from "./fitRide";
 import { commit, limiterFocus, planAt } from "./ops";
+import { sessionReview } from "./review";
 import { coarseArea, derive, engineContext, fieldWrite, loadRider, PROFILE_KEYS, replanInputs, type Rider, validZone } from "./state";
 import { changeStatement } from "./store";
 
@@ -48,6 +52,9 @@ export interface ReplanAnswer {
   plan: Plan;
   activity?: Activity;
   added?: number;
+  /** For a ride from a device: the server's verdict on its session, and what it earned. */
+  review?: SessionReviewView | null;
+  progress?: ProgressMoment;
 }
 
 /** Onboarding's first plan, from the rider's answers over the defaults, anchored on this week in their time zone. */
@@ -138,8 +145,8 @@ function stored(a: Activity): Activity {
 }
 
 /**
- * Adds rides to the history the way the apps did: scored afresh from their streams (a device's own figures are
- * discarded), replacing the same id, and of two copies of one ride from different services keeping the one with
+ * Adds rides to the history: scored afresh from their streams and judged against the plan (a device's own figures and
+ * verdicts are discarded, engine/src/ride/judge.ts), replacing the same id, and of two copies of one ride from different services keeping the one with
  * streams or power. Deleted ids stay deleted.
  */
 function merge(rider: Rider, incoming: Activity[], tombstones: Set<string>, ftp: number) {
@@ -147,6 +154,9 @@ function merge(rider: Rider, incoming: Activity[], tombstones: Set<string>, ftp:
   const writes: Activity[] = [];
   const removed: string[] = [];
   let added = 0;
+  const sessions = rider.state.plan.weeks.flatMap((w) => w.sessions);
+  const sessionOf = (a: Activity): PlannedSession | undefined =>
+    a.plannedSessionID !== undefined ? sessions.find((s) => s.id === a.plannedSessionID) : sessions.find((s) => s.activityID === a.id);
   for (const raw of incoming) {
     if (tombstones.has(raw.id)) continue;
     // Providers send null for what they don't know; the engine's records leave it out.
@@ -159,7 +169,8 @@ function merge(rider: Rider, incoming: Activity[], tombstones: Set<string>, ftp:
       delete fresh.meanMax;
     }
     delete fresh.tss;
-    const scored = stored(scoreActivity(rider.ctx, fresh, ftp, rider.state.profile).activity);
+    const judged = judgeRide(rider.ctx, fresh, { session: sessionOf(fresh), ftp, stored: activities.find((a) => a.id === fresh.id) });
+    const scored = stored(scoreActivity(rider.ctx, judged, ftp, rider.state.profile).activity);
     const same = activities.findIndex((a) => a.id === scored.id);
     if (same >= 0) {
       activities[same] = scored;
@@ -225,10 +236,18 @@ function replanWith(rider: Rider, activities: Activity[]): { state: TrainingStat
 }
 
 /**
- * Stores rides and replans around them. A ride that earns a level or a badge sends the rider's phones a notification,
- * so they hear of it with Zephyr closed (spec/composites/achievements.md).
+ * Stores rides and replans around them. A ride from a device answers with the server's verdict and what it earned, and a
+ * ride that earns a level or a badge sends the rider's phones a notification, so they hear of it with Zephyr closed
+ * (spec/composites/achievements.md).
  */
-async function addRides(env: Env, userId: string, incoming: Activity[], reason: string, nowMs: number): Promise<ReplanAnswer> {
+async function addRides(
+  env: Env,
+  userId: string,
+  incoming: Activity[],
+  reason: string,
+  nowMs: number,
+  judged = false,
+): Promise<ReplanAnswer> {
   const rider = await loadRider(env, userId, nowMs);
   const d = derive(rider);
   const { activities, writes, removed, added } = merge(rider, incoming, await tombstones(env, userId), d.ftp);
@@ -240,19 +259,28 @@ async function addRides(env: Env, userId: string, incoming: Activity[], reason: 
   ];
   const { state, messages } = replanWith(rider, activities);
   const { changed } = await commit(env, rider, state, reason, nowMs, extra);
-  await announce(env, rider, activities, state, writes);
   const last = writes.at(-1);
-  return { changed, messages, plan: await planAt(env, userId), added, ...(last ? { activity: last } : {}) };
+  const ride = [...writes].sort(byStart).at(-1);
+  const moment = ride && (judged || env.APNS_AUTH_KEY) ? rideMoment(rider, activities, state, ride) : undefined;
+  if (moment && ride) await announce(env, rider, ride, moment);
+  const answer: ReplanAnswer = { changed, messages, plan: await planAt(env, userId), added, ...(last ? { activity: last } : {}) };
+  if (judged && last) {
+    answer.review = sessionReview({ ...rider, state, activities }, last);
+    if (moment) answer.progress = moment;
+  }
+  return answer;
+}
+
+/** What the newest ride earned: its XP, a level and its unlocks, badges and achievements, all worked out here. */
+function rideMoment(rider: Rider, activities: Activity[], state: TrainingState, ride: Activity): ProgressMoment {
+  const before = computeProgression(rider.ctx, rider.activities, rider.state.plan, rider.ctx.now);
+  const after = computeProgression(rider.ctx, activities, state.plan, rider.ctx.now);
+  return progressMoment(after, before, ride.id);
 }
 
 /** A level or badge from the newest of the rides, as the Mac's toast says it. Push isn't configured: nothing to send. */
-async function announce(env: Env, rider: Rider, activities: Activity[], state: TrainingState, rides: Activity[]) {
-  const ride = [...rides].sort(byStart).at(-1);
-  if (!ride || ride.sport === "strength" || !env.APNS_AUTH_KEY) return;
-  const before = computeProgression(rider.ctx, rider.activities, rider.state.plan, rider.ctx.now);
-  const after = computeProgression(rider.ctx, activities, state.plan, rider.ctx.now);
-  const moment = progressMoment(after, before, ride.id);
-  if (!isNotableMoment(moment)) return;
+async function announce(env: Env, rider: Rider, ride: Activity, moment: ProgressMoment) {
+  if (ride.sport === "strength" || !env.APNS_AUTH_KEY || !isNotableMoment(moment)) return;
   const earned = [...moment.routeBadges, ...moment.achievements].map((e) => e.title);
   const title = moment.level.number > moment.previousLevel ? `Level ${moment.level.number}` : earned[0] ?? "New badge";
   const body = [ride.name, ...earned.filter((t) => t !== title)].join(" · ");
@@ -327,7 +355,7 @@ async function refit(env: Env, userId: string, id: string, nowMs: number): Promi
   const rider = await loadRider(env, userId, nowMs);
   const existing = rider.activities.find((a) => a.id === id);
   if (!existing) return { changed: [], messages: [], plan: await planAt(env, userId), added: 0 };
-  return addRides(env, userId, [await withStoredFIT(env, userId, existing)], "ride", nowMs);
+  return addRides(env, userId, [await withStoredFIT(env, userId, existing)], "ride", nowMs, true);
 }
 
 /** A saved custom workout's swaps take its new load; a deleted one's go back to the plan's. */
@@ -348,7 +376,7 @@ export async function runAction(env: Env, userId: string, action: LockAction, no
     case "strength":
       return strength(env, userId, action.id, action.body, nowMs);
     case "activity":
-      return addRides(env, userId, [await withStoredFIT(env, userId, action.body.activity as unknown as Activity)], "ride", nowMs);
+      return addRides(env, userId, [await withStoredFIT(env, userId, action.body.activity as unknown as Activity)], "ride", nowMs, true);
     case "rate":
       return rate(env, userId, action.id, action.sessionRPE, nowMs);
     case "deleteActivity":
