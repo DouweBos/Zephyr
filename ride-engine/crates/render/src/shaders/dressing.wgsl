@@ -268,8 +268,13 @@ fn kit(rest_color: vec3<f32>) -> vec3<f32> {
         c = mix(c, third, sleeve);
     } else if (design == 3) {
         let gz = smoothstep(1.02, 1.46, p.z);
-        let cell = fract(vec2<f32>(p.x, p.z) * 70.0) - 0.5;
-        let dots = 1.0 - smoothstep(gz * 0.62 - 0.05, gz * 0.62 + 0.05, length(cell));
+        let q = vec2<f32>(p.x, p.z) * 70.0;
+        let cell = fract(q) - 0.5;
+        let r = gz * 0.62;
+        // Edges a pixel wide, and dots a few pixels across fade to their mean cover, or they alias and crawl.
+        let aa = max(length(fwidth(q)), 0.02);
+        let sharp = 1.0 - smoothstep(r - aa, r + aa, length(cell));
+        let dots = mix(sharp, min(3.14159 * r * r, 1.0), smoothstep(0.2, 0.5, aa));
         c = mix(c, accent, max(dots, step(0.97, gz)));
     } else if (design == 4) {
         c = mix(c, accent, b[5] * (1.0 - sleeve));
