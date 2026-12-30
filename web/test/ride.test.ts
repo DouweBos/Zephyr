@@ -285,7 +285,8 @@ describe("what the ride sends", () => {
   it("starts the host with the workout's indoor steps, its planned load and session, waiting for the world", () => {
     useFixtureCatalog();
     const setup = rideSetup(context(), { name: "Polder Loop" }, Date.UTC(2026, 11, 30, 12));
-    expect(setup).toMatchObject({ startM: 0, ftp: 250, kg: 72, thresholdHR: 170, worldReady: false, day: 9494 });
+    expect(setup).toMatchObject({ startM: 0, ftp: 250, kg: 72, thresholdHR: 170, worldReady: false, day: 9494, worldRiders: true });
+    expect(setup).not.toHaveProperty("pacer");
     const workout = setup.workout as Record<string, unknown>;
     expect(workout).toMatchObject({ id: "vo2-5x4", name: "VO2max 5×4", endsOnFailure: false, sessionID: "s1" });
     expect((workout.steps as unknown[]).length).toBeGreaterThan(3);

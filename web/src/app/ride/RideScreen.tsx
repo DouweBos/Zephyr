@@ -9,6 +9,7 @@ import { routeById, useWorldRoutes } from "./catalog";
 import { useRider, useRideWorkout, workoutQuery } from "./context";
 import type { RideDriver } from "./driver";
 import { openEngineRide } from "./engine";
+import { pacerById } from "./pacers";
 import { RideControls } from "./RideControls";
 import { RideHud } from "./RideHud";
 import { RideSummary } from "./RideSummary";
@@ -43,6 +44,7 @@ export function RideScreen() {
   const [devices, setDevices] = useState<{ available: boolean; name: (role: number) => string | null }>({ available: false, name: () => null });
   const ride = useRide();
   const back = `/ride${workoutQuery(query)}`;
+  const pacer = pacerById(Number(query.get("pacer")));
 
   const ready = !!route && rider.ready && !loading;
   useEffect(() => {
@@ -55,6 +57,7 @@ export function RideScreen() {
       thresholdHR: rider.thresholdHR,
       workout: workout ?? undefined,
       sessionId: workout?.sessionId,
+      pacerId: pacer?.id,
     };
     const el = canvas.current;
     void useRide.getState().open(context, async () => {
@@ -64,7 +67,7 @@ export function RideScreen() {
     });
     return () => useRide.getState().close();
     // Opened once per route and workout; the query's other keys don't restart a ride.
-  }, [ready, route?.id, workout?.template.id, workout?.sessionId]);
+  }, [ready, route?.id, workout?.template.id, workout?.sessionId, pacer?.id]);
 
   // Space pauses, ↑/↓ set the manual power (Shift for 50 W), 1 to 6 pick a camera and C steps through them.
   useEffect(() => {
@@ -173,7 +176,7 @@ export function RideScreen() {
                 <X size={18} aria-hidden="true" />
               </Link>
             </div>
-            <p>{route.name}</p>
+            <p>{pacer ? `${route.name} · with ${pacer.name}'s group` : route.name}</p>
             <p className="secondary small">{ride.stage === "starting" ? "Starting Zephyr Ride" : `Building the island round you · ${percent}%`}</p>
             <div className="progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ride.stage === "starting" ? 0 : percent}>
               <span style={{ width: `${ride.stage === "starting" ? 0 : percent}%` }} />

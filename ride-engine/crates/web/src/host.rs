@@ -133,6 +133,27 @@ impl RideEngine {
         Ok(())
     }
 
+    /// The world's riders' routes (`world_rider_routes`' ids, each as `World.route` gives it): the riders come out
+    /// round the ride, a pacer start in its pacer's group when it hasn't started yet.
+    pub fn host_world_riders(&mut self, routes: js_sys::Array) -> Result<(), JsValue> {
+        let Some(h) = &mut self.hosted else { return Err(JsValue::from_str("no ride")) };
+        let parsed: Result<Vec<_>, String> = routes.iter().filter_map(|v| v.as_string()).map(|json| ride_core::route_json::route_from_json(&json)).collect();
+        h.host.populate(std::sync::Arc::new(parsed.map_err(|e| JsValue::from_str(&e))?));
+        Ok(())
+    }
+
+    /// The routes the world's riders ride, by id.
+    pub fn world_rider_routes() -> js_sys::Array {
+        sim::world_riders::ROUTES.iter().map(|id| JsValue::from_str(id)).collect()
+    }
+
+    /// The pacer ladder for a rider of `ftp` W and `kg` as JSON (as `ride_engine_pacers` gives the apps): the pacer
+    /// nearest `steady_target_wkg` (NaN for none) suggested.
+    pub fn pacers(ftp: f64, kg: f64, steady_target_wkg: f64) -> String {
+        let target = steady_target_wkg.is_finite().then_some(steady_target_wkg);
+        serde_json::to_string(&sim::world_riders::ladder(ftp, kg, target)).unwrap_or_default()
+    }
+
     /// The world round the start is in: the clock, the recording and the trainer may go.
     pub fn host_world_loaded(&mut self, unix: f64) {
         if let Some(h) = &mut self.hosted {
@@ -155,7 +176,7 @@ impl RideEngine {
         Ok(())
     }
 
-    /// The ride's state as JSON (the workout, partner, segments, laps), as `ride_session_status` gives the apps.
+    /// The ride's state as JSON (the workout, the pacer's group, segments, laps), as `ride_session_status` gives the apps.
     pub fn host_status(&self) -> String {
         self.hosted.as_ref().map(|h| h.host.status_json().to_string()).unwrap_or_default()
     }
@@ -266,6 +287,25 @@ mod tests {
         let t = h.host.since_tick;
         h.advance(1.0 / 60.0, clock, 1.8e9 + clock);
         assert!((h.host.since_tick - (t + 1.0 / 60.0)).abs() < 1e-9 || h.host.since_tick < t, "frames between ticks reach the poser");
+    }
+
+    #[test]
+    fn a_pacer_start_rides_in_its_group_once_the_world_riders_are_in() {
+        let w = crate::world::tests::world();
+        let route = route_library::by_id(&w.map, "windmill-run").unwrap();
+        let json: serde_json::Value = serde_json::from_str(&ride_core::route_json::route_to_json(&route)).unwrap();
+        let setup = serde_json::json!({ "route": json, "ftp": 250.0, "kg": 72.0, "thresholdHR": 170.0, "day": 9000, "worldReady": false, "pacer": 902, "secondOfDay": 61_200.0, "worldRiders": true });
+        let mut h = Hosted::new(&setup.to_string()).unwrap();
+        let routes: Vec<_> = sim::world_riders::ROUTES.iter().filter_map(|id| route_library::by_id(&w.map, id)).collect();
+        h.host.populate(std::sync::Arc::new(routes));
+        h.host.world_loaded(1.8e9);
+        h.manual = Some((210.0, 88.0));
+        let mut clock = 0.0;
+        ride(&mut h, 3.0, &mut clock);
+        let status = h.host.status_json();
+        assert_eq!(status["pacerGroup"]["name"], "Marit Dahl");
+        assert_eq!(status["pacerGroup"]["isIn"], true);
+        assert!(status["ridingOnAeolia"].as_u64().unwrap() > 100);
     }
 
     #[test]

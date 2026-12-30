@@ -7,8 +7,8 @@ use ride_core::live::trainer::{Role, TrainerLink};
 use ride_core::{zwl, RideOptions, RideState};
 use wasm_bindgen::prelude::*;
 
-/// The sim's largest drawn bunch (its roster's `MAX_BOTS`).
-const BUNCH: u8 = 15;
+/// The most riders the worlds draw besides you: the world's riders (`world_riders::DRAWN`), more than an event's 15.
+const BUNCH: u8 = ride_core::sim::world_riders::DRAWN as u8;
 
 fn role(v: u8) -> Result<Role, JsValue> {
     Role::from_u8(v).ok_or_else(|| JsValue::from_str("role is 0 trainer, 1 power meter, 2 cadence, 3 heart rate"))

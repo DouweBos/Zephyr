@@ -1,5 +1,5 @@
-// The ride's HUD over the world: the numbers, the workout card and the elevation profile, in glass.
-import { Zap } from "lucide-react";
+// The ride's HUD over the world: the numbers, the workout card, the pacer's group line and the elevation profile, in glass.
+import { Users, Zap } from "lucide-react";
 import { powerZone } from "../lib/engine";
 import { clock, km } from "../lib/format";
 import { zoneColor } from "../ui/icons";
@@ -39,6 +39,7 @@ export function RideHud({ numbers, status, ftp, profile, routeName }: { numbers:
       </section>
       <div className="hud-bottom">
         {status.player ? <WorkoutCard status={status} ftp={ftp} /> : null}
+        {status.pacerGroup || status.ridingOnAeolia ? <GroupCard status={status} /> : null}
         <section className="hud-panel hud-profile" aria-label="Elevation">
           <div className="row spread small">
             <span>{routeName}</span>
@@ -96,6 +97,26 @@ function WorkoutCard({ status, ftp }: { status: HostStatus; ftp: number }) {
         </span>
         <span className="mono">{clock(p.timeLeft)} left</span>
       </div>
+    </section>
+  );
+}
+
+/** The pacer's group you're in or nearest, and how many ride the island. */
+function GroupCard({ status }: { status: HostStatus }) {
+  const g = status.pacerGroup;
+  const gap = g ? Math.round(Math.abs(g.gapSeconds)) : 0;
+  return (
+    <section className="hud-panel hud-group" aria-label="Group">
+      {g ? (
+        <div className="row small">
+          <Users size={14} aria-hidden="true" />
+          <span>
+            {g.isIn ? <strong>In {g.name}'s group</strong> : `${g.name} ${gap} s ${g.gapSeconds >= 0 ? "ahead" : "behind"}`}
+            <span className="secondary mono"> · {g.wattsPerKg.toFixed(1)} W/kg</span>
+          </span>
+        </div>
+      ) : null}
+      {status.ridingOnAeolia ? <span className="secondary small">{status.ridingOnAeolia} riding on Aeolia</span> : null}
     </section>
   );
 }

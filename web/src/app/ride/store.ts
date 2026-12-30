@@ -18,6 +18,8 @@ export interface RideContext {
   thresholdHR: number;
   workout?: { template: ServedWorkout; session?: PlannedSession & { id?: string } };
   sessionId?: string;
+  /** The pacer whose group the ride starts in (`?pacer=<id>`). */
+  pacerId?: number;
 }
 
 export type RidePhase = "idle" | "loading" | "unavailable" | "waiting" | "riding" | "paused" | "finished";
@@ -95,7 +97,10 @@ export function rideSetup(context: RideContext, route: unknown, now = Date.now()
     thresholdHR: context.thresholdHR,
     day: Math.floor((now - Date.UTC(2001, 0, 1)) / DAY_MS),
     worldReady: false,
+    // The world's riders come out round every ride; events have their own field.
+    worldRiders: true,
   };
+  if (context.pacerId !== undefined) setup.pacer = context.pacerId;
   const w = context.workout;
   if (w) {
     const workout: Record<string, unknown> = {

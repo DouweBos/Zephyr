@@ -1,13 +1,15 @@
-// Zephyr Ride's route list (`/ride`): the workout a link carried, the styles, and a card per route.
+// Zephyr Ride's route list (`/ride`): the three ways to start — a pacer's group, a route ridden free, or a workout
+// (the one a link carried, or one picked from the library) — with the styles and a card per route.
 import { useEffect, useState } from "react";
-import { Bluetooth, BluetoothOff, Mountain, Play } from "lucide-react";
+import { Bluetooth, BluetoothOff, Dumbbell, Mountain, Play, Users } from "lucide-react";
 import { km, minutes } from "../lib/format";
 import { Link } from "../lib/Link";
 import { useRoute } from "../lib/router";
 import { Failure, Page, Skeleton } from "../shell/states";
 import { WorkoutProfile } from "../ui/WorkoutProfile";
 import { routeById, STYLES, useWorldRoutes, WORKOUT_ROUTE, type RouteStyle } from "./catalog";
-import { useRideWorkout, workoutQuery } from "./context";
+import { useRider, useRideWorkout, workoutQuery } from "./context";
+import { PACERS, pacerRouteName, pacerZone } from "./pacers";
 import { RouteProfile } from "./RouteProfile";
 
 export const hasWebBluetooth = () => typeof navigator !== "undefined" && "bluetooth" in navigator;
@@ -22,15 +24,18 @@ export function RideRoutes() {
   const shown = (world.routes ?? []).filter((r) => style === "all" || r.style === style);
   const suggested = routeById(world.routes, WORKOUT_ROUTE);
   const bluetooth = hasWebBluetooth();
+  const rider = useRider();
+  // A pacer's ride is their group's, in no workout: only the device keys go along.
+  const devicesQuery = workoutQuery(new URLSearchParams([...query].filter(([k]) => k === "trainer" || k === "webgl")));
 
   return (
     <Page title="Zephyr Ride" subtitle="Ride Aeolia in your browser">
       {loading ? <Skeleton height={180} /> : null}
       {workout ? (
-        <section className="card stack" aria-label="Ride a workout">
+        <section className="card stack" aria-label="Start a workout">
           <div className="row spread wrap">
             <div>
-              <h2>Ride a workout</h2>
+              <h2>Start a workout</h2>
               <p className="secondary small mono">
                 {workout.template.name} · {minutes(Math.round(workout.template.indoor.durationSec / 60))}
               </p>
@@ -45,6 +50,44 @@ export function RideRoutes() {
           <p className="secondary small">Flat roads keep the effort in the intervals. Or pick any route below and the workout rides along it.</p>
         </section>
       ) : null}
+      {!workout && !loading ? (
+        <section className="card row spread wrap" aria-label="Start a workout">
+          <div className="row">
+            <Dumbbell size={18} className="secondary" aria-hidden="true" />
+            <div>
+              <h2>Start a workout</h2>
+              <p className="secondary small">Ride one from the library on any route, in no group.</p>
+            </div>
+          </div>
+          <Link to="/library" className="button button-secondary">
+            Pick a workout
+          </Link>
+        </section>
+      ) : null}
+      <section className="card stack" aria-label="Ride with a pacer">
+        <div className="row">
+          <Users size={18} className="secondary" aria-hidden="true" />
+          <h2>Ride with a pacer</h2>
+        </div>
+        <p className="secondary small">Six pacers ride their own route all day, each with a group behind them. You start in the group, wherever it is now.</p>
+        <div className="pacer-list">
+          {PACERS.map((p) => (
+            <Link
+              key={p.id}
+              to={`/ride/${p.routeID}${devicesQuery ? `${devicesQuery}&` : "?"}pacer=${p.id}`}
+              className="pacer-row card-link"
+              aria-label={`Ride with ${p.name}, ${p.wattsPerKg.toFixed(1)} watts per kilo on ${pacerRouteName(p, world.routes)}, ${pacerZone(p, rider.ftp, rider.kg)} for you`}
+            >
+              <span className="mono pacer-wkg">{p.wattsPerKg.toFixed(1)}</span>
+              <span className="grow">
+                <strong>{p.name}</strong> <span className="secondary small mono">{p.country}</span>
+                <span className="secondary small"> · {pacerRouteName(p, world.routes)}</span>
+              </span>
+              <span className="secondary small">{pacerZone(p, rider.ftp, rider.kg)}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
       <div className="banner tone-accent" role="note">
         {bluetooth ? <Bluetooth size={18} aria-hidden="true" /> : <BluetoothOff size={18} aria-hidden="true" />}
         <span>
@@ -53,6 +96,7 @@ export function RideRoutes() {
             : "This browser can't connect a trainer: use Chrome or Edge for that. You can still ride on a power you set."}
         </span>
       </div>
+      <h2>Free ride a route</h2>
       <div className="chips" role="group" aria-label="Route styles">
         {STYLES.map((s) => (
           <button key={s.value} type="button" className="chip" aria-pressed={style === s.value} onClick={() => setStyle(s.value)}>

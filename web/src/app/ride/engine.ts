@@ -11,6 +11,7 @@ interface WasmEngine {
   world_progress(): number;
   world_error(): string | undefined;
   host_start(setup: string): void;
+  host_world_riders(routes: string[]): void;
   host_world_loaded(unix: number): void;
   host_advance(dt: number, unix: number): void;
   host_command(json: string, unix: number): void;
@@ -28,7 +29,7 @@ interface WasmEngine {
 
 interface WasmModule {
   default: () => Promise<unknown>;
-  RideEngine: { create(canvas: HTMLCanvasElement, webgl: boolean): Promise<WasmEngine>; asset_files(): string[] };
+  RideEngine: { create(canvas: HTMLCanvasElement, webgl: boolean): Promise<WasmEngine>; asset_files(): string[]; world_rider_routes(): string[] };
 }
 
 interface WorldModule {
@@ -121,6 +122,12 @@ export async function openEngineRide(canvas: HTMLCanvasElement, opts: OpenOption
   await world.attach(engine);
   const route = JSON.parse(await world.route(opts.routeId));
   engine.host_start(JSON.stringify(opts.setup(route)));
+  // The world's riders' routes, so the island is ridden round you (a pacer start in its group) before you start.
+  try {
+    engine.host_world_riders(await Promise.all(wasm.RideEngine.world_rider_routes().map((id) => world.route(id))));
+  } catch (e) {
+    console.warn("The world's riders stay home:", e);
+  }
   let mock: unknown = null;
   if (opts.mockDevices) mock = ((await load(`${base}ride/mock-ble.js`)) as { installMockBluetooth(): unknown }).installMockBluetooth();
   const bt = new btModule.RideBluetooth(engine, mock ?? (navigator as Navigator & { bluetooth?: unknown }).bluetooth);

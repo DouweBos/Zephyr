@@ -5,7 +5,8 @@ import { RideHud } from "../src/app/ride/RideHud";
 import { RideRoutes } from "../src/app/ride/RideRoutes";
 import { RideScreen, setRideOpener } from "../src/app/ride/RideScreen";
 import { useWorldRoutes } from "../src/app/ride/catalog";
-import { useRide } from "../src/app/ride/store";
+import { RideSummary } from "../src/app/ride/RideSummary";
+import { rideSetup, useRide, type RideContext } from "../src/app/ride/store";
 import WORLD from "../../engine/catalog/world.json";
 import { usePlan } from "../src/app/stores/plan";
 import { useProfile } from "../src/app/stores/profile";
@@ -51,7 +52,7 @@ describe("Zephyr Ride on the web", () => {
     usePlan.setState({ plan: { revision: 1, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [{ id: "s1", date: todayView().date, session: session("s1", "vo2-5x4") }] } as never });
     at("/app/ride?session=s1");
     render(<RideRoutes />);
-    const card = screen.getByRole("region", { name: "Ride a workout" });
+    const card = screen.getByRole("region", { name: "Start a workout" });
     expect(within(card).getByText(/VO2max 5×4 · /)).toBeTruthy();
     expect(within(card).getByRole("img", { name: /Workout profile/ })).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Ride it on Polder Loop" }).getAttribute("href")).toBe("/app/ride/polder-loop?session=s1");
@@ -89,6 +90,53 @@ describe("Zephyr Ride on the web", () => {
     const elevation = screen.getByRole("region", { name: "Elevation" });
     expect(within(elevation).getByText("9 m · 1.2%")).toBeTruthy();
     expect(within(elevation).getByRole("img", { name: /Elevation profile of the route/ })).toBeTruthy();
+  });
+
+  it("offers three ways to start: a pacer's group, a route ridden free, or a workout", () => {
+    at("/app/ride?trainer=mock");
+    render(<RideRoutes />);
+    const pacers = screen.getByRole("region", { name: "Ride with a pacer" });
+    expect(within(pacers).getAllByRole("link")).toHaveLength(6);
+    const marit = within(pacers).getByRole("link", { name: /^Ride with Marit Dahl, 2\.8 watts per kilo on Windmill Run, \w+ for you$/ });
+    expect(within(marit).getByText("NO")).toBeTruthy();
+    expect(marit.getAttribute("href")).toBe("/app/ride/windmill-run?trainer=mock&pacer=902");
+    expect(screen.getByRole("heading", { name: "Free ride a route" })).toBeTruthy();
+    const workout = screen.getByRole("region", { name: "Start a workout" });
+    expect(within(workout).getByRole("link", { name: "Pick a workout" }).getAttribute("href")).toBe("/app/library");
+  });
+
+  it("opens a pacer's route in their group, with the world's riders round it", async () => {
+    let opened: RideContext | null = null;
+    setRideOpener(async (_canvas, context) => {
+      opened = context;
+      return new Promise(() => {});
+    });
+    at("/app/ride/windmill-run?pacer=902");
+    render(<RideScreen />);
+    expect(await screen.findByText("Windmill Run · with Marit Dahl's group")).toBeTruthy();
+    expect(opened).toMatchObject({ routeId: "windmill-run", pacerId: 902 });
+    expect(rideSetup(opened!, {})).toMatchObject({ pacer: 902, worldRiders: true });
+  });
+
+  it("says the pacer's group you're in and how many ride the island", () => {
+    const status = { pacerGroup: { pacerId: 902, name: "Marit Dahl", country: "NO", wattsPerKg: 2.8, riders: 12, gapSeconds: -0.8, isIn: true }, ridingOnAeolia: 72 };
+    const { rerender } = render(<RideHud numbers={null} status={status} ftp={250} profile={[]} routeName="Windmill Run" />);
+    const group = screen.getByRole("region", { name: "Group" });
+    expect(within(group).getByText("In Marit Dahl's group")).toBeTruthy();
+    expect(within(group).getByText("72 riding on Aeolia")).toBeTruthy();
+    rerender(<RideHud numbers={null} status={{ ...status, pacerGroup: { ...status.pacerGroup, gapSeconds: 12.2, isIn: false } }} ftp={250} profile={[]} routeName="Windmill Run" />);
+    expect(within(screen.getByRole("region", { name: "Group" })).getByText(/Marit Dahl 12 s ahead/)).toBeTruthy();
+  });
+
+  it("sums up the time ridden in a pacer's group", () => {
+    useRide.setState({
+      phase: "finished",
+      upload: { state: "tooShort" },
+      summary: { activity: { name: "Windmill Run", start: 1_800_000_000, durationSec: 1800, laps: [] }, groupTimes: [{ pacer: "Marit Dahl", seconds: 1385 }, { pacer: "Oren Vale", seconds: 20 }] },
+    });
+    render(<RideSummary onDone={() => {}} />);
+    expect(screen.getByText("Rode with Marit Dahl's group for 23 min")).toBeTruthy();
+    expect(screen.queryByText(/Oren Vale/)).toBeNull();
   });
 
   it("says the browser can't draw the world without WebGPU or WebGL2", async () => {

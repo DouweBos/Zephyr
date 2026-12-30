@@ -29,6 +29,13 @@ export function RideSummary({ onDone }: { onDone: () => void }) {
             {a.avgHeartRate ? <Metric value={`${Math.round(a.avgHeartRate)} bpm`} label="Average heart rate" /> : null}
           </div>
         ) : null}
+        {(summary?.groupTimes ?? [])
+          .filter((t) => t.seconds >= 60)
+          .map((t) => (
+            <p key={t.pacer} className="secondary">
+              Rode with {t.pacer}'s group for {Math.round(t.seconds / 60)} min
+            </p>
+          ))}
         {upload.state === "tooShort" ? <p className="secondary">Under a minute, so there's nothing to save.</p> : null}
         {upload.state === "manual" ? (
           <div className="banner tone-accent" role="note">

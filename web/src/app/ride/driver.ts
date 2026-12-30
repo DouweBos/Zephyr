@@ -37,12 +37,33 @@ export interface PlayerStatus {
   totalSec: number;
 }
 
+/** The group of the pacer you're riding with or nearest, as the engine's status gives it. */
+export interface PacerGroup {
+  pacerId: number;
+  name: string;
+  country: string;
+  wattsPerKg: number;
+  riders: number;
+  gapSeconds: number;
+  isIn: boolean;
+}
+
+/** Time ridden in a pacer's group. */
+export interface GroupTime {
+  pacer: string;
+  seconds: number;
+}
+
 export interface HostStatus {
   player?: PlayerStatus | null;
   isErg?: boolean;
   isRidingWorkout?: boolean;
   workoutPart?: { name: string } | null;
   intervalAverage?: number | null;
+  pacerGroup?: PacerGroup | null;
+  /** Everyone riding the island, you included. */
+  ridingOnAeolia?: number | null;
+  groupTimes?: GroupTime[];
 }
 
 export type HostEvent = { type: "started" } | { type: "cue"; cue: string } | { type: "finished"; summary: RideSummary | null } | { type: string };
@@ -75,6 +96,7 @@ export interface RideSummary {
   workoutID?: string | null;
   compliance?: unknown;
   segmentEfforts?: unknown[];
+  groupTimes?: GroupTime[];
 }
 
 export const DEVICE_ROLES = [
