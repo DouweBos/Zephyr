@@ -33,7 +33,11 @@ final class MockRider {
                     "activities": try json(onboarded ? activities : []),
                     "timeZone": Calendar.training.timeZone.identifier,
                     "trainingArea": ["latitude": 52.09, "longitude": 5.12],
-                    "historyWeeks": 8
+                    "historyWeeks": 8,
+                    // Connected as if the rider had signed in to them; today's ride waits on Strava for the first import,
+                    // and a new rider's recent rides wait there for onboarding's Connect Strava.
+                    "connections": onboarded ? ["strava", "garmin"] : [],
+                    "providerRides": ["strava": try json(onboarded ? [stravaRide(userID)] : stravaHistory(activities))]
                 ]
             }
             let transport = MockBackendTransport(backend: backend, id: id, userID: userID)
@@ -61,6 +65,25 @@ final class MockRider {
                              progress: try transport.get("api/progress?range=all", as: ProgressAnswer.self),
                              progression: try transport.get("api/achievements", as: Progression.self),
                              changesCursor: try transport.get("api/changes", as: ChangesAnswer.self).cursor)
+    }
+
+    /// Today's ride, ridden on Strava and waiting there until the first import.
+    private static func stravaRide(_ userID: String) -> Activity {
+        var ride = Fixtures.recordedRide(on: .now)
+        ride.id = "strava-mock-today-\(userID)"
+        ride.source = .strava
+        ride.name = "Lunch Ride"
+        return ride
+    }
+
+    /// The last two weeks of the fixture history, as Strava holds them.
+    private static func stravaHistory(_ activities: [Activity]) -> [Activity] {
+        activities.filter { $0.startDate > .now.addingTimeInterval(-14 * 86_400) }.map { ride in
+            var ride = ride
+            ride.id = "strava-\(ride.id)"
+            ride.source = .strava
+            return ride
+        }
     }
 
     private static func json(_ value: some Encodable) throws -> Any {

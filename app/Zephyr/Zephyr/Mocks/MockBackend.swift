@@ -70,9 +70,19 @@ final class MockBackend: @unchecked Sendable {
     // swiftlint:disable:next function_parameter_count
     func request(backend id: Int, method: String, path: String, body: Data?, userID: String, now: Date) throws -> (Int, Data) {
         var request: [String: Any] = ["method": method, "path": path, "userId": userID, "now": Self.millis(now)]
-        if let body { request["body"] = String(bytes: body, encoding: .utf8) }
+        if let body {
+            // A FIT isn't text: it crosses to JavaScript as base64.
+            if let text = String(data: body, encoding: .utf8) { request["body"] = text } else { request["bodyBase64"] = body.base64EncodedString() }
+        }
         let answer = try call(["op": "request", "id": id, "request": request])
         return (answer["status"] as? Int ?? 500, Data((answer["body"] as? String ?? "").utf8))
+    }
+
+    /// What the backend sent each mock provider: workouts, calendar entries and ride uploads, in order.
+    func providerLog(backend id: Int) throws -> [MockProviderEvent] {
+        let answer = try call(["op": "providerLog", "id": id])
+        let data = try JSONSerialization.data(withJSONObject: answer["log"] ?? [])
+        return try JSONDecoder().decode([MockProviderEvent].self, from: data)
     }
 
     /// Frees a rider's backend once nothing asks it any more, so a long test run doesn't pile up databases.
@@ -86,6 +96,13 @@ final class MockBackend: @unchecked Sendable {
     }
 
     static func millis(_ date: Date) -> Double { (date.timeIntervalSince1970 * 1000).rounded() }
+}
+
+struct MockProviderEvent: Decodable, Hashable {
+    var provider: String
+    var kind: String
+    var ids: [String]
+    var names: [String]
 }
 
 enum MockBackendError: Error {

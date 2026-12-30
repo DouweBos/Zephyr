@@ -24,6 +24,7 @@ struct LibraryContent: View {
     @State private var picksFile = false
     @State private var dropTargeted = false
     @State private var importError: String?
+    @State private var readsFile = false
 
     private var templates: [WorkoutTemplate] { WorkoutLibrary.families.filter(matches) }
     private var custom: [WorkoutTemplate] { app.isSignedIn ? app.training.customTemplates.filter(matches) : [] }
@@ -39,8 +40,12 @@ struct LibraryContent: View {
             .navigationTitle("Library")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button(action: pickFile) { Label("Import workout", systemImage: "square.and.arrow.down") }
-                        .accessibilityLabel("Import a workout file")
+                    if readsFile {
+                        ProgressView().controlSize(.small).accessibilityLabel("Reading the workout file")
+                    } else {
+                        Button(action: pickFile) { Label("Import workout", systemImage: "square.and.arrow.down") }
+                            .accessibilityLabel("Import a workout file")
+                    }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(action: newWorkout) { Label("New workout", systemImage: "plus") }
@@ -114,14 +119,18 @@ struct LibraryContent: View {
         picksFile = true
     }
 
-    /// Reads the file into the preview, or says why it can't; signed out it asks to sign in, as New workout does.
+    /// The backend reads the file into the preview, or says why it can't; signed out it asks to sign in, as New workout does.
     private func importFile(_ url: URL) {
         guard app.isSignedIn else { return app.showsSignIn = true }
-        do {
-            importing = WorkoutImportModel(try app.training.importWorkout(from: url))
-            importError = nil
-        } catch {
-            importError = error.localizedDescription
+        readsFile = true
+        Task {
+            defer { readsFile = false }
+            do {
+                importing = WorkoutImportModel(try await app.training.importWorkout(from: url))
+                importError = nil
+            } catch {
+                importError = error.localizedDescription
+            }
         }
     }
 

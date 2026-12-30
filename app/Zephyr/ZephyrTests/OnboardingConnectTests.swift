@@ -41,6 +41,25 @@ struct OnboardingConnectTests {
         #expect(app.training.onboarded)
     }
 
+    @Test func whereYouRideIsAskedBeforeTheRiderAndKeptToAbout10Km() async throws {
+        let order = OnboardingView.Step.order
+        #expect(try #require(order.firstIndex(of: .area)) == #require(order.firstIndex(of: .rider)) - 1)
+        let backend = BackendApp(onboarded: false)
+        let found = await backend.app.training.places(named: "Huy")
+        let huy = try #require(found.first)
+        #expect(huy.line == "Huy, Wallonia, Belgium")
+        await backend.app.completeOnboarding(AthleteProfile(), area: TrainingArea(latitude: 50.5186, longitude: 5.2397, name: huy.name))
+        struct Profile: Decodable {
+            struct Fields: Decodable {
+                struct Area: Decodable { var value: TrainingArea? }
+                var trainingArea: Area?
+            }
+            var fields: Fields
+        }
+        let area = try #require(try backend.transport.get("api/profile", as: Profile.self).fields.trainingArea?.value)
+        #expect(area == TrainingArea(latitude: 50.5, longitude: 5.2, name: "Huy"))
+    }
+
     @Test func healthIsOfferedBesideStravaWhereHealthExists() async throws {
         let app = AppSession.mock(onboarded: false)
         // The mock offers Health on both platforms; on a real Mac `isAvailable` is false and the card isn't shown.
