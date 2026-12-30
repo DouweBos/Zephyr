@@ -7,8 +7,8 @@
 extends Node3D
 
 const LinkReaderScript := preload("res://scripts/link_reader.gd")
-## SceneryKind in the app, by raw value (ModelGalleryTests checks the order).
-const KINDS := ["broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing", "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge", "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet", "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit", "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac"]
+## SceneryKind in the app, by raw value.
+const KINDS := Modelled.KINDS
 ## Far models, drawn beside the near model of the same variant.
 const FAR_OF := {"farHouse": "house", "farClimbHouse": "climbHouse"}
 ## Painted per placement in the world (Look.FACADES): shown in the first wash.
@@ -123,7 +123,12 @@ func _read(path: String) -> void:
 
 ## The models to show, each with its far model or the renderer's own stand-in beside it.
 func _gather(only: String) -> void:
+	# Modelled models (assets/models) stand in for the code models they replaced, their levels beside them.
+	var modelled := Modelled.all()
 	var keys := meshes.keys()
+	for key: String in modelled:
+		if not keys.has(key) and not Modelled.FAR_KINDS.values().has(modelled[key].kind):
+			keys.append(key)
 	keys.sort_custom(func(a: String, b: String) -> bool:
 		return Vector2i(int(a.get_slice(":", 0)), int(a.get_slice(":", 1))) < Vector2i(int(b.get_slice(":", 0)), int(b.get_slice(":", 1))))
 	var by_name := {}
@@ -137,7 +142,14 @@ func _gather(only: String) -> void:
 			by_name[near_key].levels.append(["far", meshes[key]])
 			continue
 		var name := "%s-%d" % [kind_name, variant]
-		var entry := {"name": name, "kind": kind_name, "raw": kind, "levels": [["near", meshes[key]]]}
+		var entry := {"name": name, "kind": kind_name, "raw": kind, "levels": [["near", meshes.get(key)]]}
+		if modelled.has(key):
+			var m: Dictionary = modelled[key]
+			entry.levels = []
+			for level in ["near", "mid", "far"]:
+				if m.has(level):
+					entry.levels.append([level, m[level]])
+			entry.id = m.id
 		if kind == Climbs.SERAC:
 			# Drawn as the renderer's own ice in place of the app's leaning cylinders (world_view.gd).
 			var ice := Climbs.serac(variant)
@@ -180,7 +192,8 @@ func _lay_out() -> void:
 			node.add_child(_instance(mesh, place, e.kind in PAINTED))
 			var tall := box.size.y
 			var label := Label3D.new()
-			label.text = "%s%s\n%s tris  %s verts" % [e.name, "" if level[0] == "near" else " " + level[0],
+			var title: String = e.name if not e.has("id") else "%s (%s)" % [e.name, e.id]
+			label.text = "%s%s\n%s tris  %s verts" % [title, "" if level[0] == "near" else " " + level[0],
 				_thousands(_triangles(mesh)), _thousands(_vertices(mesh))]
 			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			label.pixel_size = clampf(maxf(box.size.x, tall) / 900.0, 0.0015, 0.03)

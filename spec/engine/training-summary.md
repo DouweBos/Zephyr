@@ -36,7 +36,7 @@ Status: observed
 - [Engine] Given fitness over four weeks, when the trend is read, then it's improving, holding or dropping. test `DashboardTests.swift#trendFollowsFitness`, test `metrics-profile.test.ts#trendFollowsFitness`
 - [Engine] Given recent and earlier rides, when records are found, then only durations that beat earlier rides count. test `DashboardTests.swift#recordsBeatEarlierRidesOnly`, test `metrics-profile.test.ts#recordsBeatEarlierRidesOnly`
 - [Engine] Given weekly load, when the streak is counted, then it stops at the first week under 75%. test `DashboardTests.swift#streakCountsWeeksOnPlan`, test `metrics-profile.test.ts#streakCountsWeeksOnPlan`
-- [Engine] Given a workout, when the rider shuffles repeatedly, then each pick is a new workout of the same category that fits. test `DashboardTests.swift#shuffleCyclesThroughSimilarWorkouts`, test `orchestration.test.ts#shuffleCyclesThroughSimilarWorkouts`
+- [Engine] Given a workout, when the rider shuffles repeatedly, then each pick is a new workout of the same category that fits. test `orchestration.test.ts#shuffleCyclesThroughSimilarWorkouts`
 - [Engine] Given rides with heart rate, when time in zones is summed, then time per heart-rate zone is summed too, and rides without power count by heart rate alone. test `HeartRateZonesTests.swift#heartRateTimeInZonesIsSummedAndRidesWithoutPowerCountByHeartRateAlone`, test `metrics-profile.test.ts#heartRateTimeInZonesIsSummedAndRidesWithoutPowerCountByHeartRateAlone` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
@@ -66,7 +66,6 @@ None.
 Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/TrainingSummary.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/WorkoutSuggester.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/ActivitySeries.swift`
 - `engine/src/metrics/summary.ts`
 - `engine/src/metrics/activitySeries.ts`

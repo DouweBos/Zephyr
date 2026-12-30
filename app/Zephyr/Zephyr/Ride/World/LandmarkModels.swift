@@ -1,15 +1,13 @@
 // Ride/World/LandmarkModels.swift
 // Zephyr
 //
-// The landmarks' models: the belfry church, the hilltop chapel, the beacon tower, the fort, the col refuge, the market
-// hall, the arches over the sprint and the climbs, and the fishing boats. Built along x, front (toward the road) at -z.
+// The landmarks' models: the beacon tower, the fort, the col refuge, the market hall, the arches over the sprint and
+// the climbs, and the fishing boats (the church and chapel are modelled files). Built along x, front at -z.
 
 import simd
 import ZephyrKit
 
 nonisolated extension Scenery {
-    static let belfry = makeBelfry()
-    static let chapel = makeChapel()
     static let beacon = makeBeacon()
     static let fort = makeFort()
     static let refuge = makeRefuge()
@@ -25,12 +23,6 @@ nonisolated extension Scenery {
             .transformed(simd_float4x4(simd_quatf(angle: .pi / 2, axis: [0, 1, 0])), offset: center)
     }
 
-    /// A square pyramid, `base` wide, from `y` up to `y + height`.
-    static func pyramid(_ center: SIMD3<Float>, base: Float, height: Float) -> WorldMesh {
-        WorldMesh.loft([.zero, [0, height, 0]], radii: [SIMD2(repeating: base * 0.707), [0.04, 0.04]], sides: 4)
-            .transformed(simd_float4x4(simd_quatf(angle: .pi / 4, axis: [0, 1, 0])), offset: center)
-    }
-
     /// A row of merlons round a rectangle's top, `size` wide in x and z, at `y`.
     static func battlements(_ out: inout SceneryMeshes, center: SIMD3<Float>, size: SIMD2<Float>, y: Float) {
         for alongX in [true, false] {
@@ -43,81 +35,6 @@ nonisolated extension Scenery {
                 }
             }
         }
-    }
-
-    static func makeBelfry() -> SceneryMeshes {
-        var out = SceneryMeshes()
-        // The nave, 22 by 10 m, its tower at the +x end.
-        out.wall.append(.box([0, 3.75, 0], size: [22, 9.5, 10]))
-        out.rock.append(.box([0, -0.4, 0], size: [22.3, 1.8, 10.3]))
-        out.roof.append(roofAlongX([0, 8.5, 0], width: 10, length: 22, rise: 5))
-        for end: Float in [-1, 1] {
-            var gable = WorldMesh()
-            let n = SIMD3<Float>(end, 0, 0)
-            let ids = [SIMD3<Float>(end * 11, 8.5, -5), [end * 11, 8.5, 5], [end * 11, 13.4, 0]].map { gable.vertex($0, n) }
-            if end > 0 { gable.triangle(ids[0], ids[2], ids[1]) } else { gable.triangle(ids[0], ids[1], ids[2]) }
-            out.wall.append(gable)
-        }
-        for side: Float in [-1, 1] {
-            let face = Facade(origin: [0, 0, side * 5], normal: [0, 0, side], right: [side, 0, 0])
-            for k in 0..<5 {
-                let along = (Float(k) - 2) * 3.8
-                out.glass.append(face.box(along, 4.6, wide: 1.3, tall: 3.8, deep: 0.06, out: -0.01))
-                out.rock.append(face.box(along, 6.65, wide: 1.7, tall: 0.35, deep: 0.25, out: 0.04))
-                out.rock.append(face.box(along, 2.55, wide: 1.7, tall: 0.25, deep: 0.3, out: 0.06))
-            }
-            // Buttresses between the windows.
-            for k in 0..<6 { out.rock.append(face.box((Float(k) - 2.5) * 3.8, 2.6, wide: 0.7, tall: 5.6, deep: 0.9, out: 0.4)) }
-        }
-        // A round apse at the -x end.
-        out.wall.append(.loft([[-11, -0.5, 0], [-11, 7, 0]], radii: [[4.2, 4.2], [4.2, 4.2]], sides: 14))
-        out.roof.append(.loft([[-11, 7, 0], [-11, 10.5, 0]], radii: [[4.6, 4.6], [0.1, 0.1]], sides: 14))
-        // The tower: stone, a cornice, a belfry stage of open arches, a lead spire.
-        let tower = SIMD3<Float>(13.5, 0, 0)
-        out.rock.append(.box(tower + [0, 10.75, 0], size: [6, 23.5, 6]))
-        out.rock.append(.box(tower + [0, 22.7, 0], size: [6.8, 0.6, 6.8]))
-        for (normal, right) in [(SIMD3<Float>(1, 0, 0), SIMD3<Float>(0, 0, -1)), ([-1, 0, 0], [0, 0, 1]),
-                                ([0, 0, 1], [1, 0, 0]), ([0, 0, -1], [-1, 0, 0])] {
-            let face = Facade(origin: tower + normal * 3, normal: normal, right: right)
-            for along: Float in [-1.2, 1.2] { out.iron.append(face.box(along, 19.4, wide: 1.1, tall: 3.2, deep: 0.1, out: 0.01)) }
-            out.wall.append(face.box(0, 15.2, wide: 2.0, tall: 2.0, deep: 0.1, out: 0.02))
-            out.iron.append(face.box(0, 15.5, wide: 0.08, tall: 0.8, deep: 0.05, out: 0.08))
-            out.glass.append(face.box(0, 9.5, wide: 0.7, tall: 2.2, deep: 0.06, out: 0.01))
-        }
-        out.iron.append(pyramid(tower + [0, 23, 0], base: 6.4, height: 11))
-        out.iron.append(.tube(tower + [0, 33.8, 0], tower + [0, 36, 0], radius: 0.06, sides: 6))
-        out.iron.append(.box(tower + [0, 35.2, 0], size: [0.9, 0.08, 0.08]))
-        let door = Facade(origin: tower + [0, 0, -3], normal: [0, 0, -1], right: [-1, 0, 0])
-        Scenery.door(&out, door, along: 0)
-        return out
-    }
-
-    static func makeChapel() -> SceneryMeshes {
-        var out = SceneryMeshes()
-        out.wall.append(.box([0, 2, 0], size: [11, 5, 6.5]))
-        out.rock.append(.box([0, -0.6, 0], size: [11.3, 2.2, 6.8]))
-        out.roof.append(roofAlongX([0, 4.5, 0], width: 6.5, length: 11, rise: 3.2))
-        for end: Float in [-1, 1] {
-            var gable = WorldMesh()
-            let n = SIMD3<Float>(end, 0, 0)
-            let ids = [SIMD3<Float>(end * 5.5, 4.5, -3.25), [end * 5.5, 4.5, 3.25], [end * 5.5, 7.6, 0]].map { gable.vertex($0, n) }
-            if end > 0 { gable.triangle(ids[0], ids[2], ids[1]) } else { gable.triangle(ids[0], ids[1], ids[2]) }
-            out.wall.append(gable)
-        }
-        for side: Float in [-1, 1] {
-            let face = Facade(origin: [0, 0, side * 3.25], normal: [0, 0, side], right: [side, 0, 0])
-            for along: Float in [-3, 3] { out.glass.append(face.box(along, 2.4, wide: 0.8, tall: 2.0, deep: 0.06, out: -0.01)) }
-        }
-        // A bell-cote on the +x gable: two piers, an arch, a bell, a little roof.
-        for z: Float in [-0.7, 0.7] { out.rock.append(.box([5.3, 8.4, z], size: [0.5, 1.8, 0.4])) }
-        out.rock.append(.box([5.3, 9.45, 0], size: [0.5, 0.35, 1.9]))
-        out.iron.append(.loft([[5.3, 9.2, 0], [5.3, 8.4, 0]], radii: [[0.12, 0.12], [0.36, 0.36]], sides: 10))
-        out.roof.append(roofAlongX([5.3, 9.65, 0], width: 2.0, length: 0.9, rise: 0.6))
-        out.iron.append(.tube([-5.5, 7.6, 0], [-5.5, 9.0, 0], radius: 0.06, sides: 6))
-        out.iron.append(.box([-5.5, 8.6, 0], size: [0.08, 0.08, 0.7]))
-        let door = Facade(origin: [-5.5, 0, 0], normal: [-1, 0, 0], right: [0, 0, 1])
-        Scenery.door(&out, door, along: 0)
-        return out
     }
 
     static func makeBeacon() -> SceneryMeshes {

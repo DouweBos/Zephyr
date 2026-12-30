@@ -1,15 +1,22 @@
 # Ride engine
 
-A Rust engine for everything a ride needs: the world's design, the island editor's model, mesh building, the renderer, ride simulation and trainer logic. It builds natively into the Mac and iPhone apps, in-process, and to WebAssembly for [Zephyr for web](web-app.md), so the web can ride. It would replace Zephyr World's Godot renderer and the Swift world and ride code. Planned, not started: the work begins once the implementation agent's current queue is done.
+A Rust engine for everything a ride needs: the world's design, the island editor's model, mesh building, the renderer, ride simulation and trainer logic. It builds natively into the Mac and iPhone apps, in-process, and to WebAssembly for [Zephyr for web](web-app.md), so the web can ride. It would replace Zephyr World's Godot renderer and the Swift world and ride code. Started 2026-12-29 on the `ride-engine` branch.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
 **Uses:** [Zephyr World](zephyr-world.md), [Aeolia world design](aeolia-world-design.md), [Island editor](island-editor.md), [Model gallery](model-gallery.md), [Zephyr Ride](zephyr-ride.md), [Ride simulation](../engine/ride-simulation.md)<br>
-**Used by:** [Zephyr for web](web-app.md), [Zephyr Ride](zephyr-ride.md)
+**Used by:** [Zephyr for web](web-app.md), [Zephyr Ride](zephyr-ride.md), [Island editor app](island-editor-app.md)
 
 ### The decision
 
-Decided by Douwe on 2026-12-29: Zephyr for web will ride, through one Rust engine shared by every platform, in the shape JOIN Ride uses (a Rust `ride_core` on wgpu plus a `sim` crate). It is planned now and starts after the implementation agent's queue. (confirmed by @DouweBos (owner), 2026-12-29)
+Decided by Douwe on 2026-12-29: Zephyr for web will ride, through one Rust engine shared by every platform, in the shape JOIN Ride uses (a Rust `ride_core` on wgpu plus a `sim` crate).  (confirmed by @DouweBos (owner), 2026-12-29)
+
+Settled the same day (confirmed by @DouweBos (owner), 2026-12-29):
+
+- **Graphics:** wgpu, WebGPU first with WebGL2 as the fallback (wgpu's GL backend), as JOIN does: one codebase for both, and the core passes never depend on compute shaders.
+- **Custom, as JOIN:** our own renderer on wgpu, not Bevy or another engine.
+- **iPhone rides too:** the iPhone gets its own Zephyr Ride through the engine, not only the companion.
+- **Started now** in its own worktree (`ride-engine` branch), beside the implementation agent's queue.
 
 Planning stays in the TypeScript [backend](backend.md); this engine covers only what happens during a ride. The two meet at the catalog's expanded workout steps and the FIT file the ride records.
 
@@ -69,22 +76,41 @@ Status: proposed
 Status: proposed
 
 - [Mac] [Web] Given the same recording, when the engine and Godot both render it, then the comparison is written side by side until Godot is retired. no coverage: not built yet
-- [Mac] Given the same island, when the Swift builder and the Rust builder both stream it, then their `WorldLink` bytes are equal before the Rust one is switched on. no coverage: not built yet
-- [Mac] Given an island editor command, when it runs through the Rust model, then its JSON answer and the saved `aeolia.json` match the Swift model's. no coverage: not built yet
-- [Mac] [Web] Given a ride script, when it plays in the engine, then the ride's numbers and FIT file match the Swift ride's. no coverage: not built yet
+- [Mac] [Web] Given Aeolia and its climbs, when the Rust `meshes` crate builds the scenery models, the land cover and a tile at each level (Aeolia's towns, coast, polder, bridges and every classic climb's island), then their `WorldLink` messages equal the app's byte for byte before the Rust builder is switched on. test `WorldBuildGoldenTests.swift`, test `parity.rs#fn models_match_swift`, test `parity.rs#fn tiles_match_swift`
+- Meshes parity: `TEST_RUNNER_ZEPHYR_WRITE_GOLDENS=1` on `-only-testing:ZephyrTests/WorldBuildGoldenTests` rewrites `ride-engine/tests/golden/meshes/` (`models.zwl.gz`, `tiles.zwl.gz`); `cargo test -p meshes --test parity -- --nocapture` replays them and prints byte-identical counts (`PARITY_TILES=level:x:y,…` picks tiles). Bytes match because the crate copies Apple's simd on Arm as Swift compiles it: plain dot products, fused cross and matrix products, `rsqrt` as FRSQRTE plus two Newton steps, `__invert_f3`, Swift's `Float.pi`, FMA-stepped strides, `0 - x` negation and Swift's random draws. Merged scenery meshes aren't compared because the tile message carries only placements.
+- [Mac] [Web] Given a design, a route and a distance, when `ride-viewer --design <aeolia.json> --route <id> --km <n> <out.png>` runs, then it builds the world there with no recording and renders a frame; with a recording instead of `--route`, it renders the built world under that recording's camera and riders, to compare with the recording's own render. no coverage: checked by eye
+- [Mac] Given an island editor command, when it runs through the Rust model, then its JSON answer and the saved `aeolia.json` match the Swift model's. test `IslandGoldenTests.swift#theToolAnswersAsTheTranscriptRecords`, test `transcript.rs#the_tool_answers_as_swift_did`
+- [Mac] [Web] Given Aeolia's design and the climb data, when the Rust world crate builds the world, then its ground, roads, routes, segments, landmarks, life and climb boards equal the Swift world's bit for bit. test `WorldGoldenTests.swift`, test `land.rs#fn land_fields`, test `routes.rs#fn climb_signs`
+- [Mac] [Web] Given a GPX file or a drawn route and the recorded tiles, when the Rust import builds its island or routes its legs, then the island file (grids unpacked) and legs equal the Swift import's bit for bit. test `ImportGoldenTests.swift`, test `import.rs#fn islands`
+- [Mac] [Web] Given dusk or night (the atmosphere's lamps on), when riders are drawn, then each of the eight nearest the camera carries Zephyr World's front light, a 24° beam down the road lighting every surface it reaches (Godot's spot attenuation, Lambert as its stylized light treats any light but the sun), and a red rear lens bright enough to bloom; the moonlit land takes Godot's moon and night fill. no coverage: compared with Zephyr World's shots by `tools/compare.sh` (night, dusk)
+- [Mac] [Web] Given a low sun, when the horizon and far land are drawn, then the sky's colour along it comes from eight samples round the sun's bearing, so the glow stays narrow and the far mountains haze toward Zephyr World's muted pink rather than the sunward orange; rough surfaces reflect that ring blurred, and reflections low or down see the land's shade, as Godot's SDFGI traces them, so dusk kit stays dark. no coverage: compared with Zephyr World's shots by `tools/compare.sh` (dusk, golden)
+- [Mac] [Web] Given rain, when the road is wet (past 15%, as Zephyr World turns Godot's SSR on), then it goes grey and glossy: every surface reflects the sky as Godot's radiance map gives it (its fixed fog drawn in), and the road also mirrors the riders, trees and sky along each reflected ray in screen space at half size, sharp in puddles and smeared on wet asphalt, uniforms and textures only so WebGL2 runs it; under a closed deck the shade takes SDFGI's sky light, so grass stays green, and the streaks stay sparse and faint. no coverage: compared with Zephyr World's shots by `tools/compare.sh` (rain, overcast, night-rain)
+- Parity check: `ZEPHYR_WRITE_GOLDENS=1 swift test --filter 'WorldGoldenTests|ImportGoldenTests|IslandGoldenTests'` (or `scripts/write-goldens.sh`) rewrites `ride-engine/tests/golden/world/` and `ride-engine/tests/golden/island/`; `cargo test -p world -p island` in `ride-engine/` replays them, numbers at tolerance 0 and the editor's output byte for byte. Two outputs are left out of the comparison by design: `render`'s PNG pixels (labels drawn with ab_glyph, not CoreText) and Swift-only error wording (DecodingError descriptions), neither of which the transcript exercises.
+- [Mac] [Web] Given riders on make_bike.py's bikes, when they're drawn, then each part the view or a shadow cascade sees is drawn at a coarser level of detail with distance (meshoptimizer's simplifier over the same vertices, as Godot's importer generates them), and the rest not at all. test `lod.rs#a_dense_grid_gets_coarser_levels`
+- [Mac] [Web] Given a ride script, when it plays in the engine, then the ride's numbers and FIT file match the Swift ride's: every trainer command each second, the ride's state, the saved activity, its compliance and event result, and the FIT bytes. test `ride.rs#rides_as_swift`
+- [Mac] [Web] Given ZephyrKit's `Golden/Sim` suites, when `scripts/write-goldens.sh` rewrites `ride-engine/tests/golden/sim/` and `cargo test -p sim` reads it, then the `sim` crate's routes, seeded random, physics, drafting, pace partners, group rides, races, race watch, segments, events, trainer bytes and feel, workout player, recorder, director and FIT match ZephyrKit's exactly (tolerance 0: Rust and Swift share the Mac's libm, and Swift's random algorithms are replicated). test `group.rs#group_rides_match_swift`, test `events.rs#schedule_matches_swift`, test `trainer_bytes.rs#ftms_matches_swift`, test `workout_recorder.rs#fit_files_match_swift_bytes`
+- [Mac] [Web] Given a route the world crate builds, when the sim rides it, then the sim reads `world`'s own `Route`, surfaces, segments and traversals (re-exported, not a copy; `Route::new` and `from_points` take the route's style), including its 1 m track along the roads' drawn curve, its turnarounds and the room either side of its line that riders are posed and kept apart in, and both crates still replay their goldens: the sim's tests build their routes through the world crate and check them against the golden's points, since the route JSON carries the track and room only when its sender built them. test `route.rs#routes_answer_as_swift`, test `routes.rs#fn route_library`
+- [Mac] [Web] Given Zephyr World's modelled scenery (`world/assets/models/<category>/<id>.glb` with `_mid` and `_far` levels and a sidecar naming the `<kind>-<variant>` it `replaces`), when a tile places that kind and variant, then `render` draws the file in its place, its materials mapped by name as `modelled.gd` maps them, the near level out to six times its radius (45 to 150 m), the mid to twenty-two (160 to 700 m) and the far beyond, and far tiles' farHouse and farClimbHouse take the house's far level; the app's own meshes for those kinds are neither sent nor drawn. no coverage: before and after stills by `ride-viewer --near-kind <kind>/<variant> --assets world/assets`
+- [Mac] [iPhone] [Web] Given a ride started on a route, when power comes in each frame (the trainer and sensors, or a manual power for testing), then `ride_core`'s live ride runs the sim's `RideSession` at its 20 Hz, tells the trainer what the director decides, and its HUD numbers (power, speed, cadence, heart rate, distance, grade, time, climbed, lap, draft) follow it. test `tests.rs#power_moves_the_rider_along_the_route_and_the_hud_reads_it`, test `tests.rs#a_ride_through_the_c_calls_moves_on_power_and_talks_to_a_trainer`
+- [Mac] [iPhone] [Web] Given a live ride, when a frame is drawn, then you and the drawn bunch stand on the route as the app's `WorldScene` and `Pack` place them, with `RiderAvatar`'s ten pieces (body, wheels rolling, cranks, legs on the pedals), the cornering lean and the saddle posture's standing and sprint, riders off the road sunk out of sight, written into the scene as the WorldLink frame the app sends today. test `tests.rs#the_frame_puts_the_rider_on_the_road_and_the_chase_camera_behind_and_above`, test `avatar.rs#the_shin_reaches_the_ankle_over_the_pedal`, test `tests.rs#riders_off_the_road_are_sunk_out_of_sight`, test `posture.rs#a_surge_over_one_and_a_half_ftp_is_a_sprint`
+- [Mac] [iPhone] [Web] Given any of the ride's six cameras (chase, rider's eye, roadside, drone, high, side, in `RideCamera.allCases` order on the wire), when the ride moves, then it frames the rider as `RideCameraRig` does and never goes under the ground the stream has sent. test `tests.rs#every_camera_keeps_over_the_ground_it_knows`
+- [Mac] [iPhone] [Web] Given the rider's-eye camera, when your dressed rider is drawn, then its head and neck fold away so the camera sees the road over the bars. no coverage: a render check, seen in the browser on WebGPU and WebGL2
+- [Mac] [iPhone] [Web] Given an FTMS trainer connects, when its control point is found, then the engine asks for control, starts it once granted, and sends the waiting ERG target or SIM grade with the surface's Crr and a Cw the draft reduces, as the app's `BluetoothTrainer` does; the host's Bluetooth only carries the bytes. test `trainer_tests.rs#an_ftms_trainer_is_asked_for_control_then_started_then_given_the_waiting_target`, test `trainer_tests.rs#sim_carries_the_grade_the_surface_and_the_drafts_share_of_drag`
+- [Mac] [iPhone] [Web] Given Indoor Bike Data, Cycling Power, Cycling Speed and Cadence and Heart Rate notifications, when they arrive, then they feed the ride through the sim's `RideSensors` (a power meter preferred when it reads, readings stale after 3 s). test `trainer_tests.rs#indoor_bike_data_power_meters_and_straps_feed_the_ride`
 
 ## Interactions
 
 Status: proposed
 
 - [Web] Given a signed-in rider with a supported browser and trainer, when they start a ride at `/app`, then Zephyr Ride opens in the browser with the same world, workouts and events as the Mac. no coverage: not built yet
+- [Web] Given the engine's page opened with `?ride=1` (`&mockble=1` for stand-in devices, `&webgl=1` for WebGL2), when the recording has streamed in, then it rides the recording's route under a HUD of power by zone, speed, cadence and heart rate across the top, time, distance and climbed on the left, the grade on the right, and the route's profile, the power source and the devices along the bottom; arrow keys and a slider set manual power, 1 to 6 the camera, and a connected trainer or power meter takes over from the slider. no coverage: a browser page, driven with conductor on WebGPU and WebGL2
 
 ## Platform notes
 
 Status: proposed
 
 - **Mac:** the engine runs in Zephyr's process, replacing the `Zephyr World.app` helper.
-- **iPhone:** the engine embeds too, but the iPhone still doesn't render the world until that is decided separately.
+- **iPhone:** the engine embeds in-process and the iPhone rides on its own, with the world drawn on the phone; the companion stays for a Mac ride.
 - **Web:** Web Bluetooth only in Chromium browsers; on Safari the web plans and says to ride in the apps.
 
 ## Conformance
@@ -93,16 +119,18 @@ Status: proposed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Missing | Not started; Zephyr World (Godot) renders |
-| iPhone | Not applicable | Doesn't render the world |
-| Web | Missing | Not started; the web plans only |
+| Mac | Drift | The Mac app renders the ride in the Rust engine (`Ride/RustWorld/`, `ride_ffi` fed the app's WorldLink stream; Zephyr World behind `-ZephyrRenderer godot`). The world builder (`meshes`) matches Swift byte for byte; `sim`, `world` and `island` are ported; the app still runs the ride and builds the world in Swift. |
+| iPhone | Missing | The C interface with the ride's calls builds for `aarch64-apple-ios`; no app hosts it yet, and the iPhone is the companion today |
+| Web | Missing | In progress: the engine's own page (`ride-engine/web`, `?ride=1`) rides a recording's route with the HUD, manual power and Web Bluetooth trainers and sensors; not in `/app`, no world of its own until mesh building lands, no workouts or events in the ride yet |
 
 ## Open questions
 
-- Is wgpu's WebGL2 fallback needed, or is WebGPU enough for the browsers riders use? Owner: Douwe.
-- Does the iPhone get its own ride once the engine is there, or stay the companion? Owner: Douwe.
-- Bevy as a base, or wgpu with our own renderer as JOIN did? The spike decides. Owner: the spike.
+- Until the world crate builds routes in every front end, routes reach the engine as JSON (`ride-engine/web/routes/`); does the Mac hand its `Route` over the same way, or build it in Rust from the start? Owner: the engine.
+
+- Which renderer features need a second path for WebGL2 (no compute shaders, fewer storage buffers), and which simply turn off there? The spike lists them. Owner: the spike.
 
 ## Implementations
 
-- Mac: none yet; it replaces `world/`, `app/Zephyr/Zephyr/Ride/World/`, `Packages/ZephyrKit/Sources/ZephyrKit/World/`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/`
+- Live ride: `ride-engine/crates/ride_core/src/live/` (the ride, posture, avatar, cameras, trainer link), `ride-engine/crates/ride_core/src/route_json.rs` (routes as data, written by `cargo run -p ride_core --example route`), `ride-engine/crates/web/src/ride.rs` and `ride-engine/web/ride/` (the web ride, HUD and Web Bluetooth), `ride-engine/crates/ffi/src/ride.rs` with `ride-engine/apple/include/ride_engine.h`; ports of `app/Zephyr/Zephyr/Ride/WorldScene.swift`, `app/Zephyr/Zephyr/Ride/World/RideCameraRig.swift`, `app/Zephyr/Zephyr/Ride/World/RiderAvatar.swift`, `app/Zephyr/Zephyr/Domain/BluetoothTrainer.swift`
+
+- Mac: `ride-engine/crates/sim/` (ride simulation, events, trainer logic, workout player, ride loop; checked by `ride-engine/crates/sim/tests/` against `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/Sim/`), `ride-engine/crates/world/` (world design and GPX import, builds for `wasm32-unknown-unknown`), `ride-engine/crates/island/` (the `zephyr-island` CLI and MCP server), `ride-engine/crates/meshes/` (terrain tiles, roads, water, land cover, scenery models and placement, the `WorldLink` writer; checked by `ride-engine/crates/meshes/tests/parity.rs` against `app/Zephyr/ZephyrTests/WorldBuildGoldenTests.swift`); together they replace `world/`, `app/Zephyr/Zephyr/Ride/World/`, `Packages/ZephyrKit/Sources/ZephyrKit/World/`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/`, `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/`

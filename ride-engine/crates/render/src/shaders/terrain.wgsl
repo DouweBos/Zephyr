@@ -1,0 +1,267 @@
+// The island's ground (terrain.gdshader): zones, parcels and regions in each region's palette with soft low-frequency
+// noise. UV.x metres to the road (under 100) with the forest share in ninths above it; UV.y how much is polder, or on a
+// climb island -(1 + rock ninths + 10 x snow ninths + alpine share). Palettes are Godot's source colours, in linear.
+
+const MEADOW = vec3<f32>(0.1329, 0.2633, 0.0245);
+const MEADOW_LIGHT = vec3<f32>(0.2140, 0.3424, 0.0363);
+const MEADOW_DRY = vec3<f32>(0.3931, 0.4200, 0.0732);
+const SWARD = vec3<f32>(0.0890, 0.2140, 0.0196);
+const CLOVER = vec3<f32>(0.0732, 0.2330, 0.0331);
+const CROP = vec3<f32>(0.6559, 0.4480, 0.0890);
+const POTATO = vec3<f32>(0.0732, 0.1960, 0.0196);
+const HAY = vec3<f32>(0.3185, 0.4200, 0.0593);
+const SOIL = vec3<f32>(0.1706, 0.0946, 0.0432);
+const WOODS = vec3<f32>(0.0331, 0.0835, 0.0134);
+const SAND = vec3<f32>(0.7678, 0.6383, 0.3547);
+const MARRAM = vec3<f32>(0.3424, 0.4200, 0.1549);
+const PEAT = vec3<f32>(0.0732, 0.0550, 0.0272);
+const REED = vec3<f32>(0.2738, 0.3185, 0.0637);
+const HEATHER = vec3<f32>(0.1473, 0.1128, 0.0732);
+const LING_FLOWER = vec3<f32>(0.2738, 0.1473, 0.2330);
+const BRACKEN = vec3<f32>(0.3547, 0.1626, 0.0397);
+const VINE_SOIL = vec3<f32>(0.3931, 0.2234, 0.1005);
+const ALPINE = vec3<f32>(0.2530, 0.3801, 0.0684);
+const ROCK_GREY = vec3<f32>(0.3185, 0.3070, 0.2633);
+const LIMESTONE = vec3<f32>(0.3931, 0.3672, 0.3185);
+const SNOW_WHITE = vec3<f32>(0.8900, 0.9114, 0.9551);
+const DIRT = vec3<f32>(0.1873, 0.1193, 0.0593);
+const VERGE_GREEN = vec3<f32>(0.1065, 0.1960, 0.0220);
+const DITCH_WATER = vec3<f32>(0.0100, 0.0397, 0.0363);
+const PASTURE_GATE = vec2<f32>(5.0, 10.8);
+const PASTURE_TROUGH = vec2<f32>(52.0, 14.0);
+
+fn parcel_pick(cell: vec2<f32>) -> f32 {
+    var h = (u32(i32(cell.x)) * 73856093u) ^ (u32(i32(cell.y)) * 19349663u);
+    h ^= h >> 13u;
+    h *= 1274126177u;
+    h ^= h >> 16u;
+    return f32(h & 65535u) / 65535.0;
+}
+
+// The land cover's and lakeshore's pictures at a point (wobbled by the caller), by world x and z.
+fn land_uv(p: vec2<f32>, wobble: vec2<f32>) -> vec2<f32> {
+    // Before the stream sends the regions the rect is empty: keep the uv finite.
+    return (vec2<f32>(p.x, -p.y) - land.xy + wobble) / max(land.zw, vec2<f32>(1e-3));
+}
+
+@fragment
+fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    let p = in.world.xz;
+    let wn = normalize(in.normal);
+    var face_n = normalize(cross(dpdy(in.world), dpdx(in.world)));
+    face_n *= sign(face_n.y + 1e-4);
+    let fp = footprint(p);
+    let px = fp.px;
+    let tex = turf_texture(p);
+    let slope = max(1.0 - wn.y, 1.0 - face_n.y);
+    let broad = fbm(p * 0.0035);
+    let mid = fbm(p * 0.035);
+    let fine = noise(p * 0.9);
+    let to_eye = g.camera.xyz - in.world;
+    let dist = length(to_eye);
+    let flat_n = vec3<f32>(0.5, 0.5, 1.0);
+    let clumps = mix(0.5, noise(p * 0.45), fade(px, 0.45));
+
+    // Meadow: broad drifts of fresh and sun-dried green.
+    let drift = fbm(p * 0.004) * 0.6 + fbm(p * 0.021 + 3.0) * 0.4;
+    var base = mix(MEADOW, MEADOW_LIGHT, smoothstep(0.35, 0.7, drift));
+    base = mix(base, MEADOW_DRY, smoothstep(0.6, 0.82, fbm(p * 0.012 + 9.0)) * 0.55);
+    base *= 0.93 + 0.1 * noise(p * 0.08) + 0.06 * (clumps - 0.5);
+
+    let island = in.uv.y < 0.0;
+    let packed = -in.uv.y - 1.0;
+    let cliff = select(0.0, smoothstep(0.4, 0.6, 1.0 - face_n.y), island);
+    let island_rock = mix(select(0.0, gmod(floor(packed + 0.001), 10.0) / 9.0, island), 0.6, cliff);
+    let island_snow = select(0.0, floor(floor(packed + 0.001) / 10.0) / 9.0, island);
+    let island_alpine = select(0.0, fract(packed + 0.001), island) * (1.0 - cliff);
+    let tundra = select(0.0, step(0.05, island_rock) * (1.0 - smoothstep(0.88, 0.98, island_rock)) * smoothstep(0.85, 0.98, island_alpine), island);
+
+    // Polders: each parcel one clean colour, its rows soft and only where they can't shimmer.
+    let polder = smoothstep(0.05, 0.6, in.uv.y);
+    let parcel = vec2<f32>(p.x / 70.0, p.y / 210.0);
+    let pick = parcel_pick(floor(parcel));
+    let edge = abs(fract(parcel) - 0.5) * vec2<f32>(70.0, 210.0);
+    // Only polder ground pays for its fields.
+    if (polder > 0.0) {
+        let k_rows = fade(px, 1.34);
+        let furrow = mix(0.5, 0.5 + 0.5 * sin(p.x * 8.4), k_rows);
+        let potatoes = mix(SOIL, POTATO, mix(0.65, smoothstep(0.3, 0.7, furrow), k_rows));
+        let plough = SOIL * mix(0.85, 1.05, furrow);
+        // Hay mown in stripes twelve metres wide, on some parcels raked into windrows.
+        let stripe = smoothstep(0.46, 0.54, abs(fract(p.x / 12.0) - 0.5) * 2.0);
+        var mown = HAY * mix(0.88, 1.08, mix(0.5, stripe, fade(px, 0.083)));
+        let windrow = 1.0 - smoothstep(0.2, 0.55, abs(fract(p.x / 6.0) - 0.5) * 6.0);
+        mown = mix(mown, MEADOW_DRY * vec3<f32>(1.12, 1.06, 0.9), windrow * 0.75 * fade(px, 0.5) * step(0.87, pick));
+        var field = select(select(select(select(mown, SWARD, pick < 0.75), plough, pick < 0.35), potatoes, pick < 0.27), CROP, pick < 0.15);
+        field *= 0.94 + 0.08 * noise(p * 0.05 + pick * 9.0);
+        field = mix(field, MEADOW * 0.85, smoothstep(33.5, 34.5, edge.x));
+        base = mix(base, field, polder);
+    }
+    let pasture = polder * step(0.35, pick) * step(pick, 0.75);
+    var color = base;
+    var nmap = flat_n;
+
+    let lc_uv = land_uv(p, (vec2<f32>(mid, fbm(p * 0.035 + 5.0)) - 0.5) * 70.0);
+    let shore_px = textureSampleLevel(lakeshore, linear_clamp, lc_uv, 0.0);
+    let shore = select(smoothstep(0.2, 0.7, shore_px.r), 0.0, island);
+    if (max(pasture, shore) > 0.0) {
+        // Pastures and the open lakeshore: a deeper grazed green, clover in drifts, mud at the gate and trough.
+        var grazed = SWARD * (0.95 + 0.08 * noise(p * 0.05));
+        grazed = mix(grazed, CLOVER, smoothstep(0.55, 0.72, noise(p * 0.3) * 0.7 + noise(p * 1.7) * 0.3 * fade(px, 1.7)) * 0.6);
+        grazed = mix(grazed, SWARD * vec3<f32>(0.6, 0.66, 0.58), smoothstep(0.7, 0.82, noise(p * 0.45 + 2.0)) * 0.75 * fade(px, 0.45));
+        let corner = p - floor(parcel) * vec2<f32>(70.0, 210.0);
+        let fray = (noise(p * 0.6) - 0.5) * 2.5;
+        let worn = max(smoothstep(6.5, 3.0, length(corner - PASTURE_GATE) + fray), smoothstep(5.5, 2.5, length(corner - PASTURE_TROUGH) + fray));
+        grazed = mix(grazed, SOIL * 0.85, worn * 0.9 * pasture);
+        color = mix(color, grazed, max(pasture, shore));
+    }
+
+    let lc = select(textureSampleLevel(land_cover, linear_clamp, lc_uv, 0.0), vec4<f32>(0.0), island);
+    let dunes = smoothstep(0.25, 0.65, lc.r);
+    let marsh = smoothstep(0.25, 0.65, lc.g);
+    let heath = smoothstep(0.25, 0.65, lc.b);
+    let vines = smoothstep(0.3, 0.7, lc.a);
+    let region = max(max(dunes, marsh), max(heath, vines));
+    if (region > 0.0) {
+        let dune = mix(SAND * (0.96 + 0.06 * noise(p * 0.07)), MARRAM, smoothstep(0.45, 0.7, mid + fine * 0.1 * fade(px, 0.9)) * 0.75);
+        let fen = mix(PEAT, REED, smoothstep(0.35, 0.7, fbm(p * 0.02))) * (0.94 + 0.1 * noise(p * 0.1));
+        var moor = mix(HEATHER, LING_FLOWER, smoothstep(0.5, 0.8, fbm(p * 0.05 + 7.0)) * 0.6);
+        moor = mix(moor, BRACKEN, smoothstep(0.45, 0.72, fbm(p * 0.03 + 2.0)));
+        moor *= 0.9 + 0.14 * clumps;
+        moor = mix(moor, WOODS, smoothstep(0.72, 0.8, noise(p * 0.2)) * 0.8);
+        var vineyard = mix(VINE_SOIL, MEADOW, smoothstep(0.55, 0.8, noise(p * 0.35)) * 0.45);
+        let fall = abs(wn.xz);
+        let alley = abs(gmod(select(p.x, p.y, fall.y >= fall.x), 2.5) - 1.25);
+        let rows = smoothstep(0.01, 0.04, max(fall.x, fall.y)) * vines * fade(px, 0.4);
+        vineyard = mix(vineyard, vineyard * 0.8, smoothstep(0.55, 0.3, alley) * rows);
+        vineyard = mix(vineyard, MEADOW * 0.95, smoothstep(0.65, 0.95, alley) * rows);
+        color = mix(color, dune, dunes);
+        color = mix(color, fen, marsh);
+        color = mix(color, moor, heath);
+        color = mix(color, vineyard, vines);
+    }
+
+    // Far off, broad swathes of light and shade, and dark masses of scrub on open grass where the ground cover stops.
+    let forest = floor(in.uv.x / 100.0) / 9.0;
+    let far = smoothstep(60.0, 400.0, dist);
+    if (far > 0.0) {
+        let swathes = fbm(p * 0.011) * 0.6 + fbm(p * 0.047 + 3.1) * 0.4;
+        color = mix(color, color * mix(0.74, 1.12, smoothstep(0.25, 0.75, swathes)), far * (1.0 - max(polder, region) * 0.5));
+    }
+    let open_grass = (1.0 - polder) * (1.0 - region) * (1.0 - forest) * smoothstep(70.0, 200.0, dist);
+    if (open_grass > 0.0) {
+        let masses = smoothstep(0.6, 0.68, fbm(p * 0.04 + 8.3) * 0.8 + noise(p * 0.21) * 0.2);
+        color = mix(color, color * vec3<f32>(0.6, 0.68, 0.58), masses * open_grass * 0.85);
+    }
+    color = mix(color, WOODS * (0.9 + 0.2 * noise(p * 0.06)), forest * 0.85);
+
+    let alp = select(smoothstep(950.0, 1250.0, in.world.y + (mid - 0.5) * 160.0), smoothstep(0.0, 1.0, island_alpine + (mid - 0.5) * 0.3), island);
+    let alpine = clamp(alp + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0);
+    if (alpine > 0.0) {
+        var turf = ALPINE * (0.9 + 0.16 * noise(p * 0.06)) * (0.94 + 0.1 * clumps);
+        turf = mix(turf, vec3<f32>(luma(turf)) * vec3<f32>(1.02, 1.03, 0.9), tundra * 0.5);
+        color = mix(color, turf, alpine);
+    }
+    let scree = select(smoothstep(800.0, 880.0, in.world.y) * smoothstep(1300.0, 1220.0, in.world.y)
+        * smoothstep(0.5, 0.62, fbm(vec2<f32>(p.x * 0.012, in.world.y * 0.03)) + fine * 0.08) * (1.0 - forest), 0.0, island);
+    // Rock: a flat grey in soft bands along its strata, broken stone up close so limestone never reads as snow.
+    let patch_ = clamp((fbm(p * 0.07 + 3.7) - 0.5) * 2.8 + 0.5 + (fine - 0.5) * 0.12, 0.0, 1.0);
+    let stony = select(smoothstep(0.97 - island_rock, 1.03 - island_rock, patch_), 1.0, island_rock > 0.97);
+    var rockiness = clamp(smoothstep(0.36, 0.43, slope + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.1)
+        + alp * smoothstep(0.15, 0.3, slope) + stony * (0.8 + 0.2 * smoothstep(0.3, 0.6, mid + fine * 0.4)), 0.0, 1.0);
+    let sea_cliff = select(shore_px.g, 0.0, island);
+    rockiness = max(rockiness, sea_cliff * smoothstep(0.07, 0.15, slope + (mid - 0.5) * 0.08 + (fine - 0.5) * 0.06));
+    if (rockiness > 0.0) {
+        var rock = ROCK_GREY * (0.78 + 0.34 * fbm(vec2<f32>(in.world.y * 0.25, (in.world.x + in.world.z) * 0.02)));
+        rock *= 0.86 + 0.24 * fbm(p * 0.0045 + 11.0);
+        rock = mix(rock, LIMESTONE * (0.9 + 0.12 * fbm(p * 0.02)), smoothstep(0.88, 0.98, island_rock) * 0.85);
+        rock = mix(rock, ROCK_GREY * 1.25, tundra * 0.7);
+        let stones = noise(p * 1.8 + 4.1) * 0.6 + noise(p * 5.3) * 0.4 * fade(px, 5.3);
+        rock *= mix(1.0, mix(0.72, 1.1, smoothstep(0.25, 0.7, stones)), fade(px, 1.8) * 0.8 + 0.2);
+        color = mix(color, rock, rockiness);
+    }
+    color = mix(color, ROCK_GREY * 1.3, scree * (1.0 - rockiness));
+
+    let snow = select(smoothstep(1280.0, 1380.0, in.world.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope),
+        smoothstep(0.42, 0.5, island_snow + (fine - 0.5) * 0.12) * smoothstep(0.5, 0.38, 1.0 - face_n.y), island);
+    // Snow worked by the wind: drift ridges and lee hollows, sastrugi close by, crust scoured grey-blue, rock where thin.
+    var snow_cover = 0.0;
+    var scour = 0.0;
+    if (snow > 0.002) {
+        let wind_dir = vec2<f32>(0.83, 0.56);
+        let wa = vec2<f32>(dot(p, wind_dir), dot(p, vec2<f32>(-wind_dir.y, wind_dir.x)));
+        let wobble = fbm(p * 0.008) * 9.0;
+        let wave = sin(wa.y * 0.07 + wobble) * 0.5 + 0.5;
+        let snow_drift = wave * wave;
+        let near_eye = 1.0 - smoothstep(40.0, 200.0, dist);
+        var sastrugi = 0.5;
+        if (near_eye > 0.0) {
+            sastrugi = mix(0.5, noise(vec2<f32>(wa.x * 0.22, wa.y * 2.6)) * 0.6 + noise(vec2<f32>(wa.x * 0.5, wa.y * 6.5)) * 0.4, fade(px, 2.6));
+        }
+        scour = smoothstep(0.58, 0.78, fbm(p * 0.018 + 2.7) + snow_drift * 0.12);
+        let thin = select(0.0, smoothstep(0.1, 0.26, slope + (mid - 0.5) * 0.2) * smoothstep(0.4, 0.58, noise(p * 0.07) * 0.6 + fine * 0.4), island);
+        var snow_col = art_white(SNOW_WHITE * select(vec3<f32>(1.0), vec3<f32>(0.97, 1.0, 1.05), island));
+        snow_col *= mix(0.84, 1.02, snow_drift) * mix(1.0, mix(0.9, 1.04, sastrugi), near_eye);
+        snow_col = mix(snow_col, snow_col * vec3<f32>(0.84, 0.89, 0.97), scour * 0.55);
+        snow_cover = snow * (1.0 - thin * 0.85);
+        color = mix(color, snow_col, snow_cover);
+        let tilt = wave * cos(wa.y * 0.07 + wobble) * 0.07 * 22.0;
+        let slope_xz = vec2<f32>(-wind_dir.y, wind_dir.x) * (tilt + (sastrugi - 0.5) * 0.6 * near_eye);
+        nmap = mix(nmap, vec3<f32>(0.5 - slope_xz.x * 0.5, 0.5 - slope_xz.y * 0.5, 1.0), snow_cover * select(1.0, 0.3, face_n.y < 0.8));
+    }
+
+    let beach = smoothstep(4.0, 1.5, in.world.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope) * (1.0 - marsh) * (1.0 - polder);
+    color = mix(color, SAND * (0.96 + 0.06 * noise(p * 0.07)), beach);
+    // Surf where the sea meets the shore, highest against rock.
+    let time = g.sun_color.w;
+    let sea_edge = (1.0 - marsh) * (1.0 - polder) * smoothstep(-0.3, 0.05, in.world.y);
+    if (sea_edge > 0.0 && in.world.y < 2.2) {
+        let reach = mix(0.35, 1.3, smoothstep(0.1, 0.5, slope));
+        let swash = (sin(time * 0.7 + dot(p, vec2<f32>(0.031, 0.047)) + noise(p * 0.05) * 5.0) * 0.5 + 0.5) * reach * 0.6;
+        let wet_band = smoothstep(reach * 1.6, 0.0, in.world.y) * sea_edge;
+        color *= mix(1.0, 0.62, wet_band * (1.0 - beach * 0.4));
+        let foam_noise = noise(p * 0.9 + vec2<f32>(time * 0.15, 0.0)) * 0.6 + noise(p * 3.1 - time * 0.2) * 0.4;
+        let foam = smoothstep(reach * 0.45 + swash, swash * 0.6, in.world.y) * smoothstep(0.38, 0.62, foam_noise) * sea_edge;
+        color = mix(color, vec3<f32>(0.9, 0.93, 0.93), foam * 0.9);
+    }
+    // A kept verge along the road, giving way to the land over a dozen metres in ragged clumps.
+    let roadside = gmod(in.uv.x, 100.0);
+    let beyond = max(roadside - 8.0, 0.0);
+    let ragged = noise(p * 0.17) * 0.65 + noise(p * 0.7 + 2.0) * 0.35;
+    let kept = (1.0 - smoothstep(0.0, 1.0, beyond / 13.0 + (ragged - 0.5) * 1.3 * min(beyond / 3.0, 1.0)))
+        * (1.0 - beach) * (1.0 - rockiness) * (1.0 - snow_cover);
+    color = mix(color, VERGE_GREEN, kept);
+    // Painted turf wherever it's green, brushwork elsewhere; flowers by land.
+    let green = smoothstep(0.02, 0.16, (color.g - max(color.r, color.b)) / max(color.g, 1e-4));
+    let down = to_eye.y / max(dist, 1e-3);
+    var bloom = mix(vec4<f32>(0.88, 0.8, 0.28, 0.2), vec4<f32>(0.86, 0.88, 0.8, 0.2), max(pasture, shore));
+    bloom = mix(bloom, vec4<f32>(0.7, 0.58, 0.8, 0.26), clamp(alp, 0.0, 1.0) * (1.0 - tundra));
+    bloom.a *= (1.0 - dunes * 0.7) * (1.0 - polder * (1.0 - pasture) * 0.8) * (1.0 - forest);
+    var painted = Turf(color, vec2<f32>(0.0));
+    if (green > 0.0) {
+        painted = turf_paint(p, art_green(color), dist, down, 0.0, bloom, tex, fp);
+    }
+    var brushed = color;
+    if (green < 1.0) {
+        brushed = paint_strokes(color, p, px);
+    }
+    color = mix(brushed, painted.color, green);
+    nmap = mix(nmap, normalize(vec3<f32>(painted.tilt * 0.6, 1.0)) * 0.5 + 0.5, green * (1.0 - smoothstep(30.0, 90.0, dist)));
+
+    // Polder ditches round each parcel, a darker bank and still water.
+    let wet = polder * step(0.5, polder) * smoothstep(9.0, 12.0, roadside);
+    let ditch = max(edge.x, edge.y - 70.0) + (noise(p * 0.7) - 0.5) * 0.3;
+    let bank = smoothstep(31.8, 32.8, ditch) * wet;
+    let water = smoothstep(32.9, 33.1, ditch) * wet;
+    color = mix(color, color * 0.7, bank);
+    color = mix(color, DITCH_WATER, water);
+    nmap = mix(nmap, flat_n, water);
+
+    var rough = mix(mix(mix(0.95, mix(0.7, 0.45, scour), snow_cover), 0.6, marsh * 0.6), 0.05, water);
+    wet_ground(p, 1.0 - water, &color, &rough, &nmap);
+    // Tangents along world x and z on open ground, across the fall line on slopes (terrain.gdshader's vertex()).
+    let level = smoothstep(0.5, 0.8, abs(wn.y));
+    let t = normalize(mix(cross(vec3<f32>(0.0, 1.0, 0.0), wn), vec3<f32>(1.0, 0.0, 0.0) - wn * wn.x, level) + vec3<f32>(1e-4, 0.0, 0.0));
+    let b = normalize(mix(cross(wn, t), vec3<f32>(0.0, 0.0, 1.0) - wn * wn.z, level) + vec3<f32>(0.0, 0.0, 1e-4));
+    return shade(in, front, color, normal_mapped(wn, t, b, nmap), rough, mix(0.3, 0.5, water), 1u);
+}

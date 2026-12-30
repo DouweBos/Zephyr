@@ -1,0 +1,510 @@
+//! The ground cover's own models, built in code as Zephyr World builds them (clumps.gd, farm.gd): shrubs, clipped
+//! hedges and pollard willows of leaf-mass cards, fence posts and wire, silage bales, gates, troughs and thistles; and
+//! the polder farms' furniture placed by parcel (farm.gd's `build`).
+
+use glam::{Mat4, Quat, Vec2, Vec3};
+
+use super::cards::{parcel_pick, srgb_to_linear};
+use super::noise::Rng;
+use super::terrain::Ground;
+use super::Cover;
+use wgpu::util::DeviceExt;
+
+use crate::mesh::{GpuMesh, Material, Vertex};
+
+pub const FARM_RADIUS: f32 = 420.0;
+const PARCEL: Vec2 = Vec2::new(70.0, 210.0);
+/// A fence stands this far from the ditch's centre line, on the parcel's bank.
+const BANK: f32 = 2.9;
+const POST_STEP: f32 = 3.2;
+pub const WIRES: [f32; 3] = [0.45, 0.75, 1.02];
+const BALE_RADIUS: f32 = 0.62;
+const GATE: Vec2 = Vec2::new(BANK, 10.8);
+const GATE_WIDTH: f32 = 3.6;
+const TROUGH: Vec2 = Vec2::new(52.0, 14.0);
+/// Length, height and width of a clipped hedge's segment at size 1; segments overlap a little either end.
+pub const HEDGE: Vec3 = Vec3::new(2.4, 1.35, 0.95);
+
+/// A model the cover places: one of its own, or the app's model of a scenery kind and variant.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum MeshId {
+    Own(u16),
+    App(u8, u8),
+}
+
+/// The trees and rocks the far layer and the stones draw, by scenery kind and variant: Zephyr World's own trees
+/// where the scene is dressed (`own`, drawn by the dressing at their own size), else the app's models.
+#[derive(Default)]
+pub struct TreeModels {
+    pub broadleaf: Vec<(u8, u8)>,
+    pub conifer: Vec<(u8, u8)>,
+    pub shrub: Vec<(u8, u8)>,
+    pub rock: Vec<(u8, u8)>,
+    pub own: bool,
+}
+
+impl TreeModels {
+    pub fn new(scene: &crate::Scene) -> Self {
+        let mut t = Self::from(scene.models.keys());
+        if let Some(d) = &scene.dressing {
+            let own = |kind: u8| (0..d.trees.get(&kind).map_or(0, |v| v.len())).map(|v| (kind, v as u8)).collect::<Vec<_>>();
+            let (b, c, s) = (own(0), own(2), own(1));
+            if !b.is_empty() && !c.is_empty() && !s.is_empty() {
+                (t.broadleaf, t.conifer, t.shrub, t.own) = (b, c, s, true);
+            }
+        }
+        t
+    }
+
+    fn from<'a>(keys: impl Iterator<Item = &'a (u8, u8)>) -> Self {
+        let mut t = Self::default();
+        for &k in keys {
+            match k.0 {
+                0 => t.broadleaf.push(k),
+                1 => t.shrub.push(k),
+                2 => t.conifer.push(k),
+                4 => t.rock.push(k),
+                _ => {}
+            }
+        }
+        for list in [&mut t.broadleaf, &mut t.conifer, &mut t.shrub, &mut t.rock] {
+            list.sort();
+        }
+        t
+    }
+}
+
+/// Own models, by MeshId::Own index: `SHRUBS` first, then hedges, pollards and the farm's.
+pub struct Props {
+    meshes: Vec<Vec<GpuMesh>>,
+}
+
+pub const SHRUBS: u16 = 0;
+pub const HEDGES: u16 = 4;
+pub const POLLARDS: u16 = 10;
+pub const POST: u16 = 13;
+pub const WIRE: u16 = 14;
+pub const BALES: u16 = 15;
+pub const BAR: u16 = 18;
+pub const TROUGH_BOX: u16 = 19;
+pub const TROUGH_WATER: u16 = 20;
+pub const THISTLE: u16 = 21;
+
+/// A mesh being built, in Zephyr's own arrays, with a shade per vertex (a card's depth into its crown).
+#[derive(Default)]
+pub struct Builder(zwl::Mesh, Vec<f32>);
+
+impl Builder {
+    fn vertex(&mut self, p: Vec3, n: Vec3) -> u32 {
+        self.0.positions.push(p.into());
+        self.0.normals.push(n.into());
+        self.0.uvs.push([0.0, 0.0]);
+        self.1.push(1.0);
+        self.0.positions.len() as u32 - 1
+    }
+
+    fn tri(&mut self, a: u32, b: u32, c: u32) {
+        self.0.indices.extend([a, b, c]);
+    }
+
+    /// A card rising from `root` along `up`, facing `facing`, on half `half` of the two-spray leaf picture, shaded
+    /// `shade` (clumps.gd's `_card`).
+    fn card(&mut self, root: Vec3, facing: Vec3, up: Vec3, size: (f32, f32), half: u32, shade: f32) {
+        let across = up.cross(facing).normalize() * size.0 * 0.5;
+        let rise = (up - facing * up.dot(facing)).normalize() * size.1;
+        let u0 = 0.5 * half as f32;
+        let corners = [(root - across, [u0, 1.0]), (root + across, [u0 + 0.5, 1.0]), (root + across + rise, [u0 + 0.5, 0.0]), (root - across + rise, [u0, 0.0])];
+        let k = corners.map(|(p, uv)| {
+            let i = self.vertex(p, facing);
+            self.0.uvs[i as usize] = uv;
+            self.1[i as usize] = shade;
+            i
+        });
+        self.tri(k[0], k[1], k[2]);
+        self.tri(k[0], k[2], k[3]);
+    }
+
+    /// Bends every normal toward `out(p)`, so the cards light as one rounded mass (foliage.gdshader's crown cards).
+    fn bend(&mut self, amount: f32, out: impl Fn(Vec3) -> Vec3) {
+        for (p, n) in self.0.positions.iter().zip(&mut self.0.normals) {
+            *n = Vec3::from(*n).lerp(out(Vec3::from(*p)), amount).normalize().into();
+        }
+    }
+
+    /// A tapered cylinder `height` tall centred on its middle, as Godot's CylinderMesh.
+    fn cylinder(&mut self, top: f32, bottom: f32, height: f32, sides: usize, caps: bool) {
+        let start = self.0.positions.len() as u32;
+        for i in 0..=sides {
+            let a = i as f32 / sides as f32 * std::f32::consts::TAU;
+            let d = Vec3::new(a.cos(), 0.0, a.sin());
+            self.vertex(d * bottom - Vec3::Y * height * 0.5, d);
+            self.vertex(d * top + Vec3::Y * height * 0.5, d);
+        }
+        for i in 0..sides as u32 {
+            let (a, b) = (start + i * 2, start + i * 2 + 2);
+            self.tri(a, a + 1, b);
+            self.tri(b, a + 1, b + 1);
+        }
+        if caps {
+            for (y, r, n) in [(height * 0.5, top, Vec3::Y), (-height * 0.5, bottom, -Vec3::Y)] {
+                let c = self.vertex(Vec3::Y * y, n);
+                let rim: Vec<u32> = (0..sides)
+                    .map(|i| {
+                        let a = i as f32 / sides as f32 * std::f32::consts::TAU;
+                        self.vertex(Vec3::new(a.cos() * r, y, a.sin() * r), n)
+                    })
+                    .collect();
+                for i in 0..sides {
+                    self.tri(c, rim[i], rim[(i + 1) % sides]);
+                }
+            }
+        }
+    }
+
+    /// A box `size` across centred on the origin.
+    fn cuboid(&mut self, size: Vec3) {
+        let h = size * 0.5;
+        for axis in 0..3 {
+            for sign in [-1.0f32, 1.0] {
+                let mut n = Vec3::ZERO;
+                n[axis] = sign;
+                let (u, v) = (Vec3::new(n.y, n.z, n.x).abs(), Vec3::new(n.z, n.x, n.y).abs());
+                let k = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(a, b)| self.vertex((n + u * a + v * b) * h, n));
+                self.tri(k[0], k[1], k[2]);
+                self.tri(k[0], k[2], k[3]);
+            }
+        }
+    }
+
+    fn gpu(self, device: &wgpu::Device, srgb: Vec3, material: Material) -> Option<GpuMesh> {
+        let shades = self.1.clone();
+        let mut mesh = GpuMesh::new(device, &self.0, [255; 3], material)?;
+        let vertices: Vec<Vertex> = (0..self.0.positions.len())
+            .map(|i| Vertex {
+                position: self.0.positions[i],
+                normal: self.0.normals[i],
+                uv: self.0.uvs[i],
+                color: (srgb * shades[i]).to_array().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8).into_iter().chain([255]).collect::<Vec<_>>().try_into().unwrap(),
+            })
+            .collect();
+        mesh.vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("prop"),
+            contents: bytemuck::cast_slice(&vertices),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        Some(mesh)
+    }
+}
+
+/// foliage.gdshader's species green under a clump's tint (sRGB).
+const LEAF: Vec3 = Vec3::new(0.62, 0.74, 0.46);
+
+/// A clump's paint: art_green of its tint over the species' green, back in sRGB for the vertex colour.
+fn leaf_srgb(tint: Vec3) -> Vec3 {
+    let c = srgb_to_linear(tint) * srgb_to_linear(LEAF);
+    let luma = |c: Vec3| c.dot(Vec3::new(0.3, 0.59, 0.11));
+    let l = luma(c);
+    let muted = Vec3::splat(l).lerp(c, 0.86);
+    let lead = (c.y - c.x.max(c.z)) / c.y.max(1e-4);
+    let shifted = muted * Vec3::ONE.lerp(Vec3::new(1.13, 0.96, 0.76), super::noise::smoothstep(0.05, 0.4, lead));
+    let c = shifted * (l / luma(shifted).max(1e-5));
+    c.to_array().map(|v| if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }).into()
+}
+
+fn shrub(rng: &mut Rng) -> Builder {
+    let mut b = Builder::default();
+    let radii = Vec3::new(rng.range(0.65, 0.85), rng.range(0.45, 0.6), rng.range(0.65, 0.85));
+    let middle = Vec3::new(0.0, radii.y + 0.05, 0.0);
+    for i in 0..34 {
+        // Fibonacci points on the dome's upper part, each card a little inside it facing out.
+        let t = (i as f32 + 0.5) / 34.0;
+        let y = 1.0 + (-0.35 - 1.0) * t;
+        let ring = (1.0 - y * y).sqrt();
+        let a = i as f32 * 2.39996 + rng.range(-0.3, 0.3);
+        let dir = Vec3::new(a.cos() * ring, y, a.sin() * ring);
+        let depth = rng.range(0.55, 1.0);
+        let at = middle + dir * radii * depth;
+        let facing = (dir + Vec3::new(rng.range(-0.3, 0.3), 0.2, rng.range(-0.3, 0.3))).normalize();
+        let up = if facing.y.abs() < 0.9 { Vec3::Y } else { Vec3::Z };
+        let size = rng.range(0.55, 0.8);
+        let (half, own) = (rng.below(2) as u32, rng.f());
+        // A card's depth into the dome and its own shade (the crown inputs foliage.gdshader reads).
+        b.card(at - up * size * 0.5, facing, up, (size, size), half, crown_shade(depth, own, 0.8));
+    }
+    b.bend(0.85, |p| ((p - Vec3::Y * 0.6) * Vec3::new(1.0, 0.8, 1.0)).normalize());
+    b
+}
+
+/// A crown card's shade from its depth into the crown and its own random, darker inside.
+fn crown_shade(depth: f32, own: f32, inside: f32) -> f32 {
+    (0.86 + 0.28 * own) * (inside + (1.0 - inside) * depth)
+}
+
+fn hedge(rng: &mut Rng) -> (Builder, Builder) {
+    let mut b = Builder::default();
+    let half = HEDGE * 0.5;
+    let reach = half.x + 0.2;
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    for side in [-1.0f32, 1.0] {
+        for i in 0..6 {
+            for j in 0..3 {
+                let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 6.0);
+                let y = lerp(0.1, HEDGE.y - 0.45, (j as f32 + rng.range(0.3, 0.7)) / 3.0);
+                let depth = rng.range(0.82, 1.0);
+                let facing = Vec3::new(rng.range(-0.25, 0.25), rng.range(-0.05, 0.2), side).normalize();
+                let size = rng.range(0.5, 0.65);
+                let (h, own) = (rng.below(2) as u32, rng.f());
+                b.card(Vec3::new(x, y - size * 0.3, side * half.z * depth), facing, Vec3::Y, (size, size), h, crown_shade(depth, own, 0.62));
+            }
+        }
+        for i in 0..6 {
+            let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 6.0);
+            let facing = Vec3::new(rng.range(-0.2, 0.2), 0.7, side * 0.7).normalize();
+            let size = rng.range(0.5, 0.6);
+            let (h, own) = (rng.below(2) as u32, rng.f());
+            b.card(Vec3::new(x, HEDGE.y - size * 0.75, side * half.z * 0.9), facing, Vec3::Y, (size, size), h, crown_shade(1.0, own, 0.62));
+        }
+    }
+    for i in 0..5 {
+        let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 5.0);
+        let (h, own) = (rng.below(2) as u32, rng.f());
+        b.card(Vec3::new(x, HEDGE.y - 0.08, -0.3), Vec3::Y, Vec3::Z, (0.6, 0.6), h, crown_shade(1.0, own, 0.62));
+    }
+    // A rounded box's normals, across and up only, so segments end to end light as one run with a flat top.
+    let box_normal = move |p: Vec3| {
+        let q = (p - Vec3::Y * half.y) / half;
+        Vec3::new(0.0, q.y * q.y * q.y / half.y + 1e-3, q.z * q.z * q.z / half.z).normalize()
+    };
+    b.bend(0.85, box_normal);
+    // The dense middle, a box just inside the cards, so no light shows through a run.
+    let mut core = Builder::default();
+    core.cuboid(Vec3::new(HEDGE.x + 0.2, HEDGE.y * 0.93, half.z * 1.56));
+    for p in &mut core.0.positions {
+        p[1] += HEDGE.y * 0.93 * 0.5;
+    }
+    core.bend(0.6, box_normal);
+    (b, core)
+}
+
+fn pollard(rng: &mut Rng) -> (Builder, Builder) {
+    let tall = rng.range(1.8, 2.3);
+    let lean = Vec3::new(rng.range(-0.15, 0.15), 0.0, rng.range(-0.15, 0.15));
+    let mut b = Builder::default();
+    let head = Vec3::new(0.0, tall + 0.85, 0.0) + lean;
+    for i in 0..46 {
+        let t = (i as f32 + 0.5) / 46.0;
+        let y = 1.0 - 1.5 * t;
+        let ring = (1.0 - y * y).sqrt();
+        let a = i as f32 * 2.39996 + rng.range(-0.3, 0.3);
+        let dir = Vec3::new(a.cos() * ring, y, a.sin() * ring);
+        let depth = rng.range(0.55, 1.0);
+        let at = head + dir * Vec3::new(1.25, 0.85, 1.25) * depth;
+        let facing = (dir + Vec3::new(rng.range(-0.3, 0.3), 0.15, rng.range(-0.3, 0.3))).normalize();
+        let mut up = (Vec3::Y + dir * 0.35).normalize();
+        if facing.dot(up).abs() > 0.9 {
+            up = Vec3::Z;
+        }
+        let size = rng.range(0.55, 0.75);
+        let (h, own) = (rng.below(2) as u32, rng.f());
+        b.card(at - up * size * 0.6, facing, up, (size * 0.8, size * 1.3), h, crown_shade(depth, own, 0.8));
+    }
+    b.bend(0.85, |p| ((p - Vec3::Y * 3.0) * Vec3::new(1.0, 0.8, 1.0)).normalize());
+    let mut trunk = Builder::default();
+    trunk.cylinder(0.3, 0.24, tall + 0.5, 9, false);
+    for p in &mut trunk.0.positions {
+        let y = p[1] + (tall + 0.5) * 0.5;
+        let l = lean * (y / tall);
+        *p = [p[0] + l.x, y, p[2] + l.z];
+    }
+    (b, trunk)
+}
+
+/// A spear thistle: a rosette of spiny dark leaves round a stem, a purple head on top.
+fn thistle(device: &wgpu::Device) -> Vec<GpuMesh> {
+    let tau = std::f32::consts::TAU;
+    let mut leaf = Builder::default();
+    for k in 0..7 {
+        let a = k as f32 * tau / 7.0;
+        let (out, side) = (Vec3::new(a.cos(), 0.0, a.sin()), Vec3::new(-a.sin(), 0.0, a.cos()));
+        let h = 0.08 + 0.3 * (k % 3) as f32 / 2.0;
+        let p = [Vec3::Y * h - side * 0.04, Vec3::Y * h + side * 0.04, out * 0.32 + Vec3::Y * (h + 0.1)];
+        let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize();
+        let k = p.map(|q| leaf.vertex(q, n));
+        leaf.tri(k[0], k[1], k[2]);
+    }
+    let mut head = Builder::default();
+    head.cylinder(0.0, 0.035, 0.1, 6, false);
+    for p in &mut head.0.positions {
+        p[1] += 0.81;
+    }
+    let mut stem = Builder::default();
+    stem.cylinder(0.008, 0.015, 0.78, 3, false);
+    for p in &mut stem.0.positions {
+        p[1] += 0.39;
+    }
+    [
+        leaf.gpu(device, Vec3::new(0.16, 0.26, 0.1), Material::Plain),
+        stem.gpu(device, Vec3::new(0.22, 0.3, 0.14), Material::Plain),
+        head.gpu(device, Vec3::new(0.45, 0.16, 0.42), Material::Plain),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+impl Props {
+    pub fn new(device: &wgpu::Device) -> Self {
+        let leaves = |b: Builder, tint: Vec3| b.gpu(device, leaf_srgb(tint), Material::Foliage);
+        let mut meshes: Vec<Vec<GpuMesh>> = Vec::new();
+        let mut rng = Rng::new(11);
+        for _ in 0..4 {
+            meshes.push(leaves(shrub(&mut rng), Vec3::new(0.75, 0.85, 0.6)).into_iter().collect());
+        }
+        // Hawthorn, a darker hazel and holly mix, and a yellower field maple: two shapes of each.
+        let tints = [Vec3::new(0.8, 0.9, 0.62), Vec3::new(0.68, 0.82, 0.56), Vec3::new(0.88, 0.9, 0.56)];
+        let mut rng = Rng::new(23);
+        for k in 0..6 {
+            let (cards, core) = hedge(&mut rng);
+            let tint = tints[k % 3];
+            meshes.push([leaves(cards, tint), core.gpu(device, leaf_srgb(tint) * 0.8, Material::Plain)].into_iter().flatten().collect());
+        }
+        let mut rng = Rng::new(37);
+        for _ in 0..3 {
+            let (crown, trunk) = pollard(&mut rng);
+            let bark = trunk.gpu(device, Vec3::new(0.42, 0.38, 0.32), Material::Plain);
+            meshes.push([leaves(crown, Vec3::new(0.7, 0.8, 0.58)), bark].into_iter().flatten().collect());
+        }
+        let one = |f: &dyn Fn(&mut Builder), srgb: Vec3, m: Material| {
+            let mut b = Builder::default();
+            f(&mut b);
+            b.gpu(device, srgb, m).into_iter().collect::<Vec<_>>()
+        };
+        meshes.push(one(&|b| b.cylinder(0.045, 0.055, 1.25, 8, true), Vec3::new(0.45, 0.4, 0.34), Material::Plain));
+        meshes.push(one(&|b| b.cuboid(Vec3::new(0.006, 0.006, 1.0)), Vec3::new(0.35, 0.35, 0.33), Material::Plain));
+        for c in [Vec3::new(0.93, 0.94, 0.91), Vec3::new(0.62, 0.72, 0.55), Vec3::new(0.12, 0.12, 0.12)] {
+            meshes.push(one(&|b| b.cylinder(BALE_RADIUS, BALE_RADIUS, 1.2, 24, true), c, Material::Plain));
+        }
+        meshes.push(one(&|b| b.cuboid(Vec3::new(0.05, 0.05, GATE_WIDTH)), Vec3::new(0.55, 0.56, 0.55), Material::Plain));
+        meshes.push(one(&|b| b.cuboid(Vec3::new(0.7, 0.55, 2.4)), Vec3::new(0.55, 0.56, 0.55), Material::Plain));
+        meshes.push(one(&|b| b.cuboid(Vec3::new(0.62, 0.01, 2.32)), Vec3::new(0.03, 0.04, 0.04), Material::Plain));
+        meshes.push(thistle(device));
+        Self { meshes }
+    }
+
+    pub fn parts(&self, i: u16) -> &[GpuMesh] {
+        &self.meshes[i as usize]
+    }
+}
+
+/// A transform from a turn about y, a scale and a place.
+pub fn place(yaw: f32, scale: Vec3, at: Vec3) -> Mat4 {
+    Mat4::from_scale_rotation_translation(scale, Quat::from_rotation_y(yaw), at)
+}
+
+/// A wire strung from `a` to `b`: the unit box stretched along its z between them.
+pub fn wire(a: Vec3, b: Vec3) -> Mat4 {
+    let d = b - a;
+    let rot = Quat::from_rotation_arc(Vec3::Z, d.normalize());
+    Mat4::from_scale_rotation_translation(Vec3::new(1.0, 1.0, d.length()), rot, (a + b) * 0.5)
+}
+
+fn farm_ground(g: &Ground, x: f32, z: f32) -> Option<f32> {
+    let s = g.sample(x, z)?;
+    if s.uv.x % 100.0 < 9.0 || s.uv.y < 0.5 || s.height < 2.0 || g.on_road(x, z, 1.0, false) {
+        return None;
+    }
+    Some(s.height)
+}
+
+/// Everything of the polder parcels overlapping a square of ground that stands inside it: pasture fences, gates,
+/// troughs and thistles, and rows of silage bales in the hay.
+pub fn farm(_cover: &Cover, g: &Ground, origin: Vec2, size: f32) -> Vec<(MeshId, Mat4)> {
+    let mut out = Vec::new();
+    let inside = |p: Vec2| p.x >= origin.x && p.x < origin.x + size && p.y >= origin.y && p.y < origin.y + size;
+    for cx in (origin.x / PARCEL.x).floor() as i32..=((origin.x + size) / PARCEL.x).floor() as i32 {
+        for cz in (origin.y / PARCEL.y).floor() as i32..=((origin.y + size) / PARCEL.y).floor() as i32 {
+            let pick = parcel_pick(cx, cz);
+            let corner = Vec2::new(cx as f32, cz as f32) * PARCEL;
+            if (0.35..0.75).contains(&pick) {
+                for (bank, west) in [(corner.x + BANK, true), (corner.x + PARCEL.x - BANK, false)] {
+                    fence(g, bank, west, cz, origin, size, &mut out);
+                }
+                let gate = corner + GATE;
+                if let Some(h) = inside(gate).then(|| farm_ground(g, gate.x, gate.y)).flatten() {
+                    for y in [0.3, 0.5, 0.7, 0.9, 1.1] {
+                        out.push((MeshId::Own(BAR), Mat4::from_translation(Vec3::new(gate.x, h + y, gate.y))));
+                    }
+                    for end in [-1.0, 1.0] {
+                        let at = Vec3::new(gate.x, h + 0.5, gate.y + end * (GATE_WIDTH / 2.0 + 0.08));
+                        out.push((MeshId::Own(POST), place(0.0, Vec3::new(1.6, 1.0, 1.6), at)));
+                    }
+                }
+                let at = corner + TROUGH;
+                if let Some(h) = inside(at).then(|| farm_ground(g, at.x, at.y)).flatten() {
+                    out.push((MeshId::Own(TROUGH_BOX), place(0.1, Vec3::ONE, Vec3::new(at.x, h + 0.24, at.y))));
+                    out.push((MeshId::Own(TROUGH_WATER), place(0.1, Vec3::ONE, Vec3::new(at.x, h + 0.49, at.y))));
+                }
+                let mut rng = Rng::new(Rng::seed(&[cx as i64, cz as i64, 7]));
+                for _ in 0..4 + rng.below(11) {
+                    let p = corner + Vec2::new(rng.range(6.0, PARCEL.x - 6.0), rng.range(8.0, PARCEL.y - 8.0));
+                    let (s, yaw) = (rng.range(0.7, 1.2), rng.f() * std::f32::consts::TAU);
+                    if let Some(h) = inside(p).then(|| farm_ground(g, p.x, p.y)).flatten() {
+                        out.push((MeshId::Own(THISTLE), place(yaw, Vec3::splat(s), Vec3::new(p.x, h - 0.02, p.y))));
+                    }
+                }
+            } else if pick >= 0.75 {
+                bales(g, cx, cz, origin, size, &mut out);
+            }
+        }
+    }
+    out
+}
+
+fn fence(g: &Ground, x: f32, west: bool, cz: i32, origin: Vec2, size: f32, out: &mut Vec<(MeshId, Mat4)>) {
+    if x < origin.x || x >= origin.x + size {
+        return;
+    }
+    let z0 = (cz as f32 * PARCEL.y).max(origin.y);
+    let z1 = ((cz + 1) as f32 * PARCEL.y).min(origin.y + size);
+    let mut z = (z0 / POST_STEP).ceil() * POST_STEP;
+    let gate = cz as f32 * PARCEL.y + GATE.y;
+    let mut last: Option<f32> = None;
+    while z < z1 {
+        // The gate's gap: its own posts and bars hang there.
+        let here = if west && (z - gate).abs() < GATE_WIDTH / 2.0 + 0.5 { None } else { farm_ground(g, x, z) };
+        if let Some(h) = here {
+            let lean = Mat4::from_rotation_z((z * 1.7 + x).sin() * 0.04);
+            out.push((MeshId::Own(POST), Mat4::from_translation(Vec3::new(x, h + 0.5, z)) * lean));
+            if let Some(l) = last {
+                for w in WIRES {
+                    out.push((MeshId::Own(WIRE), wire(Vec3::new(x, l + w, z - POST_STEP), Vec3::new(x, h + w, z))));
+                }
+            }
+        }
+        last = here;
+        z += POST_STEP;
+    }
+}
+
+/// Half the hay parcels have a row of bales down them, waiting to be collected.
+fn bales(g: &Ground, cx: i32, cz: i32, origin: Vec2, size: f32, out: &mut Vec<(MeshId, Mat4)>) {
+    let mut rng = Rng::new(Rng::seed(&[cx as i64, cz as i64, 3]));
+    if rng.f() < 0.5 {
+        return;
+    }
+    let colour = if rng.f() < 0.7 { 0 } else if rng.f() < 0.6 { 1 } else { 2 };
+    let x = cx as f32 * PARCEL.x + rng.range(12.0, PARCEL.x - 12.0);
+    let mut z = cz as f32 * PARCEL.y + rng.range(20.0, 60.0);
+    for _ in 0..5 + rng.below(12) {
+        let at = Vec2::new(x + rng.range(-0.3, 0.3), z);
+        z += rng.range(1.4, 6.0);
+        let turn = rng.range(-0.2, 0.2);
+        if at.x < origin.x || at.x >= origin.x + size || at.y < origin.y || at.y >= origin.y + size {
+            continue;
+        }
+        let Some(h) = farm_ground(g, at.x, at.y) else { continue };
+        // Lying on their round sides, axis across the row, turned a little each.
+        let basis = Mat4::from_rotation_y(turn) * Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2);
+        out.push((MeshId::Own(BALES + colour), Mat4::from_translation(Vec3::new(at.x, h + BALE_RADIUS - 0.04, at.y)) * basis));
+    }
+}

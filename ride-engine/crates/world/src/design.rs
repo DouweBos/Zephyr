@@ -1,0 +1,283 @@
+//! Aeolia as authored in `aeolia.json` (spec/composites/aeolia-world-design.md). Positions in kilometres (x east,
+//! y north); heights, widths and radii in metres. Decoded with the same required and optional keys as ZephyrKit.
+
+use crate::road::RoadClass;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Biome {
+    Meadow,
+    Polder,
+    Dunes,
+    Marsh,
+    Fields,
+    Heath,
+    Vineyard,
+    Forest,
+    Alpine,
+}
+
+impl Biome {
+    pub const ALL: [Biome; 9] = [
+        Biome::Meadow,
+        Biome::Polder,
+        Biome::Dunes,
+        Biome::Marsh,
+        Biome::Fields,
+        Biome::Heath,
+        Biome::Vineyard,
+        Biome::Forest,
+        Biome::Alpine,
+    ];
+    pub const NAMES: [&'static str; 9] = ["meadow", "polder", "dunes", "marsh", "fields", "heath", "vineyard", "forest", "alpine"];
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
+    pub fn name(self) -> &'static str {
+        Self::NAMES[self as usize]
+    }
+    pub fn named(s: &str) -> Option<Self> {
+        Self::NAMES.iter().position(|n| *n == s).map(|i| Self::ALL[i])
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoastKind {
+    Beach,
+    Cliff,
+    Dyke,
+    Dune,
+    Flat,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BridgeKind {
+    Viaduct,
+    CableStayed,
+    Girder,
+    Causeway,
+}
+
+impl BridgeKind {
+    pub const NAMES: [&'static str; 4] = ["viaduct", "cableStayed", "girder", "causeway"];
+    pub fn named(s: &str) -> Option<Self> {
+        match s {
+            "viaduct" => Some(Self::Viaduct),
+            "cableStayed" => Some(Self::CableStayed),
+            "girder" => Some(Self::Girder),
+            "causeway" => Some(Self::Causeway),
+            _ => None,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        Self::NAMES[self as usize]
+    }
+    /// A deck in the air rather than an embankment.
+    pub fn is_deck(self) -> bool {
+        self != Self::Causeway
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct CoastPoint {
+    pub x: f64,
+    pub y: f64,
+    pub kind: CoastKind,
+    /// A cliff's height above the sea, metres.
+    pub height: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Region {
+    pub name: String,
+    pub biome: Biome,
+    pub base: f64,
+    pub relief: f64,
+    pub scale: f64,
+    pub forest: f64,
+    pub polygon: Vec<Vec<f64>>,
+    pub weight: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Ridge {
+    pub name: String,
+    pub slope: f64,
+    pub line: Vec<Vec<f64>>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Flat {
+    pub name: String,
+    pub x: f64,
+    pub y: f64,
+    pub inner: f64,
+    pub outer: f64,
+    pub level: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct River {
+    pub name: String,
+    pub canal: bool,
+    pub valley: Vec<f64>,
+    /// x, y, water level, width in metres.
+    pub line: Vec<Vec<f64>>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Lake {
+    pub name: String,
+    pub level: f64,
+    pub polygon: Vec<Vec<f64>>,
+}
+
+#[derive(Clone, Debug)]
+pub struct JunctionPlan {
+    pub id: String,
+    pub name: String,
+    pub x: f64,
+    pub y: f64,
+    pub elevation: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Grade {
+    Follow,
+    Steady,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Follow {
+    pub coast: Option<f64>,
+    pub river: Option<String>,
+    pub offset: Option<f64>,
+}
+
+/// A sector: shares of the road from `from`, its surface's name and its own name.
+#[derive(Clone, Debug)]
+pub struct Sector {
+    pub from: f64,
+    pub to: f64,
+    pub surface: String,
+    pub name: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct RoadPlan {
+    pub name: String,
+    pub from: String,
+    pub to: String,
+    pub path: Vec<Vec<f64>>,
+    pub radius: f64,
+    pub wiggle: f64,
+    pub road_class: RoadClass,
+    pub grade: Grade,
+    pub max_grade: f64,
+    pub smoothing: i64,
+    pub lift: f64,
+    pub reach: Option<f64>,
+    pub sectors: Vec<Sector>,
+    pub patched: bool,
+    pub follow: Option<Follow>,
+}
+
+#[derive(Clone, Debug)]
+pub struct LandmarkPlan {
+    pub kind: String,
+    pub name: String,
+    pub point: Option<Vec<f64>>,
+    pub moored: Option<Vec<f64>>,
+    pub heading: Option<f64>,
+    pub road: Option<String>,
+    pub fraction: Option<f64>,
+    pub side: Option<f64>,
+}
+
+#[derive(Clone, Debug)]
+pub struct BridgePlan {
+    pub island: String,
+    pub bridgehead: String,
+    pub kind: BridgeKind,
+    pub name: String,
+    pub foot: Vec<f64>,
+    pub heading: f64,
+    pub foot_elevation: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TownKind {
+    Harbour,
+    Market,
+    Village,
+    Hamlet,
+}
+
+impl TownKind {
+    pub const NAMES: [&'static str; 4] = ["harbour", "market", "village", "hamlet"];
+    pub fn named(s: &str) -> Option<Self> {
+        match s {
+            "harbour" => Some(Self::Harbour),
+            "market" => Some(Self::Market),
+            "village" => Some(Self::Village),
+            "hamlet" => Some(Self::Hamlet),
+            _ => None,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        Self::NAMES[self as usize]
+    }
+}
+
+/// A stretch of road lined with a terrace: shares of the way along it, on the left, the right or both (-1, 1, 0).
+#[derive(Clone, Debug)]
+pub struct Street {
+    pub road: String,
+    pub from: f64,
+    pub to: f64,
+    pub side: i64,
+    pub kind: TownKind,
+}
+
+/// A paved village centre: junction, paving, metres along each road out of it.
+#[derive(Clone, Debug)]
+pub struct Centre {
+    pub junction: String,
+    pub paving: String,
+    pub metres: f64,
+}
+
+/// Land off the main coast, its own ring of coast points; the land is the union of the coast and every islet.
+#[derive(Clone, Debug)]
+pub struct Islet {
+    pub name: String,
+    pub coast: Vec<CoastPoint>,
+}
+
+#[derive(Clone, Debug)]
+pub struct AeoliaDesign {
+    pub coast: Vec<CoastPoint>,
+    pub islets: Vec<Islet>,
+    pub default: Region,
+    pub regions: Vec<Region>,
+    pub ridges: Vec<Ridge>,
+    pub flats: Vec<Flat>,
+    pub rivers: Vec<River>,
+    pub lakes: Vec<Lake>,
+    /// Open ground in the woods, km: x, y, radius.
+    pub clearings: Vec<Vec<f64>>,
+    pub junctions: Vec<JunctionPlan>,
+    pub roads: Vec<RoadPlan>,
+    pub centres: Vec<Centre>,
+    /// Junction and town kind, as written.
+    pub towns: Vec<Vec<String>>,
+    pub streets: Vec<Street>,
+    pub landmarks: Vec<LandmarkPlan>,
+    pub bridges: Vec<BridgePlan>,
+}
+
+pub const DEFAULT_MAX_GRADE: f64 = 0.10;
+pub const DEFAULT_SMOOTHING: i64 = 20;
+
+#[path = "design_decode.rs"]
+mod decode;

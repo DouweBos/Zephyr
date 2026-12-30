@@ -59,7 +59,7 @@ struct StrengthSessionView: View {
                     Button("Cancel") { app.closeStrength() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Finish") { app.logStrength(model.log()) }
+                    Button("Finish") { Task { await app.logStrength(model.log()) } }
                         .disabled(model.completedSets == 0)
                 }
             }

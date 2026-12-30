@@ -5,7 +5,7 @@ The tool Aeolia is grown with: one edit model in ZephyrKit that changes the isla
 **Level:** composite<br>
 **Leads:** Mac<br>
 **Uses:** [Aeolia world design](aeolia-world-design.md), [Ride simulation](../engine/ride-simulation.md)<br>
-**Used by:** [Aeolia world design](aeolia-world-design.md)
+**Used by:** [Aeolia world design](aeolia-world-design.md), [Island editor app](island-editor-app.md)
 
 ## Anatomy
 
@@ -16,7 +16,7 @@ Status: observed
 - **The edit model** (`IslandEditor`, ZephyrKit): the design as `aeolia.json` holds it, typed edits (`IslandEdit`), undo and redo, validation (`IslandValidation`) and what the design makes (`IslandPreview`): the ground, the junctions' heights, every road's line and profile, the 31 routes' lengths and climbing, the named segments. It reads and writes the file through `DesignJSON`, which keeps the key order and the original text of everything not edited, so a save changes only the lines an edit touched.
 - **The CLI:** `swift run zephyr-island <command> key=value …` (or `--args '<json>'`, or `--args -` for stdin), JSON out. Edits save straight away unless `--dry-run`; undo and redo carry between runs in a journal under the temporary folder, kept only while the file is as the journal left it. Exit codes: 0 done, 1 the command failed, 2 bad usage, 3 `validate` found errors. Each design's ground grid is cached under `~/Library/Caches/zephyr-island/ground`, keyed to the tool's build.
 - **The MCP server:** `zephyr-island mcp`, stdio, newline-delimited JSON-RPC 2.0. Every command is a tool (snake case), with its arguments as a JSON schema written for agents: units, ranges and enums in each description. Edits save as they're made (`--no-autosave` to hold them for `save`); `render` returns the PNG as an image content block.
-- **No Mac window:** dropped with the Rust port in view; the CLI's `render` and the asset stills are how it's looked at.
+- **No Mac window:** dropped with the Rust port in view. The Rust tool's `zephyr-island serve` is its window instead: the [Island editor app](island-editor-app.md), a local web page driving the same commands, with the world and the models drawn by the Ride engine (observed).
 
 ### Commands
 
@@ -48,10 +48,10 @@ Positions are kilometres (x east, y north from the island's centre), heights, wi
 
 ### Assets
 
-- **What's listed:** the world's model files: the generated ones (`world/assets/generated/`: bike parts, riders, spectators, animals, boats, trees) and modelled ones (`world/assets/models/<category>/<id>.glb`, the home of decision 112's files). `<id>_mid.glb` and `<id>_far.glb` are its levels, `<id>_<word>.glb` its variants, and an optional `<id>.json` sidecar names it, the code model it replaces (`replaces: "house-2"`), whether it floats, and other level or variant files. Categories: bikes, riders, spectators, animals, buildings, trees, nature, props. Riders add the app's six kit colours as variants; standing spectators clap, wave, cheer or hold a flag.
+- **What's listed:** the world's model files: the generated ones (`world/assets/generated/`: bike parts, riders, spectators, animals, boats, trees) and modelled ones (`world/assets/models/<category>/<id>.glb`, the home of decision 112's files). `<id>_mid.glb` and `<id>_far.glb` are its levels, `<id>_<word>.glb` its variants, and an optional `<id>.json` sidecar names it, the code model it replaces (`replaces: "house-2"`), whether it floats, how far its foundations reach below ground by design (`foundation`, metres), and other level or variant files. Categories: bikes, riders, spectators, animals, buildings, trees, nature, props. Riders add the app's six kit colours as variants; standing spectators clap, wave, cheer or hold a flag.
 - **What's read:** each `.glb` without a renderer (`GLBModel`): triangles and vertices per level, its box in metres as its nodes place it, texture sizes and animations.
-- **Checks** (`AssetChecks`, each finding with a severity and stable code): `over-triangles` and `over-vertices` per level against the category's budget (mid levels half of it, far levels 15%); `texture-too-large` and `texture-not-power-of-two`; `missing-lod` where the category is drawn far off (spectators, buildings, trees); `scale` (height outside the category's range, as a model in centimetres would be); `pivot-off-ground` (its base off y = 0; trees and rocks may sink a metre, buildings half one, boats float) and `pivot-off-centre`; `unreadable`. Budgets are the heaviest shipped model per category with about a quarter's headroom (convention, unreviewed): bikes 120k triangles, riders 125k, spectators 8k, animals 2k, buildings 6k, trees 8k, nature and props 4k.
-- **Stills:** `assets-snapshot` renders a model file in Zephyr World (`world/scenes/asset_viewer.tscn`) under the world's own light and shaders: trees in the bark and foliage shaders, spectators and animals in the life shaders (animated, in the gesture or pose asked for), riders as the world's rider body in a kit, other files in their own glTF materials; its levels side by side (or one), another file beside it with `compare`, from an angle, at a time of day and in a weather, wireframe or on a plain backdrop. A code model (`house-2`) renders through the gallery (`world/scenes/gallery.tscn`) from ModelGalleryTests' models message. MCP returns the still as an image. Opened without a still to save, the viewer is a window to orbit, zoom and turn (T turntable, L levels, 1-4 time, C weather, W wireframe, B backdrop).
+- **Checks** (`AssetChecks`, each finding with a severity and stable code): `over-triangles` and `over-vertices` per level against the category's budget (mid levels half of it, far levels 15%); `texture-too-large` and `texture-not-power-of-two`; `missing-lod` where the category is drawn far off (spectators, buildings, trees); `scale` (height outside the category's range, as a model in centimetres would be); `pivot-off-ground` (its base off y = 0; trees and rocks may sink a metre, buildings half one or as far as their sidecar's foundation, boats float) and `pivot-off-centre`; `unreadable`. Budgets are the heaviest shipped model per category with about a quarter's headroom (convention, unreviewed): bikes 120k triangles, riders 125k, spectators 8k, animals 2k, buildings 6k, trees 8k, nature and props 4k.
+- **Stills:** `assets-snapshot` renders a model file in Zephyr World (`world/scenes/asset_viewer.tscn`) under the world's own light and shaders: trees in the bark and foliage shaders, spectators and animals in the life shaders (animated, in the gesture or pose asked for), riders as the world's rider body in a kit, modelled buildings and props in the world's materials as a ride dresses them ([Modelled scenery](modelled-scenery.md)), other files in their own glTF materials; its levels side by side (or one), another file beside it with `compare`, from an angle, at a time of day and in a weather, wireframe or on a plain backdrop. A code model (`house-2`) renders through the gallery (`world/scenes/gallery.tscn`) from ModelGalleryTests' models message. MCP returns the still as an image. Opened without a still to save, the viewer is a window to orbit, zoom and turn (T turntable, L levels, 1-4 time, C weather, W wireframe, B backdrop).
 
 ## States
 
@@ -100,14 +100,14 @@ Status: observed
 
 Status: observed
 
-- [Mac] Given an agent or person, when they drive the island, then it's through the CLI or MCP commands; there's no window. test `IslandMCPTests.swift#anAgentEditsTheIslandOverMCP`
+- [Mac] Given an agent or person, when they drive the island, then it's through the CLI or MCP commands, or the [Island editor app](island-editor-app.md)'s page posting the same commands (observed). test `IslandMCPTests.swift#anAgentEditsTheIslandOverMCP`, test `serve.rs#commands_answer_as_the_cli_does`
 
 ## Platform notes
 
 Status: observed
 
 - **iPhone:** no editor; the iPhone reads the island the editor saves.
-- **Web:** no editor; a developer tool on the Mac.
+- **Web:** a developer tool on the Mac; the Rust tool serves the [Island editor app](island-editor-app.md) to a browser on the same Mac, not from Zephyr for web.
 
 ## Conformance
 
@@ -115,7 +115,7 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Leads | model, CLI, MCP and asset commands built; no window (the Rust port replaces the model) |
+| Mac | Leads | model, CLI, MCP and asset commands built; no window in Swift (the Rust port replaces the model and serves the [Island editor app](island-editor-app.md)) |
 | iPhone | Not applicable | a Mac developer tool |
 | Web | Not applicable | a Mac developer tool; the web is planning only ([Zephyr for web](web-app.md)) |
 

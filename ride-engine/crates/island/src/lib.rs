@@ -1,0 +1,25 @@
+//! The island editor (spec/composites/island-editor.md): Aeolia's design edited through commands, each a CLI command
+//! and an MCP tool, validated and saved with only its own lines changed. A port of ZephyrKit's `World/Editing` and
+//! `ZephyrIsland`, answering in the same JSON.
+mod apply;
+mod apply_more;
+pub mod assets;
+mod canvas;
+pub mod cli;
+mod command_table;
+pub mod commands;
+pub mod edit;
+mod edit_args;
+pub mod editor;
+pub mod ground;
+pub mod json;
+pub mod lookup;
+pub mod mcp;
+pub mod preview;
+pub mod queries;
+mod render;
+pub mod serve;
+pub mod shipped;
+pub mod tool;
+pub mod validation;
+mod validation_more;

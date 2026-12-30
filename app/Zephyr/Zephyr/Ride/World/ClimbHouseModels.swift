@@ -1,9 +1,10 @@
 // Ride/World/ClimbHouseModels.swift
 // Zephyr
 //
-// The classic climbs' own buildings: Bédoin's stone houses under low clay roofs, the Alps' chalets and the ski
-// station's apartment blocks, the Stelvio's pass hotels, and Flanders' long brick farmhouses and barns. Built along x
-// (width) and z (length, the ridge), ground at y = 0, the front (+x side) toward the road.
+// The classic climbs' own buildings: Bédoin's stone houses under low clay roofs, the Alps' chalets (modelled:
+// world/assets/models/buildings/chalet) and the ski station's apartment blocks, the Stelvio's pass hotels, and
+// Flanders' long brick farmhouses and barns. Built along x (width) and z (length, the ridge), ground at y = 0, the
+// front (+x side) toward the road.
 
 import simd
 import ZephyrKit
@@ -41,6 +42,7 @@ nonisolated extension Scenery {
     static let climbHouses: [SceneryMeshes] = ClimbHouse.allCases.map(climbHouse)
     /// Each as a block under its roof, for the far tiles.
     static let farClimbHouses: [SceneryMeshes] = ClimbHouse.allCases.map { house in
+        guard house != .chalet else { return modelled }
         var out = SceneryMeshes()
         let s = house.size
         out.wall.append(.box([0, s.y / 2 - 0.5, 0], size: [s.x * 2, s.y + 1, s.z * 2]))
@@ -57,30 +59,10 @@ nonisolated extension Scenery {
             return Self.house(HouseStyle(width: s.x * 2, length: s.z * 2, height: s.y, pitch: house.pitch, shutters: true))
         case .farmhouse, .barn:
             return Self.house(HouseStyle(width: s.x * 2, length: s.z * 2, height: s.y, pitch: house.pitch, finish: .brick))
-        case .chalet: return chalet(s)
+        case .chalet: return modelled
         case .apartments: return block(s, storeys: 6, stoneBase: false)
         case .passHotel: return block(s, storeys: 4, stoneBase: true)
         }
-    }
-
-    /// A stone ground floor, a timber storey and gable over it, a balcony along the front, a broad roof.
-    private static func chalet(_ s: SIMD3<Float>) -> SceneryMeshes {
-        var out = SceneryMeshes()
-        let w = s.x * 2, l = s.z * 2, rise = w * 0.48
-        out.rock.append(.box([0, 0.9, 0], size: [w, 3.8, l]))
-        out.trunk.append(.box([0, 4.4, 0], size: [w - 0.1, 3.2, l - 0.1]))
-        for end: Float in [-1, 1] { out.trunk.append(gableEnd(z: end * (l / 2 - 0.05), width: w - 0.1, base: 6, rise: rise - 0.2)) }
-        out.roof.append(.tiledRoof([0, 6, 0], width: w + 1.6, length: l + 1.6, rise: rise + 0.4))
-        balcony(&out, x: w / 2, y: 3.15, length: l - 1.2)
-        let front = Facade(origin: [w / 2, 0, 0], normal: [1, 0, 0], right: [0, 0, -1])
-        door(&out, front, along: -l * 0.3)
-        for along in stride(from: -l / 2 + 2, through: l / 2 - 1.5, by: 2.6) where abs(along + l * 0.3) > 1 {
-            window(&out, front, along: along, y: 1.5, size: [0.9, 1.1], shutters: true)
-        }
-        for along in stride(from: -l / 2 + 1.8, through: l / 2 - 1.5, by: 2.4) {
-            window(&out, front, along: along, y: 4.6, size: [1.0, 1.4], shutters: true)
-        }
-        return out
     }
 
     /// A block of `storeys`: a window and a balcony in every bay of its long sides, a low roof, optionally stone below.

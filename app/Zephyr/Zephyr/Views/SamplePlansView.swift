@@ -64,15 +64,13 @@ struct SamplePlanDetail: View {
     @Environment(AppSession.self) private var app
     let focus: TrainingFocus
     @State private var hours = 8.0
+    @State private var plan: TrainingPlan?
+    @State private var failed = false
 
     static let hourOptions: [Double] = [5, 8, 12]
 
     /// A rider with a plan changes theirs; onboarding opens on this focus and these hours with the rest kept.
     private var switches: Bool { app.isSignedIn && app.training.onboarded }
-
-    private var plan: TrainingPlan {
-        PlanGenerator.sample(focus: focus, weeklyHours: hours, start: .now)
-    }
 
     var body: some View {
         ScrollView {
@@ -82,7 +80,14 @@ struct SamplePlanDetail: View {
                     ForEach(Self.hourOptions, id: \.self) { Text("\(Int($0)) h a week").tag($0) }
                 }
                 .pickerStyle(.segmented)
-                ForEach(plan.weeks) { week in SampleWeekCard(week: week) }
+                if let plan {
+                    ForEach(plan.weeks) { week in SampleWeekCard(week: week) }
+                } else if failed {
+                    EmptyStateView(systemImage: "wifi.slash", title: "Needs a connection",
+                                   subtitle: "Sample plans come from Zephyr's planner. Try again when you're online.")
+                } else {
+                    ProgressView("Planning").frame(maxWidth: .infinity).padding(Theme.Spacing.xl)
+                }
             }
             .padding(Theme.Spacing.lg)
             .frame(maxWidth: 720)
@@ -90,11 +95,25 @@ struct SamplePlanDetail: View {
         }
         .background(Theme.background)
         .navigationTitle(focus.title)
+        .task(id: hours) { await load() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button(switches ? "Switch to this plan" : "Start this plan") { app.startSamplePlan(focus: focus, hours: hours) }
                     .accessibilityLabel("\(switches ? "Switch to" : "Start") the \(focus.title) plan at \(Int(hours)) hours a week")
             }
+        }
+    }
+}
+
+extension SamplePlanDetail {
+    /// The planner's sample at these hours; a failure says so rather than showing an empty plan.
+    private func load() async {
+        plan = nil
+        failed = false
+        do {
+            plan = try await app.account.pushAPI.samplePlan(focus: focus, hours: hours)
+        } catch {
+            failed = true
         }
     }
 }
@@ -105,7 +124,7 @@ private struct SampleWeekCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Text("\(week.phase.title) week \(week.weekInCycle) of \(Periodization.cycleLength)")
+                Text("\(week.phase.title) week \(week.weekInCycle) of \(TrainingPlan.cycleLength)")
                     .font(.headline)
                     .foregroundStyle(Theme.textPrimary)
                 Spacer()

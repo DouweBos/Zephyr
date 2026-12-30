@@ -12,6 +12,7 @@ import type { Env } from "../env";
 import { HttpError, isRecord, json } from "../http";
 import { expiresAtFrom, getJson, hmacSha256Hex, postForm, timingSafeEqual } from "./oauth";
 import type { Provider, TokenSet } from "./provider";
+import { ingestRides } from "./ingest";
 import { storeActivity, userForExternal } from "./tokens";
 
 /**
@@ -225,7 +226,9 @@ export const zwift: Provider = {
       const athlete = String(item.profileId ?? item.userId ?? body.userId ?? body.profileId ?? "");
       const userId = athlete ? await userForExternal(env, "zwift", athlete) : null;
       if (!userId) continue;
-      await storeActivity(env, userId, "zwift", mapZwiftActivity(item), Date.now());
+      const activity = mapZwiftActivity(item);
+      await storeActivity(env, userId, "zwift", activity, Date.now());
+      await ingestRides(env, userId, [activity]);
       stored += 1;
     }
     return json({ ok: true, stored });

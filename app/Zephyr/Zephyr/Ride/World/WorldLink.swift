@@ -79,22 +79,23 @@ nonisolated enum WorldLink {
         return out.message(.model)
     }
 
-    /// Every near model, by kind and variant.
+    /// Every near model, by kind and variant; modelled ones (Scenery.modelled) Zephyr World has already.
     static var models: [Data] {
-        modelSets.flatMap { kind, variants in variants.enumerated().map { model(kind, variant: $0, $1) } }
+        modelSets.flatMap { kind, variants in
+            variants.enumerated().filter { $0.element.triangleCount > 0 }.map { model(kind, variant: $0, $1) }
+        }
     }
 
     /// The models `models` sends, by kind, each kind's variants in order.
     static var modelSets: [(SceneryKind, [SceneryMeshes])] {
         let sets: [(SceneryKind, [SceneryMeshes])] = [
             (.broadleaf, Scenery.broadleaf), (.shrub, Scenery.shrubs), (.conifer, Scenery.conifers), (.poplar, [Scenery.poplar]),
-            (.rock, Scenery.rocks), (.house, Scenery.houses), (.windmill, [Scenery.windmill]), (.lighthouse, [Scenery.lighthouse]),
-            (.lampPost, [Scenery.lampPost]), (.stoneWall, [Scenery.stoneWall]),
+            (.rock, Scenery.rocks), (.house, Scenery.houses), (.stoneWall, [Scenery.stoneWall]),
             (.railing, [Scenery.railing]),
-            (.kmMarker, [Scenery.kilometreStone]), (.hairpinSign, [Scenery.hairpinPlate]), (.summitTower, [Scenery.summitTower]),
+            (.kmMarker, [Scenery.kilometreStone]), (.hairpinSign, [Scenery.hairpinPlate]),
             (.pier, [Scenery.concreteBlock, Scenery.stoneBlock]), (.deck, [Scenery.concreteBlock, Scenery.stoneBlock]),
             (.pylon, [Scenery.concreteBlock]), (.cable, [Scenery.cableBlock]),
-            (.belfry, [Scenery.belfry]), (.chapel, [Scenery.chapel]), (.beacon, [Scenery.beacon]),
+            (.beacon, [Scenery.beacon]),
             (.fort, [Scenery.fort]), (.refuge, [Scenery.refuge]), (.marketHall, [Scenery.marketHall]),
             (.sprintBanner, Scenery.sprintBanners), (.climbBanner, Scenery.climbBanners), (.boat, [Scenery.boat]),
             (.farHouse, Scenery.farHouses),

@@ -12,10 +12,10 @@ import ZephyrKit
 @MainActor
 @Suite(.serialized)
 struct GarageTests {
-    @Test func aChoiceSavesToTheProfileWithoutReplanning() {
+    @Test func aChoiceSavesToTheProfileWithoutReplanning() async {
         let app = AppSession.mock()
         let plan = app.training.plan
-        app.training.updateLook(WorldLinkTests.garageLook)
+        await app.training.updateLook(WorldLinkTests.garageLook)
         #expect(app.training.profile.look == WorldLinkTests.garageLook)
         #expect(app.training.plan == plan)
     }

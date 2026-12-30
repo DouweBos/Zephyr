@@ -11,8 +11,8 @@ import { todayView, useFixtureCatalog } from "./fixtures";
 beforeEach(() => {
   useFixtureCatalog();
   useToday.setState({ data: null, error: null, loading: false });
-  usePlan.setState({ plan: { revision: 3, engineVersion: "0.1.0", weeks: [], sessions: [] }, busy: null });
-  useProfile.setState({ profile: { fields: {} } });
+  usePlan.setState({ plan: { revision: 3, engineVersion: "0.1.0", weeks: [], plan: null, sessions: [] }, busy: null });
+  useProfile.setState({ profile: { fields: {}, profile: {}, onboarded: false } });
   useToast.setState({ toast: null });
 });
 
@@ -61,7 +61,7 @@ describe("Today", () => {
 
   it("replaces the check-in with the paused state during a break", async () => {
     mockApi({ "GET /api/today": todayView() });
-    useProfile.setState({ profile: { fields: { breaks: { value: [{ reason: "sick", start: new Date().toISOString() }], updatedAt: 1 } } } });
+    useProfile.setState({ profile: { fields: { breaks: { value: [{ reason: "sick", start: new Date().toISOString() }], updatedAt: 1 } }, profile: {}, onboarded: false } });
     render(<Today />);
     expect(await screen.findByText("Plan paused: you're sick")).toBeTruthy();
     expect(screen.getByRole("button", { name: "I can train today" })).toBeTruthy();

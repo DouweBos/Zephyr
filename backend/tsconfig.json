@@ -12,5 +12,5 @@
     "resolveJsonModule": true,
     "noUncheckedIndexedAccess": false
   },
-  "include": ["src", "test", "vitest.config.ts"]
+  "include": ["src", "test", "mock", "vitest.config.ts"]
 }

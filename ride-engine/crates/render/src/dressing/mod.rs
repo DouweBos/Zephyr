@@ -1,0 +1,160 @@
+//! Zephyr World's own models over the app's: its generated trees with their levels of detail, and riders as skinned
+//! MakeHuman bodies on make_bike.py's bikes, as world_view.gd swaps them in. Read from Zephyr World's assets
+//! (`assets::Library`); without them the scene draws the app's models as before.
+
+mod bike;
+pub mod material;
+pub mod modelled;
+mod pass;
+mod pose;
+pub mod rider;
+mod skeleton;
+pub mod trees;
+
+use std::collections::HashMap;
+
+use glam::{Mat4, Vec3};
+use wgpu::util::DeviceExt;
+
+pub use pass::Pass;
+pub use rider::DressedRider;
+pub use trees::TreeGroup;
+
+use crate::mesh::{GpuMesh, Vertex};
+
+/// An unskinned mesh in the world's vertex layout.
+pub struct Mesh {
+    pub vertices: wgpu::Buffer,
+    pub indices: wgpu::Buffer,
+    pub count: u32,
+}
+
+impl Mesh {
+    /// A primitive with its COLOR_0 as the vertex colour (data for the tree shaders), or `paint` when given.
+    pub fn flat(device: &wgpu::Device, p: &assets::Primitive, paint: Option<[u8; 4]>) -> Option<Mesh> {
+        if p.indices.is_empty() {
+            return None;
+        }
+        let vertices: Vec<Vertex> = (0..p.positions.len())
+            .map(|i| Vertex {
+                position: p.positions[i],
+                normal: p.normals.get(i).copied().unwrap_or([0.0, 1.0, 0.0]),
+                uv: p.uvs.get(i).copied().unwrap_or_default(),
+                color: paint.or_else(|| p.colors.get(i).copied()).unwrap_or([255; 4]),
+            })
+            .collect();
+        Some(Mesh {
+            vertices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("dressing"),
+                contents: bytemuck::cast_slice(&vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            }),
+            indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("dressing"),
+                contents: bytemuck::cast_slice(&p.indices),
+                usage: wgpu::BufferUsages::INDEX,
+            }),
+            count: p.indices.len() as u32,
+        })
+    }
+}
+
+/// Textures by file, loaded once.
+pub struct Textures {
+    pub white: wgpu::TextureView,
+    pub sampler: wgpu::Sampler,
+    loaded: HashMap<String, wgpu::TextureView>,
+    queue: wgpu::Queue,
+    device: wgpu::Device,
+}
+
+impl Textures {
+    pub fn get(&mut self, library: &assets::Library, name: &str, srgb: bool, max_side: u32) -> wgpu::TextureView {
+        if let Some(t) = self.loaded.get(name) {
+            return t.clone();
+        }
+        let view = match library.image(name, max_side) {
+            Some(image) => material::texture(&self.device, &self.queue, image, srgb),
+            None => self.white.clone(),
+        };
+        self.loaded.insert(name.to_string(), view.clone());
+        view
+    }
+}
+
+/// The scene's side of the dressing: the asset files, the trees' GPU models and what riders are dressed from.
+pub struct Dressing {
+    pub library: assets::Library,
+    pub layouts: material::Layouts,
+    pub textures: Textures,
+    pub trees: HashMap<u8, Vec<trees::Tree>>,
+    bodies: Option<rider::Bodies>,
+    bike: bool,
+    looks: HashMap<u8, rider::Look>,
+    bikes: HashMap<String, Vec<bike::Shared>>,
+}
+
+impl Dressing {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, library: assets::Library) -> Dressing {
+        let layouts = material::Layouts::new(device);
+        let white = material::texture(device, queue, assets::Image::solid([255; 4]), true);
+        let sampler = material::sampler(device);
+        let trees = trees::load(device, queue, &library, &layouts, &sampler, &white);
+        let bodies = rider::Bodies::load(&library);
+        let bike = bike::available(&library);
+        let textures = Textures { white, sampler, loaded: HashMap::new(), queue: queue.clone(), device: device.clone() };
+        Dressing { library, layouts, textures, trees, bodies, bike, looks: HashMap::new(), bikes: HashMap::new() }
+    }
+
+    pub fn look(&mut self, payload: &[u8]) {
+        if let Some((index, look)) = rider::Look::decode(payload) {
+            self.looks.insert(index, look);
+        }
+    }
+
+    /// Splits a tile's placements: the kinds drawn with Zephyr World's trees come back as tree groups, scaled to the
+    /// app model's height (`app_bounds`, by kind and variant); the rest are left in `instances`.
+    pub fn take_trees(
+        &self,
+        device: &wgpu::Device,
+        instances: &mut Vec<zwl::Instance>,
+        app_bounds: impl Fn((u8, u8)) -> Option<(Vec3, Vec3)>,
+    ) -> Vec<TreeGroup> {
+        let mut by_model: HashMap<(u8, u8), Vec<Mat4>> = HashMap::new();
+        instances.retain(|i| {
+            if !self.trees.contains_key(&i.kind) {
+                return true;
+            }
+            by_model.entry((i.kind, i.variant)).or_default().push(Mat4::from_cols_array_2d(&i.transform.to_cols()));
+            false
+        });
+        let mut keys: Vec<_> = by_model.keys().copied().collect();
+        keys.sort();
+        keys.into_iter()
+            .map(|key| {
+                let models = &self.trees[&key.0];
+                let variant = key.1 as usize % models.len();
+                let own = models[variant].height.max(0.01);
+                let scale = app_bounds(key).map_or(1.0, |(lo, hi)| (hi.y - lo.y) / own);
+                trees::group(device, key.0, variant, &by_model[&key], scale, own)
+            })
+            .collect()
+    }
+
+    /// Dresses a rider: the body (when the generated bodies are there) and the bike (when it is too). Returns the
+    /// skinned body, the app parts to keep per piece, and the bike's parts to add to each piece.
+    pub fn dress(&mut self, device: &wgpu::Device, r: &zwl::Rider) -> Option<(DressedRider, Vec<Vec<bool>>, Vec<(usize, GpuMesh)>)> {
+        let bodies = self.bodies.as_ref()?;
+        let mut paints = rider::Paints { kit: HashMap::new(), paint: [0.7, 0.1, 0.1], bottle: [1.0; 3], shoe: [1.0; 3] };
+        let keep = r
+            .pieces
+            .iter()
+            .enumerate()
+            .map(|(k, parts)| parts.iter().map(|s| rider::keeps(k, s, self.bike, &mut paints)).collect())
+            .collect();
+        let look = self.looks.get(&r.index);
+        let body = rider::dress(device, &self.library, &self.layouts, &mut self.textures, bodies, r, &paints, look)?;
+        let bike = if self.bike { bike::parts(device, &self.library, &mut self.bikes, r.index as usize, &paints, look) } else { Vec::new() };
+        Some((body, keep, bike))
+    }
+}

@@ -36,7 +36,7 @@ Status: observed
 
 Status: observed
 
-- [Mac] [iPhone] Given a row, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then the activity leaves history and load on every device. test `SyncTests.swift#deletingAnActivityLeavesATombstone`
+- [Mac] [iPhone] Given a row, when the user picks Delete (right-click on the Mac, long press on iPhone) and confirms, then the activity leaves history and load on every device. test `SyncTests.swift#aDeletedActivityStaysDeleted`
 - [Mac] [iPhone] Given an activity row, when the rider taps or clicks it, then the activity's detail opens with its streams ([Progress screen](../composites/progress-screen.md)). preview `Activity list`, test `ScreensTests.swift#anActivityOpensWithItsStreamsAndAStravaLink` (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes

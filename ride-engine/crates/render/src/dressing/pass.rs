@@ -1,0 +1,185 @@
+//! The renderer's side of the dressing: the trees' and bodies' pipelines, and their draws into the scene and the sun's
+//! shadow cascades. Each tree cell picks its levels by distance; neighbouring cells drawing the same level share a draw.
+
+use glam::Vec3;
+
+use super::material::Layouts;
+use super::rider::SkinnedVertex;
+use super::trees::{Part, TreeGroup, LOD_DISTANCE, LOD_MARGIN, LOD_NEAR};
+use crate::mesh::{Instance, Vertex};
+use crate::scene::Scene;
+use crate::targets::{DEPTH, HDR, MOTION};
+
+pub struct Pass {
+    leaves: wgpu::RenderPipeline,
+    bark: wgpu::RenderPipeline,
+    body: wgpu::RenderPipeline,
+    tree_shadow: wgpu::RenderPipeline,
+    body_shadow: wgpu::RenderPipeline,
+}
+
+type Sees<'a> = &'a dyn Fn([f32; 3], [f32; 3]) -> bool;
+
+/// One instanced draw of a tree part over a run of instances.
+struct TreeDraw<'a> {
+    part: &'a Part,
+    instances: &'a wgpu::Buffer,
+    first: u32,
+    count: u32,
+}
+
+impl Pass {
+    pub fn new(device: &wgpu::Device, world: &wgpu::BindGroupLayout, shadow: &wgpu::BindGroupLayout, layouts: &Layouts, common: &str) -> Pass {
+        let shared = include_str!("../shaders/dressing_common.wgsl");
+        let module = |label, source: String| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(source.into()) })
+        };
+        let surfaces = module("dressing", format!("{common}\n{shared}\n{}", include_str!("../shaders/dressing.wgsl")));
+        let shadows = module("dressing shadow", format!("{shared}\n{}", include_str!("../shaders/dressing_shadow.wgsl")));
+        let layout = |groups: &[&wgpu::BindGroupLayout]| {
+            let groups: Vec<Option<&wgpu::BindGroupLayout>> = groups.iter().map(|g| Some(*g)).collect();
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("dressing"), bind_group_layouts: &groups, immediate_size: 0 })
+        };
+        let trees = layout(&[world, &layouts.material]);
+        let bodies = layout(&[world, &layouts.material, &layouts.joints]);
+        let tree_shadows = layout(&[shadow, &layouts.material]);
+        let body_shadows = layout(&[shadow, &layouts.material, &layouts.joints]);
+        let flat = [Some(Vertex::layout()), Some(Instance::layout())];
+        let skinned = [Some(SkinnedVertex::layout())];
+        let colour = [
+            Some(wgpu::ColorTargetState { format: HDR, blend: None, write_mask: wgpu::ColorWrites::ALL }),
+            Some(wgpu::ColorTargetState { format: MOTION, blend: None, write_mask: wgpu::ColorWrites::ALL }),
+        ];
+        let pipeline = |layout: &wgpu::PipelineLayout, module: &wgpu::ShaderModule, vs, fs, buffers: &[Option<wgpu::VertexBufferLayout>], shadow: bool| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(fs),
+                layout: Some(layout),
+                vertex: wgpu::VertexState { module, entry_point: Some(vs), compilation_options: Default::default(), buffers },
+                primitive: wgpu::PrimitiveState { cull_mode: None, ..Default::default() },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(if shadow { wgpu::CompareFunction::LessEqual } else { wgpu::CompareFunction::Greater }),
+                    stencil: Default::default(),
+                    bias: if shadow { wgpu::DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 } } else { Default::default() },
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module,
+                    entry_point: Some(fs),
+                    compilation_options: Default::default(),
+                    targets: if shadow { &[] } else { &colour },
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        Pass {
+            leaves: pipeline(&trees, &surfaces, "vs_tree", "fs_leaves", &flat, false),
+            bark: pipeline(&trees, &surfaces, "vs_tree", "fs_bark", &flat, false),
+            body: pipeline(&bodies, &surfaces, "vs_skinned", "fs_body", &skinned, false),
+            tree_shadow: pipeline(&tree_shadows, &shadows, "vs_tree_shadow", "fs_tree_shadow", &flat, true),
+            body_shadow: pipeline(&body_shadows, &shadows, "vs_body_shadow", "fs_body_shadow", &skinned, true),
+        }
+    }
+
+    /// The trees' draws for an eye at `eye` (None: the sun's, which casts from the mid models alone); `extra` are
+    /// groups placed by the renderer itself (the ground cover's woods).
+    fn tree_draws<'a>(scene: &'a Scene, extra: &[&'a TreeGroup], sees: Sees, eye: Option<Vec3>) -> Vec<TreeDraw<'a>> {
+        let Some(dressing) = &scene.dressing else { return Vec::new() };
+        let mut out = Vec::new();
+        for tile in scene.tiles.values().map(|t| t.trees.iter().collect::<Vec<_>>()).chain([extra.to_vec()]) {
+            for g in tile {
+                if !sees(g.min.into(), g.max.into()) {
+                    continue;
+                }
+                let Some(tree) = dressing.trees.get(&g.kind).and_then(|t| t.get(g.variant)) else { continue };
+                let mid = if tree.mid.is_empty() { &tree.near } else { &tree.mid };
+                // Runs of consecutive cells drawing the near and mid levels.
+                let (mut near_run, mut mid_run): (Option<(u32, u32)>, Option<(u32, u32)>) = (None, None);
+                let flush = |run: &mut Option<(u32, u32)>, parts: &'a [Part], out: &mut Vec<TreeDraw<'a>>| {
+                    if let Some((first, count)) = run.take() {
+                        out.extend(parts.iter().map(|part| TreeDraw { part, instances: &g.instances, first, count }));
+                    }
+                };
+                for cell in &g.cells {
+                    let visible = sees(cell.min.into(), cell.max.into());
+                    let (near, far) = match eye {
+                        _ if !visible => (false, false),
+                        None => (false, true),
+                        Some(e) if tree.mid.is_empty() => (e.distance(cell.centre) - cell.reach < LOD_DISTANCE + LOD_MARGIN, false),
+                        Some(e) => {
+                            let d = e.distance(cell.centre);
+                            (d - cell.reach < LOD_NEAR + LOD_MARGIN, d + cell.reach > LOD_NEAR && d - cell.reach < LOD_DISTANCE + LOD_MARGIN)
+                        }
+                    };
+                    for (wanted, run, parts) in [(near, &mut near_run, &tree.near), (far, &mut mid_run, mid)] {
+                        match run {
+                            Some((first, count)) if wanted && *first + *count == cell.first => *count += cell.count,
+                            _ => {
+                                flush(run, parts, &mut out);
+                                if wanted {
+                                    *run = Some((cell.first, cell.count));
+                                }
+                            }
+                        }
+                    }
+                }
+                flush(&mut near_run, &tree.near, &mut out);
+                flush(&mut mid_run, mid, &mut out);
+            }
+        }
+        out
+    }
+
+    fn issue(pass: &mut wgpu::RenderPass<'_>, d: &TreeDraw) {
+        pass.set_bind_group(1, &d.part.material.bind_group, &[]);
+        pass.set_vertex_buffer(0, d.part.mesh.vertices.slice(..));
+        // An offset into the instances rather than a first instance: WebGL2 has no base instance.
+        let stride = size_of::<Instance>() as u64;
+        pass.set_vertex_buffer(1, d.instances.slice(d.first as u64 * stride..(d.first + d.count) as u64 * stride));
+        pass.set_index_buffer(d.part.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..d.part.mesh.count, 0, 0..d.count);
+    }
+
+    /// Draws the dressing into the scene pass, whose group 0 (the world) is already bound.
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], sees: Sees) {
+        let eye = scene.camera.transform.w_axis.truncate();
+        let draws = Self::tree_draws(scene, extra, sees, Some(eye));
+        for (pipeline, bark) in [(&self.leaves, false), (&self.bark, true)] {
+            pass.set_pipeline(pipeline);
+            for d in draws.iter().filter(|d| d.part.bark == bark) {
+                Self::issue(pass, d);
+            }
+        }
+        self.bodies(pass, scene, &self.body, sees);
+    }
+
+    /// Draws the dressing's shadow casters into one cascade, whose group 0 is `light`.
+    pub fn shadow(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], light: &wgpu::BindGroup, sees: Sees) {
+        pass.set_pipeline(&self.tree_shadow);
+        pass.set_bind_group(0, light, &[]);
+        for d in Self::tree_draws(scene, extra, sees, None) {
+            Self::issue(pass, &d);
+        }
+        self.bodies(pass, scene, &self.body_shadow, sees);
+    }
+
+    fn bodies(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, pipeline: &wgpu::RenderPipeline, sees: Sees) {
+        pass.set_pipeline(pipeline);
+        for rider in scene.riders.iter().flatten() {
+            let Some(body) = &rider.dressed else { continue };
+            let c = body.centre;
+            if !sees((c - Vec3::splat(1.6)).into(), (c + Vec3::splat(1.6)).into()) {
+                continue;
+            }
+            pass.set_bind_group(2, &body.joints_group, &[]);
+            for part in &body.parts {
+                pass.set_bind_group(1, &part.material.bind_group, &[]);
+                pass.set_vertex_buffer(0, part.vertices.slice(..));
+                pass.set_index_buffer(part.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..part.count, 0, 0..1);
+            }
+        }
+    }
+}

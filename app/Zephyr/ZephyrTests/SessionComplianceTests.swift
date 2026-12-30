@@ -7,7 +7,7 @@ import ZephyrKit
 /// A session ridden in Zephyr shows on its detail how it followed the plan: per interval, compliance, load and zones.
 @MainActor
 struct SessionComplianceTests {
-    @Test func aWorkoutRiddenInsideAFreeRideLeavesItsComplianceOnTheSession() throws {
+    @Test func aWorkoutRiddenInsideAFreeRideLeavesItsComplianceOnTheSession() async throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         app.startZephyrRide(route: AppSession.freeRideStart.route)
@@ -31,6 +31,7 @@ struct SessionComplianceTests {
             pedal(seconds: 1)
         }
         ride.finish()
+        await app.rideUpload?.value
 
         let done = try #require(app.training.session(id: session.id))
         let activity = try #require(app.training.activity(id: done.activityID))
@@ -41,7 +42,7 @@ struct SessionComplianceTests {
         let zoned = compliance.timeInZone.values.reduce(0, +)
         #expect(abs(zoned - workoutSeconds) <= 2)
         if !compliance.intervals.isEmpty { #expect((compliance.score ?? 0) > 0.9) }
-        #expect(Replanner.verdict(activity, for: done) != .overdone)
+        #expect(SessionReview.verdict(activity, for: done) != .overdone)
 
         let back = try JSONDecoder().decode(Activity.self, from: try JSONEncoder().encode(activity))
         #expect(back.compliance == compliance)

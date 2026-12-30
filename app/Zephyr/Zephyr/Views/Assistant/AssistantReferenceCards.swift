@@ -79,7 +79,7 @@ struct AssistantReferenceCard: View {
             let template = WorkoutLibrary.template(id: session.kind.templateID)
             return Content(symbol: session.kind.isRide ? "figure.outdoor.cycle" : "figure.strengthtraining.traditional",
                            tint: template.map { Theme.category($0.category) } ?? Theme.info,
-                           title: Replanner.name(of: session),
+                           title: SessionReview.name(of: session),
                            subtitle: "\(Format.relativeDay(session.date, now: app.training.now())) · \(session.status.rawValue.capitalized)",
                            stats: [Format.minutes(session.durationMinutes), Format.tss(session.plannedTSS)] + (session.isKey ? ["Key"] : []),
                            graphic: template.map { AnyView(WorkoutProfileView(steps: $0.steps, height: 36)) })

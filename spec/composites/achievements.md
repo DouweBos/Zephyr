@@ -50,7 +50,7 @@ Status: observed
 - [iPhone] Given the Mac's saved ride earned a level or a badge, when the phone reads the finished ride, then the companion leads with a toast naming it. test `ProgressionAppTests.swift#theFinishedRidesProgressGoesToThePhone`, preview `Ride remote, level up`; renders to `build/snapshots/progression/remote-level-up-iphone`
 - [Mac] [iPhone] Given every achievement, when it's read, then none rewards riding more days in a row, more hours or harder than planned. test `AchievementTests.swift#aMissedSessionBreaksTheStreakAndRidingEveryDayDoesNotBuildOne`, test `ProgressionTests.swift#hammeringARecoveryDayEarnsPlainXPWithNoPenalty`
 - [Mac] [iPhone] Given VoiceOver, when a tile, seal or the level card is read, then it says its title, whether it's earned (and how often or how far along) and how to earn it. preview `Achievement tiles`
-- [iPhone] Given a level or badge earned on a ride while Zephyr was closed on the phone, when the ride finishes, then the phone shows it as a notification. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [iPhone] Given a level or badge earned on a ride while Zephyr was closed on the phone, when the ride finishes, then the phone shows it as a notification. test `history.test.ts#replans from a webhook's ride and tells the rider's phone about the level it earned` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
 
@@ -74,7 +74,7 @@ Status: observed
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
 | Mac      | Leads      | Level card, page, in-ride toast, ride moment |
-| iPhone | Leads | Level card, page, companion toast; not built yet: the phone notification (decided 2026-12-29) |
+| iPhone | Leads | Level card, page, companion toast, and a notification for a level or badge a provider's ride earns while Zephyr is closed (sent by the backend after a webhook ride) |
 | Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions
@@ -89,3 +89,4 @@ Status: observed
 - Mac, iPhone: `app/Zephyr/Zephyr/Views/AchievementsView.swift`, `app/Zephyr/Zephyr/Components/LevelCard.swift`, `app/Zephyr/Zephyr/Components/AchievementViews.swift`, `app/Zephyr/Zephyr/Components/ProgressMomentView.swift`, `app/Zephyr/Zephyr/Components/RideAnnouncementToast.swift`, `app/Zephyr/Zephyr/Domain/TrainingStore.swift`
 - Mac: `app/Zephyr/Zephyr/Ride/RideSummaryCard.swift`
 - iPhone: `app/Zephyr/Zephyr/Ride/Remote/RideRemoteView.swift`
+- Backend (the closed-app notification): `backend/src/planning/actions.ts`, `backend/src/push.ts`

@@ -45,7 +45,7 @@ nonisolated public struct HourlyForecast: Codable, Hashable, Sendable, Identifia
   }
 }
 
-public enum WeatherIssue: Hashable, Sendable, Identifiable {
+public enum WeatherIssue: Codable, Hashable, Sendable, Identifiable {
   case rain(chance: Double)
   case wind(kph: Double)
   case cold(celsius: Double)
@@ -57,6 +57,29 @@ public enum WeatherIssue: Hashable, Sendable, Identifiable {
     case .wind: "wind"
     case .cold: "cold"
     case .heat: "heat"
+    }
+  }
+
+  private enum CodingKeys: String, CodingKey { case kind, chance, kph, celsius }
+
+  /// The backend's `{kind, chance|kph|celsius}`.
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    switch try c.decode(String.self, forKey: .kind) {
+    case "rain": self = .rain(chance: try c.decode(Double.self, forKey: .chance))
+    case "wind": self = .wind(kph: try c.decode(Double.self, forKey: .kph))
+    case "cold": self = .cold(celsius: try c.decode(Double.self, forKey: .celsius))
+    default: self = .heat(celsius: try c.decode(Double.self, forKey: .celsius))
+    }
+  }
+
+  public func encode(to encoder: Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(id, forKey: .kind)
+    switch self {
+    case .rain(let chance): try c.encode(chance, forKey: .chance)
+    case .wind(let kph): try c.encode(kph, forKey: .kph)
+    case .cold(let celsius), .heat(let celsius): try c.encode(celsius, forKey: .celsius)
     }
   }
 
@@ -80,7 +103,7 @@ public enum WeatherIssue: Hashable, Sendable, Identifiable {
 }
 
 /// The forecast for one session's riding window and whether it's fit to ride.
-public struct WeatherVerdict: Hashable, Sendable {
+public struct WeatherVerdict: Codable, Hashable, Sendable {
   public var issues: [WeatherIssue]
   public var hours: [HourlyForecast]
 

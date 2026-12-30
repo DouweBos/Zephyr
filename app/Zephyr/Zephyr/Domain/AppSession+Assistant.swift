@@ -32,7 +32,7 @@ extension AppSession {
         switch link {
         case .session(let id):
             guard let session = training.session(id: id) else { break }
-            return AssistantMention(link: link, title: Replanner.name(of: session), detail: Format.relativeDay(session.date, now: now))
+            return AssistantMention(link: link, title: SessionReview.name(of: session), detail: Format.relativeDay(session.date, now: now))
         case .workout(let id):
             guard let template = WorkoutLibrary.template(id: id) else { break }
             return AssistantMention(link: link, title: template.name)

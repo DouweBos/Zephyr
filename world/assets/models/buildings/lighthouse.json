@@ -1,0 +1,5 @@
+{
+  "name": "Lighthouse",
+  "replaces": "lighthouse-0",
+  "foundation": 0.8
+}

@@ -60,6 +60,28 @@ describe("provider OAuth flow", () => {
     expect(replay.headers.get("location")).toBe("zephyr://connections/strava?status=error&reason=invalid_state");
   });
 
+  it("returns a connect started from the web to /app/connections on its own origin, declined or connected", async () => {
+    const svc = makeService();
+    const start = async () => {
+      const auth = await svc.call("POST", "/api/providers/strava/authorize", { token: svc.token(), body: { client: "web" } });
+      const state = new URL(auth.json.url).searchParams.get("state")!;
+      expect(JSON.parse(svc.kv.data.get(`oauth-state:${state}`)!.value).returnTo).toBe("http://localhost:8787/app/connections");
+      return state;
+    };
+    const declined = await svc.call("GET", `/api/oauth/strava/callback?error=access_denied&state=${await start()}`);
+    expect(declined.headers.get("location")).toBe("http://localhost:8787/app/connections?status=error&reason=access_denied&provider=strava");
+
+    mockFetch({ "POST https://www.strava.com/oauth/token": jsonReply(STRAVA_TOKEN) });
+    const cb = await svc.call("GET", `/api/oauth/strava/callback?code=abc&state=${await start()}`);
+    expect(cb.headers.get("location")).toBe("http://localhost:8787/app/connections?status=connected&provider=strava");
+
+    // An unknown state can't name a return, so it falls back to the apps' scheme.
+    const forged = await svc.call("GET", "/api/oauth/strava/callback?code=abc&state=forged");
+    expect(forged.headers.get("location")).toBe("zephyr://connections/strava?status=error&reason=invalid_state");
+    const bad = await svc.call("POST", "/api/providers/strava/authorize", { token: svc.token(), body: { client: "https://evil.example" } });
+    expect(bad.status).toBe(400);
+  });
+
   it("redirects with access_denied when the user declines", async () => {
     const svc = makeService();
     const cb = await svc.call("GET", "/api/oauth/strava/callback?error=access_denied&state=x");

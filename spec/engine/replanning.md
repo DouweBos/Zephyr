@@ -42,27 +42,27 @@ Status: observed
 
 Status: observed
 
-- [Engine] Given a plan twenty weeks on, when it extends, then its first week is still there as it was. test `PlanningTests.swift#pastWeeksAreKeptAsThePlanRollsOn`, test `planning.test.ts#pastWeeksAreKeptAsThePlanRollsOn` (observed)
-- [Engine] Given an activity on a planned day, when the week replans, then the session is completed and linked. test `PlanningTests.swift#completedActivityMarksSessionDone`, test `planning.test.ts#completedActivityMarksSessionDone`
-- [Engine] Given a ride carrying the session it was ridden for, when the week replans, then that session is completed even on another day, and that day's own session isn't. test `ReplanFromRidesTests.swift#aRideCompletesTheSessionItWasRiddenForOnAnyDay`, test `replanning.test.ts#aRideCompletesTheSessionItWasRiddenForOnAnyDay` (observed)
-- [Engine] Given a planned ride ridden at twice its load, when the week replans, then tomorrow's quality session becomes easy. test `ReplanFromRidesTests.swift#aPlannedRideRiddenMuchHarderEasesTomorrow`, test `replanning.test.ts#aPlannedRideRiddenMuchHarderEasesTomorrow` (observed)
-- [Engine] Given rides on plan, a quality session at under half its load, an easy ride cut short and an easy ride ridden twice as hard, when their verdict is read, then they're as planned, cut short, as planned and overdone. test `ReplanFromRidesTests.swift#theVerdictOnARideMatchesWhatTheWeekDoes`, test `replanning.test.ts#theVerdictOnARideMatchesWhatTheWeekDoes` (observed)
-- [Engine] Given a race on an easy day, when the week replans, then it's overdone and tomorrow eases, even under the easy ride's load. test `EventPlanTests.swift#aRaceOnAnEasyDayIsOverdoneAndEasesTomorrow`, test `replanning.test.ts#aRaceOnAnEasyDayIsOverdoneAndEasesTomorrow` (observed)
-- [Engine] Given a race ridden for a planned session, when the week replans, then the session is completed and notes the event. test `EventPlanTests.swift#aRaceStandingInCompletesTheSessionAndSaysSo`, test `replanning.test.ts#aRaceStandingInCompletesTheSessionAndSaysSo` (observed)
-- [Engine] Given a planned session ridden as planned, when the week replans, then nothing else changes. test `ReplanFromRidesTests.swift#aRideAsPlannedChangesNothingElse`, test `replanning.test.ts#aRideAsPlannedChangesNothingElse` (observed)
-- [Engine] Given a workout ridden inside a longer free ride, when the week replans, then it's judged on its own part: a quarter of the plan is cut short however long the ride, and a long ride round a workout ridden as planned isn't overdone. test `ReplanFromRidesTests.swift#aWorkoutRiddenInsideALongerRideIsJudgedOnItsOwnPart`, test `replanning.test.ts#aWorkoutRiddenInsideALongerRideIsJudgedOnItsOwnPart` (observed)
-- [Engine] Given a quality session ridden at a quarter of its load, when the week replans, then it's completed and ridden again once later in the week. test `ReplanFromRidesTests.swift#aQualitySessionCutShortIsRiddenAgainLaterOnce`, test `replanning.test.ts#aQualitySessionCutShortIsRiddenAgainLaterOnce` (observed)
-- [Engine] Given a missed quality session, when the week replans, then it moves later in the week. test `PlanningTests.swift#missedKeySessionMovesLaterInTheWeek`, test `planning.test.ts#missedKeySessionMovesLaterInTheWeek`
-- [Engine] Given a big extra ride, when the week replans, then tomorrow is easy. test `PlanningTests.swift#bigExtraRideMakesTomorrowEasy`, test `planning.test.ts#bigExtraRideMakesTomorrowEasy`
-- [Engine] Given an extra ride, when it's judged, then a hard half hour or a long ride eases tomorrow, an easy hour or a short burst doesn't. test `PlanningTests.swift#onlyHardOrLongExtraRidesEaseTomorrow`, test `planning.test.ts#onlyHardOrLongExtraRidesEaseTomorrow`
-- [Engine] Given the rider is tired, when the week replans, then today's quality session becomes recovery. test `PlanningTests.swift#tiredTurnsTodaysKeyIntoRecovery`, test `planning.test.ts#tiredTurnsTodaysKeyIntoRecovery`
-- [Engine] Given the rider skips a session, when it's skipped, then it stays in the week marked skipped and its load leaves the week's total. test `PlanEditsTests.swift#skippingKeepsTheSessionButTakesItsLoadOutOfTheWeek`, test `replanning.test.ts#skippingKeepsTheSessionButTakesItsLoadOutOfTheWeek` (observed)
-- [Engine] Given the rider moves a session, when it moves, then it trades places with the target day and reverts like a weather move. test `PlanEditsTests.swift#aMoveTradesPlacesAndRevertsLikeAWeatherMove`, test `replanning.test.ts#aMoveTradesPlacesAndRevertsLikeAWeatherMove` (observed)
-- [Engine] Given a quality session, when the rider moves it next to another quality session, into the past or another week, then the move is refused. test `PlanEditsTests.swift#aHardSessionNeverMovesNextToAnotherOne`, test `replanning.test.ts#aHardSessionNeverMovesNextToAnotherOne` (observed)
-- [Engine] Given a library workout scheduled on a day, when it's planned, then it swaps the day's ride or is added with the planner's warnings. test `PlanEditsTests.swift#schedulingSwapsTheDaysRideOrAddsOneWithThePlannersWarnings`, test `replanning.test.ts#schedulingSwapsTheDaysRideOrAddsOneWithThePlannersWarnings` (observed)
-- [Engine] Given a long free ride after a planned session, when the week replans, then the free part is judged as an unplanned ride too. test `PlanBreakTests.swift#aLongFreeRideAfterAPlannedSessionEasesTomorrowToo`, test `replanning.test.ts#aLongFreeRideAfterAPlannedSessionEasesTomorrowToo` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a fresh check-in, when the week replans, then Zephyr suggests adding load and never adds it unasked [E4] [E5]. test `ReadinessAdviceTests.swift#aGreatDaySuggestsAddingLoadAndNeverAddsItUnasked`, test `nudges.test.ts#aGreatDaySuggestsAddingLoadAndNeverAddsItUnasked` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given the rider checks in sick, injured or travelling, when the week replans, then the plan pauses (its sessions skipped, not missed) until they're back. test `PlanBreakTests.swift#aSickCheckInPausesThePlanAsSkippedNotMissed`, test `replanning.test.ts#aSickCheckInPausesThePlanAsSkippedNotMissed`, `PlanBreakTests.swift#breaksStartEndAndForgetTheirDays` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a plan twenty weeks on, when it extends, then its first week is still there as it was. test `planning.test.ts#pastWeeksAreKeptAsThePlanRollsOn` (observed)
+- [Engine] Given an activity on a planned day, when the week replans, then the session is completed and linked. test `planning.test.ts#completedActivityMarksSessionDone`
+- [Engine] Given a ride carrying the session it was ridden for, when the week replans, then that session is completed even on another day, and that day's own session isn't. test `replanning.test.ts#aRideCompletesTheSessionItWasRiddenForOnAnyDay` (observed)
+- [Engine] Given a planned ride ridden at twice its load, when the week replans, then tomorrow's quality session becomes easy. test `replanning.test.ts#aPlannedRideRiddenMuchHarderEasesTomorrow` (observed)
+- [Engine] Given rides on plan, a quality session at under half its load, an easy ride cut short and an easy ride ridden twice as hard, when their verdict is read, then they're as planned, cut short, as planned and overdone. test `replanning.test.ts#theVerdictOnARideMatchesWhatTheWeekDoes` (observed)
+- [Engine] Given a race on an easy day, when the week replans, then it's overdone and tomorrow eases, even under the easy ride's load. test `replanning.test.ts#aRaceOnAnEasyDayIsOverdoneAndEasesTomorrow` (observed)
+- [Engine] Given a race ridden for a planned session, when the week replans, then the session is completed and notes the event. test `replanning.test.ts#aRaceStandingInCompletesTheSessionAndSaysSo` (observed)
+- [Engine] Given a planned session ridden as planned, when the week replans, then nothing else changes. test `replanning.test.ts#aRideAsPlannedChangesNothingElse` (observed)
+- [Engine] Given a workout ridden inside a longer free ride, when the week replans, then it's judged on its own part: a quarter of the plan is cut short however long the ride, and a long ride round a workout ridden as planned isn't overdone. test `replanning.test.ts#aWorkoutRiddenInsideALongerRideIsJudgedOnItsOwnPart` (observed)
+- [Engine] Given a quality session ridden at a quarter of its load, when the week replans, then it's completed and ridden again once later in the week. test `replanning.test.ts#aQualitySessionCutShortIsRiddenAgainLaterOnce` (observed)
+- [Engine] Given a missed quality session, when the week replans, then it moves later in the week. test `planning.test.ts#missedKeySessionMovesLaterInTheWeek`
+- [Engine] Given a big extra ride, when the week replans, then tomorrow is easy. test `planning.test.ts#bigExtraRideMakesTomorrowEasy`
+- [Engine] Given an extra ride, when it's judged, then a hard half hour or a long ride eases tomorrow, an easy hour or a short burst doesn't. test `planning.test.ts#onlyHardOrLongExtraRidesEaseTomorrow`
+- [Engine] Given the rider is tired, when the week replans, then today's quality session becomes recovery. test `planning.test.ts#tiredTurnsTodaysKeyIntoRecovery`
+- [Engine] Given the rider skips a session, when it's skipped, then it stays in the week marked skipped and its load leaves the week's total. test `replanning.test.ts#skippingKeepsTheSessionButTakesItsLoadOutOfTheWeek` (observed)
+- [Engine] Given the rider moves a session, when it moves, then it trades places with the target day and reverts like a weather move. test `replanning.test.ts#aMoveTradesPlacesAndRevertsLikeAWeatherMove` (observed)
+- [Engine] Given a quality session, when the rider moves it next to another quality session, into the past or another week, then the move is refused. test `replanning.test.ts#aHardSessionNeverMovesNextToAnotherOne` (observed)
+- [Engine] Given a library workout scheduled on a day, when it's planned, then it swaps the day's ride or is added with the planner's warnings. test `replanning.test.ts#schedulingSwapsTheDaysRideOrAddsOneWithThePlannersWarnings` (observed)
+- [Engine] Given a long free ride after a planned session, when the week replans, then the free part is judged as an unplanned ride too. test `replanning.test.ts#aLongFreeRideAfterAPlannedSessionEasesTomorrowToo` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a fresh check-in, when the week replans, then Zephyr suggests adding load and never adds it unasked [E4] [E5]. test `nudges.test.ts#aGreatDaySuggestsAddingLoadAndNeverAddsItUnasked` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given the rider checks in sick, injured or travelling, when the week replans, then the plan pauses (its sessions skipped, not missed) until they're back. test `replanning.test.ts#aSickCheckInPausesThePlanAsSkippedNotMissed`, `PlanBreakTests.swift#breaksStartEndAndForgetTheirDays` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given a rider back from being sick, injured or away, when the plan resumes, then it eases them back with a return ramp, lower first and growing with the time off [E2] [E3]. test `PlanBreakTests.swift#theReturnRampStartsLowerAndGrowsWithTheTimeOff`, test `replanning.test.ts#theReturnRampStartsLowerAndGrowsWithTheTimeOff`, `PlanBreakTests.swift#theWeekBackIsLighterWithNoHardDayEarlyAndNoTest` (confirmed by Douwe, 2026-12-29)
 
 ## Evidence
@@ -97,12 +97,9 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the backend's TypeScript engine, which the Mac and iPhone ask and whose answers they cache; ZephyrKit's planner was deleted when the apps switched ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
 
-- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/Replanner.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanEdits.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/PlanBreak.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Planning/ReadinessAdvice.swift`
 - `engine/src/planning/replanner.ts`
 - `engine/src/planning/edits.ts`
 - `engine/src/planning/breaks.ts`
@@ -110,5 +107,5 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `engine/test/replanning.test.ts`
 - `engine/test/planning.test.ts`
 - `engine/test/nudges.test.ts`
-- `engine/test/replan.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/ReplanGoldenTests.swift`)
-- `engine/test/edits.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PlanEditsGoldenTests.swift`)
+- `engine/test/replan.golden.test.ts` (against goldens ZephyrKit wrote before the apps switched, kept frozen)
+- `engine/test/edits.golden.test.ts` (against goldens ZephyrKit wrote before the apps switched, kept frozen)

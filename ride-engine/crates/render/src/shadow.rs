@@ -1,0 +1,109 @@
+//! The sun's shadow in two cascades, as Zephyr World casts it: a tight one over the nearest metres for the riders and
+//! the road just ahead, a wider one out to where shadows fade.
+
+use glam::{Mat4, Vec3, Vec4Swizzles};
+
+use crate::targets::DEPTH;
+
+pub const SIZE: u32 = 2048;
+pub const CASCADES: usize = 2;
+/// Where each cascade ends, in metres from the eye.
+pub const SPLITS: [f32; CASCADES] = [30.0, 150.0];
+
+pub struct Shadows {
+    #[allow(dead_code)]
+    pub texture: wgpu::Texture,
+    pub array: wgpu::TextureView,
+    pub layers: [wgpu::TextureView; CASCADES],
+    pub uniforms: [wgpu::Buffer; CASCADES],
+    pub bind_groups: [wgpu::BindGroup; CASCADES],
+    pub layout: wgpu::BindGroupLayout,
+}
+
+impl Shadows {
+    pub fn new(device: &wgpu::Device) -> Self {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("shadows"),
+            size: wgpu::Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: CASCADES as u32 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2Array),
+        });
+        let array = texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let layers = std::array::from_fn(|i| {
+            texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_array_layer: i as u32,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
+        });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("shadow"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let uniforms: [wgpu::Buffer; CASCADES] = std::array::from_fn(|_| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("cascade"),
+                size: 64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        });
+        let bind_groups = std::array::from_fn(|i| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("cascade"),
+                layout: &layout,
+                entries: &[wgpu::BindGroupEntry { binding: 0, resource: uniforms[i].as_entire_binding() }],
+            })
+        });
+        Self { texture, array, layers, uniforms, bind_groups, layout }
+    }
+}
+
+/// Each cascade's light-from-world matrix: an orthographic box round the slice of the view it covers, snapped to
+/// whole texels so shadow edges don't crawl as the camera moves.
+pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3) -> [Mat4; CASCADES] {
+    let eye = camera.w_axis.xyz();
+    let forward = -camera.z_axis.xyz().normalize();
+    let tan_y = (fov_y * 0.5).tan();
+    let tan_d = tan_y * (1.0 + aspect * aspect).sqrt();
+    let mut near = 0.0;
+    std::array::from_fn(|i| {
+        let far = SPLITS[i];
+        // The bounding sphere of the frustum slice: stable under rotation, so the box never changes size.
+        let mid = (near + far) * 0.5;
+        let centre_depth = (mid + (far * far - near * near) * tan_d * tan_d / (2.0 * (far - near)).max(1e-3)).min(far);
+        let centre = eye + forward * centre_depth;
+        // The far cascade is reused for a frame, so it reaches a couple of metres past its slice.
+        let margin = if i == 1 { 2.0 } else { 0.0 };
+        let radius = ((far - centre_depth).powi(2) + (far * tan_d).powi(2)).sqrt().max(1.0) + margin;
+        near = far;
+        let up = if sun.y.abs() > 0.99 { Vec3::Z } else { Vec3::Y };
+        let view = glam::camera::rh::view::look_at_mat4(centre + sun * radius * 4.0, centre, up);
+        // Snap the box's centre to the texel grid in light space.
+        let texel = radius * 2.0 / SIZE as f32;
+        let origin = view.transform_point3(Vec3::ZERO);
+        let snapped = (origin / texel).round() * texel;
+        let view = Mat4::from_translation(snapped - origin) * view;
+        // Reversed depth is for the camera; the shadow map keeps the usual 0 near, 1 far.
+        let projection = glam::camera::rh::proj::directx::orthographic(-radius, radius, -radius, radius, 0.0, radius * 8.0);
+        projection * view
+    })
+}

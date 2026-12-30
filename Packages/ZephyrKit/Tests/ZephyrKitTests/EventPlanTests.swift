@@ -10,8 +10,18 @@ struct EventPlanTests {
   let calendar = Calendar.training
   var monday: Date { calendar.startOfWeek(for: Date(timeIntervalSince1970: 1_767_000_000)) }
 
-  private func buildWeek() -> TrainingWeek {
-    WeekPlanner.plan(weekStart: monday, position: .init(cycle: 1, weekInCycle: 3, phase: .build), targetTSS: 500, profile: Fixtures.athlete)
+  /// A build week's key VO2 session on Tuesday and an easy ride on Wednesday.
+  private func buildWeek() throws -> TrainingWeek {
+    let key = try #require(WorkoutLibrary.all.first { EventPlanner.raceStandsFor.contains($0.category) && $0.category.isKey })
+    let easy = try #require(WorkoutLibrary.templates(in: .endurance).first)
+    let day = { (offset: Int) in self.calendar.date(byAdding: .day, value: offset, to: self.monday)! }
+    let sessions = [
+      PlannedSession(id: "key", date: day(1), kind: .ride(templateID: key.id, variant: .indoor), plannedTSS: key.tss(for: .indoor),
+                     durationMinutes: key.durationMinutes(for: .indoor), isKey: true),
+      PlannedSession(id: "easy", date: day(2), kind: .ride(templateID: easy.id, variant: .outdoor), plannedTSS: easy.tss(for: .outdoor),
+                     durationMinutes: easy.durationMinutes(for: .outdoor), isKey: false),
+    ]
+    return TrainingWeek(start: monday, phase: .build, cycle: 1, weekInCycle: 3, targetTSS: 500, sessions: sessions)
   }
 
   private func race(minutes: Int, on day: Date, kind: RideEvent.Kind = .race, session: String? = nil, tss: Double) -> Activity {
@@ -43,7 +53,7 @@ struct EventPlanTests {
   }
 
   @Test func theGroupWorkoutsOfTodaysCategoryRideThePlannedSession() throws {
-    let week = buildWeek()
+    let week = try buildWeek()
     let session = try #require(week.sessions.first { $0.isKey && $0.kind.isRide })
     let template = try #require(WorkoutLibrary.template(id: session.kind.templateID))
     let events = EventSchedule.events(on: session.date, planned: (session, template))
@@ -77,7 +87,7 @@ struct EventPlanTests {
   }
 
   @Test func aRaceStandsInForAQualitySessionOfItsLoadButNotAnEasyRide() throws {
-    let week = buildWeek()
+    let week = try buildWeek()
     let key = try #require(week.sessions.first { $0.isKey && $0.kind.isRide
       && EventPlanner.raceStandsFor.contains(WorkoutLibrary.template(id: $0.kind.templateID)?.category ?? .recovery) })
     // A race fitted to the session's load.
@@ -97,7 +107,7 @@ struct EventPlanTests {
   }
 
   @Test func todaysGroupWorkoutIsOfferedFirst() throws {
-    let week = buildWeek()
+    let week = try buildWeek()
     let session = try #require(week.sessions.first { $0.isKey && $0.kind.isRide })
     let template = try #require(WorkoutLibrary.template(id: session.kind.templateID))
     let events = EventSchedule.events(on: session.date, planned: (session, template))
@@ -107,41 +117,8 @@ struct EventPlanTests {
     #expect(offers.allSatisfy { $0.session?.id == session.id })
   }
 
-  @Test func aRaceStandingInCompletesTheSessionAndSaysSo() throws {
-    let week = buildWeek()
-    let key = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })
-    let activity = race(minutes: key.durationMinutes, on: key.date, session: key.id, tss: key.plannedTSS)
-    let (replanned, changes) = Replanner.replan(week: week, activities: [activity], today: key.date.addingTimeInterval(20 * 3600),
-                                                profile: Fixtures.athlete)
-    let done = try #require(replanned.sessions.first { $0.id == key.id })
-    #expect(done.status == .completed && done.activityID == "race" && done.note == "Ridden as Harbour Crit City")
-    #expect(changes.isEmpty)
-  }
-
-  @Test func aRaceOnAnEasyDayIsOverdoneAndEasesTomorrow() throws {
-    let week = buildWeek()
-    // An easy ride the day before a quality session.
-    let pairs = week.sessions.filter(\.isKey).compactMap { key -> (PlannedSession, PlannedSession)? in
-      let before = calendar.date(byAdding: .day, value: -1, to: key.date)!
-      return week.sessions.first { $0.kind.isRide && !$0.isKey && calendar.isDate($0.date, inSameDayAs: before) }.map { (key, $0) }
-    }
-    let (key, easy) = try #require(pairs.first)
-    // A 30-minute race, lighter than the easy ride's load but hard.
-    let activity = race(minutes: 30, on: easy.date, tss: 55)
-    #expect(Replanner.verdict(activity, for: easy) == .overdone)
-    let (replanned, changes) = Replanner.replan(week: week, activities: [activity], today: easy.date.addingTimeInterval(20 * 3600),
-                                                profile: Fixtures.athlete)
-    #expect(replanned.sessions.first { $0.id == key.id }?.isKey == false)
-    #expect(changes.contains { $0.message.contains("hard ride") })
-    // The same load ridden easy, not as a race, changes nothing.
-    var easyRide = activity
-    easyRide.eventResult = nil
-    easyRide.tss = 20
-    #expect(Replanner.verdict(easyRide, for: easy) == .asPlanned)
-  }
-
   @Test func anEventFinishedEarnsAQuarterMoreUnlessItOverrodeThePlan() throws {
-    let week = buildWeek()
+    let week = try buildWeek()
     let key = try #require(week.sessions.filter(\.isKey).min { $0.date < $1.date })
     var done = key
     done.status = .completed

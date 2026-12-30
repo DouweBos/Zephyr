@@ -14,7 +14,7 @@ struct RideSwitchTests {
         }
     }
 
-    @Test func todaysWorkoutStartsPartWayThroughAFreeRideAndCountsAsTheSession() throws {
+    @Test func todaysWorkoutStartsPartWayThroughAFreeRideAndCountsAsTheSession() async throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         app.startZephyrRide(route: AppSession.freeRideStart.route)
@@ -47,6 +47,7 @@ struct RideSwitchTests {
             self.ride(seconds: 1, ride, from: &clock)
         }
         ride.finish()
+        await app.rideUpload?.value
         let activity = try #require(ride.savedActivity)
         #expect(activity.name == today.template.name)
         #expect(activity.plannedSessionID == today.session.id)

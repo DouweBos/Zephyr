@@ -1,0 +1,319 @@
+//! Scattered planting, villages and every other placement in a near tile (app `Scenery.swift`).
+// `!(a < b)` mirrors Swift's guards, which a NaN fails.
+#![allow(clippy::neg_cmp_op_on_partial_ord, clippy::nonminimal_bool)]
+
+use crate::drawn_ground::DrawnGround;
+use crate::place::common::{place, Choice};
+use crate::random::{FloatRandom, SeededRandom};
+use crate::road_profile::BOARDWALK_EDGE;
+use crate::scenery::{SceneryKind as K, TileScenery};
+use crate::simd::{cosf, sinf, v3, M4, PI, V3};
+use crate::tiles::TileKey;
+use crate::World;
+use world::design::Biome;
+use world::landmarks::{Landmark, LandmarkKind as L, BOARD_METRES};
+use world::route::SPACING;
+use world::surface::RoadSurface;
+use world::swift::{smin, smoothstep};
+use world::world_map::RoadHit;
+
+/// Nothing grows nearer the centre line than this, as beside a main road.
+pub const CLEAR_M: f64 = 7.5;
+/// Variants of the broadleaf, shrub and rock models (`SceneryModels`).
+pub const BROADLEAF: usize = 3;
+pub const SHRUBS: usize = 3;
+pub const ROCKS: usize = 3;
+const LINE_SPANS: [f32; 3] = [4.6, 3.0, 2.2];
+
+/// How far a rock spreads from where it stands at scale 1 (`Scenery.rockSpreadM`).
+pub fn rock_spread_m(variant: usize) -> f64 {
+    1.65 + variant as f64 * 0.3
+}
+
+pub fn scatter(key: TileKey, w: &World) -> TileScenery {
+    let mut out = TileScenery::default();
+    let mut rng = seeded(key, 0x5EED);
+    let ground = (key.level == 0).then(|| DrawnGround::new(w, key.min_x(), key.min_y(), key.size()));
+    let cell = 10.0;
+    let count = (key.size() / cell) as i64;
+    for j in 0..count {
+        for i in 0..count {
+            let x = key.min_x() + (i as f64 + rng.closed(0.1, 0.9)) * cell;
+            let y = key.min_y() + (j as f64 + rng.closed(0.1, 0.9)) * cell;
+            let roll = rng.range(0.0, 1.0);
+            let pick = rng.range(0.0, 1.0);
+            let scale = rng.float_closed(0.6, 1.45);
+            let turn = rng.float(0.0, 2.0 * PI);
+            let Some(item) = choose(x, y, roll, pick, w) else { continue };
+            if !clears_road(&item, x, y, scale, w) {
+                continue;
+            }
+            let h = ground.as_ref().map_or_else(|| w.map.height(x, y), |g| g.sample(x, y).0) - 0.35;
+            out.place(item.kind, item.variant, place(x, y, h, turn, scale * item.scale));
+        }
+    }
+    crate::place::town::villages(key, w, &mut rng, &mut out);
+    if key.level <= 1 {
+        street_furniture(key, w, &mut out);
+        boardwalk_rails(key, w, &mut out);
+        crate::place::quays::quays(key, w, &mut out);
+        crate::place::road_edges::road_edges(key, w, &mut out);
+        crate::place::region::regions(key, w, &mut out);
+    }
+    landmarks(key, w, &mut out);
+    crate::place::life::life(key, w, ground.as_ref(), &mut out);
+    crate::place::climb::climb_furniture(key, w, &mut out);
+    crate::place::bridges::bridges(key, w, &mut out);
+    crate::place::aeolia_bridges::aeolia_bridges(key, w, &mut out);
+    out
+}
+
+/// A tile's generator, as Swift seeds it from the tile's coordinates.
+pub fn seeded(key: TileKey, salt: u64) -> SeededRandom {
+    let mixed = key.x.wrapping_mul(73_856_093) ^ key.y.wrapping_mul(19_349_663);
+    SeededRandom::new((mixed as u64).wrapping_add(salt))
+}
+
+/// How far a shrub or rock spreads at scale 1; trees' crowns may overhang the road.
+fn spread_m(c: &Choice) -> f64 {
+    match c.kind {
+        K::Shrub => 1.6,
+        K::Rock => rock_spread_m(c.variant),
+        _ => 0.0,
+    }
+}
+
+/// Whether, at `scale`, it stays off the road and its verge, and a shrub off the inside verge of a tight bend.
+pub fn clears_road(c: &Choice, x: f64, y: f64, scale: f32, w: &World) -> bool {
+    let spread = spread_m(c);
+    if spread <= 0.0 {
+        return true;
+    }
+    let Some(road) = w.map.nearest_road(x, y) else { return true };
+    let reach = road.roadside_m() - spread * (scale * c.scale) as f64;
+    if c.kind == K::Shrub && reach < CLEAR_M + 5.0 && crate::place::road_edges::inside_bend_hit(&road, x, y, w) {
+        return false;
+    }
+    reach > CLEAR_M
+}
+
+fn rock(v: usize, scale: f32) -> Choice {
+    Choice { kind: K::Rock, variant: v, scale }
+}
+
+/// What, if anything, grows at a spot: woods where the forest is, poplars along polder roads, rocks on steep ground.
+pub fn choose(x: f64, y: f64, roll: f64, pick: f64, w: &World) -> Option<Choice> {
+    let road = w.map.nearest_road(x, y);
+    let roadside = road.as_ref().map_or(999.0, RoadHit::roadside_m);
+    if !(roadside > CLEAR_M) || w.in_glade(x, y) {
+        return None;
+    }
+    let h = w.map.terrain(x, y);
+    let land = &w.map.land;
+    if !(h > 3.5)
+        || crate::place::region::region_claims(w, x, y, h)
+        || !(roll < 0.004 || land.lake_distance(x, y, 200.0) >= crate::land_cover::SHORE_M)
+    {
+        return None;
+    }
+    if let Some(island) = w.map.island(x, y) {
+        let slope = slope_at(x, y, h, w);
+        return crate::place::climb::choose_on_island(island, x, y, h, roll, pick, slope, roadside);
+    }
+    if land.biome(Biome::Polder, x, y) > 0.5 {
+        // Poplars in rows along the roads; tree lines along every fourth ditch.
+        if roadside > 10.0 && roadside < 13.5 && roll < 0.55 {
+            return Some(Choice::new(K::Poplar, 0));
+        }
+        let ditch = (x / 70.0).round();
+        if (x - ditch * 70.0).abs() < 5.0 && (ditch as i64) % 4 == 0 && roll < 0.6 {
+            return Some(Choice::new(K::Broadleaf, (pick * 997.0) as usize % 3));
+        }
+        return (roll < 0.01).then(|| Choice::new(K::Broadleaf, (pick * 3.0) as usize));
+    }
+    let slope = slope_at(x, y, h, w);
+    if slope > 0.5 || h > 1150.0 {
+        return (roll < 0.06).then(|| rock((pick * 3.0) as usize, 1.6));
+    }
+    let clump = world::noise::fbm(x * 0.006, y * 0.006, 3, 19);
+    let patch = world::noise::fbm(x * 0.02, y * 0.02, 2, 23);
+    if roadside < 24.0 && patch > 0.56 && roll < 0.3 {
+        return Some(Choice::new(K::Shrub, (pick * 997.0) as usize % SHRUBS));
+    }
+    let forest = land.forest(x, y, h) * (0.35 + 1.1 * smoothstep(0.25, 0.6, clump));
+    let hedgerow = if roadside > 9.0 && roadside < 13.0 && patch > 0.48 { 0.2 } else { 0.0 };
+    if !(roll < forest * 0.8 + 0.022 + hedgerow) {
+        return (roll > 0.995 && slope > 0.2).then(|| rock((pick * 3.0) as usize, 1.0));
+    }
+    if pick < smoothstep(350.0, 700.0, h) {
+        return Some(Choice::new(K::Conifer, (pick * 997.0) as usize % 2));
+    }
+    Some(Choice::new(K::Broadleaf, (pick * 997.0) as usize % 3))
+}
+
+pub fn slope_at(x: f64, y: f64, h: f64, w: &World) -> f64 {
+    let dx = w.map.terrain(x + 6.0, y) - h;
+    let dy = w.map.terrain(x, y + 6.0) - h;
+    dx.hypot(dy) / 6.0
+}
+
+/// Within 45 m of the sea: the beach and the dune foot, where nobody builds a house.
+pub fn on_the_shore(x: f64, y: f64, w: &World) -> bool {
+    const D: [(f64, f64); 8] =
+        [(45.0, 0.0), (-45.0, 0.0), (0.0, 45.0), (0.0, -45.0), (32.0, 32.0), (-32.0, 32.0), (32.0, -32.0), (-32.0, -32.0)];
+    D.iter().any(|d| w.map.terrain(x + d.0, y + d.1) < world::land::SEA_LEVEL + 0.4)
+}
+
+pub fn in_tile(key: TileKey, x: f64, y: f64) -> bool {
+    x >= key.min_x() && x < key.min_x() + key.size() && y >= key.min_y() && y < key.min_y() + key.size()
+}
+
+/// `place(0, 0, 0, turn:, scale: 1)` moved to `at`.
+fn standing(turn: f32, at: V3) -> M4 {
+    let mut m = place(0.0, 0.0, 0.0, turn, 1.0);
+    m.cols[3] = at.extend(1.0);
+    m
+}
+
+/// Lamp posts and low stone walls along the village roads, on alternate sides.
+pub fn street_furniture(key: TileKey, w: &World, out: &mut TileScenery) {
+    let settlements = crate::place::town::settlements(w);
+    for road in &w.map.roads {
+        let s = &road.samples;
+        let mut i = 1usize;
+        while i + 1 < s.len() {
+            let (a, b) = (s[i], s[i + 1]);
+            let here = i;
+            i += 3;
+            if !(in_tile(key, a.x, a.y) && a.elevation_m > 1.5)
+                || !settlements.iter().any(|t| {
+                    let d = (t.x - a.x).hypot(t.y - a.y);
+                    d < smin(380.0, t.spread_m) && d > 30.0
+                })
+            {
+                continue;
+            }
+            let heading = (b.y - a.y).atan2(b.x - a.x) as f32;
+            // Lanes have no footpath: the posts and walls stand closer in.
+            let hw = road.half_width_at(here as f64 * SPACING) as f32;
+            let lane = hw < 4.0;
+            let side: f32 = if (here / 3) % 2 == 0 { 1.0 } else { -1.0 };
+            let right = v3(sinf(heading), 0.0, cosf(heading)) * side;
+            let base = v3(a.x as f32, a.elevation_m as f32, -a.y as f32);
+            let turn = heading + side * PI / 2.0;
+            out.place(K::LampPost, 0, standing(turn, base + right * (hw + if lane { 1.1 } else { 2.55 })));
+            if crate::place::town::in_town_core(w, a.x, a.y) {
+                continue;
+            }
+            out.place(K::StoneWall, 0, standing(heading, base - right * (hw + if lane { 1.9 } else { 3.3 })));
+        }
+    }
+}
+
+/// Posts and rails down both sides of the boardwalk, a 5 m bay at a time.
+pub fn boardwalk_rails(key: TileKey, w: &World, out: &mut TileScenery) {
+    for road in &w.map.roads {
+        for stretch in road.surfaces.iter().filter(|s| s.surface == RoadSurface::Boardwalk) {
+            for metres in crate::num::stride_to(stretch.start_m + 2.5, stretch.end_m - 2.5, 5.0) {
+                let i = (road.samples.len() as i64 - 2).min((metres / SPACING) as i64) as usize;
+                let t = metres / SPACING - i as f64;
+                let (a, b) = (road.samples[i], road.samples[i + 1]);
+                let x = a.x + (b.x - a.x) * t;
+                let y = a.y + (b.y - a.y) * t;
+                if !in_tile(key, x, y) {
+                    continue;
+                }
+                let heading = (b.y - a.y).atan2(b.x - a.x) as f32;
+                let right = v3(sinf(heading), 0.0, cosf(heading)) * BOARDWALK_EDGE as f32;
+                let base = v3(x as f32, (a.elevation_m + (b.elevation_m - a.elevation_m) * t) as f32, -y as f32);
+                for side in [1.0f32, -1.0] {
+                    out.place(K::Railing, 0, standing(heading, base + right * side));
+                }
+            }
+        }
+    }
+}
+
+/// Each landmark's kind of model and how many variants it has (`Scenery.landmarkModels`).
+fn landmark_model(kind: L) -> (K, usize) {
+    match kind {
+        L::Windmill => (K::Windmill, 1),
+        L::Lighthouse => (K::Lighthouse, 1),
+        L::Belfry => (K::Belfry, 1),
+        L::Chapel => (K::Chapel, 1),
+        L::Beacon => (K::Beacon, 1),
+        L::Fort => (K::Fort, 1),
+        L::Refuge => (K::Refuge, 1),
+        L::MarketHall => (K::MarketHall, 1),
+        L::SprintBanner => (K::SprintBanner, 2),
+        L::ClimbBanner => (K::ClimbBanner, 2),
+        L::Boat => (K::Boat, 1),
+        L::SegmentBoard => (K::SegmentBoard, BOARD_METRES.len()),
+        L::StartLine => (K::StartLine, LINE_SPANS.len()),
+        L::FinishLine => (K::FinishLine, LINE_SPANS.len()),
+        L::KilometreBoard => (K::KmMarker, 1),
+    }
+}
+
+/// The landmarks ZephyrKit places, with the kilometre stones' numbers and the lighthouse's rocks.
+pub fn landmarks(key: TileKey, w: &World, out: &mut TileScenery) {
+    let marks = w.landmarks();
+    for mark in marks.iter().filter(|m| in_tile(key, m.x, m.y)) {
+        let (kind, variants) = landmark_model(mark.kind);
+        let variant = (variants - 1).min(landmark_variant(mark));
+        let h = if mark.kind == L::Boat {
+            world::land::SEA_LEVEL
+        } else {
+            w.map.height(mark.x, mark.y) - if mark.kind.spans_road() { 0.0 } else { 0.3 }
+        };
+        let transform = place(mark.x, mark.y, h, mark.heading as f32, 1.0);
+        out.place(kind, variant, transform);
+        if mark.kind == L::KilometreBoard {
+            crate::place::climb::kilometre_numbers(mark, &transform, out);
+        }
+        if mark.kind == L::Lighthouse {
+            headland_rocks(mark, w, out);
+        }
+    }
+}
+
+/// Granite breaking through the turf round the lighthouse and down its cliff to boulders in the surf.
+fn headland_rocks(mark: &Landmark, w: &World, out: &mut TileScenery) {
+    let mut rng = SeededRandom::new(0x11_6407);
+    let m = &w.map;
+    for k in 0..70usize {
+        let angle = rng.range(0.0, 2.0 * std::f64::consts::PI);
+        // A few close round the tower's foot, the rest strewn seaward down the slope.
+        let r = if k < 10 { rng.closed(5.0, 12.0) } else { rng.closed(10.0, 140.0) };
+        let x = mark.x + crate::num::cosd(angle) * r;
+        let y = mark.y + crate::num::sind(angle) * r;
+        let h = m.height(x, y);
+        let fall = (m.height(x + 4.0, y) - m.height(x - 4.0, y)).hypot(m.height(x, y + 4.0) - m.height(x, y - 4.0)) / 8.0;
+        if !(h > -0.8) || !(k < 10 || fall > 0.35 || h < 3.0) || !(m.nearest_road(x, y).map_or(99.0, |r| r.roadside_m()) > 10.0) {
+            continue;
+        }
+        let v = k % ROCKS;
+        let size = if h < 3.0 { rng.float_closed(1.2, 3.2) } else { rng.float_closed(1.0, 2.6) };
+        let mut t = place(x, y, h - size as f64 * 0.35, (angle * 3.0) as f32, size);
+        t.cols[1] *= rng.float_closed(0.6, 1.1);
+        out.place(K::Rock, v, t);
+    }
+}
+
+/// Banners and lines by the road's width; boards by the distance they read.
+pub fn landmark_variant(mark: &Landmark) -> usize {
+    match mark.kind {
+        L::SegmentBoard => BOARD_METRES.iter().position(|&m| m == mark.metres_to_go).unwrap_or(0),
+        L::StartLine | L::FinishLine => {
+            let span = mark.span_m as f32;
+            let mut best = 0;
+            for i in 1..LINE_SPANS.len() {
+                if (LINE_SPANS[i] - span).abs() < (LINE_SPANS[best] - span).abs() {
+                    best = i;
+                }
+            }
+            best
+        }
+        _ => usize::from(mark.span_m > 0.0 && mark.span_m < 4.0),
+    }
+}

@@ -29,7 +29,7 @@ enum MockAssistantScript {
                   let category = WorkoutLibrary.template(id: session.kind.templateID)?.category,
                   let other = WorkoutLibrary.templates(in: category).first(where: { $0.id != session.kind.templateID }) {
             body = [Line.tool("t\(turn)a", "swap_workout", ["session_id": .string(session.id), "workout_id": .string(other.id)]),
-                    Line.text("Done: [\(other.name)](\(ZephyrLink.session(id: session.id).url)) replaces \(Replanner.name(of: session)), "
+                    Line.text("Done: [\(other.name)](\(ZephyrLink.session(id: session.id).url)) replaces \(SessionReview.name(of: session)), "
                               + "the same kind of work for the day. Undo puts the original back.")]
         } else if lower.contains("find") || lower.contains("workout") || lower.contains("easier") {
             let pick = WorkoutLibrary.all.first { $0.name.localizedCaseInsensitiveContains("sweet spot") } ?? WorkoutLibrary.all.first
@@ -56,7 +56,7 @@ enum MockAssistantScript {
     private static func todayAnswer(_ session: PlannedSession?) -> String {
         guard let session else { return "Nothing's planned today: a rest day. Keep it easy and sleep well." }
         return """
-            Today is [\(Replanner.name(of: session))](\(ZephyrLink.session(id: session.id).url)), \(session.durationMinutes) min at about \
+            Today is [\(SessionReview.name(of: session))](\(ZephyrLink.session(id: session.id).url)), \(session.durationMinutes) min at about \
             \(Int(session.plannedTSS)) TSS. Your readiness is good, so ride it as planned and keep the recoveries honest.
             """
     }
@@ -65,7 +65,7 @@ enum MockAssistantScript {
         guard let session, let swap = session.swap else {
             return "The planner hasn't changed this week: every session is where the block put it."
         }
-        return "[\(Replanner.name(of: session))](\(ZephyrLink.session(id: session.id).url)) changed because: \(swap.reason)."
+        return "[\(SessionReview.name(of: session))](\(ZephyrLink.session(id: session.id).url)) changed because: \(swap.reason)."
     }
 }
 #endif
@@ -81,12 +81,12 @@ enum AssistantPreview {
         let chat = claude.tabs.active
         let session = app.training.todaysSessions.first { $0.kind.isRide } ?? app.training.currentWeek?.sessions.first { $0.kind.isRide }
         let workout = WorkoutLibrary.all.first { $0.name.localizedCaseInsensitiveContains("sweet spot") } ?? WorkoutLibrary.all.first
-        let change = claude.changes.record("Moved \(session.map(Replanner.name(of:)) ?? "the ride") to Thursday.") {}
+        let change = claude.changes.record("Moved \(session.map(SessionReview.name(of:)) ?? "the ride") to Thursday.") {}
         typealias Line = ScriptedClaude.Line
         var lines = [Line.start(), Line.tool("a", "get_today"), Line.result("a", #"{"readiness":{"score":72}}"#)]
         if let session {
             lines.append(Line.text("""
-                Today is [\(Replanner.name(of: session))](\(ZephyrLink.session(id: session.id).url)): \(session.durationMinutes) min at about \
+                Today is [\(SessionReview.name(of: session))](\(ZephyrLink.session(id: session.id).url)): \(session.durationMinutes) min at about \
                 \(Int(session.plannedTSS)) TSS. Readiness is 72, so it stays as planned.
                 """))
         }

@@ -127,7 +127,7 @@ struct OnboardingView: View {
             } else if step == steps.last {
                 Button("Build my plan") {
                     Haptics.play(.success)
-                    app.completeOnboarding(profile)
+                    Task { await app.completeOnboarding(profile) }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(app.catalog.phase != .ready)

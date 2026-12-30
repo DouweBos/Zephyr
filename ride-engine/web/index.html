@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ride engine</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; font: 13px -apple-system, system-ui, sans-serif; }
+  canvas { width: 100vw; height: 100vh; display: block; touch-action: none; }
+  body.riding #status { left: 50%; top: auto; bottom: 108px; transform: translateX(-50%); font-size: 11px; opacity: .7; z-index: 2; }
+  #status { position: fixed; left: 12px; top: 12px; color: #fff; background: rgba(0,0,0,.55); padding: 6px 10px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="status">Loading</div>
+<script>
+addEventListener("error", e => document.getElementById("status").textContent = "Error: " + e.message);
+addEventListener("unhandledrejection", e => document.getElementById("status").textContent = "Error: " + (e.reason?.message ?? e.reason));
+</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

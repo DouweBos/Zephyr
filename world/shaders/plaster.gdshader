@@ -4,7 +4,7 @@ shader_type spatial;
 
 uniform vec3 plaster : source_color = vec3(0.93, 0.89, 0.81);
 uniform vec3 trim : source_color = vec3(0.95, 0.94, 0.9);
-// Painted over the plaster: a lighthouse's red band and cap.
+// Painted over the plaster: a lighthouse's red band, doors and shutters (Modelled.PAINT).
 uniform vec3 wash : source_color = vec3(1.0);
 
 varying vec3 world_pos;

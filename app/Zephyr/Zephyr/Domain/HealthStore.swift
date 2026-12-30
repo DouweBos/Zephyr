@@ -21,6 +21,10 @@ final class HealthStore {
     /// The rider's pick; nil follows the source with the latest reading.
     private(set) var hrvSource: String?
     @ObservationIgnored private var lastRead: HealthReadings?
+    /// The days last sent, so coming back to the foreground sends only a change.
+    @ObservationIgnored private var sent: [HealthDay] = []
+    /// A source change going up; tests wait on it.
+    @ObservationIgnored private(set) var upload: Task<Void, Never>?
     @ObservationIgnored private let source: (any HealthReadingsSource)?
     @ObservationIgnored private let training: TrainingStore
     @ObservationIgnored private let defaults: UserDefaults?
@@ -45,17 +49,20 @@ final class HealthStore {
     func pickHRVSource(_ source: String?) {
         hrvSource = source
         defaults?.set(source, forKey: Self.hrvSourceKey)
-        if let lastRead { assess(lastRead) }
+        guard let lastRead else { return }
+        let days = assess(lastRead)
+        upload = Task { await send(days) }
     }
 
-    /// Turning it on asks Health for access the first time; turning it off forgets every synced marker.
+    /// Turning it on asks Health for access the first time; turning it off forgets every summary sent.
     func setEnabled(_ enabled: Bool) async {
         isEnabled = enabled
         defaults?.set(enabled, forKey: Self.enabledKey)
         error = nil
         guard enabled else {
             readings = [:]
-            training.clearHealth()
+            sent = []
+            await training.clearHealth()
             return
         }
         do {
@@ -75,17 +82,24 @@ final class HealthStore {
         let days = HealthBaseline.recentDays + HealthBaseline.baselineDays
         let start = Calendar.training.date(byAdding: .day, value: -days, to: Calendar.training.startOfDay(for: now)) ?? now
         do {
-            assess(try await source.readings(from: start, to: now))
+            await send(assess(try await source.readings(from: start, to: now)))
         } catch {
             self.error = "Couldn't read Health: \(error.localizedDescription)"
         }
     }
 
-    private func assess(_ read: HealthReadings) {
+    private func send(_ days: [HealthDay]) async {
+        guard days != sent else { return }
+        sent = days
+        await training.recordHealth(days)
+    }
+
+    /// Today's readings here, and the days the backend scores readiness from.
+    private func assess(_ read: HealthReadings) -> [HealthDay] {
         lastRead = read
         hrvSources = HealthBaseline.hrvSources(read)
         readings = HealthBaseline.assess(read, on: training.now(), excluding: training.breakDays, hrvSource: hrvSource)
-        training.recordHealth(HealthMarker.Kind.allCases.compactMap { readings[$0]?.marker })
+        return HealthDay.days(from: read, hrvSource: hrvSource)
     }
 
     static func liveSource() -> (any HealthReadingsSource)? {

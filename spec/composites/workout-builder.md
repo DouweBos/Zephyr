@@ -65,7 +65,7 @@ Status: observed
 
 - [Mac] [iPhone] Given the builder, when it shows, then the profile and its duration, load, IF and kind sit above the blocks and every power reads as % of FTP with its watts. preview `Workout builder`
 - [Mac] [iPhone] Given the builder at the Mac's and iPhone's widths, when the snapshot tests run, then it renders to `build/snapshots/builder/` (`builder-mac`, `builder-iphone`, `builder-iphone-dark`). test `WorkoutBuilderSnapshotTests.swift#theBuilderRendersOnMacAndIPhone`
-- [Mac] [iPhone] Given a workout, when it's saved, then it's stored in the catalog's notation, named by its hardest meaningful work, and syncs to the rider's other devices, which drop it on its tombstone. test `WorkoutBuilderTests.swift#aSavedWorkoutSyncsAndComesBackFromAnotherDevice`
+- [Mac] [iPhone] Given a workout, when it's saved, then it's stored in the catalog's notation, named by its hardest meaningful work, and is kept by the backend, so the rider's other devices get it and lose it once it's deleted. test `WorkoutBuilderTests.swift#aSavedWorkoutIsKeptByTheBackend`
 - [Mac] [iPhone] Given steppers pushed past sense, when a block changes, then it stays rideable (5 s to 4 h, 30–300% FTP, 1–40 repeats, 40–130 rpm). test `WorkoutBuilderTests.swift#theBuilderEditsBlocksAndKeepsTheirOrder`
 - [Mac] [iPhone] Given a planned session and a workout of your own, when the swap sheet shows it, then the planned and swapped load, length and minutes per zone, the week's load and every broken rule show. preview `Custom swap`
 - [Mac] [iPhone] Given the swap comparison, when the snapshot tests run, then it renders at the iPhone's width and as the Mac's sheet (`swap-comparison-iphone`, `swap-sheet-mac`). test `WorkoutBuilderSnapshotTests.swift#theSwapComparisonRenders`
@@ -89,7 +89,7 @@ Status: observed
 - [Mac] [iPhone] Given a catalog workout's detail, when the rider taps Edit a copy, then the builder opens on a copy. preview `Workout builder, editing a copy`
 - [Mac] [iPhone] Given your workout's detail, when the rider taps Delete workout and confirms, then it's gone here and everywhere and its swaps are undone. preview `Custom workout actions`
 - [Mac] [iPhone] Given a planned session, when the rider picks Swap for a custom workout (toolbar), then the swap sheet opens; New workout there builds one and picks it on save. preview `Custom swap`
-- [Mac] [iPhone] Given a swapped session, when the rider taps Undo on its banner, then the planned session returns. test `CustomWorkoutTests.swift#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`
+- [Mac] [iPhone] Given a swapped session, when the rider taps Undo on its banner, then the planned session returns. test `replanning.test.ts#aSwappedWorkoutCarriesItsLoadAndRevertsInOneTap`
 
 ## Platform notes
 

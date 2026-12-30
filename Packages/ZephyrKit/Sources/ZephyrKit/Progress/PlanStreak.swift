@@ -13,7 +13,7 @@ public enum PlanStreak {
   /// Every day the plan covers, from its first week through today.
   public static func days(plan: TrainingPlan, activities: [Activity], now: Date, calendar: Calendar = .training) -> [Day] {
     let today = calendar.startOfDay(for: now)
-    let hardDays = Set(activities.filter(Replanner.needsRecovery).map { ISO8601.day($0.startDate, calendar: calendar) })
+    let hardDays = Set(activities.filter(SessionReview.needsRecovery).map { ISO8601.day($0.startDate, calendar: calendar) })
     var days: [Day] = []
     for week in plan.weeks.sorted(by: { $0.start < $1.start }) {
       for date in week.days where date <= today {

@@ -43,8 +43,10 @@ struct CustomWorkoutActions: View {
         .card()
         .confirmationDialog("Delete \(template.name)?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) {
-                app.training.deleteCustomWorkout(id: template.id)
-                onDelete()
+                Task {
+                    await app.training.deleteCustomWorkout(id: template.id)
+                    onDelete()
+                }
             }
         } message: {
             Text("Sessions it was swapped into go back to the plan's.")
@@ -67,7 +69,7 @@ struct CustomWorkoutActions: View {
 #Preview("Custom workout actions") {
     let app = AppSession.preview()
     let workout = CustomWorkout(name: "Over-unders", notation: "wu10 3x(8@95, 2@108, 4@55) cd8")
-    app.training.saveCustomWorkout(workout)
+    WorkoutLibrary.register([workout])
     return CustomWorkoutActions(template: workout.template!) {}
         .padding()
         .background(Theme.background)

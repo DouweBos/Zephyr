@@ -23,15 +23,6 @@ nonisolated extension Scenery {
     static let buntings = (0..<3).map(bunting)
     static let windmillSails = makeWindmillSails()
 
-    /// The mill with its sails at rest on the hub, as one model, for lineups.
-    static var windmillWithSails: SceneryMeshes {
-        var out = windmill
-        var hub = matrix_identity_float4x4
-        hub.columns.3 = SIMD4(windmillHub, 1)
-        out.append(windmillSails, transform: hub)
-        return out
-    }
-
     static let lifeModels: [(SceneryKind, [SceneryMeshes])] = [
         (.fan, fans), (.cow, cows), (.sheep, sheep), (.horse, horses), (.sailboat, [sailboat]), (.flag, flags), (.bunting, buntings),
         (.sails, [windmillSails])

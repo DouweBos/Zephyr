@@ -105,10 +105,17 @@ enum LaunchOptions {
         nil
         #endif
     }
+    /// `-ZephyrRenderer godot` rides in Zephyr World (Godot) instead of the Rust ride engine, until Godot is retired.
+    static var rendersWithGodot: Bool { defaults.string(forKey: "ZephyrRenderer") == "godot" }
+    /// `-ZephyrWorldAssets <path to world/assets>`: the models the ride engine dresses the world with, for a build
+    /// that neither bundles them nor sits in its repository.
+    static var worldAssets: URL? { defaults.string(forKey: "ZephyrWorldAssets").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrWorldProject <path to world/>` rides in Zephyr World run from its Godot project, until it ships bundled.
     static var worldProject: URL? { defaults.string(forKey: "ZephyrWorldProject").map { URL(fileURLWithPath: $0) } }
     /// `-ZephyrMockCatalog <path to catalog.json>` for the mock when the build has moved away from its repository.
     static var mockCatalog: URL? { defaults.string(forKey: "ZephyrMockCatalog").map { URL(fileURLWithPath: $0) } }
+    /// `-ZephyrMockBackend <path to zephyr-mock-backend.js>` for the mock when the build has moved away from its repository.
+    static var mockBackend: URL? { defaults.string(forKey: "ZephyrMockBackend").map { URL(fileURLWithPath: $0) } }
     /// Where the mock keeps a ride's checkpoint, and what to do with one found at launch (`resume`, `save`, `discard`).
     static var checkpointFolder: URL? { defaults.string(forKey: "ZephyrCheckpointFolder").map { URL(fileURLWithPath: $0) } }
     static var unfinishedRide: String? { defaults.string(forKey: "ZephyrUnfinishedRide") }
@@ -193,7 +200,8 @@ enum ZephyrPreferences {
 
     static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }
     /// On unless turned off: rides take the whole screen, as Zwift's do.
-    static var ridesFullScreen: Bool { UserDefaults.standard.object(forKey: Key.ridesFullScreen) as? Bool ?? true }
+    // bool(forKey:) also reads a launch argument, which arrives as the string "NO".
+    static var ridesFullScreen: Bool { UserDefaults.standard.object(forKey: Key.ridesFullScreen) == nil || UserDefaults.standard.bool(forKey: Key.ridesFullScreen) }
     static func ridesFlat(in defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: Key.ridesFlat) }
 }
 

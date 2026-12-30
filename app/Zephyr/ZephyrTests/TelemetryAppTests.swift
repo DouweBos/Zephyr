@@ -44,10 +44,10 @@ struct TelemetryAppTests {
         #expect(sent("ride_started").isEmpty && sent("ride_ended").isEmpty)
     }
 
-    @Test func theSessionsFunctionsReportWhatTheyDid() throws {
+    @Test func theSessionsFunctionsReportWhatTheyDid() async throws {
         let app = app()
-        app.rateActivity(id: try #require(app.training.activities.first?.id), rpe: 5)
-        app.completeOnboarding(app.training.profile)
+        await app.rateActivity(id: try #require(app.training.activities.first?.id), rpe: 5)
+        await app.completeOnboarding(app.training.profile)
         #expect(sent("activity_rated").count == 1)
         #expect(sent("onboarding_completed").map(\.properties) == [["from_sample": .bool(false)]])
     }

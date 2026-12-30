@@ -56,10 +56,8 @@ describe("ride uploads to Strava", () => {
 describe("backfilling rides on connecting", () => {
   async function storeRide(svc: Service, id: string, startedAt: string) {
     const token = svc.token();
-    await svc.call("PUT", "/api/sync", {
-      token,
-      body: { records: [{ kind: "workout", id, updatedAt: Date.now(), deleted: false, payload: { startDate: startedAt, source: "zephyr" } }] },
-    });
+    const activity = { id, source: "zephyr", name: "Ride", sport: "virtualRide", startDate: startedAt.replace(/\.\d+Z$/, "Z"), durationSec: 3600, laps: [] };
+    expect((await svc.call("PUT", `/api/activities/${id}`, { token, body: { activity } })).status).toBe(200);
     mockFetch({});
     await svc.call("PUT", `/api/fit/${id}`, { token, raw: fit });
   }

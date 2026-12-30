@@ -1,0 +1,164 @@
+//! Junctions, roads and their samples, as ZephyrKit's `RoadNetwork` has them.
+
+use crate::route::SPACING;
+use crate::surface::SurfaceStretch;
+
+/// Road surface half-width of a main road, metres: two lanes and a red cycle lane each side.
+pub const ROAD_HALF_WIDTH: f64 = 4.6;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RoadClass {
+    Boulevard,
+    Country,
+    Lane,
+    Pass,
+    Coast,
+    Dyke,
+    /// A country road with a two-way red fietspad on its right, beyond a grass verge.
+    Polder,
+}
+
+impl RoadClass {
+    pub const ALL: [RoadClass; 7] = [Self::Boulevard, Self::Country, Self::Lane, Self::Pass, Self::Coast, Self::Dyke, Self::Polder];
+    pub const NAMES: [&'static str; 7] = ["boulevard", "country", "lane", "pass", "coast", "dyke", "polder"];
+    /// A dyke road's red strips run from here to its edge, metres from the centre line.
+    pub const DYKE_STRIP_M: f64 = 1.45;
+    /// A polder road's fietspad, metres right of the centre line.
+    pub const POLDER_PATH_M: (f64, f64) = (5.5, 8.0);
+    /// How much further out a polder road's verge begins on its fietspad's side than a country road's.
+    pub const POLDER_PATH_VERGE_M: f64 = Self::POLDER_PATH_M.1 + 0.4 - (3.0 + 0.3);
+
+    pub fn named(s: &str) -> Option<Self> {
+        Self::NAMES.iter().position(|n| *n == s).map(|i| Self::ALL[i])
+    }
+    pub fn name(self) -> &'static str {
+        Self::NAMES[self as usize]
+    }
+    /// Half the carriageway's width, metres.
+    pub fn half_width(self) -> f64 {
+        match self {
+            Self::Boulevard => ROAD_HALF_WIDTH,
+            Self::Country => 3.0,
+            Self::Lane => 2.1,
+            Self::Pass => 2.9,
+            Self::Coast => 3.3,
+            Self::Dyke => 2.9,
+            Self::Polder => 3.0,
+        }
+    }
+    /// Its index in the road mesh's packed uv, the same in both renderers.
+    pub fn index(self) -> usize {
+        self as usize
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Junction {
+    pub id: String,
+    pub name: String,
+    pub x: f64,
+    pub y: f64,
+    pub elevation_m: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoadSample {
+    pub x: f64,
+    pub y: f64,
+    pub elevation_m: f64,
+}
+
+pub fn sample(x: f64, y: f64, elevation_m: f64) -> RoadSample {
+    RoadSample { x, y, elevation_m }
+}
+
+/// A road between two junctions, sampled every `SPACING` metres from `from` to `to`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Road {
+    pub id: usize,
+    pub name: String,
+    pub from: String,
+    pub to: String,
+    pub samples: Vec<RoadSample>,
+    pub road_class: RoadClass,
+    pub half_width: f64,
+    /// What it's made of, end to end from `from`, in metres.
+    pub surfaces: Vec<SurfaceStretch>,
+    /// Where it crosses water on a bridge, metres from `from`.
+    pub bridges: Vec<(f64, f64)>,
+    /// How far either side the ground is shaped to it, metres.
+    pub reach_m: f64,
+}
+
+impl Road {
+    pub fn new(id: usize, name: String, from: String, to: String, samples: Vec<RoadSample>) -> Self {
+        Self {
+            id,
+            name,
+            from,
+            to,
+            samples,
+            road_class: RoadClass::Boulevard,
+            half_width: ROAD_HALF_WIDTH,
+            surfaces: vec![],
+            bridges: vec![],
+            reach_m: crate::road_builder::REACH_M,
+        }
+    }
+
+    pub fn length_m(&self) -> f64 {
+        (self.samples.len() as f64 - 1.0) * SPACING
+    }
+
+    pub fn is_bridge(&self, metres: f64) -> bool {
+        self.bridges.iter().any(|&(a, b)| a <= metres && metres <= b)
+    }
+
+    /// Height at `metres` from the `from` end, between samples.
+    pub fn elevation(&self, metres: f64) -> f64 {
+        let d = crate::swift::smin(self.length_m(), crate::swift::smax(0.0, metres)) / SPACING;
+        let i = (self.samples.len() - 2).min(d as usize);
+        let f = d - i as f64;
+        let s = &self.samples;
+        s[i].elevation_m + (s[i + 1].elevation_m - s[i].elevation_m) * f
+    }
+
+    pub fn stretch(&self, metres: f64) -> Option<&SurfaceStretch> {
+        self.surfaces
+            .iter()
+            .find(|s| metres >= s.start_m && metres < s.end_m)
+            .or(if metres >= self.length_m() { self.surfaces.last() } else { None })
+    }
+
+    pub fn half_width_at(&self, metres: f64) -> f64 {
+        self.stretch(metres).map(|s| s.half_width).unwrap_or(self.half_width)
+    }
+
+    pub fn surface_at(&self, metres: f64) -> crate::surface::RoadSurface {
+        self.stretch(metres).map(|s| s.surface).unwrap_or(crate::surface::RoadSurface::Asphalt)
+    }
+
+    /// Whether a polder road's fietspad runs beside it at `metres`: on its own asphalt, not through a village's paving.
+    pub fn has_path(&self, metres: f64) -> bool {
+        use crate::surface::RoadSurface;
+        self.road_class == RoadClass::Polder && matches!(self.surface_at(metres), RoadSurface::Asphalt | RoadSurface::Worn)
+    }
+
+    /// How much further out the verge begins on `side` (positive right) at `metres`, for the fietspad there.
+    pub fn path_verge_m(&self, metres: f64, side: f64) -> f64 {
+        if side > 0.0 && self.has_path(metres) { RoadClass::POLDER_PATH_VERGE_M } else { 0.0 }
+    }
+
+    /// Where the road turns back on itself.
+    pub fn hairpins(&self) -> Vec<crate::hairpins::Hairpin> {
+        crate::hairpins::find(&self.samples.iter().map(|s| (s.x, s.y)).collect::<Vec<_>>())
+    }
+}
+
+/// One way along a road.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct Traversal {
+    pub road: usize,
+    pub forward: bool,
+}

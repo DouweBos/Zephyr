@@ -20,6 +20,7 @@ Train like a pro, whatever the weather. Zephyr is a Mac-first cycling coach, wit
 - macOS 15+, or iOS 18+ on iPhone
 - Xcode 26+ to build (Swift tools 6.2)
 - Node 20+ for the Worker and the spec check
+- Rust (rustup, stable) for the ride engine the Mac renders rides with; Xcode's "Build Ride Engine" phase runs cargo
 
 ## Building from source
 
@@ -74,9 +75,9 @@ Zephyr/
 
 ### Key patterns
 
-- **Engine in ZephyrKit**: everything that can be computed is, in a platform-neutral package with tests. The app only adds UI and platform services.
+- **Planning on the backend**: the Worker's TypeScript engine plans for every client; ZephyrKit keeps what a ride needs live (simulation, trainer, sensors, FIT, the workout player, routes) and the metrics the dashboards read. The app only adds UI and platform services.
 - **Protocol-driven**: views and stores depend on `AccountAuthenticating`, `ConnectionProvider`/`ActivitySource`/`WorkoutDestination`, `WeatherProviding`, `TrainerControlling`, each with a mock.
-- **Offline-first**: `LocalStore` keeps the profile, plan, activities and strength logs on disk; `SyncEngine` pushes and pulls them through the Worker, last write wins.
+- **Ask and cache**: `TrainingStore` asks the backend (`ZephyrAPI`) and `LocalStore` keeps its latest answers on disk, so rides work offline; rides, strength logs and check-ins queue until the connection returns, and planner actions need one.
 - **The planner never knows the source**: every provider maps to one normalized `Activity` (power, HR, cadence, GPS, laps).
 
 ### Data flow
@@ -84,8 +85,8 @@ Zephyr/
 ```
 Strava / Garmin / Zwift ─▶ Worker ─▶ ZephyrAPI ─▶ ConnectionsStore ─▶ TrainingStore ─▶ Views
 Trainer (FTMS) ─▶ RideViewModel ─▶ RideRecorder ─────────────────────▶ TrainingStore
-TrainingStore: activities → TSS → fitness/fatigue/form, power curve → eFTP → plan (PlanGenerator + Replanner)
-WeatherKit ─▶ WeatherStore ─▶ SwapAdvisor ─▶ TrainingStore.swap / revert
+TrainingStore ⇄ ZephyrAPI ⇄ Worker (engine: plan, replans, weather swaps, Today) ; cached by LocalStore
+TrainingStore: cached activities → fitness/fatigue/form, power curve → eFTP for the dashboards
 ```
 
 ## Releasing
@@ -110,7 +111,15 @@ One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Stor
 - [ ] Aeolia's west reshaped (island-design): review the Cove, Gull Head, Seal Bay, the High Dunes, North Hook and Tern Isle, the Old Isle round Isle Mere, and Newland Polder as the one flat piece. Calls to confirm: Gull Head at 255 m with 190 m cliffs (taller than the Vineyards' coast, Atlantic-headland scale); the climbs' even grades with a gentle start (pins at 80 m and 56 m), so Gull Head is a steady 4% and Isle Hill 2 km at 6%; Tern Isle reached out and back over its causeway, with a loop round the isle; the new names (Gull Head, the Gannets, Cove Point, Seal Bay, Westholt, Tern Isle, Isle Mere, Marsh Gate).
 - [ ] The west's new routes joined the group rides: the Old Isle in the Endurance Club, Gull Head in the Climbers' Club, Tern Isle in the Coastal Coffee Ride. The Westgate Points Race moved from the Outer Dyke and Old Isle to the Outer Dyke and Newland Ring: the reshaped Old Isle is 32 km and hilly, so it fitted only one lap in 75 minutes, and the points race is flat now.
 - [ ] No new biome for the west: it uses the existing ones (heath on the headland, dunes with pine, meadow and beech wood, marsh, polder). A Dutch bulb-field or a machair biome would need paint in the renderers; worth it?
-- [ ] Islets (and the flats and lakes the island editor can now add) need porting to the Rust ride engine's island generator.
-
-- [ ] Garage in Godot (queue item 113) dropped: Godot is being retired for the Rust ride engine, so the Garage should move to the new renderer instead.
+- [ ] Garage (113): done in the Rust ride engine instead of Godot. On the Mac the rider stands at the roadside on Polder Loop 3 km in, the camera circling them. Is that the right spot, or should the Garage get a stage of its own (a shed, a quay)? The iPhone keeps its RealityKit turntable.
+- [ ] Rust ride engine on the Mac: rides, the Garage and gallery stills now render in Rust (`ride-engine/`, built by Xcode's "Build Ride Engine" phase; needs `rustup` with the arm64 and x86_64 darwin targets). `-ZephyrRenderer godot` still rides in Zephyr World. To decide:
+  - When to remove Godot: Release builds still bundle the Zephyr World export (about 43 MB of engine assets as well).
+  - The engine renders on the main thread, from the display link. Fine at 6–9 ms a frame on this Mac; a render thread would keep the UI smoother on slower Macs.
+  - Gallery stills ignore the rider's own head being hidden in first person.
+  - `ci.yml` doesn't run `cargo test` yet; the release workflow installs Rust only to build it.
+  - The app still builds the world in Swift and streams it to Rust. Should the Rust `world`/`meshes` crates (byte-identical ports) take over and the Swift builders go? The same question for routes: the Mac sends route JSON without the drawn curve's track and room, so the engine falls back to chords for them.
+- [ ] Ride engine looks: night, rain and dusk now match Zephyr World closely (rider lights, wet road reflections, hazy dusk). Rain grass and road are still a bit darker than Godot's. Thatch, door, shutter and lantern colours on the modelled buildings are approximations.
+- [ ] Island editor app: `cd ride-engine && web/build.sh && cargo run --release -p island -- serve --open` opens a browser editor with Map (edit the design), World (the modelled island in the Rust engine, ride a route, whole-island view) and Models (every model and model file with its levels and checks). Should it also open as a window in the Mac app? Model files show their glTF colours, not Zephyr World's foliage shaders; spectators show in bind pose.
 - [ ] Event calendar: the Isle Hill Classic can now land on any race slot, so summit finishes aren't only at 11:00 and 20:00 any more (Summit Showdown keeps those). No echelon race, since riders don't feel the wind yet.
+- [ ] Modelled buildings (112): fourteen buildings and landmarks are now glTF files in `world/assets/models/`, built by `world/tools/make_buildings.py`; town houses, farms and most climb props stay in Swift. Each modelled building's roof now keeps one clay shade, picked by where it stands. The town houses still built in Swift keep the 9 m grid.
+- [ ] Deploy backend phase 3: main's Worker and apps need migration 0006, which drops the old sync tables and adds `activities.deleted`. Auto mode blocked it, so the live Worker is still the old one with /api/sync. From `backend/`: `npx wrangler d1 migrations apply zephyr --remote && npx wrangler deploy`, then GET /api/config and /api/sample-plans.

@@ -68,6 +68,11 @@ final class WorldLinkStreamer {
         dressing = itself
     }
 
+    /// Sends the riders again on the next update: the scene changed under it (the Garage re-dressing its rider).
+    func redress() {
+        ridersSent = nil
+    }
+
     func update(_ scene: WorldScene, x: Double, y: Double, time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         if !introduced {
             introduced = true

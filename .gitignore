@@ -47,3 +47,6 @@ garmin/developer_key*
 
 # Claude CLI fetched by scripts/fetch-claude.sh
 vendor/claude/
+
+# Python
+__pycache__/

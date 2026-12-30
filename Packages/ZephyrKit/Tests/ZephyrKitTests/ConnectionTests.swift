@@ -159,26 +159,6 @@ struct ConnectionTests {
     #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Mine.zwo").path))
   }
 
-  @MainActor @Test func syncEnginePushesThenPulls() async throws {
-    final class Store: SyncStore {
-      var applied: [SyncRecord] = []
-      func records(changedSince: Date) -> [SyncRecord] {
-        [SyncRecord(kind: .settings, id: "settings", updatedAt: .now, payload: .object(["focus": .string("climbing")]))]
-      }
-      func apply(_ records: [SyncRecord]) { applied += records }
-    }
-    let transport = StubTransport()
-    transport.responses["PUT /api/sync"] = (200, #"{"accepted":1,"now":5}"#)
-    transport.responses["GET /api/sync"] = (200, #"{"records":[{"kind":"plan","id":"plan","updatedAt":3,"deleted":false,"payload":{"a":1}}],"now":10}"#)
-    let defaults = UserDefaults(suiteName: UUID().uuidString)!
-    let engine = SyncEngine(api: api(transport), defaults: defaults)
-    let store = Store()
-    let result = try await engine.sync(store)
-    #expect(result == .init(pushed: 1, pulled: 1))
-    #expect(store.applied.first?.kind == .plan)
-    #expect(engine.cursor == 10)
-  }
-
   @Test func jsonValueRoundTrips() throws {
     let profile = Fixtures.athlete
     let value = try JSONValue(encoding: profile)

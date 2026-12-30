@@ -28,6 +28,7 @@ Status: observed
 | Skipped session | Card at half opacity |
 | Base / build / recovery week | Phase line in accent / warning / success |
 | Nudges set | The Shaped banner above the weeks (observed) |
+| Offline | The cached plan; a planner action (move, swap, ease, shape, another like this, make longer) leaves it as it is and a toast says "Needs a connection" ([Zephyr backend](backend.md)) (observed) |
 
 ## Rules
 

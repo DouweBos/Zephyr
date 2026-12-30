@@ -35,13 +35,44 @@ struct ModelGalleryTests {
     }
 
     @Test func theGalleryNamesEveryKind() throws {
-        // gallery.gd labels models by SceneryKind's raw value; its list must follow the enum's order.
-        let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../world/scripts/gallery.gd")
+        // modelled.gd names models by SceneryKind's raw value (the gallery and the modelled files' sidecars use it); its
+        // list must follow the enum's order.
+        let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../world/scripts/modelled.gd")
         let text = try String(contentsOf: script.standardized, encoding: .utf8)
         let line = try #require(text.split(separator: "\n").first { $0.hasPrefix("const KINDS := [") })
         let names = line.split(separator: "[")[1].split(separator: "]")[0].split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"")) }
         #expect(names == SceneryKind.allCases.map { "\($0)" })
+    }
+
+    /// Every kind the app places is drawn: sent as a model, or modelled in world/assets/models (decision 112), whose
+    /// sidecars name the code model each replaced; never both.
+    @Test func everyKindIsSentOrModelled() throws {
+        let models = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../world/assets/models")
+            .standardized
+        var modelled = Set<String>()
+        for category in try FileManager.default.contentsOfDirectory(atPath: models.path) {
+            let folder = models.appendingPathComponent(category)
+            for file in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where file.hasSuffix(".json") {
+                let sidecar = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent(file))) as? [String: Any]
+                modelled.insert(try #require(sidecar?["replaces"] as? String, "\(file) names no code model"))
+            }
+        }
+        var sent = Set<String>(), unsent = Set<String>()
+        for (kind, variants) in WorldLink.modelSets {
+            for (v, model) in variants.enumerated() {
+                if model.triangleCount > 0 { sent.insert("\(kind)-\(v)") } else { unsent.insert("\(kind)-\(v)") }
+            }
+        }
+        // A far kind's model is its near kind's far level (FAR_KINDS in modelled.gd).
+        for (far, near) in ["farHouse": "house", "farClimbHouse": "climbHouse"] {
+            for name in modelled where name.hasPrefix("\(near)-") { modelled.insert(far + name.dropFirst(near.count)) }
+        }
+        let listed = Set(WorldLink.modelSets.map { "\($0.0)" })
+        for kind in SceneryKind.allCases where !listed.contains("\(kind)") { unsent.insert("\(kind)-0") }
+        #expect(sent.isDisjoint(with: modelled), "sent and modelled: \(sent.intersection(modelled).sorted())")
+        #expect(unsent.subtracting(modelled).isEmpty, "drawn by nothing: \(unsent.subtracting(modelled).sorted())")
+        #expect(modelled.count >= 21)
     }
 
     /// The models message alone, as a ride sends it when Zephyr World connects, under a clear midday: a few MB, so it's

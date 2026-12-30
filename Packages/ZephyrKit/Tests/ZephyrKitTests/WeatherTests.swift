@@ -39,37 +39,6 @@ struct WeatherTests {
     #expect(window.duration == 7200)
   }
 
-  @Test func optionsOfferIndoorStrengthAndADrierDay() {
-    let sunday = calendar.date(byAdding: .day, value: 1, to: saturday)!
-    let monday = calendar.startOfWeek(for: saturday)
-    let s = session(on: saturday)
-    let week = TrainingWeek(start: monday, phase: .base, cycle: 1, weekInCycle: 1, targetTSS: 400, sessions: [s])
-    let forecast = hours(on: saturday, rain: 0.9) + hours(on: sunday, rain: 0.05)
-    let options = SwapAdvisor.options(for: s, in: week, profile: Fixtures.athlete, forecast: forecast, today: monday)
-    #expect(options.map(\.kind) == [.indoor, .strength, .move])
-    var noTrainer = Fixtures.athlete
-    noTrainer.hasSmartTrainer = false
-    #expect(SwapAdvisor.options(for: s, in: week, profile: noTrainer, forecast: forecast, today: monday).first?.kind == .strength)
-  }
-
-  @Test func swapsAreReversible() throws {
-    let monday = calendar.startOfWeek(for: saturday)
-    let sunday = calendar.date(byAdding: .day, value: 1, to: saturday)!
-    let s = session(on: saturday)
-    let other = PlannedSession(date: sunday, kind: .ride(templateID: "end-90", variant: .outdoor), plannedTSS: 60, durationMinutes: 90, isKey: false)
-    let week = TrainingWeek(start: monday, phase: .base, cycle: 1, weekInCycle: 1, targetTSS: 400, sessions: [s, other])
-    for option in [SwapOption.indoor, .strength(templateID: "str-foundation-a", tss: 40), .move(to: sunday, verdict: .init(issues: [], hours: []))] {
-      let swapped = SwapAdvisor.apply(option, to: s.id, in: week, reason: "Rain", profile: Fixtures.athlete)
-      #expect(swapped != week)
-      let changed = try #require(swapped.sessions.first { $0.id == s.id })
-      #expect(changed.swap?.kind == option.kind)
-      #expect(SwapAdvisor.revert(s.id, in: swapped) == week)
-    }
-    let indoor = SwapAdvisor.apply(.indoor, to: s.id, in: week, reason: "Rain", profile: Fixtures.athlete)
-    #expect(indoor.sessions[0].kind.variant == .indoor)
-    #expect(indoor.sessions[0].durationMinutes < 120)
-  }
-
   @Test func strengthSwapIsLoadEquivalent() throws {
     let pick = try #require(StrengthLibrary.closest(toTSS: 45, preferring: .foundation))
     #expect(abs(pick.estimatedTSS - 45) < 25)

@@ -51,7 +51,7 @@ struct ZephyrRideFlowTests {
         #expect(RideTraceChart.points(ActivityStreams(time: [0])).isEmpty)
     }
 
-    @Test func aRampTestRiddenInTheWorldSuggestsAnFTPTheRiderCanSet() throws {
+    @Test func aRampTestRiddenInTheWorldSuggestsAnFTPTheRiderCanSet() async throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         let template = try #require(WorkoutLibrary.template(id: "test-ramp"))
@@ -70,13 +70,16 @@ struct ZephyrRideFlowTests {
         #expect(ride.suggestedFTP == 225)
         #expect(ride.testResults.map(\.label) == ["FTP"])
         ride.acceptSuggestedFTP()
+        await eventually { app.training.profile.ftpOverride == 225 }
         #expect(ride.acceptedFTP && app.training.profile.ftpOverride == 225)
     }
 
     @Test func aPlannedSessionCutShortIsNotCalledDoneOnTheSummary() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let session = try #require(app.plannedRideThisWeek)
+        // A key session: only those are called cut short.
+        let session = try #require((app.training.todaysSessions + app.training.upcoming)
+            .first { $0.kind.isRide && $0.status == .planned && $0.isKey && $0.rideTemplate != nil })
         app.startZephyrRide(route: AppSession.freeRideStart.route)
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)

@@ -197,10 +197,10 @@ struct RideCompanionTests {
         try render(app, free, name: "companion-finished")
     }
 
-    @Test func aMaxSustainableRepReadsByFeelOnThePhoneAsOnTheMac() throws {
+    @Test func aMaxSustainableRepReadsByFeelOnThePhoneAsOnTheMac() async throws {
         let app = AppSession.mock()
         let template = try #require(WorkoutLibrary.template(id: "vo2-5x4"))
-        app.training.setMaxSustainableEffort(true, for: template)
+        await app.training.setMaxSustainableEffort(true, for: template)
         let ride = try riding(app, route: "beech-hills")
         var clock = Date.now
         tick(ride, seconds: 30, from: &clock)

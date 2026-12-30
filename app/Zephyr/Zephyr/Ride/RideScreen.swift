@@ -24,7 +24,7 @@ struct RideScreen: View {
         ZStack {
             if showsWorld { world } else { Theme.background.ignoresSafeArea() }
             if ride.phase == .finished {
-                RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message), records: app.lastRideRecords,
+                RideSummaryCard(ride: ride, planChanges: app.lastRideChanges, records: app.lastRideRecords,
                                 progress: app.lastRideProgress) { app.closeZephyrRide() }
             } else if ride.isWatching, !ride.isCleanView {
                 RaceWatchOverlay(ride: ride).padding(Theme.Spacing.lg)
@@ -113,7 +113,7 @@ struct RideScreen: View {
     }
 
     #if os(macOS)
-    static var worldAvailable: Bool { ZephyrWorld.isAvailable }
+    static var worldAvailable: Bool { WorldRenderers.isAvailable }
     #else
     static let worldAvailable = false
     #endif

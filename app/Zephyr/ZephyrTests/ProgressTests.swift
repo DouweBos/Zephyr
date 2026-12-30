@@ -7,14 +7,16 @@ import ZephyrKit
 @MainActor
 struct ProgressTests {
     @Test func eftpComesFromCriticalPower() {
-        let training = AppSession.mock().training
+        let app = AppSession.mock()
+        let training = app.training
         #expect(training.estimate.method == .criticalPower)
         #expect(training.ftp > 230 && training.ftp < 300)
     }
 
-    @Test func ftpOverrideWins() {
-        let training = AppSession.mock().training
-        training.updateProfile { $0.ftpOverride = 300 }
+    @Test func ftpOverrideWins() async {
+        let app = AppSession.mock()
+        let training = app.training
+        await training.updateProfile { $0.ftpOverride = 300 }
         #expect(training.ftp == 300)
     }
 
@@ -36,8 +38,9 @@ struct ProgressTests {
         #expect(Calendar.training.isDateInToday(last.date))
     }
 
-    @Test func forecastStartsTodayAndFollowsThePlan() throws {
-        let training = AppSession.mock().training
+    @Test func forecastStartsTodayAndFollowsThePlan() async throws {
+        let app = AppSession.mock()
+        let training = app.training
         let forecast = training.fitnessForecast
         let today = try #require(training.today)
         #expect(forecast.count > 14)
@@ -46,15 +49,18 @@ struct ProgressTests {
         let before = try #require(forecast.last).fitness
         // Skip every session still to do: the forecast drops with the plan.
         let tomorrow = Calendar.training.startOfDay(for: training.now()).addingTimeInterval(86_400)
-        for var week in training.plan.weeks {
+        let skipped = training.plan.weeks.filter { $0.start.addingTimeInterval(7 * 86_400) > tomorrow }.map { week in
+            var week = week
             for index in week.sessions.indices where week.sessions[index].date >= tomorrow { week.sessions[index].status = .skipped }
-            training.update(week)
+            return week
         }
+        await training.restore(skipped)
         #expect(try #require(training.fitnessForecast.last).fitness < before - 1)
     }
 
     @Test func ftpPredictionIsARangeAndNeverTheFTP() throws {
-        let training = AppSession.mock().training
+        let app = AppSession.mock()
+        let training = app.training
         let ftp = training.ftp
         let prediction = try #require(training.ftpPrediction)
         #expect(prediction.low < prediction.high)
@@ -65,7 +71,8 @@ struct ProgressTests {
     }
 
     @Test func forecastChartRenders() throws {
-        let training = AppSession.mock().training
+        let app = AppSession.mock()
+        let training = app.training
         try ProgressSnapshots.save(FitnessChart(points: Array(training.fitnessSeries.suffix(90)), forecast: training.fitnessForecast),
                                    name: "fitness-forecast")
     }

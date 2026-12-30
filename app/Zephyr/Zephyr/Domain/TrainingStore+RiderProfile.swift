@@ -18,23 +18,6 @@ extension TrainingStore {
     /// "Train my limiter" switched itself off at the end of its block; the toggle says so until it's touched.
     var limiterEnded: Bool { profile.limiterEnded == true }
 
-    /// Turns "Train my limiter" on for the rest of this block, or off, re-planning from today like any settings change.
-    func setTrainsLimiter(_ on: Bool) {
-        let focus = on ? riderProfile.limiter?.focus : nil
-        let blockEnd = TrainingBias.blockEnd(anchor: plan.anchor, today: now())
-        updateProfile {
-            $0.trainsLimiter = on ? true : nil
-            $0.limiterFocus = focus
-            $0.limiterUntil = on ? blockEnd : nil
-            $0.limiterEnded = nil
-        }
-    }
-
-    /// New rides can move the limiter; the plan follows it from today, only when it changed.
-    func refreshLimiter() {
-        guard trainsLimiter else { return }
-        let focus = riderProfile.limiter?.focus
-        guard focus != profile.limiterFocus else { return }
-        updateProfile { $0.limiterFocus = focus }
-    }
+    /// Turns "Train my limiter" on for the rest of this block, or off; the backend re-plans from today.
+    func setTrainsLimiter(_ on: Bool) async { await ask(.limiter(on: on)) }
 }

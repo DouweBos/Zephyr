@@ -58,8 +58,8 @@ struct ActivityDetailView: View {
     private func effort(_ activity: Activity) -> some View {
         let rating = (activity.strength?.sessionRPE ?? activity.sessionRPE).map { Int($0.rounded()) }
         let rated = training.profile.rpeCalibration == nil ? RPECalibration.ratedRides(training.activities) : nil
-        return EffortRatingCard(rating: rating, isStrength: activity.strength != nil, ratedRides: rated) {
-            app.rateActivity(id: activity.id, rpe: $0)
+        return EffortRatingCard(rating: rating, isStrength: activity.strength != nil, ratedRides: rated) { rpe in
+            Task { await app.rateActivity(id: activity.id, rpe: rpe) }
         }
     }
 

@@ -178,7 +178,7 @@ struct RideRemoteSnapshotTests {
         let card = RideWorkoutCard(player: try #require(ride.player), steps: try #require(ride.template).steps(for: .indoor),
                                    ftp: ride.ftp, intervalAverage: 231)
         ride.finish()
-        let summary = RideSummaryCard(ride: ride, planChanges: app.lastRideChanges.map(\.message)) {}
+        let summary = RideSummaryCard(ride: ride, planChanges: app.lastRideChanges) {}
         let views: [String: AnyView] = [
             "ride-workout-card": AnyView(card.padding().background(Theme.World.sky)),
             "ride-summary-workout": AnyView(summary.environment(app).padding().background(Theme.World.sky))

@@ -172,8 +172,8 @@ public struct TrainingBias: Codable, Hashable, Sendable {
   /// The first day after the four-week block `today` is in: "for this block" ends there.
   public static func blockEnd(anchor: Date, today: Date, calendar: Calendar = .training) -> Date {
     let weeks = max(0, calendar.days(from: calendar.startOfWeek(for: anchor), to: today) / 7)
-    let blocks = weeks / Periodization.cycleLength + 1
-    return calendar.date(byAdding: .day, value: blocks * Periodization.cycleLength * 7, to: calendar.startOfWeek(for: anchor))
+    let blocks = weeks / TrainingPlan.cycleLength + 1
+    return calendar.date(byAdding: .day, value: blocks * TrainingPlan.cycleLength * 7, to: calendar.startOfWeek(for: anchor))
       ?? today
   }
 }

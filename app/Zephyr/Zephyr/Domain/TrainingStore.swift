@@ -1,7 +1,8 @@
 // Domain/TrainingStore.swift
 // Zephyr
 //
-// The rider's profile, plan and history, and everything derived from them: load, fitness, eFTP, today's sessions.
+// The rider's profile, plan and history as the backend last answered, cached so Zephyr opens and rides offline, and
+// what the dashboard derives from them: load, fitness, eFTP, today's sessions. Every plan change is asked of the backend.
 
 import Foundation
 import Observation
@@ -13,11 +14,15 @@ final class TrainingStore {
     private(set) var profile: AthleteProfile
     private(set) var onboarded: Bool
     private(set) var plan: TrainingPlan
+    /// The plan revision the backend last answered; ops are asked against it.
+    private(set) var revision: Int
     private(set) var activities: [Activity]
     /// The rider's own workouts from the builder, newest first.
-    var customWorkouts: [CustomWorkout] = []
-    /// What the last re-plan changed, shown once on Today.
-    private(set) var lastChanges: [ReplanChange] = []
+    private(set) var customWorkouts: [CustomWorkout] = []
+    /// Today's planning advice from the engine: readiness's offers, weather swaps, the block's next landmark.
+    private(set) var todayAnswer: TodayAnswer?
+    /// What the last replan said it changed, shown once on Today.
+    private(set) var lastChanges: [String] = []
     /// The day the rider turned down a longer ride, so it isn't offered again that day.
     var dismissedAddedLoadDay: String?
     private(set) var fitnessSeries: [FitnessPoint] = []
@@ -26,17 +31,33 @@ final class TrainingStore {
     private(set) var fittedFatigueDays: Double?
     /// XP, level, achievements and badges, derived from the history and the plan after every change.
     private(set) var progression = Progression.empty
+    /// When the backend last answered; nil before it ever has.
+    private(set) var refreshedAt: Date?
+    /// The last ask failed for want of a connection: the screens say their plan is as of `refreshedAt`.
+    private(set) var isOffline = false
+    private(set) var isRefreshing = false
+    /// A plan change is on its way to the backend.
+    private(set) var isAsking = false
+    @ObservationIgnored private(set) var pending: [PendingWrite]
+    /// Settings typed in a form: shown at once, sent once the typing stops.
+    @ObservationIgnored private var profileEdit: Task<Void, Never>?
+    /// The profile as the backend last answered it; settings ops send what differs from it.
+    @ObservationIgnored private(set) var answeredProfile: AthleteProfile
     @ObservationIgnored private var awaitsRoutes = false
     /// Tests and previews compute progression at once so they're deterministic; the app catches up once the island is built.
     static var waitsForRoutes = !LaunchOptions.isSandboxed
     @ObservationIgnored private let waitsForRoutes = TrainingStore.waitsForRoutes
-    @ObservationIgnored var changes: [String: Date]
     /// Imported rides scored against their sessions, so a detail doesn't search the streams again on every draw.
     @ObservationIgnored var complianceCache: [String: WorkoutCompliance?] = [:]
-    /// Called after every change made on this device, so the session can schedule a sync.
-    @ObservationIgnored var onLocalChange: (() -> Void)?
-    /// Set while sync applies pulled records: those aren't local changes to push back.
-    @ObservationIgnored var applyingRemote = false
+    /// The backend, and whether it can be asked now (signed in).
+    @ObservationIgnored var api: ZephyrAPI?
+    @ObservationIgnored var canAsk: () -> Bool = { true }
+    /// Called after each change the backend took, so calendars and devices follow the plan.
+    @ObservationIgnored var onChange: (() -> Void)?
+    /// Says why an ask didn't change anything, as the session's toast.
+    @ObservationIgnored var onNotice: ((String) -> Void)?
+    /// Why the last ask changed nothing: the backend's reason, or that it couldn't be reached.
+    @ObservationIgnored private(set) var lastRefusal: String?
     @ObservationIgnored private let store: LocalStoring
     @ObservationIgnored let now: () -> Date
 
@@ -45,20 +66,19 @@ final class TrainingStore {
         self.now = now
         let snapshot = store.load() ?? .empty
         profile = snapshot.profile
+        answeredProfile = snapshot.profile
         onboarded = snapshot.onboarded
-        activities = snapshot.activities
-        changes = snapshot.changes
+        activities = snapshot.activities.sorted { $0.startDate < $1.startDate }
+        revision = snapshot.revision
         customWorkouts = snapshot.customWorkouts
+        todayAnswer = snapshot.today
+        refreshedAt = snapshot.refreshedAt
+        pending = snapshot.pending
         WorkoutLibrary.register(snapshot.customWorkouts)
         estimate = CriticalPower.estimate(curve: [:])
         plan = snapshot.plan ?? TrainingPlan(anchor: Calendar.training.startOfWeek(for: now()), weeks: [])
         recompute()
-        if onboarded { refreshPlan() }
-    }
-
-    /// A new catalog arrived: fill in weeks that couldn't be planned without one.
-    func catalogDidChange() {
-        if onboarded { refreshPlan() }
+        refreshProgression()
     }
 
     // MARK: - Derived
@@ -122,122 +142,227 @@ final class TrainingStore {
         }
     }
 
-    // MARK: - Profile and plan
-
-    func completeOnboarding(_ profile: AthleteProfile) {
-        self.profile = profile
-        self.profile.updatedAt = now()
-        if profile.ftpOverride != nil { self.profile.ftpSetAt = now() }
-        onboarded = true
-        plan = TrainingPlan(anchor: Calendar.training.startOfWeek(for: now()), weeks: [])
-        plan = PlanGenerator.extend(nil, profile: profile, fitness: today?.fitness ?? 0, today: now())
-        markChanged("settings", "settings")
-        markChanged("plan", plan.id)
-        persist()
+    /// The rider's own setting, else the constant fitted from their year, else the conventional 7 days.
+    var fatigueDays: Double {
+        profile.fatigueDays == nil ? fittedFatigueDays ?? FitnessModel.fatigueDays : profile.fatigueTimeConstant
     }
 
-    /// A settings change re-plans the rest of this week and everything after it.
-    func updateProfile(_ change: (inout AthleteProfile) -> Void) {
-        let ftp = profile.ftpOverride
-        change(&profile)
-        profile.updatedAt = now()
-        // The rider profile reads a hand-set FTP only when it's newer than the 20-minute best.
-        if profile.ftpOverride != ftp { profile.ftpSetAt = profile.ftpOverride == nil ? nil : now() }
-        markChanged("settings", "settings")
-        recompute()
-        guard onboarded else { return persist() }
-        plan = PlanGenerator.regenerateCurrentWeek(plan, profile: profile, fitness: today?.fitness ?? 0, today: now())
-        markChanged("plan", plan.id)
-        persist()
-    }
+    /// Whether the Garage's choice is unlocked at the rider's level.
+    func isUnlocked(_ item: GarageItem) -> Bool { GarageUnlocks.isUnlocked(item, at: progression.level.number) }
+    func dismissChanges() { lastChanges = [] }
 
-    /// The Garage's look: kept in the profile so it syncs, without re-planning the week.
-    func updateLook(_ look: RiderLook) {
-        guard look != profile.look else { return }
-        profile.look = look
-        profile.updatedAt = now()
-        markChanged("settings", "settings")
-        persist()
-    }
+    // MARK: - Asking the backend
 
-    /// The morning check-in: kept in the profile so it syncs, without re-planning the week.
-    func checkIn(_ feeling: Feeling) {
-        profile.checkIn(feeling, on: now())
-        profile.updatedAt = now()
-        markChanged("settings", "settings")
-        persist()
-        // A tired day pauses harder nudges for a few days; nothing else in the plan moves.
-        if feeling.rawValue <= Feeling.tired.rawValue, currentWeek?.sessions.contains(where: { $0.nudgedHarder == true }) == true {
-            refreshPlan()
+    /// Sends what waited for a connection, then takes the backend's profile, plan, history, workouts and Today.
+    func refresh() async {
+        guard let api, canAsk(), !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        await flushPending()
+        do {
+            async let profileAnswer = api.profile()
+            async let planAnswer = api.plan()
+            async let history = api.activities()
+            async let workouts = api.customWorkouts()
+            let (answer, plan, list, customs) = try await (profileAnswer, planAnswer, history, workouts)
+            take(answer)
+            take(plan)
+            takeActivities(list)
+            takeCustomWorkouts(customs)
+            todayAnswer = try? await api.today()
+            answered()
+        } catch {
+            failed(error)
         }
     }
 
-    /// The check-in's second question; kept beside it in the profile, without re-planning the week.
-    /// Kept per workout family in the profile, so replans and every length of the session keep it.
-    func setMaxSustainableEffort(_ on: Bool, for template: WorkoutTemplate) {
-        updateProfile { $0.setMaxSustainableEffort(on, for: template.family) }
+    /// A settings form's change: on screen at once, asked of the backend when the rider pauses.
+    func editProfile(_ new: AthleteProfile, settle: Duration = .milliseconds(800)) {
+        profile = new
+        profileEdit?.cancel()
+        profileEdit = Task { [weak self] in
+            try? await Task.sleep(for: settle)
+            guard !Task.isCancelled, let self else { return }
+            await self.updateProfile { $0 = new }
+        }
     }
 
-    func recordSoreness(_ soreness: Soreness) {
-        profile.recordSoreness(soreness, on: now())
-        profile.updatedAt = now()
-        markChanged("settings", "settings")
-        persist()
-    }
-
-    /// Today's health markers from the iPhone: kept in the profile so they sync, without re-planning the week.
-    func recordHealth(_ markers: [HealthMarker]) {
-        guard profile.recordHealth(markers, on: now()) else { return }
-        profile.updatedAt = now()
-        markChanged("settings", "settings")
-        persist()
-    }
-
-    /// Logs this week's FTP prediction and checks those whose day has come; it syncs in the profile.
-    func refreshPredictionLog() {
-        var log = profile.ftpPredictions ?? []
-        guard FTPPredictionLog.update(&log, prediction: ftpPrediction, currentFTP: ftp, eFTP: estimate.eFTP, today: now())
-        else { return }
-        profile.ftpPredictions = log
-        profile.updatedAt = now()
-        markChanged("settings", "settings")
-        persist()
-    }
-
-    /// Health turned off: every synced marker goes.
-    func clearHealth() {
-        guard profile.health != nil else { return }
-        profile.health = nil
-        profile.updatedAt = now()
-        markChanged("settings", "settings")
-        persist()
-    }
-
-    /// At a block's end "Train my limiter" steps back, so the rider isn't nudged at one weakness indefinitely.
-    func endLimiterIfBlockOver() {
-        guard profile.endLimiterIfBlockOver(today: now()) else { return }
-        profile.updatedAt = now()
-        markChanged("settings", "settings")
-    }
-
-    /// Extends the plan ahead and reconciles this week with what was actually done.
-    func refreshPlan(tired: Bool = false) {
-        endLimiterIfBlockOver()
-        plan = PlanGenerator.extend(plan, profile: profile, fitness: today?.fitness ?? 0, today: now())
-        if let week = currentWeek {
-            let (replanned, changes) = Replanner.replan(week: week, activities: activities, today: now(), profile: profile, tired: tired,
-                                                        readiness: readiness?.level)
-            if replanned != week {
-                plan.update(replanned)
-                markChanged("plan", plan.id)
+    /// One plan op; nil (and the reason shown) when the backend refused it or couldn't be reached.
+    @discardableResult
+    func ask(_ op: PlanOp) async -> PlanOpAnswer.Applied? {
+        guard let api = askable() else { return nil }
+        lastRefusal = nil
+        isAsking = true
+        defer { isAsking = false }
+        do {
+            switch try await api.planOp(op, baseRevision: revision) {
+            case .applied(let applied):
+                take(applied.plan)
+                if !applied.messages.isEmpty { lastChanges = applied.messages }
+                await refreshAfterChange()
+                return applied
+            case .refused(let reason):
+                lastRefusal = reason
+                onNotice?(reason)
+                return nil
             }
-            if !changes.isEmpty { lastChanges = changes }
+        } catch {
+            failed(error)
+            return nil
         }
+    }
+
+    /// A write whose answer may carry a replanned plan.
+    @discardableResult
+    func replan(_ write: (ZephyrAPI) async throws -> ReplanAnswer) async -> ReplanAnswer? {
+        guard let api = askable() else { return nil }
+        do {
+            let answer = try await write(api)
+            if let plan = answer.plan { take(plan) }
+            await refreshAfterChange()
+            return answer
+        } catch {
+            failed(error)
+            return nil
+        }
+    }
+
+    private func askable() -> ZephyrAPI? {
+        guard let api, canAsk() else {
+            lastRefusal = Self.needsConnection
+            onNotice?(Self.needsConnection)
+            return nil
+        }
+        return api
+    }
+
+    static let needsConnection = "Needs a connection: Zephyr plans on its server, and will once it can reach it."
+
+    /// After a change the profile (a settings op), the history (a rescore) and Today's advice may differ too.
+    private func refreshAfterChange() async {
+        defer { onChange?() }
+        guard let api else { return }
+        if let answer = try? await api.profile() { take(answer) }
+        if let list = try? await api.activities() { takeActivities(list) }
+        todayAnswer = try? await api.today()
+        answered()
+    }
+
+    private func answered() {
+        isOffline = false
+        refreshedAt = now()
+        recompute()
         refreshProgression()
         persist()
     }
 
-    func replanTired() { refreshPlan(tired: true) }
+    private func failed(_ error: Error) {
+        let offline = error is URLError
+        isOffline = offline
+        lastRefusal = offline ? Self.needsConnection : "Couldn't reach Zephyr: \(error.localizedDescription)"
+        onNotice?(lastRefusal ?? "")
+    }
+
+    private func take(_ answer: ProfileAnswer) {
+        profile = answer.profile
+        answeredProfile = answer.profile
+        onboarded = answer.onboarded
+    }
+
+    private func take(_ answer: PlanAnswer) {
+        revision = answer.revision
+        if let plan = answer.plan { self.plan = plan }
+    }
+
+    /// The backend's history without streams: rides kept here keep theirs.
+    private func takeActivities(_ list: [Activity]) {
+        let local = Dictionary(activities.map { ($0.id, $0) }) { first, _ in first }
+        let waiting = pending.compactMap { if case .activity(let ride) = $0 { ride } else { nil } }
+        var merged = list.map { remote in
+            guard remote.streams == nil, let streams = local[remote.id]?.streams else { return remote }
+            var ride = remote
+            ride.streams = streams
+            return ride
+        }
+        merged += waiting.filter { ride in !merged.contains { $0.id == ride.id } }
+        activities = merged.sorted { $0.startDate < $1.startDate }
+        complianceCache = [:]
+    }
+
+    private func takeCustomWorkouts(_ workouts: [CustomWorkout]) {
+        customWorkouts.filter { old in !workouts.contains { $0.id == old.id } }.forEach { WorkoutLibrary.unregister(id: $0.id) }
+        customWorkouts = workouts.sorted { $0.updatedAt > $1.updatedAt }
+        WorkoutLibrary.register(workouts)
+    }
+
+    /// Writes that waited for a connection, in order; one that fails stays for next time, with the ones after it.
+    private func flushPending() async {
+        guard let api else { return }
+        while let write = pending.first {
+            do {
+                let answer: ReplanAnswer?
+                switch write {
+                case .activity(let ride): answer = try await api.putActivity(ride)
+                case .strength(let log, let session): answer = try await api.putStrength(log, sessionID: session)
+                case .checkIn(let day, let feeling, let soreness): answer = try await api.checkIn(on: day, feeling: feeling, soreness: soreness)
+                case .health(let days): try await api.putHealthDays(days); answer = nil
+                case .clearHealth: try await api.deleteHealthDays(); answer = nil
+                }
+                if let plan = answer?.plan { take(plan) }
+                if let changed = answer?.changed, !changed.isEmpty { lastChanges = changed }
+                pending.removeFirst()
+                persist()
+            } catch let error as APIError {
+                // The backend refused it: sending it again won't change that.
+                pending.removeFirst()
+                persist()
+                onNotice?(error.localizedDescription)
+            } catch {
+                isOffline = error is URLError
+                return
+            }
+        }
+    }
+
+    /// Keeps a write that can wait, sends it when it can, and says whether the backend has it.
+    @discardableResult
+    func send(_ write: PendingWrite) async -> Bool {
+        if case .activity(let ride) = write { keepLocally(ride) }
+        pending.append(write)
+        persist()
+        guard api != nil, canAsk() else { return false }
+        await flushPending()
+        let sent = !pending.contains(write)
+        if sent { await refreshAfterChange() }
+        return sent
+    }
+
+    func dropPendingHealth() {
+        pending.removeAll { if case .health = $0 { true } else { false } }
+    }
+
+    /// A ride or strength log shows at once, before (or without) the backend's answer.
+    func keepLocally(_ activity: Activity) {
+        activities.removeAll { $0.id == activity.id }
+        activities.append(activity)
+        activities.sort { $0.startDate < $1.startDate }
+        recompute()
+        refreshProgression()
+    }
+
+    func forgetLocally(_ id: String) {
+        activities.removeAll { $0.id == id }
+        recompute()
+        refreshProgression()
+        persist()
+    }
+
+    func recompute() {
+        estimate = CriticalPower.estimate(activities: activities, now: now())
+        fittedFatigueDays = FatigueFit.fit(activities: activities, now: now())
+        let start = activities.first?.startDate ?? now()
+        fitnessSeries = FitnessModel.series(activities: activities, from: start, through: now(), fatigueDays: fatigueDays)
+    }
 
     func refreshProgression() {
         // Badges need the island's routes: until they're built off the main thread, keep what's shown and catch up after.
@@ -254,187 +379,23 @@ final class TrainingStore {
         progression = Progression.compute(activities: activities, plan: plan, now: now())
     }
 
-    /// Whether the rider's level has unlocked a Garage choice.
-    func isUnlocked(_ item: GarageItem) -> Bool { GarageUnlocks.isUnlocked(item, at: progression.level.number) }
-    func dismissChanges() { lastChanges = [] }
-
-    // MARK: - Swaps
-
-    func swap(_ option: SwapOption, session: PlannedSession, reason: String) {
-        guard var week = week(containing: session) else { return }
-        week = SwapAdvisor.apply(option, to: session.id, in: week, reason: reason, profile: profile)
-        plan.update(week)
-        markChanged("plan", plan.id)
-        persist()
-    }
-
-    /// Puts a reworked week into the plan, for changes made outside this file.
-    func update(_ week: TrainingWeek) {
-        plan.update(week)
-        markChanged("plan", plan.id)
-        persist()
-    }
-
-    func revertSwap(session: PlannedSession) {
-        guard var week = week(containing: session) else { return }
-        week = SwapAdvisor.revert(session.id, in: week)
-        plan.update(week)
-        markChanged("plan", plan.id)
-        persist()
-    }
-
-    /// Swaps a planned ride for the next similar workout; nil when there's nothing comparable.
-    @discardableResult
-    func shuffle(_ session: PlannedSession) -> WorkoutTemplate? {
-        guard session.status == .planned, let template = session.rideTemplate,
-              var week = week(containing: session), let index = week.sessions.firstIndex(where: { $0.id == session.id }) else { return nil }
-        let variant = session.kind.variant ?? .outdoor
-        // Aim at the day's slot the way the planner did, so repeated shuffles don't drift shorter.
-        let others = week.sessions(on: session.date).filter { $0.id != session.id }.reduce(0) { $0 + $1.durationMinutes }
-        let slot = profile.minutes(on: Weekday(date: session.date)) - others
-        let aim = profile.focus == .climbing || profile.focus == .endurance ? 95 : 80
-        let minutes = session.isKey ? max(min(slot, aim), 30) : session.durationMinutes
-        guard let next = WorkoutSuggester.next(after: template, minutes: minutes, variant: variant) else { return nil }
-        week.sessions[index].kind = .ride(templateID: next.id, variant: variant)
-        week.sessions[index].durationMinutes = next.durationMinutes(for: variant)
-        week.sessions[index].plannedTSS = next.tss(for: variant)
-        plan.update(week)
-        markChanged("plan", plan.id)
-        persist()
-        return next
-    }
-
-    func setVariant(_ variant: RideVariant, for session: PlannedSession) {
-        guard var week = week(containing: session), let index = week.sessions.firstIndex(where: { $0.id == session.id }),
-              let template = WorkoutLibrary.template(id: session.kind.templateID) else { return }
-        week.sessions[index].kind = .ride(templateID: template.id, variant: variant)
-        week.sessions[index].durationMinutes = template.durationMinutes(for: variant)
-        week.sessions[index].plannedTSS = template.tss(for: variant)
-        plan.update(week)
-        markChanged("plan", plan.id)
-        persist()
-    }
-
-    // MARK: - Activities
-
-    /// Adds activities from any source, scoring them and dropping duplicates of the same ride from another service.
-    @discardableResult
-    func addActivities(_ incoming: [Activity]) -> Int {
-        var added = 0
-        for activity in incoming where !isDeleted(activity.id) {
-            let (scored, _) = TrainingLoad.score(activity, ftp: ftp, profile: profile)
-            if let index = activities.firstIndex(where: { $0.id == scored.id }) {
-                activities[index] = scored
-                continue
-            }
-            if let dup = activities.firstIndex(where: { isSameRide($0, scored) }) {
-                // Keep whichever has more data; streams beat summaries.
-                if (scored.streams != nil && activities[dup].streams == nil) || (scored.hasPower && !activities[dup].hasPower) {
-                    // The replaced id becomes a tombstone, so other devices swap it too.
-                    activities[dup] = scored
-                    markChanged(Self.changeKind(scored), scored.id)
-                }
-                continue
-            }
-            activities.append(scored)
-            markChanged(Self.changeKind(scored), scored.id)
-            added += 1
-        }
-        activities.sort { $0.startDate < $1.startDate }
-        recompute()
-        refreshPlan()
-        refreshLimiter()
-        refreshPredictionLog()
-        return added
-    }
-
-    /// The rider's effort rating: a strength session's sets its load, a ride's calibrates RPE to TSS once there are 20.
-    func rateActivity(id: String, rpe: Int) {
-        guard let index = activities.firstIndex(where: { $0.id == id }) else { return }
-        if activities[index].strength != nil {
-            activities[index].strength?.sessionRPE = Double(rpe)
-            activities[index].strength?.updatedAt = now()
-        } else {
-            activities[index].sessionRPE = Double(rpe)
-        }
-        let calibration = RPECalibration.fit(activities: activities)
-        if calibration != profile.rpeCalibration {
-            profile.rpeCalibration = calibration
-            profile.updatedAt = now()
-            markChanged("settings", "settings")
-        }
-        // Other devices rescore their strength sessions from the synced calibration, so only this one is sent.
-        for i in activities.indices where activities[i].strength != nil {
-            activities[i] = TrainingLoad.score(activities[i], ftp: ftp, profile: profile).0
-        }
-        markChanged(Self.changeKind(activities[index]), id)
-        recompute()
-        refreshPlan()
-        persist()
-    }
-
-    /// Removes an activity here and, through its tombstone, on every synced device; it's never re-imported.
-    func deleteActivity(id: String) {
-        guard let index = activities.firstIndex(where: { $0.id == id }) else { return }
-        let removed = activities.remove(at: index)
-        markChanged(Self.changeKind(removed), id)
-        recompute()
-        refreshPlan()
-        refreshLimiter()
-    }
-
-    /// A tombstone: the activity changed here or in sync, and is gone.
-    func isDeleted(_ id: String) -> Bool {
-        (changes["workout:\(id)"] != nil || changes["strength:\(id)"] != nil) && !activities.contains { $0.id == id }
-    }
-
-    /// Strength logs sync as their own record kind, so the change key carries it for tombstones too.
-    static func changeKind(_ activity: Activity) -> String { activity.strength == nil ? "workout" : "strength" }
-
-    func logStrength(_ log: StrengthLog, sessionID: String?) -> Activity {
-        let template = StrengthLibrary.session(id: log.templateID)
-        let activity = Activity(
-            id: "strength-\(log.id)", source: .zephyr, name: template?.name ?? "Strength", sport: .strength,
-            startDate: log.performedAt, durationSec: log.durationMinutes * 60, strength: log, plannedSessionID: sessionID)
-        addActivities([activity])
-        return activities.first { $0.id == activity.id } ?? activity
-    }
-
-    private func isSameRide(_ lhs: Activity, _ rhs: Activity) -> Bool {
-        lhs.source != rhs.source && lhs.sport == rhs.sport && abs(lhs.startDate.timeIntervalSince(rhs.startDate)) < 180
-            && abs(lhs.durationSec - rhs.durationSec) < 300
-    }
-
-    // MARK: - Plumbing
-
-    /// The rider's own setting, else the constant fitted from their year, else the conventional 7 days.
-    var fatigueDays: Double {
-        profile.fatigueDays == nil ? fittedFatigueDays ?? FitnessModel.fatigueDays : profile.fatigueTimeConstant
-    }
-
-    func recompute() {
-        estimate = CriticalPower.estimate(activities: activities, now: now())
-        fittedFatigueDays = FatigueFit.fit(activities: activities, now: now())
-        let start = activities.first?.startDate ?? now()
-        fitnessSeries = FitnessModel.series(activities: activities, from: start, through: now(), fatigueDays: fatigueDays)
-    }
-
-    func markChanged(_ kind: String, _ id: String) {
-        changes["\(kind):\(id)"] = now()
-        if !applyingRemote { onLocalChange?() }
-    }
-
     func persist() {
-        store.save(LocalSnapshot(profile: profile, onboarded: onboarded, plan: plan, activities: activities, changes: changes,
-                                 customWorkouts: customWorkouts))
+        store.save(LocalSnapshot(profile: profile, onboarded: onboarded, plan: onboarded ? plan : nil, revision: revision,
+                                 activities: activities, customWorkouts: customWorkouts, today: todayAnswer, refreshedAt: refreshedAt,
+                                 pending: pending))
     }
 
-    /// Replaces local state wholesale, for sync pulls and the mock session.
-    func replace(profile: AthleteProfile? = nil, plan: TrainingPlan? = nil, activities: [Activity]? = nil, onboarded: Bool? = nil) {
-        if let profile { self.profile = profile }
-        if let plan { self.plan = plan }
-        if let activities { self.activities = activities.sorted { $0.startDate < $1.startDate } }
-        if let onboarded { self.onboarded = onboarded }
+    /// Signed out: nothing of the rider's stays on screen.
+    func forget() {
+        profile = AthleteProfile()
+        onboarded = false
+        plan = TrainingPlan(anchor: Calendar.training.startOfWeek(for: now()), weeks: [])
+        revision = 0
+        activities = []
+        takeCustomWorkouts([])
+        todayAnswer = nil
+        refreshedAt = nil
+        pending = []
         recompute()
         refreshProgression()
         persist()

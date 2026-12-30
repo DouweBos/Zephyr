@@ -31,7 +31,7 @@ struct StrengthTests {
         #expect(session.exercises.allSatisfy { $0.sets.allSatisfy { $0.weightKg == 0 } })
     }
 
-    @Test func loggingAddsALoadedActivity() throws {
+    @Test func loggingAddsALoadedActivity() async throws {
         let app = AppSession.mock()
         app.startStrength(nil)
         let target = try #require(app.strength)
@@ -39,7 +39,7 @@ struct StrengthTests {
                                            now: .now.addingTimeInterval(-40 * 60))
         for exercise in session.exercises { for set in exercise.sets { session.toggleSet(exercise: exercise.exerciseID, set: set.id) } }
         let before = app.training.activities.count
-        app.logStrength(session.log())
+        await app.logStrength(session.log())
         #expect(app.training.activities.count == before + 1)
         #expect((app.training.activities.last { $0.sport == .strength }?.tss ?? 0) > 10)
         #expect(app.strength == nil)

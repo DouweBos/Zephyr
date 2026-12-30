@@ -163,6 +163,9 @@ public struct TrainingWeek: Codable, Hashable, Sendable, Identifiable {
 
 /// The rolling plan: the current week and the next ones. It never ends; each re-plan extends it.
 public struct TrainingPlan: Codable, Hashable, Sendable, Identifiable {
+  /// Weeks in a cycle: base and build, then a recovery week (spec/engine/periodization.md).
+  public static let cycleLength = 4
+
   public var id: String
   /// The Monday of the rider's first week, which numbers the cycles.
   public var anchor: Date

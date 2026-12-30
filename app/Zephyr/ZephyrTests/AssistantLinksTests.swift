@@ -27,10 +27,10 @@ struct AssistantLinksTests {
         app.askAssistant(about: .session(id: session.id), question: "Can I move this?")
         #expect(app.assistant.isPanelOpen)
         let chat = app.assistant.tabs.active
-        #expect(chat.draft == "@\(Replanner.name(of: session)) Can I move this?")
+        #expect(chat.draft == "@\(SessionReview.name(of: session)) Can I move this?")
         chat.sendDraft()
         guard case .user(let sent) = try #require(chat.items.first).kind else { throw CancellationError() }
-        #expect(sent == "[@\(Replanner.name(of: session))](zephyr://session/\(session.id)) Can I move this?")
+        #expect(sent == "[@\(SessionReview.name(of: session))](zephyr://session/\(session.id)) Can I move this?")
         chat.stop()
     }
 

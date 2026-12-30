@@ -1,0 +1,216 @@
+// The World view: the modelled world the server builds from the open design, drawn by the Ride engine, round a point
+// on the ground to fly over, or followed on a ride along a route. Tiles stream in as the view moves.
+import { store, on, getJSON, toWorld, toMap, toast } from "./store.js";
+import { createEngine, backendName, feed } from "./engine.js";
+import { TileKeys } from "./linkstream.js";
+
+// Synthetic events (tests) have no pointer to capture.
+const capture = (node, e) => { try { node.setPointerCapture(e.pointerId); } catch {} };
+const $ = id => document.getElementById(id);
+const cam = { x: 0, z: 0, ground: 30, yaw: 0.6, pitch: 0.55, distance: 3500 };
+const keys = new Set();
+const tiles = new TileKeys();
+let engine = null, visible = false, loading = null, minimapView = null;
+let request = { busy: false, at: null, queued: null, rebuild: false };
+let riding = null, frames = 0, fps = 0, lastFps = performance.now(), previous = 0;
+
+function eye() {
+  const d = cam.distance, p = cam.pitch;
+  return [cam.x + Math.sin(cam.yaw) * Math.cos(p) * d, cam.ground + Math.sin(p) * d, cam.z + Math.cos(cam.yaw) * Math.cos(p) * d];
+}
+
+function applyCamera() {
+  if (!engine) return;
+  // The ride's haze above 1.5 km out would hide the island; riding keeps it as the ride has it.
+  engine.set_air(riding ? 1 : Math.min(1, 1500 / cam.distance));
+  if (riding) return;
+  const h = engine.height_at(cam.x, cam.z);
+  if (!Number.isNaN(h)) cam.ground += (h - cam.ground) * 0.25;
+  let [ex, ey, ez] = eye();
+  const under = engine.height_at(ex, ez);
+  if (!Number.isNaN(under) && ey < under + 2) ey = under + 2;
+  engine.look_at(ex, ey, ez, cam.x, cam.ground + Math.min(40, cam.distance * 0.02), cam.z, 55);
+}
+
+// Asks for the tiles round `at` (world x, z), one request at a time; the latest position wins.
+function wantTiles(at, rebuild = false) {
+  request.rebuild ||= rebuild;
+  if (request.busy) { request.queued = at; return; }
+  const [mx, my] = [at[0], -at[1]];
+  if (!request.rebuild && request.at && Math.hypot(request.at[0] - mx, request.at[1] - my) < 100) return;
+  request.busy = true;
+  request.at = [mx, my];
+  const body = JSON.stringify({ x: mx, y: my, have: request.rebuild ? [] : tiles.list(), rebuild: request.rebuild });
+  const started = performance.now();
+  request.rebuild = false;
+  fetch("/api/world/tiles", { method: "POST", body })
+    .then(r => feed(engine, r, chunk => tiles.push(chunk)))
+    .then(() => { request.took = performance.now() - started; })
+    .catch(e => toast(`Tiles: ${e.message}`))
+    .finally(() => {
+      request.busy = false;
+      if (request.queued) { const q = request.queued; request.queued = null; wantTiles(q); }
+    });
+}
+
+function frame(now) {
+  if (!visible) return;
+  const dt = previous ? Math.min(0.1, (now - previous) / 1000) : 0;
+  previous = now;
+  frames++;
+  if (now - lastFps > 1000) { fps = frames * 1000 / (now - lastFps); frames = 0; lastFps = now; }
+  move(dt);
+  if (riding) {
+    engine.advance(dt);
+    const [fx, , fz] = engine.focus();
+    cam.x = fx; cam.z = fz;
+    const s = engine.ride_state();
+    riding.status = s ? `${riding.name} · ${(s.routeM / 1000).toFixed(2)} of ${(s.routeLength / 1000).toFixed(1)} km · ${s.speed.toFixed(1)} km/h · ${(s.grade * 100).toFixed(1)}%` : "";
+  }
+  applyCamera();
+  wantTiles([cam.x, cam.z]);
+  try { engine.render(previous ? dt * 1000 : 16); } catch (e) { console.warn(e); }
+  const [mx, my] = toMap(cam.x, cam.z);
+  $("world-status").textContent = `${backendName(engine)} · ${engine.tiles()} tiles${request.busy ? " · building" : ""} · ${fps.toFixed(0)} fps · ${mx.toFixed(2)}, ${my.toFixed(2)} km${riding ? ` · ${riding.status}` : ` · ${Math.round(cam.distance)} m out`}`;
+  placeDot(mx, my);
+  requestAnimationFrame(frame);
+}
+
+// WASD and arrows move the point looked at, Q and E turn, at a speed that grows with height.
+function move(dt) {
+  if (riding || !keys.size) return;
+  const speed = Math.max(20, cam.distance * 0.8) * dt;
+  const f = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0);
+  const r = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
+  cam.x += (-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * r) * speed;
+  cam.z += (-Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * r) * speed;
+  cam.yaw += ((keys.has("q") ? 1 : 0) - (keys.has("e") ? 1 : 0)) * dt * 1.2;
+}
+
+function controls() {
+  const canvas = $("world-canvas");
+  let drag = null;
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+  canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 }; capture(canvas, e); canvas.focus(); });
+  canvas.addEventListener("pointerup", () => (drag = null));
+  canvas.addEventListener("pointermove", e => {
+    if (!drag || riding) return;
+    const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.pan) {
+      const k = cam.distance / canvas.clientHeight * 1.2;
+      cam.x += (-Math.cos(cam.yaw) * dx - Math.sin(cam.yaw) * dy) * k;
+      cam.z += (Math.sin(cam.yaw) * dx - Math.cos(cam.yaw) * dy) * k;
+    } else {
+      cam.yaw -= dx * 0.005;
+      cam.pitch = Math.max(0.03, Math.min(1.5, cam.pitch + dy * 0.004));
+    }
+  });
+  canvas.addEventListener("wheel", e => { e.preventDefault(); if (!riding) cam.distance = Math.max(12, Math.min(40000, cam.distance * Math.exp(e.deltaY * 0.0015))); }, { passive: false });
+  canvas.addEventListener("keydown", e => keys.add(e.key.toLowerCase()));
+  canvas.addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+  canvas.addEventListener("blur", () => keys.clear());
+  $("minimap").addEventListener("click", e => {
+    if (!minimapView) return;
+    const r = e.target.getBoundingClientRect();
+    const [x0, y0, x1, y1] = minimapView;
+    jump(x0 + (e.clientX - r.left) / r.width * (x1 - x0), y1 - (e.clientY - r.top) / r.height * (y1 - y0), 900);
+  });
+  $("world-home").onclick = () => { stopRide(); Object.assign(cam, { yaw: 0.25, pitch: 0.85, distance: 26000 }); jump(-0.5, 0, 26000); };
+  $("ride").onclick = () => (riding ? stopRide() : ride($("route-pick").value));
+  $("power").oninput = () => { $("power-value").textContent = `${$("power").value} W`; setPower(); };
+  $("camera").onclick = () => { if (riding) { riding.camera = (riding.camera + 1) % 6; engine.set_camera(riding.camera); } };
+}
+
+function placeDot(x, y) {
+  if (!minimapView) return;
+  const img = $("minimap"), dot = $("minimap-dot");
+  const [x0, y0, x1, y1] = minimapView;
+  const parent = img.offsetParent.getBoundingClientRect(), r = img.getBoundingClientRect();
+  dot.style.left = `${r.left - parent.left + (x - x0) / (x1 - x0) * r.width}px`;
+  dot.style.top = `${r.top - parent.top + (y1 - y) / (y1 - y0) * r.height}px`;
+}
+
+async function minimap() {
+  const r = await fetch(`/api/map.png?size=440&r=${store.revision}`);
+  minimapView = JSON.parse(r.headers.get("X-View"));
+  $("minimap").src = URL.createObjectURL(await r.blob());
+}
+
+// Looks at map point `x`, `y` (km), landing on the ground there.
+export async function jump(x, y, distance) {
+  stopRide();
+  [cam.x, cam.z] = toWorld(x, y);
+  if (distance) cam.distance = distance;
+  else if (cam.distance > 2500) cam.distance = 600;
+  try { cam.ground = (await getJSON(`/api/world/ground?x=${x * 1000}&y=${y * 1000}`)).height; } catch {}
+  wantTiles([cam.x, cam.z]);
+}
+
+function setPower() {
+  if (!riding) return;
+  const w = Number($("power").value);
+  engine.set_manual_power(w, w > 0 ? Math.round(80 + Math.min(20, w / 30)) : 0);
+}
+
+async function ride(id) {
+  if (!id) return;
+  await loading;
+  const route = await getJSON(`/api/world/route?id=${encodeURIComponent(id)}`);
+  if (!riding?.rider) await feed(engine, await fetch("/api/world/rider"));
+  const now = Date.now();
+  engine.start_ride(JSON.stringify(route), 0, 250, 72, Math.floor((now - Date.UTC(2001, 0, 1)) / 86400000), now / 1000);
+  riding = { id, name: route.name, camera: 0, rider: true, status: "" };
+  $("route-pick").value = id;
+  engine.set_camera(0);
+  setPower();
+  const p = route.points[0];
+  [cam.x, cam.z] = toWorld(p[1] / 1000, p[2] / 1000);
+  wantTiles([cam.x, cam.z]);
+  $("ride").textContent = "Stop";
+  $("power-box").hidden = $("camera").hidden = false;
+}
+
+function stopRide() {
+  if (!riding) return;
+  engine.stop_ride();
+  riding = null;
+  Object.assign(cam, { distance: 300, pitch: 0.45 });
+  $("ride").textContent = "Ride";
+  $("power-box").hidden = $("camera").hidden = true;
+}
+
+async function start() {
+  const canvas = $("world-canvas");
+  try {
+    $("world-status").textContent = "Starting the engine";
+    engine = await createEngine(canvas, { dress: true });
+  } catch (e) {
+    $("world-status").textContent = `This browser can't draw the world (${e.message ?? e})`;
+    throw e;
+  }
+  window.worldEngine = engine;
+  $("world-status").textContent = "Building the world";
+  await feed(engine, await fetch("/api/world/base"));
+  const routes = await getJSON("/api/world/routes");
+  $("route-pick").replaceChildren(...routes.map(r => new Option(`${r.name} · ${r.km} km`, r.id)));
+  controls();
+  minimap();
+  on("design", () => { minimap(); wantTiles([cam.x, cam.z], true); });
+}
+
+export function initWorld() {
+  loading = start();
+  return {
+    async show() {
+      visible = true;
+      await loading;
+      previous = 0;
+      requestAnimationFrame(frame);
+      $("world-canvas").focus();
+    },
+    hide() { visible = false; keys.clear(); },
+    async jump(x, y) { await loading; jump(x, y); },
+    async ride(id) { await loading; ride(id); },
+  };
+}

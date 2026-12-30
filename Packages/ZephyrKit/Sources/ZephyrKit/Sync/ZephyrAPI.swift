@@ -26,7 +26,7 @@ public enum APIError: LocalizedError, Equatable {
     case .server(_, "rate_limited"): "Too many requests. Try again in a minute."
     case .server(_, "not_found"): "Not connected."
     case .server(let status, let code): "The server said no (\(status) \(code))."
-    case .signedOut: "Sign in to sync."
+    case .signedOut: "Sign in to Zephyr."
     }
   }
 }
@@ -48,7 +48,7 @@ public struct ProviderState: Codable, Hashable, Sendable {
   public var connectedAt: Double?
 }
 
-/// A JSON value carried opaquely in sync records.
+/// A JSON value the API carries opaquely: profile fields, settings ops.
 nonisolated public enum JSONValue: Codable, Hashable, Sendable {
   case null, bool(Bool), number(Double), string(String), array([JSONValue]), object([String: JSONValue])
 
@@ -83,24 +83,6 @@ nonisolated public enum JSONValue: Codable, Hashable, Sendable {
   }
 }
 
-public struct SyncRecord: Codable, Hashable, Sendable {
-  public enum Kind: String, Codable, Sendable { case settings, plan, workout, strength, customWorkout }
-  public var kind: Kind
-  public var id: String
-  /// Milliseconds since 1970, the client's clock.
-  public var updatedAt: Double
-  public var deleted: Bool
-  public var payload: JSONValue
-
-  public init(kind: Kind, id: String, updatedAt: Date, deleted: Bool = false, payload: JSONValue) {
-    self.kind = kind
-    self.id = id
-    self.updatedAt = (updatedAt.timeIntervalSince1970 * 1000).rounded()
-    self.deleted = deleted
-    self.payload = payload
-  }
-}
-
 /// The Zephyr Worker. Authenticated calls carry the Clerk session token.
 public final class ZephyrAPI: Sendable {
   public let baseURL: URL
@@ -123,23 +105,6 @@ public final class ZephyrAPI: Sendable {
     if response.statusCode == 304 { return nil }
     guard (200..<300).contains(response.statusCode) else { throw APIError.server(status: response.statusCode, code: "catalog") }
     return (try WorkoutCatalog.decode(data), data, response.value(forHTTPHeaderField: "ETag"))
-  }
-
-  public func pull(since: Double) async throws -> (records: [SyncRecord], now: Double) {
-    struct Response: Decodable { var records: [SyncRecord]; var now: Double }
-    let response: Response = try await get("api/sync?since=\(Int(since))")
-    return (response.records, response.now)
-  }
-
-  public func push(_ records: [SyncRecord]) async throws -> Int {
-    struct Body: Encodable { var records: [SyncRecord] }
-    struct Response: Decodable { var accepted: Int }
-    var accepted = 0
-    for chunk in stride(from: 0, to: records.count, by: 500).map({ Array(records[$0..<min($0 + 500, records.count)]) }) {
-      let response: Response = try await send("PUT", "api/sync", body: Body(records: chunk))
-      accepted += response.accepted
-    }
-    return accepted
   }
 
   public func uploadFIT(_ data: Data, activityID: String) async throws {
@@ -218,7 +183,7 @@ public final class ZephyrAPI: Sendable {
 
   // MARK: - Plumbing
 
-  private func get<T: Decodable>(_ path: String, authenticated: Bool = true) async throws -> T {
+  func get<T: Decodable>(_ path: String, authenticated: Bool = true) async throws -> T {
     let request = try await request("GET", path, authenticated: authenticated)
     return try JSONDecoder.zephyr.decode(T.self, from: try await perform(request))
   }

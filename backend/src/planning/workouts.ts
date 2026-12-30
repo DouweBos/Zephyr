@@ -1,12 +1,14 @@
 // The rider's own workouts: saved in workout notation, imported from files and previewed, all through the engine.
-import { CustomWorkoutBody, WorkoutPreviewRequest, type WorkoutImportView } from "@zephyr/api";
+import { CustomWorkoutBody, SwapPreviewRequest, WorkoutPreviewRequest, type WorkoutImportView } from "@zephyr/api";
 import {
   type CustomWorkout,
+  customSwapPreview,
   customTemplate,
   importContextFor,
   importedCustomWorkout,
   importWorkout,
   previewWorkout,
+  swapWarningMessage,
   WorkoutImportError,
 } from "@zephyr/engine";
 import type { Ctx } from "../context";
@@ -94,4 +96,17 @@ export async function previewDraft(ctx: Ctx): Promise<Response> {
   const draft: CustomWorkout = { id: "custom-draft", name: body.data.name, notation: body.data.notation, notes: "", updatedAt: nowInstant(ctx.now) };
   const preview = previewWorkout(draft, body.data.variant);
   return preview ? json(preview) : refused("The workout has no steps the player can ride.");
+}
+
+/** What swapping a workout in for a planned session would do to the day and the week, before the rider commits. */
+export async function previewSwap(ctx: Ctx): Promise<Response> {
+  const body = SwapPreviewRequest.safeParse(await readJson(ctx.request));
+  if (!body.success) throw new HttpError("bad_request");
+  const rider = await loadRider(ctx.env, ctx.userId, ctx.now);
+  const week = rider.state.plan.weeks.find((w) => w.sessions.some((s) => s.id === body.data.sessionId));
+  const session = week?.sessions.find((s) => s.id === body.data.sessionId);
+  const template = rider.ctx.lib.template(body.data.workoutId);
+  if (!week || !session || !template) throw new HttpError("not_found");
+  const preview = customSwapPreview(rider.ctx, template, session, week, rider.state.profile);
+  return json({ ...preview, warnings: preview.warnings.map(swapWarningMessage) });
 }

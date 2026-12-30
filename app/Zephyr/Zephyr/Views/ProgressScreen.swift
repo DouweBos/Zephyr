@@ -39,7 +39,7 @@ struct ProgressScreen: View {
                         PowerCurveChart(recent: training.powerCurve90, allTime: training.powerCurveAllTime,
                                         estimate: training.estimate)
                         RiderProfileCard(profile: training.riderProfile, trainsLimiter: training.trainsLimiter,
-                                         limiterEnded: training.limiterEnded, onTrainLimiter: { training.setTrainsLimiter($0) })
+                                         limiterEnded: training.limiterEnded, onTrainLimiter: { on in Task { await training.setTrainsLimiter(on) } })
                         FTPHistoryCard(history: training.ftpHistory(weeks: max(range / 7, 6)), current: training.ftp,
                                        isOverride: training.profile.ftpOverride != nil, prediction: training.ftpPrediction)
                         WeeklyLoadCard(weeks: training.weeklyLoad())
@@ -48,7 +48,7 @@ struct ProgressScreen: View {
                         RecordsCard(records: training.records())
                         if !gallery.isEmpty { ProgressGalleryCard(stills: gallery) }
                         ActivityList(title: "Recent", activities: Array(training.activities.suffix(8).reversed()),
-                                     onDelete: { app.deleteActivity($0) },
+                                     onDelete: { activity in Task { await app.deleteActivity(activity) } },
                                      footer: { NavigationLink("All activities") { AllActivitiesView() } })
                     }
                 }

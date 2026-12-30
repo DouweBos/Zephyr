@@ -157,7 +157,7 @@ enum PhoneAssistantPreview {
         let chat = UUID(uuidString: "0E6C3D5A-0000-4000-8000-000000000001")!
         let session = app.training.currentWeek?.sessions.first { $0.kind.isRide }
         let workout = WorkoutLibrary.all.first
-        let answer = [session.map { "Today is [\(Replanner.name(of: $0))](\(ZephyrLink.session(id: $0.id).url))." },
+        let answer = [session.map { "Today is [\(SessionReview.name(of: $0))](\(ZephyrLink.session(id: $0.id).url))." },
                       workout.map { "[\($0.name)](\(ZephyrLink.workout(id: $0.id).url)) would fit Thursday." },
                       "Or climb [Alpe d'Huez](zephyr://route/alpe-dhuez) at the weekend."].compactMap { $0 }.joined(separator: " ")
         return [

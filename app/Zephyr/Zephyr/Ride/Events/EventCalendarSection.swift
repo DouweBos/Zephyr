@@ -74,7 +74,7 @@ struct EventOfferCard: View {
     static func label(_ fit: EventFit) -> String {
         switch fit.verdict {
         case .ridesSession: "Today's session, together"
-        case .standsIn(let session): "Stands in for \(Replanner.name(of: session))"
+        case .standsIn(let session): "Stands in for \(SessionReview.name(of: session))"
         case .offPlan: fit.event.kind.title
         }
     }
