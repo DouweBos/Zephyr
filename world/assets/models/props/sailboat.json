@@ -1,0 +1,6 @@
+{
+  "name": "Yacht under sail",
+  "replaces": "sailboat-0",
+  "afloat": true,
+  "foundation": 0.1
+}

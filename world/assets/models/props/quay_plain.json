@@ -1,0 +1,5 @@
+{
+  "name": "Quay, plain",
+  "replaces": "quay-0",
+  "foundation": 3.2
+}

@@ -1,0 +1,5 @@
+{
+  "name": "Quay, bollard",
+  "replaces": "quay-1",
+  "foundation": 3.2
+}

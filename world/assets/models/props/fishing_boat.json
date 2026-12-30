@@ -1,0 +1,6 @@
+{
+  "name": "Fishing boat",
+  "replaces": "boat-0",
+  "afloat": true,
+  "foundation": 1.3
+}
