@@ -135,3 +135,31 @@ pub unsafe extern "C" fn ride_engine_load_assets(engine: *mut RideEngine, direct
     e.scene.set_assets(&e.device, &e.queue, library);
     i32::from(dressed && e.scene.dressing.is_some())
 }
+
+/// A gallery still: the scene from `transform` (16 floats, column-major camera-to-world) with `field_of_view`, at
+/// `width` by `height`, written to `path` as a JPEG of `quality` (1–100). 0 when written, -1 when not.
+///
+/// # Safety
+/// `engine` must be live, `transform` point at 16 floats and `path` be NUL-terminated.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_engine_still(
+    engine: *mut RideEngine,
+    transform: *const f32,
+    field_of_view: f32,
+    width: u32,
+    height: u32,
+    quality: u8,
+    path: *const c_char,
+) -> i32 {
+    let Some(engine) = (unsafe { engine.as_mut() }) else { return -1 };
+    if transform.is_null() || path.is_null() {
+        return engine.fail("no camera or path");
+    }
+    let mut m = [0.0f32; 16];
+    m.copy_from_slice(unsafe { std::slice::from_raw_parts(transform, 16) });
+    let path = unsafe { std::ffi::CStr::from_ptr(path) }.to_string_lossy().into_owned();
+    match engine.engine.still(m, field_of_view, (width, height), quality, &path) {
+        Ok(()) => 0,
+        Err(e) => engine.fail(e),
+    }
+}

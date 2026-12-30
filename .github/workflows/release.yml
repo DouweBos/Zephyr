@@ -45,6 +45,11 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      - name: Install Rust for the ride engine
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
       - name: Build and test the engine
         if: matrix.platform == 'mac'
         run: swift build && swift test
