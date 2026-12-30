@@ -1,6 +1,6 @@
 # Road furniture and signs for make_scenery.py: kilometre stones, hairpin plates and the glyphs their numbers are set
 # in, segment boards and lines, the climbs' café terrace and pass sign, quays, parapets, barriers, snow poles, the
-# boardwalk's rail, dry-stone walls and the bridges' blocks. Signs face -x; road furniture runs along +x.
+# boardwalk's rail, dry-stone walls, the bridges' blocks, and the harbours' props and light. Signs face -x; road furniture runs along +x.
 import math
 
 from scenery_kit import Model, at, cuboid, facing, loft, lumps, tube, turn, v3, ellipsoid
@@ -209,6 +209,88 @@ def block(mat):
     return m
 
 
+def fish_crates():
+    """Fish crates stacked on the quay: wooden ones three high, a few plastic ones beside them, 1.6 m along x."""
+    m = Model()
+    for k, (x, z, high) in enumerate([(-0.4, 0.0, 3), (0.35, 0.05, 2), (-0.35, 0.62, 1)]):
+        for h in range(high):
+            y = 0.14 + h * 0.29
+            m.add("timber", cuboid((x, y, z), (0.7, 0.26, 0.5)))
+            m.add("iron", cuboid((x, y + 0.1, z), (0.64, 0.04, 0.44)))
+    for k, (x, z) in enumerate([(0.45, 0.62), (0.45, -0.6)]):
+        m.add("sprintPaint" if k else "red", cuboid((x, 0.15, z), (0.6, 0.3, 0.42)))
+    return m
+
+
+def net_heap():
+    """A heap of green nets with a line of red and white floats over it, 2 m across."""
+    m = Model()
+    m.add("shutter", ellipsoid((0, 0.05, 0), (1.0, 0.42, 0.75), 6, 10, displace=lambda u: 0.12 * math.sin(u.x * 9 + u.z * 7)))
+    for k in range(7):
+        a = -1.1 + k * 0.37
+        x, z = math.cos(a) * 0.7, math.sin(a) * 0.5
+        y = 0.05 + 0.42 * math.sqrt(max(0.0, 1 - (x / 1.0) ** 2 - (z / 0.75) ** 2)) + 0.04
+        m.add("red" if k % 2 else "paint", ellipsoid((x, y, z), (0.09, 0.08, 0.09), 4, 6))
+    return m
+
+
+def lobster_pots():
+    """Four lobster pots, two stacked: timber bases under iron hoops, 1.5 m along x."""
+    m = Model()
+    for x, y in ((-0.45, 0.0), (0.4, 0.0), (-0.45, 0.42), (0.1, 0.0)):
+        z = 0.55 if x == 0.1 else 0.0
+        m.add("timber", cuboid((x, y + 0.03, z), (0.7, 0.06, 0.5)))
+        for k in range(3):
+            hx = x - 0.28 + k * 0.28
+            pts = [v3(hx, y + 0.06 + 0.34 * math.sin(a), z + 0.24 * math.cos(a)) for a in (i / 6 * math.pi for i in range(7))]
+            m.add("iron", loft(pts, [0.012] * 7, 4, up=(1, 0, 0)))
+        m.add("iron", tube((x - 0.33, y + 0.4, z), (x + 0.33, y + 0.4, z), 0.012, 4))
+    return m
+
+
+def mooring_buoy():
+    """A white mooring buoy afloat, half under at y = 0, with its ring on top."""
+    m = Model()
+    m.add("paint", ellipsoid((0, 0.0, 0), (0.45, 0.4, 0.45), 6, 10))
+    m.add("iron", loft([v3(0.12 * math.cos(a), 0.45, 0.12 * math.sin(a)) for a in (i / 8 * 2 * math.pi for i in range(9))], [0.02] * 9, 4))
+    return m
+
+
+def channel_buoy(colour):
+    """A channel buoy afloat: a can on a float, a cage on top with its topmark; red to port, green to starboard."""
+    m = Model()
+    m.add(colour, loft([v3(0, -0.4, 0), v3(0, 0.25, 0)], [0.6, 0.6], 10))
+    m.add(colour, loft([v3(0, 0.25, 0), v3(0, 1.4, 0)], [0.32, 0.22], 8))
+    for k in range(3):
+        a = k / 3 * 2 * math.pi
+        m.add("iron", tube((0.2 * math.cos(a), 1.4, 0.2 * math.sin(a)), (0.05 * math.cos(a), 2.2, 0.05 * math.sin(a)), 0.02, 4))
+    m.add(colour, cuboid((0, 2.3, 0), (0.3, 0.3, 0.3)) if colour == "red" else loft([v3(0, 2.15, 0), v3(0, 2.5, 0)], [0.18, 0.01], 6))
+    m.add("lamp", ellipsoid((0, 2.6, 0), (0.07, 0.09, 0.07), 4, 6))
+    return m
+
+
+def harbour_light():
+    """The light at a harbour's mouth: a white iron tower on a rock footing, its gallery and a lit lantern under a red
+    cap, 6 m tall."""
+    m = Model()
+    m.add("rock", cuboid((0, -0.6, 0), (2.4, 1.6, 2.4)))
+    m.add("paint", loft([v3(0, 0.2, 0), v3(0, 4.4, 0)], [0.55, 0.38], 10))
+    for y in (1.4, 2.8):
+        m.add("red", loft([v3(0, y, 0), v3(0, y + 0.5, 0)], [0.5, 0.47], 10))
+    m.add("iron", loft([v3(0, 4.4, 0), v3(0, 4.52, 0)], [0.75, 0.75], 12))
+    for k in range(8):
+        a = k / 8 * 2 * math.pi
+        m.add("iron", tube((0.72 * math.cos(a), 4.52, 0.72 * math.sin(a)), (0.72 * math.cos(a), 5.0, 0.72 * math.sin(a)), 0.02, 4))
+    m.add("lamp", loft([v3(0, 4.52, 0), v3(0, 5.3, 0)], [0.36, 0.36], 10))
+    m.add("red", loft([v3(0, 5.3, 0), v3(0, 5.75, 0), v3(0, 5.95, 0)], [0.45, 0.2, 0.02], 10))
+    return m
+
+
+HARBOUR = [("harbour_crates", "Fish crates", fish_crates, {}), ("harbour_nets", "Heap of nets", net_heap, {}),
+           ("harbour_pots", "Lobster pots", lobster_pots, {}), ("mooring_buoy", "Mooring buoy", mooring_buoy, {"afloat": True}),
+           ("channel_buoy_red", "Channel buoy, red", lambda: channel_buoy("red"), {"afloat": True}),
+           ("channel_buoy_green", "Channel buoy, green", lambda: channel_buoy("sprintPaint"), {"afloat": True})]
+
 MODELS = (
     [("props", f"digit_{k}", f"digit-{k}", f"Sign digit {k}", lambda k=k: glyph(k), {"pivot": "free"}) for k in range(10)]
     + [("props", "digit_percent", "digit-10", "Sign percent", lambda: glyph(10), {"pivot": "free"}),
@@ -233,4 +315,6 @@ MODELS = (
        ("props", "bridge_deck_stone", "deck-1", "Bridge deck, stone", lambda: block("rock")),
        ("props", "bridge_pylon", "pylon-0", "Bridge pylon", lambda: block("wall")),
        ("props", "bridge_cable", "cable-0", "Bridge stay", lambda: block("iron"))]
+    + [("props", stem, f"harbourProp-{k}", name, near, extra) for k, (stem, name, near, extra) in enumerate(HARBOUR)]
+    + [("props", "harbour_light", "harbourLight-0", "Harbour light", harbour_light)]
 )

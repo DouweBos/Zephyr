@@ -1,0 +1,6 @@
+{
+  "name": "Mooring buoy",
+  "replaces": "harbourProp-3",
+  "afloat": true,
+  "foundation": 0.4
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Channel buoy, red",
+  "replaces": "harbourProp-4",
+  "afloat": true,
+  "foundation": 0.4
+}
