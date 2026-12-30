@@ -41,18 +41,16 @@ struct CalendarSyncTests {
         #expect(try #require(record(calendar, ride.id)).notes.contains(" W"))
     }
 
-    @Test func strengthSessionsListTheirExercises() throws {
-        _ = AppSession.mock()
-        let template = try #require(WorkoutLibrary.catalog.strengthSessions.first)
-        let session = PlannedSession(date: .now, kind: .strength(templateID: template.id), plannedTSS: 30,
-                                     durationMinutes: template.durationMinutes, isKey: false)
-        let event = PlanCalendar.event(for: session, ftp: 250, equipment: .gym)
+    @Test func strengthSessionsListTheirExercises() async throws {
+        let (app, calendar) = await onApp()
+        let session = try #require(ahead(app).first { $0.strengthTemplate != nil })
+        let template = try #require(session.strengthTemplate)
+        let event = try #require(record(calendar, session.id))
         #expect(event.title == template.name)
         #expect(event.notes.contains("Exercises:"))
         let first = try #require(template.exercises.first)
-        let name = try #require(StrengthLibrary.exercise(id: first.exerciseID)).variant(for: .gym).name
+        let name = try #require(StrengthLibrary.exercise(id: first.exerciseID)).variant(for: app.training.profile.equipment).name
         #expect(event.notes.contains("\(name) \(first.sets) × \(first.reps)"))
-        #expect(event.url.absoluteString == "zephyr://session/\(session.id)")
     }
 
     @Test func syncingTwiceWritesNothingTheSecondTime() async {

@@ -15,7 +15,7 @@ import {
   providerConfig,
   webhook,
 } from "./providers/routes";
-import { getDelivery, patchDelivery, planCalendar, planZwo, sendPlan, workoutZwo } from "./providers/delivery";
+import { getDelivery, getPlanCalendarEvents, patchDelivery, planCalendar, planZwo, sendPlan, workoutZwo } from "./providers/delivery";
 import { searchPlaces } from "./planning/places";
 import { importRideFile } from "./planning/rideImport";
 import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push";
@@ -77,6 +77,7 @@ export const ROUTES: Route[] = [
   { method: "POST", pattern: /^\/api\/plan\/ops$/, handler: postPlanOps, auth: true },
   { method: "POST", pattern: /^\/api\/plan\/preview$/, handler: previewSwap, auth: true },
   { method: "POST", pattern: /^\/api\/plan\/send$/, handler: sendPlan, auth: true },
+  { method: "GET", pattern: /^\/api\/plan\/calendar$/, handler: getPlanCalendarEvents, auth: true },
   { method: "PUT", pattern: /^\/api\/plan\/calendar\/([a-z]+)$/, handler: planCalendar, auth: true },
   { method: "GET", pattern: /^\/api\/plan\/zwo$/, handler: planZwo, auth: true },
   { method: "GET", pattern: /^\/api\/delivery$/, handler: getDelivery, auth: true },

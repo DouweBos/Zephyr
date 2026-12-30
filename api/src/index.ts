@@ -416,6 +416,20 @@ export const PlanCalendar = z.object({ on: z.boolean() });
 export const PlanCalendarAnswer = z.object({ sent: z.number().int(), removed: z.number().int() });
 export type PlanCalendarAnswer = z.infer<typeof PlanCalendarAnswer>;
 
+/** `GET /api/plan/calendar`: Plan in your calendar's events from today on, for the apps to write to their own calendar. */
+export const CalendarEvent = z.object({
+  sessionId: z.string(),
+  title: z.string(),
+  day: Day,
+  notes: z.string(),
+  minutes: z.number().int(),
+  /** A timed block's start at the rider's training time; null is all day. */
+  start: z.iso.datetime().nullable(),
+});
+export type CalendarEvent = z.infer<typeof CalendarEvent>;
+export const CalendarEvents = z.object({ events: z.array(CalendarEvent) });
+export type CalendarEvents = z.infer<typeof CalendarEvents>;
+
 /** A workout destination's state for the account: its calendar toggle and when it last received workouts. */
 export const DeliveryDestination = z.object({
   provider: z.string(),

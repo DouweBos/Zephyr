@@ -16,6 +16,27 @@ public struct PlanCalendarAnswer: Codable, Hashable, Sendable {
   public var removed: Int
 }
 
+/// One Plan in your calendar event as the backend decides it (`GET /api/plan/calendar`): the app only writes it.
+public struct CalendarEventAnswer: Codable, Hashable, Sendable {
+  public var sessionId: String
+  public var title: String
+  /// `YYYY-MM-DD` in the training calendar.
+  public var day: String
+  public var notes: String
+  public var minutes: Int
+  /// A timed block's start, ISO 8601; nil is all day.
+  public var start: String?
+
+  public init(sessionId: String, title: String, day: String, notes: String, minutes: Int, start: String? = nil) {
+    self.sessionId = sessionId
+    self.title = title
+    self.day = day
+    self.notes = notes
+    self.minutes = minutes
+    self.start = start
+  }
+}
+
 /// The account's sending settings, the same on every client (`GET /api/delivery`).
 public struct DeliveryState: Codable, Hashable, Sendable {
   public struct Destination: Codable, Hashable, Sendable {
@@ -69,6 +90,13 @@ extension ZephyrAPI {
   public func setCalendar(_ provider: ProviderID, on: Bool) async throws -> PlanCalendarAnswer {
     struct Body: Encodable { var on: Bool }
     return try await send("PUT", "api/plan/calendar/\(provider.rawValue)", body: Body(on: on))
+  }
+
+  /// Plan in your calendar's events from today on, titles, notes and times decided by the backend.
+  public func planCalendarEvents() async throws -> [CalendarEventAnswer] {
+    struct Response: Decodable { var events: [CalendarEventAnswer] }
+    let response: Response = try await get("api/plan/calendar")
+    return response.events
   }
 
   public func delivery() async throws -> DeliveryState { try await get("api/delivery") }

@@ -1,5 +1,5 @@
 // Send workouts and the intervals.icu calendar from the plan the backend holds, built here as the apps build them.
-import { plannedWorkout, zwoFileName, zwoXML } from "@zephyr/engine";
+import { calendarEvents, plannedWorkout, zwoFileName, zwoXML } from "@zephyr/engine";
 import type { RiderLock } from "../src/riderLock";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { garminWorkoutBody } from "../src/providers/garmin";
@@ -249,5 +249,20 @@ describe("sending workouts from the plan", () => {
     const file = (await svc.call("GET", `/api/workouts/${template.id}/zwo`, { token })).json;
     expect(file).toEqual({ name: `Custom-${template.name.replace(/[^A-Za-z0-9]+/g, "-")}.zwo`, sessionId: null, xml: zwoXML(template, 250) });
     expect((await svc.call("GET", "/api/workouts/nothing/zwo", { token })).status).toBe(404);
+  });
+
+  it("answers Plan in your calendar's events from the plan, timed at the rider's training times", async () => {
+    const svc = makeService();
+    const token = await onboarded(svc);
+    const ctx = engineContext("Europe/Amsterdam", NOW.getTime());
+    await svc.call("PATCH", "/api/profile", { token, body: { fields: { trainingTimes: { value: { "6": 9 * 60 }, updatedAt: 1 } } } });
+    const plan = (await svc.call("GET", "/api/plan", { token })).json;
+    const { events } = (await svc.call("GET", "/api/plan/calendar", { token })).json;
+    const sessions = plan.sessions.map((s: { session: unknown }) => s.session);
+    const expected = calendarEvents(ctx, plan.plan, 250, "home", { "6": 540 }, []);
+    expect(events).toEqual(expected);
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.every((e: { sessionId: string }) => sessions.some((s: { id: string }) => s.id === e.sessionId))).toBe(true);
+    expect(events.some((e: { start: string | null }) => e.start !== null)).toBe(true);
   });
 });

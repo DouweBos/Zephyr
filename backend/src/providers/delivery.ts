@@ -5,13 +5,14 @@ import {
   DeliveryPatch,
   PlanCalendar,
   PlanSend,
+  type CalendarEvents,
   type DeliveryState,
   type PlanCalendarAnswer,
   type PlanSendAnswer,
   type ZwoFile,
   type ZwoFiles,
 } from "@zephyr/api";
-import { type PlannedSession, plannedWorkout, type WorkoutTemplate, zwoFileName, zwoXML } from "@zephyr/engine";
+import { calendarEvents, type PlannedSession, plannedWorkout, type WorkoutTemplate, zwoFileName, zwoXML } from "@zephyr/engine";
 import type { PlannedWorkout, WorkoutResult } from "../activity";
 import type { Ctx } from "../context";
 import type { Env } from "../env";
@@ -249,6 +250,14 @@ export async function sendPlan(ctx: Ctx): Promise<Response> {
 function calendarWindow(rider: Rider) {
   const { cal, now } = rider.ctx;
   return { from: cal.day(now), to: cal.day(cal.addDays(cal.startOfDay(now), DELIVERY_DAYS - 1)) };
+}
+
+/** `GET /api/plan/calendar`: the events Plan in your calendar writes on the device, notes and times decided here. */
+export async function getPlanCalendarEvents(ctx: Ctx): Promise<Response> {
+  const rider = await loadRider(ctx.env, ctx.userId, ctx.now);
+  const { profile, plan, onboarded } = rider.state;
+  const events = onboarded ? calendarEvents(rider.ctx, plan, derive(rider).ftp, profile.equipment, profile.trainingTimes, rider.activities) : [];
+  return json({ events } satisfies CalendarEvents);
 }
 
 /** `PUT /api/plan/calendar/:provider {on}`: the account's toggle; the coming week on the calendar, or Zephyr's entries off. */

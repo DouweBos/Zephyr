@@ -20,7 +20,7 @@ Settings' Calendar section (signed in), on both platforms:
 
 The calendar is called "Zephyr · <first name>" for a signed-in rider ("Zephyr" with no name), so riders sharing a Mac each find their own; it's renamed if the rider's name changes. (confirmed by Douwe, 2026-12-29)
 
-Each planned session from today on becomes one event in the Zephyr calendar:
+Each planned session from today on becomes one event in the Zephyr calendar. The backend words every event (title, notes, day, timed start and minutes, `GET /api/plan/calendar`), so it reads the same on every device; the app only writes what it answers to EventKit, with its link, and offline leaves the calendar as it was until it can ask again:
 
 1. Title: the session's name, as on its card ("Sweet Spot 3×12", "Foundation Strength A"); "Done: Sweet Spot 3×12" once finished. (confirmed by Douwe, 2026-12-29)
 2. All day, on the session's planned day, unless the rider set a training time for that weekday (under Available time in [Profile fields](../components/profile-fields.md)): then a timed block from that time for the session's duration, the day's rides first and strength right after, with an alert 30 minutes before (convention: Zephyr, time to change and fill bottles). Without a time Zephyr never guesses one. (confirmed by Douwe, 2026-12-29)
@@ -58,7 +58,8 @@ Status: observed
 - [Mac] [iPhone] Given the Calendar section, when it shows off, on or refused, then it shows the switch, the calendar row or the refused line with Open Settings. preview `Calendar settings, off`, preview `Calendar settings, on`, preview `Calendar settings, denied`, test `CalendarSyncTests.swift#theSettingsStatesRender`
 - [Mac] [iPhone] Given tests or `-ZephyrMock`, when the calendar updates, then it writes to an in-memory calendar and logs the events it would write, never to the rider's calendars. test `CalendarSyncTests.swift#eachSessionFromTodayBecomesOneAllDayEvent`
 - [Mac] [iPhone] Given several riders on one Mac, when their calendars are written, then each carries the rider's name ("Zephyr · Sam"). test `CalendarEventTests.swift#eachRidersCalendarCarriesTheirName` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given a finished session, when its event is written, then it says it's done and carries the ride's numbers. test `CalendarEventTests.swift#aFinishedSessionSaysDoneWithTheRidesNumbers` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a finished session, when its event is written, then it says it's done and carries the ride's numbers. test `calendarEvents.test.ts#says a finished session is done, with the ride's numbers, and keeps its notes`, test `CalendarEventTests.swift#aChangedTitleOrTimeRewritesTheEventInPlace` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given the plan, when the calendar updates, then its events are the backend's: titles, notes and times as the engine words them for the rider's FTP, equipment and training times. test `delivery.test.ts#answers Plan in your calendar's events from the plan, timed at the rider's training times`, test `calendarEvents.test.ts#lists a strength session's exercises for the rider's equipment` (observed)
 
 ### Decided
 
@@ -73,7 +74,7 @@ Status: observed
 - [Mac] [iPhone] Given the switch on, when the rider turns it off and picks remove and keep the calendar, then every Zephyr event goes and the calendar stays; picking delete removes the calendar too; cancel leaves it on. test `CalendarSyncTests.swift#turningOffRemovesZephyrsEventsAndOptionallyTheCalendar`
 - [Mac] [iPhone] Given refused, when the rider taps Open Settings, then the system's calendar privacy settings open (System Settings on the Mac, Zephyr's page in Settings on the iPhone). no coverage: opening system settings isn't driven in unit tests
 - [Mac] [iPhone] Given an event, when the rider opens its link in Calendar, then Zephyr opens. no coverage: URL opening isn't driven in unit tests
-- [Mac] [iPhone] Given the rider picks a training time per weekday, beside the available minutes, when sessions are written, then they're timed blocks with alerts instead of all-day events. test `CalendarEventTests.swift#trainingTimesMakeTimedBlocksWithAlerts`, test `CalendarEventTests.swift#theStoreWritesTimedBlocksOnceTheRiderSetsTimes`, preview `Training times` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given the rider picks a training time per weekday, beside the available minutes, when sessions are written, then they're timed blocks with alerts instead of all-day events. test `calendarEvents.test.ts#makes timed blocks one after another on a day with a training time, rides first`, test `CalendarEventTests.swift#theBackendsEventsBecomeTimedBlocksWithAlerts`, test `CalendarEventTests.swift#theStoreWritesTimedBlocksOnceTheRiderSetsTimes`, preview `Training times` (confirmed by Douwe, 2026-12-29)
 
 ## Platform notes
 
@@ -99,5 +100,6 @@ None.
 
 ## Implementations
 
+- Backend: `engine/src/delivery/calendarEvents.ts`, `backend/src/providers/delivery.ts` (GET /api/plan/calendar)
 - Mac: `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/CalendarSyncStore.swift`, `app/Zephyr/Zephyr/Domain/EventKitPlanCalendar.swift`, `app/Zephyr/Zephyr/Models/PlanCalendar.swift`, `app/Zephyr/Zephyr/Mocks/MockPlanCalendar.swift`
 - iPhone: `app/Zephyr/Zephyr/Views/CalendarSettingsSection.swift`, `app/Zephyr/Zephyr/Domain/CalendarSyncStore.swift`, `app/Zephyr/Zephyr/Domain/EventKitPlanCalendar.swift`, `app/Zephyr/Zephyr/Models/PlanCalendar.swift`, `app/Zephyr/Zephyr/Mocks/MockPlanCalendar.swift`

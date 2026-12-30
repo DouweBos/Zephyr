@@ -41,6 +41,7 @@ export * from "./metrics/activitySeries";
 export * from "./metrics/riderProfile";
 export * from "./metrics/summary";
 export * from "./delivery/plannedWorkout";
+export * from "./delivery/calendarEvents";
 export * from "./library/compliance";
 export * from "./library/importedCompliance";
 export * from "./library/courseFileReader";

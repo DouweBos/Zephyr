@@ -88,15 +88,17 @@ final class CalendarSyncStore {
         }
     }
 
-    /// Brings the calendar in line with the plan from today on: writes only what differs.
+    /// Brings the calendar in line with the plan from today on, as the backend words it: writes only what differs.
+    /// Offline it waits, so the calendar keeps the last events it had.
     func sync() async {
         guard isEnabled else { return }
         guard calendar.access == .granted else { return refuse() }
+        guard let api = training.api, training.canAsk() else { return }
         isSyncing = true
         defer { isSyncing = false }
+        guard let answers = try? await api.planCalendarEvents() else { return }
+        let desired = answers.compactMap { PlanCalendar.event(from: $0, owner: owner) }
         let today = training.now()
-        let desired = PlanCalendar.events(for: training.plan, from: today, ftp: training.ftp, equipment: training.profile.equipment,
-                                           owner: owner, times: training.profile.trainingTimes, activities: training.activities)
         do {
             let start = Calendar.training.startOfDay(for: today)
             let existing = try calendar.events(from: start, to: PlanCalendar.searchEnd(for: training.plan, from: today))

@@ -1,8 +1,8 @@
 // Models/PlanCalendar.swift
 // Zephyr
 //
-// Planned sessions as calendar events, and the diff against what the Zephyr calendar holds: no EventKit here, so the
-// sync's logic is tested on plain values.
+// The backend's calendar events for the plan, and the diff against what the Zephyr calendar holds: no EventKit here, so
+// the sync's logic is tested on plain values.
 
 import Foundation
 import ZephyrKit
@@ -86,52 +86,11 @@ enum PlanCalendar {
         return rider == owner && !id.isEmpty ? id : nil
     }
 
-    /// Every session from today on that isn't skipped. A day with a training time gets timed blocks one after another
-    /// (rides before strength); a finished session says it's done with its ride's numbers.
-    static func events(for plan: TrainingPlan, from today: Date, ftp: Double, equipment: Equipment = .home,
-                       owner: String? = nil, times: [Weekday: Int]? = nil, activities: [Activity] = [],
-                       calendar: Calendar = .training) -> [PlanCalendarEvent] {
-        let start = calendar.startOfDay(for: today)
-        let byID = Dictionary(activities.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let sessions = plan.weeks.flatMap(\.sessions)
-            .filter { $0.date >= start && $0.status != .skipped }
-            .sorted { ($0.date, $0.kind.isStrength ? 1 : 0, $0.id) < ($1.date, $1.kind.isStrength ? 1 : 0, $1.id) }
-        var next: [Date: Date] = [:]
-        return sessions.map { session in
-            var event = event(for: session, ftp: ftp, equipment: equipment, owner: owner,
-                              activity: session.activityID.flatMap { byID[$0] }, calendar: calendar)
-            if let minute = times?[Weekday(date: session.date, calendar: calendar)],
-               let first = calendar.date(byAdding: .minute, value: minute, to: event.day) {
-                let begins = next[event.day] ?? first
-                event.start = begins
-                next[event.day] = begins.addingTimeInterval(Double(event.minutes) * 60)
-            }
-            return event
-        }
-    }
-
-    static func event(for session: PlannedSession, ftp: Double, equipment: Equipment = .home, owner: String? = nil,
-                      activity: Activity? = nil, calendar: Calendar = .training) -> PlanCalendarEvent {
-        let done = session.status == .completed
-        var notes = notes(for: session, ftp: ftp, equipment: equipment)
-        if done { notes = doneLine(activity) + "\n\n" + notes }
-        let minutes = done ? (activity.map { $0.durationSec / 60 } ?? session.durationMinutes) : session.durationMinutes
-        return PlanCalendarEvent(sessionID: session.id, title: done ? "Done: \(session.title)" : session.title,
-                                 day: calendar.startOfDay(for: session.date), notes: notes, minutes: minutes, owner: owner)
-    }
-
-    /// "Done: 1:02:15 · 78 TSS · 215 W avg · 142 bpm avg · 31.4 km", from what the activity recorded.
-    static func doneLine(_ activity: Activity?) -> String {
-        guard let activity else { return "Done." }
-        var parts = [Format.clock(activity.durationSec)]
-        if let tss = activity.tss { parts.append(Format.tss(tss)) }
-        if let power = activity.avgPower { parts.append("\(Int(power.rounded())) W avg") }
-        if let np = activity.normalizedPower { parts.append("\(Int(np.rounded())) W NP") }
-        if let hr = activity.avgHeartRate { parts.append("\(Int(hr.rounded())) bpm avg") }
-        if let metres = activity.distanceM, metres > 0 {
-            parts.append("\((metres / 1000).formatted(.number.precision(.fractionLength(1)))) km")
-        }
-        return "Done: " + parts.joined(separator: " · ")
+    /// The backend's event for this rider's calendar; nil when its day doesn't parse.
+    static func event(from answer: CalendarEventAnswer, owner: String? = nil) -> PlanCalendarEvent? {
+        guard let day = ISO8601.parseDay(answer.day) else { return nil }
+        return PlanCalendarEvent(sessionID: answer.sessionId, title: answer.title, day: day, notes: answer.notes,
+                                 start: answer.start.flatMap(ISO8601.parse), minutes: answer.minutes, owner: owner)
     }
 
     /// The last day an existing event is looked for: well past the plan, so events a shorter plan dropped still go.
@@ -162,57 +121,5 @@ enum PlanCalendar {
         }
         diff.deletes += byID.values.filter { !wanted.contains($0.sessionID ?? "") }.map(\.identifier).sorted()
         return diff
-    }
-
-    // MARK: - Notes
-
-    static func notes(for session: PlannedSession, ftp: Double, equipment: Equipment = .home) -> String {
-        var lines: [String] = []
-        if let ride = session.rideTemplate {
-            lines.append(ride.summary)
-            lines.append(facts(session))
-            let efforts = mainEfforts(ride, variant: session.kind.variant ?? .outdoor, ftp: ftp)
-            if !efforts.isEmpty { lines.append("Main efforts:\n" + efforts.map { "• \($0)" }.joined(separator: "\n")) }
-        } else if let strength = session.strengthTemplate {
-            lines.append(strength.summary)
-            lines.append(facts(session))
-            let exercises = strength.exercises.map { item in
-                let name = StrengthLibrary.exercise(id: item.exerciseID)?.variant(for: equipment).name ?? item.exerciseID
-                return "• \(name) \(item.sets) × \(item.reps)\(item.isTimed ? " s" : "")"
-            }
-            if !exercises.isEmpty { lines.append("Exercises:\n" + exercises.joined(separator: "\n")) }
-        } else {
-            lines.append(facts(session))
-        }
-        lines.append("Planned by Zephyr, which keeps this event up to date with your plan.")
-        return lines.filter { !$0.isEmpty }.joined(separator: "\n\n")
-    }
-
-    private static func facts(_ session: PlannedSession) -> String {
-        var parts = ["\(session.durationMinutes) min", Format.tss(session.plannedTSS)]
-        if let variant = session.kind.variant { parts.append(variant.title) } else { parts.append(session.categoryTitle) }
-        return parts.joined(separator: " · ")
-    }
-
-    /// The work the backend picked as the session's main efforts, repeats folded, with watts at the rider's FTP.
-    private static func mainEfforts(_ template: WorkoutTemplate, variant: RideVariant, ftp: Double) -> [String] {
-        WorkoutBreakdown(template: template, variant: variant).efforts.compactMap { block in
-            guard let step = block.steps.first else { return nil }
-            let target: String = if step.allOut {
-                "all out"
-            } else if step.freeRide {
-                "as you like"
-            } else if let watts = step.watts(ftp: ftp) {
-                watts.lowerBound == watts.upperBound ? "\(watts.lowerBound) W" : "\(watts.lowerBound)–\(watts.upperBound) W"
-            } else {
-                step.zone.name
-            }
-            let length = Self.length(step.durationSec)
-            return block.repeats > 1 ? "\(block.repeats) × \(length) at \(target)" : "\(length) at \(target)"
-        }
-    }
-
-    private static func length(_ seconds: Int) -> String {
-        seconds % 60 == 0 ? "\(seconds / 60) min" : seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min \(seconds % 60) s"
     }
 }
