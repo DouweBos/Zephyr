@@ -83,7 +83,8 @@ pub fn list(world: &Path) -> Value {
         if matches!(kind, SceneryKind::FarHouse | SceneryKind::FarClimbHouse) {
             continue;
         }
-        let (triangles, vertices) = variants.first().map(|m| counts(m)).unwrap_or_default();
+        // Modelled variants are empty here (drawn from their glb), so count the first built one.
+        let (triangles, vertices) = variants.iter().map(|m| counts(m)).find(|c| c.0 > 0).unwrap_or_default();
         out.push(json!({
             "id": format!("code/{}", kebab(kind)), "name": kebab(kind), "source": "code", "category": code_category(kind),
             "triangles": triangles, "vertices": vertices, "variants": variants.len(),
