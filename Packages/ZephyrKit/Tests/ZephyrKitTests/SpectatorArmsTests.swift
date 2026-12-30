@@ -2,11 +2,12 @@ import Foundation
 import simd
 import Testing
 
-/// Zephyr World's spectators bend their arms as people do: people.gdshader's gesture table posed on every build's real
+/// The ride engine's spectators bend their arms as people do: life.wgsl's gesture table posed on every build's real
 /// shoulder, elbow and hand (make_people.py's people.json), the way the shader poses them.
 struct SpectatorArmsTests {
-  static let world = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    .appendingPathComponent("../../../../world").standardizedFileURL
+  static let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("../../../..").standardizedFileURL
+  static let world = repo.appendingPathComponent("world")
 
   struct Build: Decodable {
     let shoulder: [Double]
@@ -17,8 +18,8 @@ struct SpectatorArmsTests {
 
   /// The shader's ARMS table: 14 numbers per arm, right then left for each gesture, then the arm at rest.
   static func table() throws -> [[Double]] {
-    let source = try String(contentsOf: world.appendingPathComponent("shaders/life/people.gdshader"), encoding: .utf8)
-    let start = try #require(source.range(of: "const float ARMS[")), end = try #require(source.range(of: ");", range: start.upperBound..<source.endIndex))
+    let source = try String(contentsOf: repo.appendingPathComponent("ride-engine/crates/render/src/shaders/life.wgsl"), encoding: .utf8)
+    let start = try #require(source.range(of: "const ARMS")), end = try #require(source.range(of: ");", range: start.upperBound..<source.endIndex))
     let body = source[start.upperBound..<end.lowerBound].split(separator: "\n").dropFirst()
       .map { $0.split(separator: "/").first.map(String.init) ?? "" }.joined(separator: " ")
     let numbers = body.split(whereSeparator: { ", \t".contains($0) }).compactMap { Double($0) }
