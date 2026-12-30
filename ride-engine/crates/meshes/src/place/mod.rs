@@ -1,0 +1,16 @@
+//! Where each model stands in a tile (app `Ride/World/Scenery.swift` and the placement in the other scenery files):
+//! only the instances, since a tile message carries placements, not merged meshes.
+
+pub mod aeolia_bridges;
+pub mod bridges;
+pub mod climb;
+pub mod climb_signs;
+pub mod climb_villages;
+pub mod common;
+pub mod course;
+pub mod life;
+pub mod quays;
+pub mod region;
+pub mod road_edges;
+pub mod scenery;
+pub mod town;

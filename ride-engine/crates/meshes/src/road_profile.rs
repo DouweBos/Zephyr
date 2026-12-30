@@ -1,0 +1,89 @@
+//! Each surface's cross-section, metres from the centre line, and how a road vertex carries its surface to the
+//! shaders, packed into uv.x beside the offset across (app `Ride/World/RoadProfile.swift`).
+
+use world::road::{Road, RoadClass, ROAD_HALF_WIDTH as HW};
+use world::surface::RoadSurface;
+
+/// Metres from the centre and how far below the road line (negative is raised).
+pub type Column = (f64, f64);
+
+/// Asphalt, rough asphalt and bricks: lanes, a low kerb outside each cycle lane, a footpath, the bevel.
+const PAVED: [Column; 8] =
+    [(3.0, 0.0), (HW - 0.07, 0.0), (HW - 0.05, -0.1), (HW + 0.22, -0.1), (HW + 0.25, -0.07), (HW + 2.28, -0.07), (HW + 2.32, 0.05), (HW + 2.7, 0.3)];
+const COBBLED: [Column; 8] =
+    [(2.0, 0.025), (4.3, 0.07), (HW - 0.07, 0.03), (HW - 0.05, -0.1), (HW + 0.22, -0.1), (HW + 0.25, -0.07), (HW + 2.28, -0.07), (HW + 2.7, 0.3)];
+const LANE_PAVED: [Column; 8] = [(1.5, 0.0), (2.93, 0.0), (3.0, 0.02), (3.25, 0.06), (3.6, 0.14), (4.1, 0.22), (4.6, 0.28), (5.2, 0.32)];
+const LANE_KERBED: [Column; 8] =
+    [(1.2, 0.02), (2.4, 0.04), (2.93, 0.02), (2.95, -0.1), (3.22, -0.1), (3.25, -0.07), (4.4, -0.07), (4.8, 0.3)];
+const NARROW_LANE: [Column; 8] = [(1.0, 0.0), (2.05, 0.0), (2.15, 0.03), (2.5, 0.08), (3.0, 0.16), (3.6, 0.24), (4.2, 0.3), (4.8, 0.34)];
+const NARROW_SETTS: [Column; 8] = [(1.0, 0.03), (2.05, 0.0), (2.15, 0.03), (2.5, 0.08), (3.0, 0.16), (3.6, 0.24), (4.2, 0.3), (4.8, 0.34)];
+const PASS: [Column; 8] = [(1.4, 0.0), (2.85, 0.0), (2.92, 0.02), (3.3, 0.06), (3.7, 0.12), (4.2, 0.2), (4.7, 0.26), (5.2, 0.3)];
+const COAST: [Column; 8] = [(1.6, 0.0), (3.25, 0.0), (3.32, 0.02), (3.7, 0.05), (4.1, 0.1), (4.6, 0.18), (5.1, 0.25), (5.6, 0.3)];
+const DYKE: [Column; 8] = [(0.9, 0.0), (1.85, 0.0), (1.95, 0.03), (2.3, 0.1), (2.8, 0.2), (3.4, 0.32), (4.0, 0.45), (4.8, 0.6)];
+const GRAVEL: [Column; 8] = [(0.7, 0.0), (1.5, 0.01), (2.1, 0.03), (2.5, 0.08), (2.9, 0.16), (3.4, 0.24), (4.0, 0.3), (4.6, 0.34)];
+const BOARDWALK: [Column; 8] = [(1.0, 0.0), (2.15, 0.0), (2.3, 0.0), (2.34, 0.12), (2.42, 0.6), (4.6, 0.6), (5.6, 0.62), (6.6, 0.85)];
+
+/// Width of the boardwalk's deck to the outside of its beam: where the posts and rails stand.
+pub const BOARDWALK_EDGE: f64 = 2.3;
+
+pub fn right(surface: RoadSurface, class: RoadClass) -> &'static [Column; 8] {
+    use RoadSurface::*;
+    match surface {
+        Gravel => &GRAVEL,
+        Boardwalk => &BOARDWALK,
+        Asphalt | Worn => tarmac(class),
+        Bricks => match class {
+            RoadClass::Boulevard => &PAVED,
+            RoadClass::Country => &LANE_KERBED,
+            _ => &NARROW_SETTS,
+        },
+        Cobbles => match class {
+            RoadClass::Boulevard => &COBBLED,
+            RoadClass::Country => &LANE_KERBED,
+            _ => &NARROW_SETTS,
+        },
+    }
+}
+
+fn tarmac(class: RoadClass) -> &'static [Column; 8] {
+    match class {
+        RoadClass::Boulevard => &PAVED,
+        RoadClass::Country => &LANE_PAVED,
+        RoadClass::Lane => &NARROW_LANE,
+        RoadClass::Pass => &PASS,
+        RoadClass::Coast => &COAST,
+        RoadClass::Dyke => &DYKE,
+    }
+}
+
+/// The whole cross-section, left edge to right edge through the centre.
+pub fn across(surface: RoadSurface, class: RoadClass) -> Vec<Column> {
+    let r = right(surface, class);
+    r.iter().rev().map(|c| (-c.0, c.1)).chain([(0.0, 0.0)]).chain(r.iter().copied()).collect()
+}
+
+/// The class a stretch is drawn as: a village's paving widens a narrower road to a kerbed street.
+pub fn drawn_class(road: &Road, along: f64) -> RoadClass {
+    if road.road_class == RoadClass::Boulevard {
+        return road.road_class;
+    }
+    let Some(stretch) = road.stretch(along) else { return road.road_class };
+    let paving = stretch.surface == RoadSurface::Cobbles || stretch.surface == RoadSurface::Bricks;
+    if paving && stretch.half_width >= RoadClass::Country.half_width() - 0.05 { RoadClass::Country } else { road.road_class }
+}
+
+/// Cross-sections averaged over 20 m either side, so the road narrows and the deck lifts as a ramp, not a step.
+pub fn blended(road: &Road, along: f64) -> Vec<Column> {
+    let samples: Vec<Vec<Column>> =
+        [-20.0, -10.0, 0.0, 10.0, 20.0].iter().map(|d| across(road.surface_at(along + d), drawn_class(road, along + d))).collect();
+    let n = samples.len() as f64;
+    (0..samples[0].len())
+        .map(|c| (samples.iter().fold(0.0, |s, x| s + x[c].0) / n, samples.iter().fold(0.0, |s, x| s + x[c].1) / n))
+        .collect()
+}
+
+/// uv.x for a vertex: the offset across (clamped to the road's width) plus 20 per surface and 160 per class.
+pub fn packed_u(offset: f64, surface: RoadSurface, class: RoadClass) -> f32 {
+    use world::swift::{smax, smin};
+    (smax(-7.2, smin(7.2, offset)) + 20.0 * (surface as u8 as i64 + 8 * class.index() as i64) as f64) as f32
+}

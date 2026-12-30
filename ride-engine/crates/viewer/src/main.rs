@@ -2,14 +2,20 @@
 //!
 //!     ride-viewer <recording.zwl[.gz]> <out.png> [--size 1920x1080] [--gl] [--assets <world/assets>] [--standing s] [--sprint s]
 //!                 [--atmosphere <file.zwl[.gz]>] [--no-ground]
+//!     ride-viewer --design <aeolia.json> --route <id> --km <n> <out.png>   (the world built here, no recording)
+//!     ride-viewer --design <aeolia.json> <recording> <out.png>            (built world, the recording's camera and riders)
 
 use std::path::PathBuf;
 use std::time::Instant;
 
+mod built;
+
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
 struct Args {
-    recording: PathBuf,
+    recording: Option<PathBuf>,
+    design: Option<PathBuf>,
+    route: Option<(String, f64)>,
     out: PathBuf,
     size: (u32, u32),
     gl: bool,
@@ -32,6 +38,7 @@ fn args() -> Result<Args, String> {
     let mut ground = true;
     let (mut near_kind, mut crowd) = (None, false);
     let mut raise = 0.0;
+    let (mut design, mut route, mut km) = (None, None, 0.0);
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--size" => {
@@ -48,6 +55,9 @@ fn args() -> Result<Args, String> {
             "--assets" => assets = Some(PathBuf::from(rest.next().ok_or("--assets needs a directory")?)),
             "--atmosphere" => atmosphere = Some(PathBuf::from(rest.next().ok_or("--atmosphere needs a file")?)),
             "--no-ground" => ground = false,
+            "--design" => design = Some(PathBuf::from(rest.next().ok_or("--design needs aeolia.json")?)),
+            "--route" => route = Some(rest.next().ok_or("--route needs a route id")?),
+            "--km" => km = rest.next().and_then(|v| v.parse().ok()).ok_or("--km needs kilometres")?,
             "--crowd" => crowd = true,
             "--raise" => raise = rest.next().and_then(|v| v.parse().ok()).ok_or("--raise needs metres")?,
             "--near-kind" => {
@@ -58,9 +68,14 @@ fn args() -> Result<Args, String> {
             _ => positional.push(PathBuf::from(arg)),
         }
     }
-    let [recording, out] = <[PathBuf; 2]>::try_from(positional)
-        .map_err(|_| "usage: ride-viewer <recording.zwl[.gz]> <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground] [--near-kind k[:n]] [--crowd] [--raise m]")?;
-    Ok(Args { recording, out, size, gl, assets, pose, atmosphere, ground, near_kind, crowd, raise })
+    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--no-ground] [--near-kind k[:n]] [--crowd] [--raise m]";
+    let route = route.map(|r| (r, km));
+    let (recording, out) = match (positional.len(), route.is_some() && design.is_some()) {
+        (1, true) => (None, positional.remove(0)),
+        (2, _) => (Some(positional.remove(0)), positional.remove(0)),
+        _ => return Err(usage.into()),
+    };
+    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, ground, near_kind, crowd, raise })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -82,7 +97,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("{:?}", adapter.get_info().backend);
 
     let started = Instant::now();
-    let bytes = zwl::read_recording(&args.recording)?;
+    let recorded = args.recording.as_ref().map(|p| zwl::read_recording(p)).transpose()?;
+    let bytes = match &args.design {
+        None => recorded.clone().ok_or("no recording")?,
+        Some(design) => {
+            let w = built::world(design)?;
+            match (&args.route, &recorded) {
+                (Some((id, km)), None) => {
+                    let at = built::position(&w, id, *km)?;
+                    let mut bytes = built::stream(&w, &built::wanted(&w, at.0, at.1));
+                    bytes.extend(built::chase_frame(&w, at));
+                    bytes
+                }
+                (_, Some(recorded)) => {
+                    let mut bytes = built::stream(&w, &built::recording_tiles(recorded));
+                    bytes.extend(built::without_world(recorded));
+                    bytes
+                }
+                _ => return Err("--design needs a recording or --route".into()),
+            }
+        }
+    };
     let mut reader = zwl::Reader::new();
     reader.feed(&bytes);
     if let Some(path) = &args.atmosphere {

@@ -1,0 +1,254 @@
+//! The Rust builder against the WorldLink bytes the Swift app streams (`WorldBuildGoldenTests.swift` writes them to
+//! `ride-engine/tests/golden/meshes/`). Each message is compared byte for byte; where it differs, structure (counts,
+//! indices, kinds, variants) must still match exactly and floats within `TOLERANCE`, and the report says how many
+//! floats are bit-identical. `cargo test -p meshes --test parity -- --nocapture` prints the per-kind report.
+
+use meshes::{link, tiles, World};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use zwl::{Mesh, Message};
+
+/// Metres (and unit normals, uvs): libm and FMA rounding aside, the port follows Swift expression by expression.
+const TOLERANCE: f32 = 1e-3;
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn world() -> &'static World {
+    static W: OnceLock<World> = OnceLock::new();
+    W.get_or_init(|| {
+        let res = repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
+        let design = std::fs::read_to_string(res.join("Aeolia/aeolia.json")).unwrap();
+        let mut names: Vec<_> = std::fs::read_dir(res.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
+        names.sort();
+        let climbs: Vec<Vec<u8>> = names.iter().map(|p| std::fs::read(p).unwrap()).collect();
+        World::from_design(&design, &climbs).unwrap()
+    })
+}
+
+fn golden(name: &str) -> Vec<u8> {
+    zwl::read_recording(&repo().join(format!("ride-engine/tests/golden/meshes/{name}.zwl.gz"))).expect("golden")
+}
+
+fn raw(bytes: &[u8]) -> Vec<(u8, Vec<u8>)> {
+    let mut reader = zwl::Reader::new();
+    reader.feed(bytes);
+    let mut out = vec![];
+    while let Some((k, p)) = reader.next_raw() {
+        out.push((k, p.to_vec()));
+    }
+    out
+}
+
+fn decode(kind: u8, payload: &[u8]) -> Message {
+    zwl::decode(kind, payload, zwl::VERSION).expect("decodes")
+}
+
+/// Floats compared, how many bit-identical, and the worst difference.
+#[derive(Default, Clone, Copy)]
+struct Floats {
+    count: usize,
+    exact: usize,
+    worst: f32,
+}
+
+impl Floats {
+    fn add(&mut self, ours: &[f32], theirs: &[f32]) {
+        for (a, b) in ours.iter().zip(theirs) {
+            self.count += 1;
+            if a.to_bits() == b.to_bits() {
+                self.exact += 1;
+            } else {
+                let d = (a - b).abs();
+                self.worst = self.worst.max(if d.is_nan() { f32::INFINITY } else { d });
+            }
+        }
+    }
+    fn merge(&mut self, o: Floats) {
+        self.count += o.count;
+        self.exact += o.exact;
+        self.worst = self.worst.max(o.worst);
+    }
+    fn describe(&self) -> String {
+        format!("{}/{} floats exact, worst {:e}", self.exact, self.count, self.worst)
+    }
+}
+
+fn flat3(v: &[[f32; 3]]) -> Vec<f32> {
+    v.iter().flatten().copied().collect()
+}
+
+/// A mesh's structure must match exactly; its floats are tallied.
+fn mesh(ours: &Mesh, theirs: &Mesh, f: &mut Floats) -> Result<(), String> {
+    if ours.positions.len() != theirs.positions.len() || ours.indices.len() != theirs.indices.len() {
+        return Err(format!(
+            "{} vertices / {} indices, swift {} / {}",
+            ours.positions.len(),
+            ours.indices.len(),
+            theirs.positions.len(),
+            theirs.indices.len()
+        ));
+    }
+    if ours.indices != theirs.indices {
+        return Err("indices differ".into());
+    }
+    f.add(&flat3(&ours.positions), &flat3(&theirs.positions));
+    f.add(&flat3(&ours.normals), &flat3(&theirs.normals));
+    f.add(&ours.uvs.iter().flatten().copied().collect::<Vec<_>>(), &theirs.uvs.iter().flatten().copied().collect::<Vec<_>>());
+    Ok(())
+}
+
+struct Report {
+    lines: Vec<String>,
+    failures: Vec<String>,
+    floats: Floats,
+    identical: usize,
+    total: usize,
+}
+
+impl Report {
+    fn new() -> Self {
+        Self { lines: vec![], failures: vec![], floats: Floats::default(), identical: 0, total: 0 }
+    }
+    fn result(&mut self, what: String, same_bytes: bool, outcome: Result<Floats, String>) {
+        self.total += 1;
+        match outcome {
+            _ if same_bytes => {
+                self.identical += 1;
+                self.lines.push(format!("{what}: byte-identical"));
+            }
+            Ok(f) => {
+                self.floats.merge(f);
+                let ok = f.worst <= TOLERANCE;
+                self.lines.push(format!("{what}: {} {}", if ok { "close," } else { "FLOATS" }, f.describe()));
+                if !ok {
+                    self.failures.push(format!("{what}: {}", f.describe()));
+                }
+            }
+            Err(e) => {
+                self.lines.push(format!("{what}: MISMATCH {e}"));
+                self.failures.push(format!("{what}: {e}"));
+            }
+        }
+    }
+    fn finish(self, name: &str) {
+        for l in &self.lines {
+            eprintln!("{l}");
+        }
+        eprintln!(
+            "{name}: {}/{} byte-identical; the rest {}",
+            self.identical,
+            self.total,
+            self.floats.describe()
+        );
+        assert!(self.failures.is_empty(), "{name} parity failures:\n{}", self.failures.join("\n"));
+    }
+}
+
+#[test]
+fn hello_and_land_cover_match_swift() {
+    let theirs = raw(&golden("models"));
+    let mut report = Report::new();
+    let hello = link::hello();
+    report.result("hello".into(), hello[5..] == theirs[0].1, Err("differs".into()));
+    let cover = link::land_cover(&meshes::land_cover::aeolia(world()));
+    let last = theirs.last().unwrap();
+    report.result("land cover".into(), last.0 == 11 && cover[5..] == last.1, Err("differs".into()));
+    report.finish("hello and land cover");
+}
+
+#[test]
+fn models_match_swift() {
+    let theirs: Vec<_> = raw(&golden("models")).into_iter().filter(|(k, _)| *k == 2).collect();
+    let ours: Vec<_> = link::models().into_iter().map(|m| (m[0], m[5..].to_vec())).collect();
+    let mut report = Report::new();
+    let key = |p: &[u8]| (p[0], p[1]);
+    let ours_by: BTreeMap<_, _> = ours.iter().map(|(_, p)| (key(p), p)).collect();
+    for (_, payload) in &theirs {
+        let (kind, variant) = key(payload);
+        let what = format!("model {kind}:{variant}");
+        let Some(mine) = ours_by.get(&(kind, variant)) else {
+            report.result(what, false, Err("not built".into()));
+            continue;
+        };
+        let (Message::Model(a), Message::Model(b)) = (decode(2, mine), decode(2, payload)) else { unreachable!() };
+        let outcome = (|| {
+            let names = |m: &zwl::Model| m.parts.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+            if names(&a) != names(&b) {
+                return Err(format!("parts {:?}, swift {:?}", names(&a), names(&b)));
+            }
+            let mut f = Floats::default();
+            for (pa, pb) in a.parts.iter().zip(&b.parts) {
+                mesh(&pa.mesh, &pb.mesh, &mut f).map_err(|e| format!("{}: {e}", pa.name))?;
+            }
+            Ok(f)
+        })();
+        report.result(what, mine.as_slice() == payload.as_slice(), outcome);
+    }
+    if ours.len() != theirs.len() {
+        report.failures.push(format!("{} models built, swift sends {}", ours.len(), theirs.len()));
+    }
+    report.finish("models");
+}
+
+/// Instances grouped by kind, each kind's placements in order.
+fn by_kind(instances: &[zwl::Instance]) -> BTreeMap<u8, Vec<&zwl::Instance>> {
+    let mut out: BTreeMap<u8, Vec<&zwl::Instance>> = BTreeMap::new();
+    for i in instances {
+        out.entry(i.kind).or_default().push(i);
+    }
+    out
+}
+
+fn transform_floats(t: &zwl::Transform) -> Vec<f32> {
+    t.basis.iter().flatten().copied().chain(t.origin).collect()
+}
+
+#[test]
+fn tiles_match_swift() {
+    let theirs = raw(&golden("tiles"));
+    let mut report = Report::new();
+    let only: Option<Vec<String>> = std::env::var("PARITY_TILES").ok().map(|s| s.split(',').map(String::from).collect());
+    for (_, payload) in &theirs {
+        let Message::Tile(b) = decode(3, payload) else { unreachable!() };
+        let key = tiles::TileKey::new(b.key.level as usize, b.key.x as i64, b.key.y as i64);
+        let name = format!("{}:{}:{}", key.level, key.x, key.y);
+        if only.as_ref().is_some_and(|o| !o.contains(&name)) {
+            continue;
+        }
+        let started = std::time::Instant::now();
+        let mine = link::tile(&tiles::build(key, world()));
+        let elapsed = started.elapsed();
+        let Message::Tile(a) = decode(3, &mine[5..]) else { unreachable!() };
+        let same = mine[5..] == payload[..];
+        for (part, ma, mb) in [("terrain", &a.terrain, &b.terrain), ("road", &a.road, &b.road), ("water", &a.water, &b.water)] {
+            let mut f = Floats::default();
+            let outcome = mesh(ma, mb, &mut f).map(|_| f);
+            report.result(format!("tile {name} {part}"), same, outcome);
+        }
+        let (ka, kb) = (by_kind(&a.instances), by_kind(&b.instances));
+        let kinds: std::collections::BTreeSet<u8> = ka.keys().chain(kb.keys()).copied().collect();
+        for kind in kinds {
+            let (ia, ib) = (ka.get(&kind).cloned().unwrap_or_default(), kb.get(&kind).cloned().unwrap_or_default());
+            let outcome = if ia.len() != ib.len() {
+                Err(format!("{} placed, swift {}", ia.len(), ib.len()))
+            } else if ia.iter().zip(&ib).any(|(x, y)| x.variant != y.variant) {
+                Err("variants differ".into())
+            } else {
+                let mut f = Floats::default();
+                for (x, y) in ia.iter().zip(&ib) {
+                    f.add(&transform_floats(&x.transform), &transform_floats(&y.transform));
+                }
+                Ok(f)
+            };
+            report.result(format!("tile {name} kind {kind}"), same, outcome);
+        }
+        if a.instances.len() == b.instances.len() && a.instances.iter().zip(&b.instances).any(|(x, y)| x.kind != y.kind) {
+            report.result(format!("tile {name} placement order"), false, Err("kinds interleave differently".into()));
+        }
+        eprintln!("tile {name} built in {elapsed:.2?}");
+    }
+    report.finish("tiles");
+}

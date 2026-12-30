@@ -1,0 +1,350 @@
+//! The island's ground in square tiles, finer near the rider (app `Ride/World/TerrainTiles.swift`): four nested rings,
+//! skirts against a coarser neighbour's cracks, and the near tiles' stretch of road. World space: x east, y up, z south.
+
+use crate::drawn_ground::smoothstep;
+use crate::ground::ground_cover;
+use crate::mesh::WorldMesh;
+use crate::road_profile;
+use crate::scenery::TileScenery;
+use crate::simd::{normalize, v2, v3, V2, V3};
+use crate::World;
+use std::collections::BTreeSet;
+use world::road::{Road, RoadSample};
+use world::route::SPACING;
+use world::world_map::RoadHit;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TileKey {
+    pub level: usize,
+    pub x: i64,
+    pub y: i64,
+}
+
+/// Level 0 and 1 share 256 m tiles at 4 m and 16 m; level 2 is 1 km at 64 m; level 3 is 4 km at 256 m.
+pub const SIZES: [f64; 4] = [256.0, 256.0, 1024.0, 4096.0];
+pub const CELLS: [usize; 4] = [64, 16, 16, 16];
+
+impl TileKey {
+    pub fn new(level: usize, x: i64, y: i64) -> Self {
+        Self { level, x, y }
+    }
+    pub fn size(&self) -> f64 {
+        SIZES[self.level]
+    }
+    pub fn step(&self) -> f64 {
+        self.size() / CELLS[self.level] as f64
+    }
+    pub fn min_x(&self) -> f64 {
+        self.x as f64 * self.size()
+    }
+    pub fn min_y(&self) -> f64 {
+        self.y as f64 * self.size()
+    }
+    pub fn center(&self) -> (f64, f64) {
+        (self.min_x() + self.size() / 2.0, self.min_y() + self.size() / 2.0)
+    }
+    /// Level 1 tiles next to level 0 still get scenery, in its simpler form.
+    pub fn is_near(&self) -> bool {
+        self.level == 1
+    }
+    pub fn contains(&self, x: f64, y: f64) -> bool {
+        x >= self.min_x() && x < self.min_x() + self.size() && y >= self.min_y() && y < self.min_y() + self.size()
+    }
+
+    /// The tiles to show around a point, by level.
+    pub fn wanted(w: &World, x: f64, y: f64) -> BTreeSet<TileKey> {
+        let index = |v: f64, size: f64| (v / size).floor() as i64;
+        let mut out = BTreeSet::new();
+        let (x0, y0) = (index(x, 256.0), index(y, 256.0));
+        let (x2, y2) = (index(x, 1024.0), index(y, 1024.0));
+        let (x3, y3) = (index(x, 4096.0), index(y, 4096.0));
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                out.insert(TileKey::new(0, x0 + dx, y0 + dy));
+            }
+        }
+        for tx in (x2 - 1) * 4..(x2 + 2) * 4 {
+            for ty in (y2 - 1) * 4..(y2 + 2) * 4 {
+                if (tx - x0).abs() > 1 || (ty - y0).abs() > 1 {
+                    out.insert(TileKey::new(1, tx, ty));
+                }
+            }
+        }
+        for tx in (x3 - 1) * 4..(x3 + 2) * 4 {
+            for ty in (y3 - 1) * 4..(y3 + 2) * 4 {
+                if (tx - x2).abs() > 1 || (ty - y2).abs() > 1 {
+                    out.insert(TileKey::new(2, tx, ty));
+                }
+            }
+        }
+        for far in far_tiles(w).iter() {
+            if (far.x - x3).abs() > 1 || (far.y - y3).abs() > 1 {
+                out.insert(*far);
+            }
+        }
+        out
+    }
+}
+
+/// Every 4 km tile with land in it, Aeolia's and the climb islands'.
+pub fn far_tiles(w: &World) -> std::sync::Arc<Vec<TileKey>> {
+    w.memo("far_tiles", |w| {
+        let map = &w.map;
+        let mut spans = vec![(-4i64, -3i64, 3i64, 2i64)];
+        for island in &map.islands {
+            let f = |v: f64| (v / 4096.0).floor() as i64;
+            spans.push((f(island.min_x), f(island.min_y), f(island.max_x), f(island.max_y)));
+        }
+        let mut out = BTreeSet::new();
+        for (x0, y0, x1, y1) in spans {
+            for tx in x0..=x1 {
+                for ty in y0..=y1 {
+                    let key = TileKey::new(3, tx, ty);
+                    let offsets: Vec<f64> = (0..=8).map(|k| k as f64 * 512.0).collect();
+                    let land = offsets
+                        .iter()
+                        .any(|&dx| offsets.iter().any(|&dy| map.terrain(key.min_x() + dx, key.min_y() + dy) > -8.0));
+                    if land || (tx.abs() <= 4 && ty.abs() <= 3) {
+                        out.insert(key);
+                    }
+                }
+            }
+        }
+        let mut v: Vec<TileKey> = out.into_iter().collect();
+        v.sort_by_key(|k| (k.x, k.y));
+        v
+    })
+}
+
+/// A tile's meshes by what they're painted with, and its placements.
+#[derive(Clone, Debug, Default)]
+pub struct TileGeometry {
+    pub key: Option<TileKey>,
+    pub terrain: WorldMesh,
+    pub road: WorldMesh,
+    pub water: WorldMesh,
+    pub scenery: TileScenery,
+}
+
+pub fn world(x: f64, y: f64, h: f64) -> V3 {
+    v3(x as f32, h as f32, -y as f32)
+}
+
+pub fn build(key: TileKey, w: &World) -> TileGeometry {
+    let mut tile = TileGeometry { key: Some(key), ..Default::default() };
+    tile.terrain = terrain(key, w);
+    if key.level <= 1 {
+        tile.road = roads(key, w);
+    }
+    if key.level <= 2 {
+        tile.water = crate::water::water(key, w);
+    }
+    let ditches = crate::water::ditches(key, w);
+    tile.water.append(&ditches, &crate::simd::M4::IDENTITY);
+    if key.level == 0 || (key.level == 1 && key.is_near()) {
+        tile.scenery = crate::place::scenery::scatter(key, w);
+    } else {
+        tile.scenery = crate::place::town::far_scatter(key, w);
+        crate::place::climb::summit_stations(key, w, &mut tile.scenery);
+        crate::glaciers::glaciers(key, w, &mut tile.scenery);
+    }
+    tile
+}
+
+/// Height of the ground where it's drawn, coarse tiles sinking a little beside roads so they never poke through.
+pub fn ground_height(x: f64, y: f64, level: usize, w: &World) -> (f64, Option<RoadHit>) {
+    let road = w.map.nearest_road(x, y);
+    let mut h = w.map.height(x, y);
+    if level > 0 {
+        if let Some(r) = &road {
+            h -= 1.2 * smoothstep(26.0, 10.0, r.roadside_m());
+        }
+    }
+    (h, road)
+}
+
+pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
+    let mut mesh = WorldMesh::default();
+    let (cells, step) = (CELLS[key.level], key.step());
+    let n = cells + 1;
+    let mut heights = vec![0.0f64; n * n];
+    let mut uvs = vec![V2::ZERO; n * n];
+    for j in 0..n {
+        for i in 0..n {
+            let (x, y) = (key.min_x() + i as f64 * step, key.min_y() + j as f64 * step);
+            let (height, road) = ground_height(x, y, key.level, w);
+            heights[j * n + i] = height;
+            let cover = ground_cover(x, y, height, key.level, w, road.as_ref());
+            // uv.x packs metres to the road (under 100) with the forest share in tenths above it.
+            let mut roadside = world::swift::smin(99.0, world::swift::smax(0.0, road.as_ref().map_or(99.0, |r| r.roadside_m())));
+            // Under 14 m Zephyr World grows no woods: the landmarks stand in the open.
+            if key.level < 2 && w.in_glade(x, y) {
+                roadside = world::swift::smin(roadside, 13.5);
+            }
+            uvs[j * n + i] = v2(((cover.0 * 9.0).round() * 100.0 + roadside) as f32, cover.1);
+        }
+    }
+    let normal = |i: usize, j: usize| {
+        let (l, r) = (heights[j * n + i.saturating_sub(1)], heights[j * n + (i + 1).min(n - 1)]);
+        let (d, u) = (heights[j.saturating_sub(1) * n + i], heights[(j + 1).min(n - 1) * n + i]);
+        let sx = ((i + 1).min(n - 1) - i.saturating_sub(1)) as f64 * step;
+        let sy = ((j + 1).min(n - 1) - j.saturating_sub(1)) as f64 * step;
+        // World z runs south, so the north slope flips sign.
+        normalize(v3((-(r - l) / sx) as f32, 1.0, ((u - d) / sy) as f32))
+    };
+    for j in 0..n {
+        for i in 0..n {
+            let (x, y) = (key.min_x() + i as f64 * step, key.min_y() + j as f64 * step);
+            mesh.vertex(world(x, y, heights[j * n + i]), normal(i, j), uvs[j * n + i]);
+        }
+    }
+    for j in 0..cells {
+        for i in 0..cells {
+            let a = (j * n + i) as u32;
+            let (b, c, d) = (a + 1, a + n as u32 + 1, a + n as u32);
+            mesh.triangle(a, b, c);
+            mesh.triangle(a, c, d);
+        }
+    }
+    // Skirts: a curtain down from each edge, hiding the gap to a coarser neighbour.
+    let drop = step * 0.6 + 2.0;
+    let edges: [Vec<usize>; 4] = [
+        (0..n).collect(),
+        (0..n).map(|k| (n - 1) * n + k).collect(),
+        (0..n).map(|k| k * n).collect(),
+        (0..n).map(|k| k * n + n - 1).collect(),
+    ];
+    for (e, edge) in edges.iter().enumerate() {
+        let lowered: Vec<u32> = edge
+            .iter()
+            .map(|&k| {
+                let mut p = mesh.positions[k];
+                p.y -= drop as f32;
+                let (nm, uv) = (mesh.normals[k], mesh.uvs[k]);
+                mesh.vertex(p, nm, uv)
+            })
+            .collect();
+        for k in 0..edge.len() - 1 {
+            let (a, b, c, d) = (edge[k] as u32, edge[k + 1] as u32, lowered[k + 1], lowered[k]);
+            if e == 1 || e == 2 {
+                mesh.triangle(a, b, c);
+                mesh.triangle(a, c, d);
+            } else {
+                mesh.triangle(a, c, b);
+                mesh.triangle(a, d, c);
+            }
+        }
+    }
+    mesh
+}
+
+/// The tile's share of each road: every segment whose middle falls in the tile, as ribbons.
+pub fn roads(key: TileKey, w: &World) -> WorldMesh {
+    let mut mesh = WorldMesh::default();
+    let lift = road_lift(key);
+    for road in &w.map.roads {
+        let s = &road.samples;
+        let mut run: Vec<usize> = vec![];
+        let flush = |run: &mut Vec<usize>, mesh: &mut WorldMesh| {
+            if !run.is_empty() {
+                ribbon(road, run[0], run[run.len() - 1] + 1, lift, mesh);
+                run.clear();
+            }
+        };
+        for i in 0..s.len() - 1 {
+            let (mx, my) = ((s[i].x + s[i + 1].x) / 2.0, (s[i].y + s[i + 1].y) / 2.0);
+            if key.contains(mx, my) {
+                if let Some(&last) = run.last() {
+                    if last + 1 != i {
+                        flush(&mut run, &mut mesh);
+                    }
+                }
+                run.push(i);
+            } else {
+                flush(&mut run, &mut mesh);
+            }
+        }
+        flush(&mut run, &mut mesh);
+    }
+    mesh
+}
+
+/// How far a tile's road ribbon sits above the road line: farther tiles lift it clear of their coarser ground.
+pub fn road_lift(key: TileKey) -> f64 {
+    if key.level == 0 { 0.05 } else { 0.6 }
+}
+
+/// Sub-steps between road samples, so tight bends and hairpins stay round.
+pub const RIBBON_STEPS: usize = 3;
+
+/// Roads meeting at a junction sit at slightly different heights so they don't flicker where they overlap.
+pub fn layer(road: &Road) -> f64 {
+    (road.id % 5) as f64 * 0.012
+}
+
+pub fn ribbon(road: &Road, start: usize, end: usize, lift: f64, mesh: &mut WorldMesh) {
+    let s = &road.samples;
+    let layer = lift + layer(road);
+    let sample = |i: i64| s[(i.max(0) as usize).min(s.len() - 1)];
+    // Catmull-Rom between samples i and i + 1.
+    let point = |i: usize, t: f64| {
+        let i = i as i64;
+        let (p0, p1, p2, p3) = (sample(i - 1), sample(i), sample(i + 1), sample(i + 2));
+        let cr = |a: f64, b: f64, c: f64, d: f64| {
+            0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t)
+        };
+        RoadSample {
+            x: cr(p0.x, p1.x, p2.x, p3.x),
+            y: cr(p0.y, p1.y, p2.y, p3.y),
+            elevation_m: p1.elevation_m + (p2.elevation_m - p1.elevation_m) * t,
+        }
+    };
+    let mut previous_row: Vec<u32> = vec![];
+    let mut previous_look = None;
+    let steps: Vec<(usize, f64)> = (start..=end)
+        .flat_map(|i| (0..if i == end { 1 } else { RIBBON_STEPS }).map(move |k| (i, k as f64 / RIBBON_STEPS as f64)))
+        .collect();
+    for (i, t) in steps {
+        let here = point(i, t);
+        // The tangent from the curve either side, the same whichever tile draws this row, so tiles meet cleanly.
+        let (next, back) = (point(i, t + 0.02), point(i, t - 0.02));
+        let (dx, dy) = (next.x - back.x, next.y - back.y);
+        let length = world::swift::smax(1e-6, dx.hypot(dy));
+        // Right of travel in island coordinates: (dy, -dx).
+        let (rx, ry) = (dy / length, -dx / length);
+        let along = (i as f64 + t) * SPACING;
+        let (surface, drawn) = (road.surface_at(along), road_profile::drawn_class(road, along));
+        let columns = road_profile::blended(road, along);
+        let row = |surface, drawn, mesh: &mut WorldMesh| -> Vec<u32> {
+            columns
+                .iter()
+                .map(|c| {
+                    let (x, y) = (here.x + rx * c.0, here.y + ry * c.0);
+                    let u = road_profile::packed_u(c.0, surface, drawn);
+                    mesh.vertex(world(x, y, here.elevation_m + layer - c.1), v3(0.0, 1.0, 0.0), v2(u, along as f32))
+                })
+                .collect()
+        };
+        // Where the surface changes the row is laid twice, so no triangle blends two surfaces' ids.
+        if let Some((ps, pd)) = previous_look {
+            if (ps, pd) != (surface, drawn) && !previous_row.is_empty() {
+                let closing = row(ps, pd, mesh);
+                for c in 0..closing.len() - 1 {
+                    mesh.triangle(previous_row[c], previous_row[c + 1], closing[c + 1]);
+                    mesh.triangle(previous_row[c], closing[c + 1], closing[c]);
+                }
+                previous_row = vec![];
+            }
+        }
+        previous_look = Some((surface, drawn));
+        let current = row(surface, drawn, mesh);
+        if !previous_row.is_empty() {
+            for c in 0..current.len() - 1 {
+                let (p0, p1, q0, q1) = (previous_row[c], previous_row[c + 1], current[c], current[c + 1]);
+                mesh.triangle(p0, p1, q1);
+                mesh.triangle(p0, q1, q0);
+            }
+        }
+        previous_row = current;
+    }
+}
