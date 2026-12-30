@@ -3,6 +3,8 @@
 use std::cell::{Cell, RefCell};
 
 const CAPACITY: u32 = 32;
+/// The label `read` gives the whole frame, first pass's start to last pass's end.
+pub const FRAME: &str = "frame";
 
 pub struct GpuTimer {
     set: wgpu::QuerySet,
@@ -80,13 +82,15 @@ impl GpuTimer {
             Err(_) => return Vec::new(),
         };
         self.readback.unmap();
-        let out = self
-            .labels
-            .borrow()
-            .iter()
-            .filter(|l| l.2 != u32::MAX)
-            .map(|&(label, b, e)| (label, stamps[e as usize].saturating_sub(stamps[b as usize]) as f32 * self.period_ns / 1e6))
-            .collect();
+        let labels = self.labels.borrow();
+        let done: Vec<_> = labels.iter().filter(|l| l.2 != u32::MAX).collect();
+        let ms = |b: u64, e: u64| e.saturating_sub(b) as f32 * self.period_ns / 1e6;
+        let mut out: Vec<_> = done.iter().map(|&&(label, b, e)| (label, ms(stamps[b as usize], stamps[e as usize]))).collect();
+        // Passes overlap on the GPU, so their sum isn't the frame: the first start to the last end is.
+        if let (Some(b), Some(e)) = (done.iter().map(|l| stamps[l.1 as usize]).min(), done.iter().map(|l| stamps[l.2 as usize]).max()) {
+            out.push((FRAME, ms(b, e)));
+        }
+        drop(labels);
         self.reset();
         out
     }
