@@ -189,3 +189,40 @@ fn a_resumed_ride_stops_the_timer_at_its_gap() {
     let session = file.all(18)[0];
     assert!(session[&7] == 900_000 && session[&8] == 600_000, "elapsed and timer time");
 }
+
+#[test]
+fn an_indoor_ride_keeps_no_distance_or_climbing() {
+    use sim::ride::{RideSession, RideSetup};
+    let (_, input, _) = golden("ride-sessions").into_iter().next().unwrap();
+    let ride_on = |indoor: bool| {
+        let mut ride = RideSession::new(RideSetup {
+            route: golden_route(input["route"].as_str().unwrap()),
+            start_m: 0.0,
+            ftp: 250.0,
+            kg: 75.0,
+            threshold_hr: 170.0,
+            day: 0,
+            workout: None,
+            partner: None,
+            event: None,
+            event_session_id: None,
+            feel: Default::default(),
+        });
+        ride.indoor = indoor;
+        ride.metrics.power = Some(220.0);
+        ride.start(0.0, 1_767_000_000.0, false);
+        for tick in 1..=90 * 20 {
+            ride.tick(0.05, tick as f64 * 0.05);
+        }
+        ride.finish().unwrap().activity
+    };
+    let outdoors = ride_on(false);
+    assert!(outdoors.distance_m.unwrap() > 100.0 && outdoors.streams.unwrap().distance.is_some());
+    let indoors = ride_on(true);
+    assert!(indoors.distance_m.is_none() && indoors.elevation_m.is_none());
+    let streams = indoors.streams.as_ref().unwrap();
+    assert!(streams.distance.is_none() && streams.altitude.is_none());
+    let file = Reader::new(&encode(&indoors, 0));
+    assert!(file.all(20).iter().all(|r| r[&5] == 0xFFFF_FFFF), "no distance in the records");
+    assert_eq!(file.all(18)[0][&9], 0xFFFF_FFFF, "nor in the session");
+}

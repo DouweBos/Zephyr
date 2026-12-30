@@ -438,9 +438,15 @@ impl RideHost {
             return;
         }
         let watched = self.watch.is_some();
-        let summary = self.session.finish().map(|s| {
+        let summary = self.session.finish().map(|mut s| {
+            // Ridden past a race's line while watching, the distance and climb stay those at the line.
+            if let (true, Some(at)) = (watched, self.at_finish()) {
+                s.activity.distance_m = Some(at.distance - at.start_m);
+                s.activity.elevation_m = Some(at.climbed);
+            }
+            // The FIT is written from this, so it carries what the summary does.
             self.activity = Some(s.activity.clone());
-            status::summary(self, s, watched)
+            status::summary(s)
         });
         self.events.push(Event::Checkpoint(None));
         self.events.push(Event::Finished(summary));

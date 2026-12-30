@@ -55,8 +55,10 @@ impl RideSession {
             .or_else(|| self.workout_part.as_ref().map(|p| p.workout.name.clone()))
             .unwrap_or_else(|| self.route.name.clone());
         let mut activity = self.recorder.activity(&name, self.ftp, self.threshold_hr);
-        activity.distance_m = Some(self.ridden());
-        activity.elevation_m = Some(self.climbed);
+        if !self.indoor {
+            activity.distance_m = Some(self.ridden());
+            activity.elevation_m = Some(self.climbed);
+        }
         activity.laps = if self.lap_marks.is_empty() { vec![] } else { self.recorder.laps(&self.lap_marks) };
         if !self.gear_changes.is_empty() {
             activity.gear_changes = Some(self.gear_changes.clone());

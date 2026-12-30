@@ -169,15 +169,9 @@ impl RideHost {
 }
 
 /// The finished ride as the apps save it: the activity with its streams, the session's load, compliance, segment
-/// efforts and event result; ridden past a race's line while watching, the distance and climb stay those at the line.
-pub fn summary(host: &RideHost, s: RideSummary, watched: bool) -> Value {
-    let mut activity = s.activity;
-    if watched {
-        if let Some(at) = host.at_finish() {
-            activity.distance_m = Some(at.distance - at.start_m);
-            activity.elevation_m = Some(at.climbed);
-        }
-    }
+/// efforts and event result.
+pub fn summary(s: RideSummary) -> Value {
+    let activity = s.activity;
     let mean_max: Option<Vec<Value>> = activity.mean_max.as_ref().map(|m| m.iter().map(|(d, w)| json!({ "seconds": d, "watts": w })).collect());
     let mut a = serde_json::to_value(&activity).unwrap_or(Value::Null);
     a["meanMax"] = json!(mean_max);

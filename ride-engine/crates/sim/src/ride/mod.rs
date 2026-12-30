@@ -290,7 +290,10 @@ impl RideSession {
     fn second(&mut self) {
         let m = self.metrics.clone();
         self.recorder.record(m.power, m.heart_rate, m.cadence, m.source.as_ref(), &m.devices);
-        self.recorder.record_position(self.ridden(), self.route.elevation(self.distance));
+        // Indoors the road is only the physics' stand-in: no distance or climbing to keep.
+        if !self.indoor {
+            self.recorder.record_position(self.ridden(), self.route.elevation(self.distance));
+        }
         self.record_gear();
         self.recent.push(m.power.unwrap_or(0.0));
         if self.recent.len() > 3 {
