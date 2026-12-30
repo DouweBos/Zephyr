@@ -16,7 +16,7 @@ Status: observed
 3. Readiness card, with the morning check-in and Can't train ([Readiness card](../components/readiness-card.md)).
 4. Today's workout: with nudges active, one line first naming them and until when ("More threshold and sweet spot, harder VO2max, until Jan 18"), opening [Shape your training](shape-training.md); each session a card with its start button and, for a planned ride, "Another workout like this"; or a rest-day card.
 5. Zephyr Ride events: the plan's offers (today's session as a group workout, stand-ins) or the next two starts; the Mac opens one, the iPhone shows them read-only ([Ride events](ride-events.md); observed).
-6. Weather: a swap card per outdoor session in the next four days that the forecast rules out.
+6. Weather: a swap card per outdoor session in the next four days that the forecast rules out, headed with the training area's name; the backend judges the forecast for the area and offers the options, the app only shows them (observed).
 7. Block progress card.
 8. Week progress card, with the rider's rest days marked.
 9. Form card.
@@ -52,7 +52,7 @@ Status: observed
 - [Mac] [iPhone] Given the rider's history, when Today shows, then the level card follows the form card and opens Achievements. preview `Today`, preview `Level card` (observed)
 - [Mac] [iPhone] Given today's Zephyr Ride events, when Today shows, then their card follows today's workout. preview `Today's events` (observed)
 - [Mac] [iPhone] Given a planned session today, when Today shows, then its card and a start button that fits the session show at the top. preview `Today`
-- [Mac] [iPhone] Given rain or wind over the rider's limits during an outdoor session in the next four days, when Today shows, then a weather swap card offers alternatives. test `TodayTests.swift#weatherSwapAppliesAndUndoes`, `TodayTests.swift#weatherFlagsOnlyTheNextFourDays`
+- [Mac] [iPhone] Given rain or wind over the rider's limits during an outdoor session in the next four days, when Today shows, then a weather swap card offers alternatives. test `TodayTests.swift#weatherSwapAppliesAndUndoes`, test `TodayTests.swift#weatherIsTheBackendsVerdictOnTheNextFourDays`, test `engine.test.ts#offers weather swaps for a wet weekend from Open-Meteo, and applies the indoor one`
 - [Mac] [iPhone] Given the mock rider, when Today shows, then the week, form and coming-up sections are filled from four months of history. test `TodayTests.swift#mockRiderHasAPlanAndHistory`
 - [Mac] [iPhone] Given two weeks of history, when Today shows, then readiness, the fitness trend and the block's progress are filled. test `DashboardAppTests.swift#fixtureRiderHasReadinessTrendAndTotals`
 - [Mac] [iPhone] Given today's session is done, when Today shows, then its card shows the ride's numbers. test `ScreensTests.swift#aDoneSessionShowsItsRideOnToday`, preview `Completed activity` (confirmed by Douwe, 2026-12-29)

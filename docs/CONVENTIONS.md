@@ -12,7 +12,7 @@ Every feature starts with the protocol, not the concrete type.
 - Views and ViewModels reference protocol types (`any AccountAuthenticating`, `any ConnectionProvider`,
   `any WeatherProviding`, `any TrainerControlling`), never concrete implementations.
 - Each protocol has a `Mock*` implementation for previews, tests and `-ZephyrMock YES`.
-- Engine protocols live in `Packages/ZephyrKit`; app-only ones (Bluetooth, WeatherKit) in `Domain/`.
+- Engine protocols live in `Packages/ZephyrKit`; app-only ones (Bluetooth, Core Location) in `Domain/`.
 
 ```swift
 // Correct — depends on the protocol
@@ -48,7 +48,7 @@ Inject them with `.environment()` and read them with `@Environment(Type.self)`, 
 
 ## 4. Async / Await Everywhere
 
-- `async throws` for everything that touches I/O: the Worker, providers, WeatherKit, Bluetooth writes, files.
+- `async throws` for everything that touches I/O: the Worker, providers, Bluetooth writes, files.
 - Never block the main thread.
 - Use structured concurrency (`async let`, `TaskGroup`) for parallel loads in one refresh.
 - Support `Task.isCancelled` in long operations (activity imports, rides).
@@ -128,7 +128,7 @@ File names match the primary type they declare.
 | `Commands/` | Menus, shortcuts, `ZephyrAction` |
 | `Components/` | Zephyr-specific reusable views (session card, charts, zone bar) |
 | `DesignSystem/` | Tokens and primitives |
-| `Domain/` | `AppSession`, stores, platform services (Bluetooth, WeatherKit, Edge remote) |
+| `Domain/` | `AppSession`, stores, platform services (Bluetooth, Core Location, Edge remote) |
 | `Models/` | App-only value types |
 | `Mocks/` | Mock services for previews and `-ZephyrMock` |
 | `Views/<Feature>/` | Screens |

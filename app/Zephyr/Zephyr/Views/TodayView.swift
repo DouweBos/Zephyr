@@ -201,13 +201,15 @@ struct TodayView: View {
 
     @ViewBuilder private var weatherSection: some View {
         let candidates = training.todaysSessions + training.upcoming
-        let flagged = app.weather.flagged(in: candidates, thresholds: training.profile.weather)
+        let flagged = (training.todayAnswer?.weather ?? []).compactMap { swap in
+            candidates.first { $0.id == swap.sessionId }.map { (swap, $0) }
+        }
         if !flagged.isEmpty {
-            SectionHeader(title: "Weather", detail: app.weather.placeName)
-            ForEach(flagged, id: \.0.id) { session, verdict in
-                WeatherSwapCard(session: session, verdict: verdict, options: training.swapOptions(for: session)) { option in
+            SectionHeader(title: "Weather", detail: training.todayAnswer?.areaName)
+            ForEach(flagged, id: \.0.sessionId) { swap, session in
+                WeatherSwapCard(session: session, verdict: swap.verdict, options: swap.options) { option in
                     Task {
-                        await training.swap(option, session: session, reason: verdict.issues.first?.title ?? "weather")
+                        await training.swap(option, session: session, reason: swap.reason)
                         app.show("Swapped. Undo it from the session.")
                     }
                 }

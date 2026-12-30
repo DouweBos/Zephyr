@@ -7,9 +7,9 @@ import Foundation
 import ZephyrKit
 
 extension AppSession {
-    /// The world's clock, weather and sound as this rider left them, over the hour of today's forecast.
+    /// The world's clock, weather and sound as this rider left them, over the hour of the backend's forecast for the area.
     var rideConditions: RideConditions {
-        RideConditions(forecast: AtmosphereDirector.hour(of: weather.forecast, at: .now), defaults: preferences)
+        RideConditions(forecast: AtmosphereDirector.hour(of: training.todayAnswer?.forecast ?? [], at: .now), defaults: preferences)
     }
 
     /// From a workout's detail or today's session: Zephyr Ride opens on the route matched to that workout, ready to start.

@@ -4,6 +4,7 @@ import type { Env } from "../env";
 export interface TrainingArea {
   latitude: number;
   longitude: number;
+  name?: string;
 }
 
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";

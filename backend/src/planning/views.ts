@@ -3,6 +3,7 @@ import { ProgressRange, type ProgressView, type SamplePlansView, type TodayView 
 import {
   type Activity,
   closestStrength,
+  sessionOutlook,
   addedExtraMinutes,
   addedLoad,
   addedLoadMessage,
@@ -62,6 +63,8 @@ const RECENT = 5;
 /** An hour's endurance, and a strength session of about 35 TSS, when Start has nothing planned (convention: Zephyr). */
 const UNPLANNED_RIDE = "end-60";
 const UNPLANNED_STRENGTH_TSS = 35;
+/** How far ahead Today carries the hourly forecast: a ride started late still finds its hours. */
+const FORECAST_AHEAD_S = 30 * 3600;
 const COMING_UP = 3;
 const FOCUSES: TrainingFocus[] = ["gettingStarted", "comeback", "allRound", "climbing", "sprint", "endurance"];
 
@@ -97,6 +100,9 @@ export function todayView(rider: Rider, forecast: HourlyForecast[]) {
       options: options.map((o) => ({ id: swapOptionId(engine, o), ...o })),
     };
   });
+  const outlook = sessionOutlook(engine, sessions, forecast, state.profile.weather).map(({ session, verdict }) => ({ sessionId: session.id, verdict }));
+  const fromHour = addSeconds(engine.now, -3600);
+  const untilTomorrow = addSeconds(engine.now, FORECAST_AHEAD_S);
   const move = week ? readinessMove(engine, week, engine.now, d.readiness?.level, state.profile) : undefined;
   const added = week ? addedLoad(engine, week, engine.now, d.feeling, d.readiness?.level, state.profile) : undefined;
   const progression = computeProgression(engine, rider.activities, state.plan, engine.now);
@@ -115,6 +121,9 @@ export function todayView(rider: Rider, forecast: HourlyForecast[]) {
         : null,
     },
     weather,
+    outlook,
+    forecast: forecast.filter((h) => h.date >= fromHour && h.date <= untilTomorrow),
+    areaName: rider.area?.name ?? null,
     block: nextMilestone(engine, state.plan, engine.now) ?? null,
     week: week
       ? { ...week, plannedTSS: weekPlannedTSS(week), plannedMinutes: weekPlannedMinutes(week) }

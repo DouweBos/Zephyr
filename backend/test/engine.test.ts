@@ -126,6 +126,10 @@ describe("engine routes", () => {
     const flagged = today.json.weather[0];
     expect(flagged.reason).toMatch(/rain/i);
     expect(flagged.options[0].id).toBe("indoor");
+    // The outlook carries every outdoor ride the forecast reaches, so a session's detail shows its weather; and the hours.
+    expect(today.json.outlook.map((o: { sessionId: string }) => o.sessionId)).toContain(flagged.sessionId);
+    expect(today.json.forecast.length).toBeGreaterThan(24);
+    expect(today.json.forecast[0].date <= "2027-01-08T07:30:00Z").toBe(true);
     const res = await svc.call("POST", "/api/plan/ops", { token, body: op("w", { kind: "swap", sessionId: flagged.sessionId, option: "indoor" }) });
     expect(res.json.applied).toBe(true);
     const swapped = res.json.plan.sessions.find((s: { id: string }) => s.id === flagged.sessionId).session;
@@ -144,6 +148,8 @@ describe("engine routes", () => {
     const today = await svc.call("GET", "/api/today", { token });
     expect(today.json.date).toBe("2027-01-08");
     expect(today.json.weather).toEqual([]);
+    expect(today.json.outlook).toEqual([]);
+    expect(today.json.forecast).toEqual([]);
     expect(today.json.week.phase).toBeDefined();
     expect(today.json.level.number).toBe(1);
   });

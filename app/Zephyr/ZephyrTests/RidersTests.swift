@@ -79,7 +79,7 @@ struct RidersTests {
         #expect(sam.training !== alex.training && sam.connections !== alex.connections && sam.account !== alex.account)
         #expect(sam.health !== alex.health && sam.importedRoutes !== alex.importedRoutes && sam.checkpoints !== alex.checkpoints)
         #expect(sam.preferences != alex.preferences)
-        #expect(sam.trainer === alex.trainer && sam.catalog === alex.catalog && sam.weather === alex.weather)
+        #expect(sam.trainer === alex.trainer && sam.catalog === alex.catalog && sam.location === alex.location)
         #expect(sam.shifters === alex.shifters)
         #expect(riders.device.auth.accountID == "mock-alex")
     }
@@ -128,7 +128,7 @@ struct RidersTests {
             let files = rider.map(storage)
             let training = TrainingStore(store: files?.directory.map { FileLocalStore(directory: $0) } ?? MemoryLocalStore())
             return AppSession(catalog: device.catalog, training: training,
-                              connections: ConnectionsStore(providers: [], training: training), weather: device.weather,
+                              connections: ConnectionsStore(providers: [], training: training), location: device.location,
                               account: AccountStore(auth: device.auth, api: device.api, riderID: rider?.id,
                                                     followsActiveAccount: false),
                               trainer: device.trainer, isMock: true, rider: rider, preferences: files?.defaults,

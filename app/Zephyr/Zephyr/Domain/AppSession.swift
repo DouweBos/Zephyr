@@ -15,7 +15,7 @@ final class AppSession {
     let catalog: CatalogStore
     let training: TrainingStore
     let connections: ConnectionsStore
-    let weather: WeatherStore
+    let location: any LocationProviding
     let account: AccountStore
     /// HRV, resting HR and sleep from Health on iPhone (fixtures in the mock), once the rider opts in.
     let health: HealthStore
@@ -129,7 +129,7 @@ final class AppSession {
         var template: StrengthSessionTemplate
     }
 
-    init(catalog: CatalogStore, training: TrainingStore, connections: ConnectionsStore, weather: WeatherStore,
+    init(catalog: CatalogStore, training: TrainingStore, connections: ConnectionsStore, location: any LocationProviding,
          account: AccountStore, trainer: any TrainerControlling, isMock: Bool,
          checkpoints: (any RideCheckpointStoring)? = nil, importedRoutes: ImportedRouteStore? = nil,
          rider: Rider? = nil, preferences: UserDefaults? = nil, shifters: HardwareShifters? = nil,
@@ -150,7 +150,7 @@ final class AppSession {
         self.catalog = catalog
         self.training = training
         self.connections = connections
-        self.weather = weather
+        self.location = location
         self.account = account
         health = HealthStore(source: isMock ? MockHealthSource() : HealthStore.liveSource(), training: training,
                              defaults: isMock ? nil : preferences ?? .standard, enabled: isMock ? LaunchOptions.health : nil)
@@ -213,10 +213,9 @@ final class AppSession {
             if let pick = LaunchOptions.event { await launchEvent(pick) }
         }
         if isSignedIn {
-            async let weatherRefresh: Void = weather.refresh()
             async let statuses: Void = connections.refreshStatuses()
             async let healthRefresh: Void = health.refresh()
-            _ = await (weatherRefresh, statuses, healthRefresh)
+            _ = await (statuses, healthRefresh)
         }
         calendarSync.observePlan()
         await calendarSync.sync()
@@ -328,7 +327,7 @@ final class AppSession {
         case .sendWorkouts:
             await connections.sendUpcomingWorkouts()
         case .refreshWeather:
-            await weather.refresh()
+            await training.refresh()
         case .signOut:
             if let onSignOut { await onSignOut() } else { await account.signOut() }
         case .toggleAssistant:
@@ -459,10 +458,9 @@ final class AppSession {
         show("Strength logged. \(Int(activity.tss ?? 0)) TSS.")
     }
 
-    /// Builds the first plan; without a chosen area the forecast's place stands in, when there is one.
+    /// Builds the first plan; the area is optional, as on the web.
     func completeOnboarding(_ profile: AthleteProfile, area: TrainingArea? = nil) async {
-        let fallback = weather.place.map { TrainingArea(latitude: $0.latitude, longitude: $0.longitude, name: $0.name) }
-        guard await training.completeOnboarding(profile, area: area ?? fallback) else { return }
+        guard await training.completeOnboarding(profile, area: area) else { return }
         telemetry.capture(.onboardingCompleted(fromSample: pendingSample != nil))
         pendingSample = nil
         showsOnboarding = false

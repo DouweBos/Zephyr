@@ -20,10 +20,9 @@ ZEPHYR_CLERK_PUBLISHABLE_KEY =
 ZEPHYR_POSTHOG_KEY =
 ZEPHYR_POSTHOG_HOST = https:$(SLASH)$(SLASH)eu.i.posthog.com
 
-// WeatherKit, HealthKit and Sign in with Apple need a provisioning profile with
-// those capabilities. Debug builds sign without one by default (weather then
-// comes from Open-Meteo, and Health reads nothing); point these at
-// `Zephyr-iOS.entitlements` once you have one.
+// HealthKit and Sign in with Apple need a provisioning profile with those
+// capabilities. Debug builds sign without one by default (Health then reads
+// nothing); point these at `Zephyr-iOS.entitlements` once you have one.
 ZEPHYR_IOS_DEBUG_ENTITLEMENTS = Config/Zephyr-iOS-Dev.entitlements
 ZEPHYR_MAC_ENTITLEMENTS = Config/Zephyr-macOS.entitlements
 

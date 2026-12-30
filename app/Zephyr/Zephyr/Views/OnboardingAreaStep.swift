@@ -68,7 +68,7 @@ struct OnboardingAreaStep: View {
 
     private func locate() async {
         busy = true
-        if let found = await app.weather.currentArea() {
+        if let found = await app.location.currentArea() {
             choose(found)
         } else {
             app.show("Couldn't get your location. Search for a place instead.")

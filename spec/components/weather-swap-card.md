@@ -11,7 +11,7 @@ An outdoor session the forecast rules out, with one-tap alternatives that keep t
 Status: observed
 
 1. The issue's symbol (rain, wind, cold, heat) in the warning color, then "Saturday: Long Ride" and the issues ("76% chance of rain · Wind 39 km/h").
-2. Up to three option rows, in order: Ride indoors (only with a smart trainer), Strength instead (with its load), Move to a drier day (only when one fits the availability).
+2. Up to three option rows, in order: Ride indoors (only with a smart trainer), Strength instead (with its load), Move to a drier day (only when one fits the availability). The issues, the order and each option come from Today's answer; the app judges no forecast (observed).
 
 ## States
 
@@ -28,7 +28,7 @@ Status: observed
 
 Status: observed
 
-- [Mac] [iPhone] Given a ruled-out session, when the card shows, then the options appear indoor, strength, move. test `WeatherTests.swift`
+- [Mac] [iPhone] Given a ruled-out session, when the card shows, then the options appear indoor, strength, move, as the backend offers them. test `weather.test.ts`, test `TodayTests.swift#weatherSwapAppliesAndUndoes`
 - [Mac] [iPhone] Given an option, when VoiceOver focuses it, then it reads the option and its detail. preview `Weather swap card`
 
 ### Decided

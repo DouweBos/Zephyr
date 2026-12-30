@@ -13,6 +13,7 @@ import type {
   TrainingBias,
   FormState,
   FTPPrediction,
+  HourlyForecast,
   Level,
   PlannedSession,
   PowerCurve,
@@ -77,6 +78,12 @@ export interface TodayView {
     addedLoad: { sessionId: string; templateId: string; extraMinutes: number; message: string } | null;
   };
   weather: WeatherSwapCard[];
+  /** Each planned outdoor ride of the next four days the forecast reaches, with its window's verdict, fit to ride or not. */
+  outlook: { sessionId: string; verdict: WeatherVerdict }[];
+  /** The training area's forecast from this hour through the next day, for a ride's world riding today's weather. */
+  forecast: HourlyForecast[];
+  /** The training area's name, when the rider searched one, for the weather card. */
+  areaName: string | null;
   block: BlockMilestone | null;
   week: (TrainingWeek & { plannedTSS: number; plannedMinutes: number }) | null;
   form: (FitnessPoint & { state: FormState; title: string; advice: string }) | null;

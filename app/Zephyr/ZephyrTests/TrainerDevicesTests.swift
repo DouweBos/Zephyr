@@ -22,7 +22,7 @@ struct TrainerDevicesTests {
     private func device(_ trainer: MockTrainer) -> SharedDevice {
         let base = SharedDevice.mock(signedIn: true, riders: 1)
         return SharedDevice(auth: base.auth, api: base.api, catalog: base.catalog, trainer: trainer, shifters: base.shifters,
-                            fan: base.fan, weather: base.weather, placeSearch: base.placeSearch, isMock: true)
+                            fan: base.fan, location: base.location, placeSearch: base.placeSearch, isMock: true)
     }
 
     private func ride(_ app: AppSession, route id: String, seconds: Int) throws -> ZephyrRideSession {

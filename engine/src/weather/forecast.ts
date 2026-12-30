@@ -86,8 +86,8 @@ export function evaluateSession(
   return evaluateWindow(sessionWindow(ctx, session), forecast, thresholds);
 }
 
-/** Outdoor sessions before `days` from today whose forecast fails, in the order given (WeatherStore.flagged). */
-export function flaggedSessions(
+/** Outdoor sessions before `days` from today that the forecast reaches, each with its verdict, fit to ride or not. */
+export function sessionOutlook(
   ctx: EngineContext,
   sessions: readonly PlannedSession[],
   forecast: readonly HourlyForecast[],
@@ -100,7 +100,18 @@ export function flaggedSessions(
   for (const session of sessions) {
     if (!(session.date < horizon && session.status === "planned" && "ride" in session.kind && session.kind.ride.variant === "outdoor")) continue;
     const verdict = evaluateSession(ctx, session, forecast, thresholds);
-    if (verdict.hours.length > 0 && !verdictPasses(verdict)) out.push({ session, verdict });
+    if (verdict.hours.length > 0) out.push({ session, verdict });
   }
   return out;
+}
+
+/** Outdoor sessions before `days` from today whose forecast fails, in the order given (WeatherStore.flagged). */
+export function flaggedSessions(
+  ctx: EngineContext,
+  sessions: readonly PlannedSession[],
+  forecast: readonly HourlyForecast[],
+  thresholds: WeatherThresholds,
+  days = 4,
+): { session: PlannedSession; verdict: WeatherVerdict }[] {
+  return sessionOutlook(ctx, sessions, forecast, thresholds, days).filter(({ verdict }) => !verdictPasses(verdict));
 }

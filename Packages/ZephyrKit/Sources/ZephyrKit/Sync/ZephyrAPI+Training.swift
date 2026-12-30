@@ -230,10 +230,17 @@ public struct TodayAnswer: Codable, Hashable, Sendable {
   /// Where a plan rule limited the nudges this week or ahead, each once.
   public var nudgeNotes: [String]?
   public var unplanned: Unplanned?
+  /// Each planned outdoor ride of the next four days the forecast reaches, with its window's verdict.
+  public var outlook: [SessionOutlook]?
+  /// The training area's forecast from this hour through the next day, for the ride's world.
+  public var forecast: [HourlyForecast]?
+  /// The training area's name, when one was searched.
+  public var areaName: String?
 
   public init(date: String, readiness: Readiness? = nil, advice: Advice = Advice(), weather: [WeatherSwap] = [],
               block: BlockMilestone? = nil, ftp: Double? = nil, activeBias: TrainingBias? = nil, nudgeNotes: [String]? = nil,
-              unplanned: Unplanned? = nil) {
+              unplanned: Unplanned? = nil, outlook: [SessionOutlook]? = nil, forecast: [HourlyForecast]? = nil,
+              areaName: String? = nil) {
     self.date = date
     self.readiness = readiness
     self.advice = advice
@@ -243,6 +250,22 @@ public struct TodayAnswer: Codable, Hashable, Sendable {
     self.activeBias = activeBias
     self.nudgeNotes = nudgeNotes
     self.unplanned = unplanned
+    self.outlook = outlook
+    self.forecast = forecast
+    self.areaName = areaName
+  }
+
+  /// The backend's verdict on a planned outdoor ride's window; nil past the forecast or for other sessions.
+  public func verdict(for sessionID: String) -> WeatherVerdict? { outlook?.first { $0.sessionId == sessionID }?.verdict }
+}
+
+public struct SessionOutlook: Codable, Hashable, Sendable {
+  public var sessionId: String
+  public var verdict: WeatherVerdict
+
+  public init(sessionId: String, verdict: WeatherVerdict) {
+    self.sessionId = sessionId
+    self.verdict = verdict
   }
 }
 

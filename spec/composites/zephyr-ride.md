@@ -124,7 +124,7 @@ Zephyr Ride is where the plan is ridden, so every world feature declares how it 
 | Time of day | Scenery only: the trainer and speed never hear it; night rides light the road with lamps and riders' lights | Same | Same |
 | Weather (clouds, fog, rain, wet roads) | Scenery only: wet roads never change rolling resistance, grip or the road feel | Same | Same |
 | Wind | Moves the clouds, trees and grass only; never a headwind on the trainer or the speed, as in Zwift: an indoor session shouldn't depend on the weather outside | Same | Same |
-| Today's weather | Mirrors today's forecast where you are, as a reminder of what you're missing (or not); the plan's weather swaps are unaffected | Same | Same |
+| Today's weather | Mirrors today's forecast for the training area, as the backend answers it with Today (observed), as a reminder of what you're missing (or not); the plan's weather swaps are unaffected | Same | Same |
 | Sound | The ride's sounds follow the speed, cadence and surface; a chime at every interval change, so the eyes can stay on the road | A chime at every interval change | No interval chimes |
 | Segment chimes and crowds | A chime at each segment start and finish, crowds at climb tops and sprint lines; never a change in resistance | Same | Same |
 

@@ -120,8 +120,3 @@ public struct WeatherVerdict: Codable, Hashable, Sendable {
   /// The condition of the window's middle hour, for the card.
   public var headline: HourlyForecast? { hours.isEmpty ? nil : hours[hours.count / 2] }
 }
-
-/// Where forecasts come from: WeatherKit in the app, Open-Meteo as a fallback, fixtures in previews.
-public protocol WeatherProviding: AnyObject {
-  func hourlyForecast(latitude: Double, longitude: Double, from: Date, to: Date) async throws -> [HourlyForecast]
-}

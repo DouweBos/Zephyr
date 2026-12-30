@@ -60,7 +60,7 @@ struct SessionRideDetail: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Label("Where to ride it", systemImage: "map").font(.cardTitle)
             Text(template.category.outdoorCue).font(.subheadline).foregroundStyle(Theme.textSecondary)
-            if let verdict = app.weather.verdict(for: session, thresholds: app.training.profile.weather), let hour = verdict.headline {
+            if let verdict = app.training.todayAnswer?.verdict(for: session.id), let hour = verdict.headline {
                 Divider()
                 HStack {
                     Image(systemName: hour.symbol).foregroundStyle(verdict.passes ? Theme.success : Theme.warning)
