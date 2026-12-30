@@ -309,6 +309,7 @@ pub fn look(a: &zwl::Atmosphere) -> Look {
     }
     fill /= weight;
     let zenith = cubemap(air.cloudy(Vec3::Y));
+    let ring: [Vec3; 8] = std::array::from_fn(|i| cubemap(air.cloudy(around(flat, i as f32 * std::f32::consts::FRAC_PI_4, 0.05))));
 
     let air_tint = elevation_colour(sun_y).lerp(Vec3::new(0.72, 0.78, 0.9), night);
 
@@ -323,8 +324,10 @@ pub fn look(a: &zwl::Atmosphere) -> Look {
         sun_direction: if key_dir.y > 0.02 { Some(key_dir) } else { None },
         ambient: fill * (share + (gi * DECK_SKY - share).max(0.0) * deck) + bounce,
         sky_zenith: zenith,
-        sky_horizon: cubemap(air.cloudy(around(flat, std::f32::consts::PI, 0.05))),
-        sky_sunward: cubemap(air.cloudy(around(flat, 0.0, 0.05))),
+        sky_horizon: ring[4],
+        sky_sunward: ring[0],
+        sky_ring: ring,
+        sun_bearing: flat.z.atan2(flat.x),
         haze_density: 0.000_04 + (0.0042 - 0.000_04) * air.fog + 0.0009 * a.rain,
         haze_falloff: 0.0,
         fog_color,

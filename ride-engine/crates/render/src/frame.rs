@@ -57,13 +57,14 @@ impl Renderer {
             shadow: [shadow::SPLITS[0], shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
             view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
-            sky_sunward: look.sky_sunward.extend(0.0).to_array(),
+            sky_sunward: look.sky_sunward.extend(look.sun_bearing).to_array(),
             fog: look.fog_color.extend(look.aerial).to_array(),
             fog_params: [look.sun_scatter, look.air_density, look.air_length, look.air_anisotropy],
             air: look.air_color.extend(0.0).to_array(),
             weather: look.weather.to_array(),
             rider_light: rider_lights.header,
             lights: rider_lights.lights,
+            sky_ring: look.sky_ring.map(|c| c.extend(0.0).to_array()),
         };
         let mut sky = look.sky;
         let [dx, dy] = atmosphere::drift(&look, self.frame as f32 / 60.0);

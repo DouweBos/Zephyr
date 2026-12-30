@@ -64,6 +64,7 @@ struct Globals {
     weather: [f32; 4],
     rider_light: [f32; 4],
     lights: [[f32; 4]; lights::RIDERS * 3],
+    sky_ring: [[f32; 4]; 8],
 }
 
 /// Zephyr World's look (look.gd, stylized.gd): the light, the sky, the haze and the camera's exposure.
@@ -86,6 +87,9 @@ pub struct Look {
     /// Toward the key light (sun or moon) when the atmosphere moves it; otherwise the scene's sun stands.
     pub sun_direction: Option<Vec3>,
     pub sky_sunward: Vec3,
+    /// The horizon every 45° from the sun's bearing (`sun_bearing`, radians from +x toward +z).
+    pub sky_ring: [Vec3; 8],
+    pub sun_bearing: f32,
     pub fog_color: Vec3,
     pub aerial: f32,
     pub sun_scatter: f32,
@@ -125,6 +129,8 @@ impl Default for Look {
             ao_power: 1.8,
             sun_direction: None,
             sky_sunward: Vec3::new(1.3, 1.3, 1.3),
+            sky_ring: [Vec3::new(1.15, 1.30, 1.45); 8],
+            sun_bearing: 0.0,
             fog_color: Vec3::new(1.0, 1.15, 1.3),
             aerial: 0.35,
             sun_scatter: 0.22,

@@ -72,7 +72,7 @@ fn fs_ssr(in: SsrScreen) -> @location(0) vec4<f32> {
     let bent = normalize(n + (across * spread.x + cross(n, across) * spread.y) * tilt);
     let r = reflect(-view, bent);
     let horizon = min(1.0 + dot(r, n), 1.0);
-    let sky = sky_color(vec3<f32>(r.x, abs(r.y), r.z)) * g.sky_horizon.w * horizon * horizon * min(luma(g.ambient.rgb) * 8.0, 1.0);
+    let sky = sky_reflected(vec3<f32>(r.x, abs(r.y), r.z), surface.w) * g.sky_horizon.w * horizon * horizon * min(luma(g.ambient.rgb) * 8.0, 1.0);
 
     // Steps growing from 15 cm, started at a different depth each pixel and frame so the resolve smooths the bands.
     let jitter = fract(52.9829189 * fract(dot(in.clip.xy + frame * 5.588238, vec2<f32>(0.06711056, 0.00583715))));

@@ -18,13 +18,14 @@ struct Globals {
     shadow: vec4<f32>,             // x first split's reach, y last's, z texel size, w strength
     wind: vec4<f32>,               // xy downwind, z sway strength, w time in seconds
     view: vec4<f32>,               // xy render size, zw jitter in pixels
-    sky_sunward: vec4<f32>,        // rgb the horizon toward the sun
+    sky_sunward: vec4<f32>,        // rgb the horizon toward the sun, w the sun's bearing (atan2 of its z, x)
     fog: vec4<f32>,                // rgb Godot's fog light colour, w aerial perspective
     fog_params: vec4<f32>,         // x sun scatter, y thin air's density, z its depth in metres, w its anisotropy
     air: vec4<f32>,                // rgb the thin air's albedo
     weather: vec4<f32>,            // x street lamps lit (0-1), y daylight, z cloud cover, w fog
     rider_light: vec4<f32>,        // x riders lit, y front light's energy, zw the rear lens' green and blue
     lights: array<vec4<f32>, 24>,  // per rider: front light's position, its direction, rear lens (w its red)
+    sky_ring: array<vec4<f32>, 8>, // the horizon every 45° from the sun's bearing, turning from +x toward +z
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -231,15 +232,30 @@ fn headlights(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(0.89, 0.93, 1.0) * g.rider_light.y * sum;
 }
 
-// The sky as Godot's light cubemap holds it (paled, its clouds as cover), from the CPU's samples: overhead, and along
-// the horizon toward and away from the sun.
+// The sky as Godot's light cubemap holds it (paled, its clouds as cover), from the CPU's samples: overhead, and a ring
+// round the horizon from the sun's bearing, so a dusk glow stays as narrow as it is.
 fn sky_color(dir: vec3<f32>) -> vec3<f32> {
     let up = clamp(dir.y, 0.0, 1.0);
-    let flat_sun = normalize(vec3<f32>(g.sun.x, 0.0, g.sun.z) + vec3<f32>(0.0, 0.0, 1e-4));
-    let flat_dir = normalize(vec3<f32>(dir.x, 0.0, dir.z) + vec3<f32>(1e-4, 0.0, 0.0));
-    let toward = 0.5 + 0.5 * dot(flat_dir, flat_sun);
-    let horizon = mix(g.sky_horizon.rgb, g.sky_sunward.rgb, toward * toward);
+    let turn = (atan2(dir.z, dir.x + 1e-6) - g.sky_sunward.w) / (PI * 0.25);
+    let k = turn - floor(turn / 8.0) * 8.0;
+    let i = u32(k) % 8u;
+    let horizon = mix(g.sky_ring[i].rgb, g.sky_ring[(i + 1u) % 8u].rgb, fract(k));
     return mix(horizon, g.sky_zenith.rgb, pow(up, 0.5));
+}
+
+// The sky a rough surface reflects along `dir`, as Godot reads a blurrier level of its radiance map: the ring
+// weighted round the ray's bearing, so a narrow dusk glow spreads thin.
+fn sky_reflected(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
+    let bearing = atan2(dir.z, dir.x + 1e-6) - g.sky_sunward.w;
+    var wide = vec3<f32>(0.0);
+    var total = 0.0;
+    for (var k = 0u; k < 8u; k++) {
+        let w = cos(bearing - f32(k) * PI * 0.25) * 0.5 + 0.5;
+        wide += g.sky_ring[k].rgb * w;
+        total += w;
+    }
+    let blurred = mix(wide / total, g.sky_zenith.rgb, pow(clamp(dir.y, 0.0, 1.0), 0.5));
+    return mix(sky_color(dir), blurred, sqrt(roughness));
 }
 
 // Brian Karis's analytic fit of the split-sum BRDF, in place of Godot's DFG table, with Godot's f90.
@@ -258,8 +274,11 @@ fn sky_reflection(n: vec3<f32>, view: vec3<f32>, roughness: f32, specular: f32) 
     let horizon = min(1.0 + dot(r, n), 1.0);
     let f0 = 0.16 * specular * specular;
     let occluded = min(luma(g.ambient.rgb) * 8.0, 1.0);
+    // Godot's SDFGI traces its reflections through the world, so rays low or down meet land and trees, not the sky.
+    let open = smoothstep(-0.05, 0.3, r.y);
+    let seen = mix(g.ambient.rgb * 0.5, sky_reflected(vec3<f32>(r.x, abs(r.y), r.z), roughness), open);
     let weight = env_brdf(roughness, clamp(dot(n, view), 1e-4, 1.0), f0) * horizon * horizon * occluded * g.sky_horizon.w;
-    return vec4<f32>(sky_color(vec3<f32>(r.x, abs(r.y), r.z)) * weight, weight);
+    return vec4<f32>(seen * weight, weight);
 }
 
 fn henyey_greenstein(c: f32, k: f32) -> f32 {
