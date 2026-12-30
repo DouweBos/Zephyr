@@ -8,7 +8,7 @@ use sim::route::{RoadSample, Route, RouteStyle};
 #[test]
 fn routes_answer_as_swift() {
     for (name, input, output) in golden("routes") {
-        let r = route(&input);
+        let r = golden_route(&name);
         close(&name, "length", r.length_m(), f(&output["lengthM"]), 0.0);
         close(&name, "gain", r.gain_m(), f(&output["gainM"]), 1e-12);
         assert_eq!(r.summit_m(), output["summitM"].as_f64(), "{name}: summit");

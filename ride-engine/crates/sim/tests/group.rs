@@ -45,7 +45,7 @@ fn watch_json(s: &RaceWatchStatus) -> Value {
 
 fn run(input: &Value) -> Value {
     let route = match input.get("routeData") {
-        Some(data) => route(data),
+        Some(data) => rebuilt_route(data),
         None => golden_route(input["route"].as_str().unwrap()),
     };
     let seed: u64 = input["seed"].as_str().unwrap().parse().unwrap();

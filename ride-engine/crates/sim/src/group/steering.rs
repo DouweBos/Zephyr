@@ -1,6 +1,6 @@
 //! Where riders sit across the road and how they steer (ZephyrKit `Ride/GroupRide+Steering.swift`).
 
-use super::{GroupRide, GroupRider, LANE_RANGE, MAX_LANE_SPEED, Role, SHOULDER_M, first_min_by};
+use super::{spacing, GroupRide, GroupRider, LANE_RANGE, MAX_LANE_SPEED, Role, SHOULDER_M, first_min_by};
 use crate::drafting::BIKE_LENGTH_M;
 use crate::route::Route;
 
@@ -30,10 +30,6 @@ pub const FOLLOW_SIDE_M: f64 = 0.6;
 pub const SOLO_OFFSET_M: f64 = 1.0;
 pub const ALONGSIDE_M: f64 = 1.5;
 pub const LANE_ACCEL: f64 = 1.0;
-
-fn in_lane_range(v: f64) -> bool {
-    v >= LANE_RANGE.0 && v <= LANE_RANGE.1
-}
 
 /// The band at `distance`, narrowed to what the road `ahead` metres on allows.
 pub fn band(route: &Route, distance: f64, ahead: f64) -> LaneBand {
@@ -72,9 +68,10 @@ impl GroupRide {
             return;
         }
         let band = band(route, rider.distance, LOOKAHEAD_MIN_M.max(rider.speed * LOOKAHEAD_S));
+        let lanes = spacing::lanes(route, rider.distance);
         let mut goal = band.right;
         let own_line = if rider.role == Role::Solo {
-            Some((LANE_RANGE.0 + 0.1).max(band.left - SOLO_OFFSET_M))
+            Some((lanes.0 + 0.1).max(band.left - SOLO_OFFSET_M))
         } else if rider.is_pace_partner() {
             Some(band.right)
         } else {
@@ -138,7 +135,8 @@ impl GroupRide {
             };
             let left = wheel.lane - SHOULDER_M - 0.15;
             let right = wheel.lane + SHOULDER_M + 0.15;
-            let (left_ok, right_ok) = (in_lane_range(left), in_lane_range(right));
+            let open = |v: f64| v >= lanes.0 && v <= lanes.1;
+            let (left_ok, right_ok) = (open(left), open(right));
             goal = if right_ok && (!left_ok || room(right) >= room(left)) { right } else { left };
             self.riders[k].passing_id = Some(wheel.id);
             self.riders[k].passing_lane = goal;
@@ -169,10 +167,14 @@ impl GroupRide {
             };
             push += (SHOULDER_M - apart.abs()) * away * 3.0;
         }
+        // Onto a line the road ahead leaves room for: out of a tight corner's inside, in from a narrowing edge.
+        let open = spacing::lanes_ahead(route, rider.distance, LOOKAHEAD_MIN_M.max(rider.speed * LOOKAHEAD_S));
+        goal = open.1.min(open.0.max(goal));
         let wanted = MAX_LANE_SPEED.min((-MAX_LANE_SPEED).max((goal - rider.lane) * 1.0));
         let change = (LANE_ACCEL * dt).min((-LANE_ACCEL * dt).max(wanted - rider.lane_speed));
         self.riders[k].lane_speed = rider.lane_speed + change;
         let velocity = (MAX_LANE_SPEED * 1.5).min((-MAX_LANE_SPEED * 1.5).max(self.riders[k].lane_speed + push));
+        // Lanes change only at their gentle rate; where the road squeezes faster than that, the pose keeps them on it.
         self.riders[k].lane = LANE_RANGE.1.min(LANE_RANGE.0.max(rider.lane + velocity * dt));
     }
 

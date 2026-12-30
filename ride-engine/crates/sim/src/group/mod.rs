@@ -11,6 +11,7 @@ mod results;
 mod rider;
 mod rivals;
 mod roster;
+mod spacing;
 mod steering;
 
 pub use bottle::CatchUpStatus;
@@ -19,6 +20,7 @@ pub use fence::FenceStatus;
 pub use results::{RaceGroup, RaceGroupLabel, RacePosition, Neighbour};
 pub use rider::{GroupRider, GroupStanding, Move, Role};
 pub use rivals::{RivalGap, RivalPick, RivalPicks};
+pub use spacing::{FOOTPRINT_CLEAR_M, FOOTPRINT_LENGTH_M, FOOTPRINT_WIDTH_M, footprint_gap, lanes, lanes_ahead};
 pub use steering::LaneBand;
 
 use crate::drafting::{self, PackSpot};
@@ -39,7 +41,7 @@ pub const POWER_SETTLE_S: f64 = 0.7;
 pub const LANE_RANGE: (f64, f64) = (1.2, 4.3);
 pub const YOUR_LANE: f64 = 3.75;
 pub const MAX_LANE_SPEED: f64 = 0.8;
-pub const SHOULDER_M: f64 = 0.6;
+pub const SHOULDER_M: f64 = 0.7;
 pub const WHEEL_OVERLAP_M: f64 = 0.4;
 pub const FOLLOW_M: f64 = 6.0;
 pub const PLACE_SLACK_M: f64 = 0.5;
@@ -207,6 +209,7 @@ impl GroupRide {
         for k in 0..self.riders.len() {
             self.steer(k, &before, route, dt);
         }
+        self.keep_wheels_apart(route);
         let spots: Vec<PackSpot> = self.riders.iter().filter(|r| r.is_on_road).map(|r| r.spot()).collect();
         for k in 0..self.riders.len() {
             if self.riders[k].is_on_road {

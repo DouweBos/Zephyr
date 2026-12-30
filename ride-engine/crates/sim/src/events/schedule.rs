@@ -29,13 +29,17 @@ const fn ride(name: &'static str, routes: &'static [&'static str], minutes: i64,
     Series { name, routes, minutes, band: Some(band), finish: None }
 }
 
-const RACES: [Series; 6] = [
+const RACES: [Series; 8] = [
     race("Harbour Crit City", &["harbour-crit"], 30),
     race("Polder Points Race", &["polder-loop", "windmill-run", "polder-ring"], 40),
     race("Cobbler's Classic", &["polder-classic", "three-walls"], 50),
     race("Hill Masters", &["beacon-loop", "chapel-circuit", "ridgeway"], 45),
     race("Coast Road Race", &["harbour-loop", "lighthouse-loop", "north-coast"], 60),
     race("Col du Vent Challenge", &["col-du-vent", "high-passes"], 75),
+    // Two laps of the New Polder's outer dyke or the Old Isle, the Westgate Sprint's points every lap.
+    race("Westgate Points Race", &["outer-dyke", "old-isle"], 75),
+    // Once round the Isle Circuit, the line at the top of Isle Hill.
+    Series { name: "Isle Hill Classic", routes: &["isle-circuit"], minutes: 0, band: None, finish: Some(Finish::Summit) },
 ];
 const SUMMIT_RACE: Series = Series {
     name: "Summit Showdown",
@@ -45,16 +49,20 @@ const SUMMIT_RACE: Series = Series {
     finish: Some(Finish::Summit),
 };
 const SUMMIT_HOURS: [i64; 2] = [11, 20];
-const LONG_RACE: Series = race("Tour of Aeolia", &["island-tour", "tour-of-aeolia"], 120);
+const LONG_RACE: Series = race("Tour of Aeolia", &["island-tour", "tour-of-aeolia", "grand-tour"], 120);
 const GROUP_RIDES: [Series; 5] = [
-    ride("Social Spin", &["polder-ring", "dyke-and-saltpans", "harbour-loop"], 45, (1.5, 2.0)),
-    ride("Endurance Club", &["two-bays", "mills-and-marsh", "valley-circuit"], 75, (2.0, 2.5)),
+    ride("Social Spin", &["polder-ring", "dyke-and-saltpans", "harbour-loop", "newland-ring"], 45, (1.5, 2.0)),
+    ride("Endurance Club", &["two-bays", "mills-and-marsh", "valley-circuit", "isle-circuit"], 75, (2.0, 2.5)),
     ride("Coastal Coffee Ride", &["cliffs-and-vines", "lighthouse-loop", "north-coast"], 60, (1.8, 2.3)),
-    ride("Tempo Train", &["windmill-run", "polder-loop", "saltpans-and-sluices"], 50, (2.8, 3.3)),
+    ride("Tempo Train", &["windmill-run", "polder-loop", "saltpans-and-sluices", "outer-dyke"], 50, (2.8, 3.3)),
     ride("Climbers' Club", &["beech-hills", "pinewood-gravel", "ventoux-bedoin", "alpe-dhuez"], 70, (2.3, 2.8)),
 ];
+/// The weekend's long ride at 09:00 on Saturday and Sunday: once round the Grand Tour at endurance pace.
+const WEEKEND_RIDE: Series = ride("Grand Tour Weekender", &["grand-tour"], 180, (2.0, 2.5));
+const WEEKEND_RIDE_HOUR: i64 = 9;
 /// Group workouts ride flat loops, so the field stays together while ERG sets everyone's resistance.
-pub const WORKOUT_ROUTES: [&str; 5] = ["polder-ring", "polder-loop", "windmill-run", "mills-and-marsh", "dyke-and-saltpans"];
+pub const WORKOUT_ROUTES: [&str; 7] =
+    ["polder-ring", "polder-loop", "windmill-run", "mills-and-marsh", "dyke-and-saltpans", "newland-ring", "outer-dyke"];
 /// The categories group workouts turn through (`WorkoutCategory` raw values).
 pub const WORKOUT_CATEGORIES: [&str; 6] = ["endurance", "sweetSpot", "threshold", "vo2max", "tempo", "recovery"];
 const REFERENCE_WATTS: f64 = 225.0;
@@ -97,6 +105,7 @@ pub fn lay_out(source: &dyn ScheduleSource, midnight: f64, day: &str) -> Vec<Rid
     let mut random = SeededRandom::new((days as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xE7E5);
     let mut events = vec![];
     let mut workout_turn = days % WORKOUT_CATEGORIES.len() as i64;
+    let weekend = is_weekend(day);
     for slot in 0..SLOTS {
         let minute = FIRST_HOUR * 60 + slot * SLOT_MINUTES;
         let start = midnight + minute as f64 * 60.0;
@@ -135,7 +144,11 @@ pub fn lay_out(source: &dyn ScheduleSource, midnight: f64, day: &str) -> Vec<Rid
                 events.push(event(EventKind::Race, series.name, route, laps, None, None, series.finish));
             }
             EventKind::GroupRide => {
-                let series = &GROUP_RIDES[random.int_half_open(0, GROUP_RIDES.len() as i64) as usize];
+                let series = if weekend && minute == WEEKEND_RIDE_HOUR * 60 {
+                    &WEEKEND_RIDE
+                } else {
+                    &GROUP_RIDES[random.int_half_open(0, GROUP_RIDES.len() as i64) as usize]
+                };
                 let route = series.routes[random.int_half_open(0, series.routes.len() as i64) as usize];
                 let mid = series.band.map(|(a, b)| (a + b) / 2.0).unwrap_or(2.0);
                 let laps = laps(source, route, series.minutes, mid * PacePartner::KG, PacePartner::KG);
@@ -157,6 +170,20 @@ pub fn lay_out(source: &dyn ScheduleSource, midnight: f64, day: &str) -> Vec<Rid
         }
     }
     events
+}
+
+/// Whether `day` (`YYYY-MM-DD`, the calendar's own date) is a Saturday or Sunday.
+fn is_weekend(day: &str) -> bool {
+    let p: Vec<i64> = day.split('-').filter_map(|v| v.parse().ok()).collect();
+    let [y, m, d] = p[..] else { return false };
+    // Days since 1970-01-01 (a Thursday), Howard Hinnant's civil-from-days inverse.
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let days = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468;
+    // 0 is Thursday: Saturday is 2, Sunday 3.
+    matches!(days.rem_euclid(7), 2 | 3)
 }
 
 /// The group workouts of the planned session's category ride the session itself; when its category isn't on the
