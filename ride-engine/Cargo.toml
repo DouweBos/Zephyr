@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-default-members = ["crates/zwl", "crates/render", "crates/ride_core", "crates/viewer", "crates/sim", "crates/world", "crates/island", "crates/meshes"]
+default-members = ["crates/zwl", "crates/render", "crates/ride_core", "crates/viewer", "crates/sim", "crates/world", "crates/island", "crates/meshes", "crates/level"]
 
 [workspace.package]
 edition = "2024"
