@@ -3,12 +3,17 @@
 //! call but the design's is on the thread that created the engine.
 
 mod devices;
+mod free_ride;
+mod imports;
+mod route_builder;
 mod ride;
 mod routes;
 mod session;
 mod world;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod imports_tests;
 
 use std::collections::VecDeque;
 use std::ffi::{c_char, c_void, CString};

@@ -126,10 +126,16 @@ impl RoadRouter {
 
     /// A tile of the builder's map, decoded to what it draws; None where the map has none (open sea).
     pub fn map_tile(&mut self, tile: MapTile) -> Result<Option<VectorTile>, RouteBuildError> {
-        self.reserve(vec![format!("v{}/{}/{}", tile.z, tile.x, tile.y)])?;
-        let template = self.vector_template()?;
+        let template = self.map_request(tile)?;
         let layers: HashSet<&str> = MAP_LAYERS.into_iter().collect();
         Ok(self.source.vector_tile(&tile, &template, Some(&layers))?)
+    }
+
+    /// Counts a map tile against the session's limit and gives the tile URL template, for a caller fetching it on
+    /// its own source, so map tiles needn't wait on routing.
+    pub fn map_request(&mut self, tile: MapTile) -> Result<String, RouteBuildError> {
+        self.reserve(vec![format!("v{}/{}/{}", tile.z, tile.x, tile.y)])?;
+        self.vector_template()
     }
 
     /// The roads round some local points, as a graph in `frame`.

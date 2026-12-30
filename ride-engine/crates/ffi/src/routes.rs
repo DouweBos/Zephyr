@@ -169,6 +169,7 @@ mod tests {
         let res = resources();
         let design = CString::new(res.join("Aeolia/aeolia.json").to_string_lossy().into_owned()).unwrap();
         let climbs = CString::new(res.join("Climbs").to_string_lossy().into_owned()).unwrap();
+        let _design = crate::tests::design_lock();
         unsafe {
             assert_eq!(crate::world::ride_engine_load_design(design.as_ptr(), climbs.as_ptr()), 0);
             let list: Value = serde_json::from_str(CStr::from_ptr(ride_engine_routes()).to_str().unwrap()).unwrap();

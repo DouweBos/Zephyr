@@ -24,18 +24,18 @@ pub const ATTRIBUTION: [&str; 2] = [
 ];
 
 /// A GET with a User-Agent: the status and body, or Err when the request couldn't be made at all.
-pub trait Transport {
+pub trait Transport: Send {
     fn send(&self, url: &str, user_agent: &str) -> Result<(u16, Vec<u8>), ()>;
 }
 
-impl<T: Transport + ?Sized> Transport for std::sync::Arc<T> {
+impl<T: Transport + Sync + ?Sized> Transport for std::sync::Arc<T> {
     fn send(&self, url: &str, user_agent: &str) -> Result<(u16, Vec<u8>), ()> {
         (**self).send(url, user_agent)
     }
 }
 
 /// Tiles kept by path (`openfreemap/z/x/y.pbf`, `terrarium/z/x/y.png`); an empty file is a tile the server lacks.
-pub trait TileCache {
+pub trait TileCache: Send {
     fn read(&self, path: &str) -> Option<Vec<u8>>;
     fn write(&self, path: &str, data: &[u8]);
 }

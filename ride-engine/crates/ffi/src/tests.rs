@@ -2,6 +2,12 @@ use crate::ride::*;
 use crate::*;
 use ride_core::RideState;
 
+/// Held by tests that load the process's one design, so one expecting none doesn't see another's.
+pub(crate) fn design_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn route() -> Vec<u8> {
     std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/polder-loop.json")).unwrap()
 }
@@ -56,6 +62,8 @@ fn a_ride_on_aeolia_builds_its_world_from_the_design_with_nothing_streamed() {
     let repo = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../Packages/ZephyrKit/Sources/ZephyrKit/Resources");
     let design = std::ffi::CString::new(format!("{repo}/Aeolia/aeolia.json")).unwrap();
     let climbs = std::ffi::CString::new(format!("{repo}/Climbs")).unwrap();
+    let _design = design_lock();
+    *crate::world::SOURCE.lock().unwrap() = None;
     unsafe {
         // The design is process-wide and other tests load it too, so there is no "before" to check.
         let engine = ride_engine_create(std::ptr::null_mut(), 64, 64);
