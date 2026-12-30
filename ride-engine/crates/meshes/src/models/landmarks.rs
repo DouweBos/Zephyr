@@ -3,6 +3,7 @@
 
 use super::climb_arch::summit_arch;
 use super::house::{door, tiled_roof, window, Facade};
+pub use super::town_house::roof_along_x;
 use super::windmill::transformed;
 use crate::mesh::WorldMesh;
 use crate::scenery::SceneryMeshes;
@@ -36,11 +37,6 @@ fn loft(path: &[V3], radii: &[V2], sides: usize) -> WorldMesh {
 
 fn turn_y(angle: f32) -> M4 {
     M4::from_quat(Quat::angle_axis(angle, v3(0.0, 1.0, 0.0)))
-}
-
-/// A pitched roof with its ridge along x.
-pub fn roof_along_x(center: V3, width: f32, length: f32, rise: f32) -> WorldMesh {
-    transformed(&tiled_roof(V3::ZERO, width, length, rise, 0.16), turn_y(PI / 2.0), center)
 }
 
 /// A square pyramid, `base` wide, from `y` up to `y + height`.
