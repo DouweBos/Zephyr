@@ -1,5 +1,5 @@
-//! The Rust builder against the WorldLink bytes the Swift app streams (`WorldBuildGoldenTests.swift` writes them to
-//! `ride-engine/tests/golden/meshes/`). Each message is compared byte for byte; where it differs, structure (counts,
+//! The Rust builder against the WorldLink bytes the Swift app streamed, frozen in `ride-engine/tests/golden/meshes/`
+//! when its builders were deleted (written by the app's former `WorldBuildGoldenTests.swift`). Each message is compared byte for byte; where it differs, structure (counts,
 //! indices, kinds, variants) must still match exactly and floats within `TOLERANCE`, and the report says how many
 //! floats are bit-identical. `cargo test -p meshes --test parity -- --nocapture` prints the per-kind report.
 
