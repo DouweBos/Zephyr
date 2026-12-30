@@ -3,8 +3,8 @@
 // asphalt, 1 rough, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) + 160 per class (0 boulevard, 1 country, 2 lane, 3 pass,
 // 4 coast, 5 dyke, 6 polder); UV.y metres along.
 
-const ASPHALT = vec3<f32>(0.0890, 0.0835, 0.0732);
-const ASPHALT_PATCH = vec3<f32>(0.0509, 0.0489, 0.0451);
+const ASPHALT = vec3<f32>(0.0780, 0.0800, 0.0860);
+const ASPHALT_PATCH = vec3<f32>(0.0600, 0.0615, 0.0660);
 const LINE_COLOR = vec3<f32>(0.7874, 0.7678, 0.6921);
 const LANE_RED = vec3<f32>(0.1789, 0.0529, 0.0509);
 const BRICK = vec3<f32>(0.2140, 0.1065, 0.0684);
@@ -14,6 +14,22 @@ const PLANK = vec3<f32>(0.1873, 0.1193, 0.0732);
 const CONCRETE = vec3<f32>(0.5705, 0.5542, 0.5071);
 const PAVER = vec3<f32>(0.2330, 0.1193, 0.0783);
 const MARSH_WATER = vec3<f32>(0.0100, 0.0331, 0.0272);
+
+// Value noise on an integer hash: `hash`'s sin loses all precision kilometres along a road, flattening fine noise there
+// to one value.
+fn ihash(p: vec2<f32>) -> f32 {
+    var h = bitcast<u32>(i32(p.x)) * 0x27d4eb2du ^ bitcast<u32>(i32(p.y)) * 0x165667b1u;
+    h = (h ^ (h >> 15u)) * 0x2c1b3c6du;
+    h = (h ^ (h >> 12u)) * 0x297a2d39u;
+    return f32(h ^ (h >> 15u)) / 4294967295.0;
+}
+
+fn fine_noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(ihash(i), ihash(i + vec2<f32>(1.0, 0.0)), u.x), mix(ihash(i + vec2<f32>(0.0, 1.0)), ihash(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
+}
 
 // Laid units of `size` metres in running bond, `irregular` 1 for hand-laid courses: x the unit's shade, y how far into
 // a joint (faded with distance), zw the bump's tilt across and along.
@@ -105,11 +121,15 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     // Asphalt: roller streaks, older and newer stretches, flecked with aggregate as the eye comes close.
     let rollers = noise(vec2<f32>(x * 0.6, along * 0.05)) - 0.5;
     let age = noise(vec2<f32>(x * 0.3, along * 0.03) + 5.0) - 0.5;
-    let fleck = 0.36 * (noise(rp * 45.0) - 0.5) * (1.0 - smoothstep(0.004, 0.016, px))
-        + 0.22 * (noise(rp * 13.0 + 3.0) - 0.5) * (1.0 - smoothstep(0.012, 0.05, px));
+    let fp = rp;
+    let fleck = 0.36 * (fine_noise(fp * 45.0) - 0.5) * (1.0 - smoothstep(0.004, 0.016, px))
+        + 0.22 * (fine_noise(fp * 13.0 + 3.0) - 0.5) * (1.0 - smoothstep(0.012, 0.05, px));
     let stretch = noise(vec2<f32>(x * 0.08, along * 0.018) + 11.0) - 0.5;
     let mottle = noise(rp * vec2<f32>(0.7, 0.35) + 2.0) - 0.5;
-    var albedo = ASPHALT * (0.93 + rollers * 0.3 + age * 0.2 + stretch * 0.26 + mottle * 0.14 + fleck);
+    // Fine aggregate still reads as grain at chase distance (5-15 m), fading out before it could shimmer.
+    let grain_k = 1.0 - smoothstep(0.03, 0.09, px);
+    let grain = (fine_noise(fp * 7.0 + 13.0) - 0.5) * grain_k;
+    var albedo = ASPHALT * (0.93 + rollers * 0.3 + age * 0.2 + stretch * 0.26 + mottle * 0.14 + fleck + grain * 0.14);
     // Tyres polish two paths down each lane; oil darkens a band down its middle.
     let narrow = cls == 2 || cls == 5;
     let lane_w = select(select(hw, hw * 2.0, narrow), 2.84, cls == 0);
@@ -117,7 +137,8 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let tracks = smoothstep(0.55, 0.15, abs(lane_x - 0.8)) * (0.55 + 0.45 * noise(vec2<f32>(along * 0.1, x)));
     let drips = smoothstep(0.45, 0.05, lane_x) * (0.45 + 0.55 * smoothstep(0.3, 0.7, noise(vec2<f32>(along * 0.4, x * 3.0))));
     albedo *= (1.0 + 0.16 * tracks) * (1.0 - 0.17 * drips);
-    var nmap = flat_n;
+    let bump = vec2<f32>(fine_noise(fp * 9.0 + 21.0), fine_noise(fp * 9.0 + 37.0)) - 0.5;
+    var nmap = select(flat_n, normalize(vec3<f32>(bump * 0.18 * grain_k, 1.0)) * 0.5 + 0.5, kind <= 1);
     var rough = 0.82 - 0.12 * tracks;
     let wear = noise(rp * 0.6);
     let paved = (kind == 0 || kind == 1 || kind == 4) && !junction_patch;
@@ -129,10 +150,10 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         let pick = hash(pcell + 17.0);
         let lo = vec2<f32>(0.6 + 2.0 * hash(pcell + 3.0), 0.2);
         let hi = vec2<f32>(4.0 + 2.6 * hash(pcell + 5.0), half_lane - 0.2);
-        let fray = (noise(rp * 1.1) - 0.5) * 0.35 + (noise(rp * 4.0) - 0.5) * 0.1;
+        let fray = (noise(rp * 1.1) - 0.5) * 0.5 + (noise(rp * 4.0) - 0.5) * 0.12;
         let inside = min(pf - lo, hi - pf) + fray;
-        let in_patch = step(0.86, pick) * smoothstep(-0.06 - px, 0.1 + px, min(inside.x, inside.y));
-        albedo = mix(albedo, albedo * mix(0.86, 0.93, hash(pcell + 8.0)) * (0.96 + 0.08 * noise(rp * 0.8)), in_patch);
+        let in_patch = step(0.86, pick) * smoothstep(-0.25 - px, 0.45 + px, min(inside.x, inside.y));
+        albedo = mix(albedo, albedo * mix(0.93, 0.97, hash(pcell + 8.0)) * (0.97 + 0.06 * noise(rp * 0.8)), in_patch);
         // Crack seals along the centre joint, across the lane here and there, and in a loose network.
         let seal_k = 1.0 - smoothstep(0.02, 0.06, px);
         if (seal_k > 0.0) {
@@ -140,15 +161,15 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
             let cross_at = abs(fract(along / 13.0 + noise(vec2<f32>(x * 0.3, floor(along / 13.0))) * 0.08) - 0.5) * 13.0;
             let cross_on = step(0.55, hash(vec2<f32>(floor(along / 13.0 + 0.5), 9.0)));
             let net = crack_net(rp);
-            let net_on = smoothstep(0.7, 0.8, noise(rp * 0.06 + 7.0)) * step(0.35, hash(net.yz + 9.0)) * (0.3 + 0.7 * tracks)
+            let net_on = smoothstep(0.82, 0.9, noise(rp * 0.06 + 7.0)) * step(0.35, hash(net.yz + 9.0)) * (0.3 + 0.7 * tracks)
                 * select(1.0, 1.25, kind == 1) * 0.7;
             let w = 0.014;
             var seal = max(max(smoothstep(w + px, w - px * 0.5, joint) * step(0.6, noise(vec2<f32>(along * 0.05, 3.0))),
                 smoothstep(w + px, w - px * 0.5, cross_at) * cross_on),
                 smoothstep(w + px, w - px * 0.5, net.x) * min(net_on, 1.0));
             seal *= seal_k * clamp(2.0 * w / max(px, 1e-4), 0.0, 1.0);
-            albedo = mix(albedo, ASPHALT * 0.55, seal * 0.6);
-            rough = mix(rough, 0.5, seal);
+            albedo = mix(albedo, ASPHALT * 0.6, seal * 0.2);
+            rough = mix(rough, 0.6, seal * 0.4);
         }
         // Road grime toward the edge: dust and leaf litter over the last half metre.
         let grime = (1.0 - smoothstep(0.15, 0.7, hw - across)) * (0.6 + 0.4 * noise(vec2<f32>(along * 0.25, x * 2.0)));
@@ -160,10 +181,10 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         albedo = mix(albedo, ASPHALT_PATCH, 0.45);
         let cell = floor(vec2<f32>(along / 6.0, (x + 8.0) / 2.2));
         let cf = vec2<f32>(fract(along / 6.0) * 6.0, fract((x + 8.0) / 2.2) * 2.2);
-        let wander = (noise(rp * 1.2 + 3.0) - 0.5) * 0.3;
+        let wander = (noise(rp * 1.2 + 3.0) - 0.5) * 0.45;
         let e = min(min(cf.x - 0.9, 6.0 - cf.x), min(cf.y, 1.87 - cf.y)) + wander;
-        let patched = step(0.6, hash(cell)) * smoothstep(-0.05 - px, 0.12 + px, e);
-        albedo = mix(albedo, ASPHALT_PATCH * mix(0.84, 0.94, hash(cell + 2.0)), patched);
+        let patched = step(0.6, hash(cell)) * smoothstep(-0.2 - px, 0.4 + px, e);
+        albedo = mix(albedo, albedo * mix(0.9, 0.96, hash(cell + 2.0)), patched);
         let crack = smoothstep(0.03, 0.0, abs(noise(rp * 1.3) - 0.5)) * step(across, 4.4) * fade(px, 6.0);
         albedo *= 1.0 - 0.45 * crack;
         rough = 0.9;
