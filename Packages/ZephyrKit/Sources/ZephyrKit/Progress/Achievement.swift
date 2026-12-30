@@ -112,10 +112,12 @@ nonisolated public struct ProgressionWorld: Sendable {
   }
 
   /// Aeolia's routes and classic climbs, and every segment on the island.
-  public static let aeolia = ProgressionWorld(
-    routes: RouteLibrary.all.map {
-      BadgeRoute(id: $0.id, name: $0.name, lengthM: $0.lengthM, isClassicClimb: $0.style == .classic)
-    },
-    climbs: WorldMap.aeolia.islands.map { Climb(segmentID: $0.id, name: $0.climb.name) },
-    segmentIDs: WorldMap.aeolia.segments.map(\.id))
+  public static var aeolia: ProgressionWorld {
+    ProgressionWorld(
+      routes: RouteBook.all.map {
+        BadgeRoute(id: $0.id, name: $0.name, lengthM: $0.lengthM, isClassicClimb: $0.style == .classic)
+      },
+      climbs: WorldMap.aeolia.islands.map { Climb(segmentID: $0.id, name: $0.climb.name) },
+      segmentIDs: WorldMap.aeolia.segments.map(\.id))
+  }
 }

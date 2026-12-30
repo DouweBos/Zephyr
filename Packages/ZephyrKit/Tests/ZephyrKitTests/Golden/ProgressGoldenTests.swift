@@ -6,7 +6,10 @@ import Testing
 /// rider's histories and seeded plans and histories built as plain values.
 @MainActor
 struct ProgressGoldenTests {
-  init() { TestCatalog.load() }
+  init() {
+    TestCatalog.load()
+    TestRoutes.install()
+  }
 
   struct LevelFacts: Encodable {
     let number: Int, xp: Int, startXP: Int, nextXP: Int?, progress: Double, xpToNext: Int?

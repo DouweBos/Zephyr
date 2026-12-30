@@ -13,7 +13,7 @@ extension ZephyrRideSession {
                       session: PlannedSession? = nil, partner: PacePartner? = nil, day: Date, event: RideEvent? = nil,
                       feel: TrainerFeel = .standard, worldReady: Bool = true, restore: String? = nil) -> [String: Any] {
         var setup: [String: Any] = [
-            "route": route.engineJSON, "startM": startM, "ftp": ftp, "kg": profile.weightKg,
+            "route": EngineRoutes.rideJSON(for: route), "startM": startM, "ftp": ftp, "kg": profile.weightKg,
             "thresholdHR": Double(profile.thresholdHeartRate ?? 0), "day": Int(day.timeIntervalSinceReferenceDate / 86400),
             "worldReady": worldReady, "scenery": scenery
         ]

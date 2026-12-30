@@ -19,7 +19,7 @@ final class RouteWarmUp {
     func start() {
         guard task == nil else { return }
         task = Task {
-            await Task.detached(priority: .userInitiated) { _ = RouteLibrary.all }.value
+            await Task.detached(priority: .userInitiated) { _ = EngineRoutes.all }.value
             isReady = true
         }
     }

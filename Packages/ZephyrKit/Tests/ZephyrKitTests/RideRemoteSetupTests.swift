@@ -4,6 +4,8 @@ import Testing
 
 /// The companion's setup: the road, workout and partners sent once, rebuilt on the phone where the Mac draws them.
 struct RideRemoteSetupTests {
+  init() { TestRoutes.install() }
+
   /// A winding 90 km road: longer than any route on the island, to size the message by.
   private static let longRoad: Route = {
     let samples = stride(from: 0.0, through: 90_000, by: 10).map { t in
@@ -32,14 +34,14 @@ struct RideRemoteSetupTests {
   }
 
   @Test func aLibraryRouteIsTheLibrarysOwnOnThePhone() throws {
-    let route = try #require(RouteLibrary.route(id: "polder-loop"))
+    let route = try #require(TestRoutes.route(id: "polder-loop"))
     let course = RideRemoteSetup(route: route, workout: nil, steps: nil, partners: nil).course()
     #expect(course.route == route)
     #expect(course.scale == 1)
   }
 
   @Test func aLoopOffTheLibraryIsRebuiltWithinAFewMetres() throws {
-    let library = try #require(RouteLibrary.route(id: "beech-hills"))
+    let library = try #require(TestRoutes.route(id: "beech-hills"))
     let samples = library.points.map { RoadSample(x: $0.x, y: $0.y, elevationM: $0.elevationM) } + [RoadSample(
       x: library.points[0].x, y: library.points[0].y, elevationM: library.points[0].elevationM)]
     let route = Route(id: "free-ride", name: "Free ride", style: .hills, samples: samples, isLoop: true)
@@ -54,7 +56,7 @@ struct RideRemoteSetupTests {
 
   @Test func theWorkoutsIntervalsLandOnThePhonesRoad() throws {
     TestCatalog.load()
-    let route = try #require(RouteLibrary.route(id: "beech-hills"))
+    let route = try #require(TestRoutes.route(id: "beech-hills"))
     let template = try #require(WorkoutLibrary.template(id: "vo2-5x4"))
     let steps = template.steps(for: .indoor)
     let workout = RouteWorkout(steps: steps, ftp: 250, physics: RidePhysics(riderKg: 72), route: route, startM: 500)
@@ -68,7 +70,7 @@ struct RideRemoteSetupTests {
   }
 
   @Test func helloSetupAndTheCompanionsCommandsCrossTheStream() throws {
-    let route = try #require(RouteLibrary.route(id: "polder-loop"))
+    let route = try #require(TestRoutes.route(id: "polder-loop"))
     let messages: [RideRemoteMessage] = [.hello(RideRemoteHello()), .setup(RideRemoteSetup(route: route, workout: nil, steps: nil, partners: nil)),
                                          .command(.startWorkout("vo2-5x4")), .command(.pacePartner(.tempo))]
     var deframer = RideRemoteCodec.Deframer()

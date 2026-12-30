@@ -249,7 +249,7 @@ extension RideRemoteStatus {
 extension RideRemoteCourse {
     /// Beech Hills with a VO2 workout laid on it and the zone partners, as a Mac's setup.
     static var preview: RideRemoteCourse? {
-        guard let route = RouteLibrary.route(id: "beech-hills") else { return nil }
+        guard let route = EngineRoutes.route(id: "beech-hills") else { return nil }
         let steps = WorkoutLibrary.template(id: "vo2-5x4")?.steps(for: .indoor)
         let workout = steps.map { RouteWorkout(steps: $0, ftp: 250, physics: RidePhysics(riderKg: 72), route: route, startM: 2_000) }
         return RideRemoteSetup(route: route, workout: workout, steps: steps, partners: PacePartner.partners(ftp: 250, kg: 72)).course()

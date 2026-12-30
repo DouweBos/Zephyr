@@ -10,7 +10,7 @@ use ride_core::world_source::WorldSource;
 use crate::RideEngine;
 
 /// The design and climbs every engine builds from, and the imported islands moored off Aeolia, in order.
-static SOURCE: Mutex<Option<WorldSource>> = Mutex::new(None);
+pub(crate) static SOURCE: Mutex<Option<WorldSource>> = Mutex::new(None);
 
 fn path(p: *const c_char) -> Option<PathBuf> {
     (!p.is_null()).then(|| PathBuf::from(unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()))

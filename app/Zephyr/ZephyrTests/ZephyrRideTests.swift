@@ -12,7 +12,7 @@ struct ZephyrRideTests {
     private func ride(on id: String = "polder-loop", workout: Bool = false) throws -> Setup {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let route = try #require(RouteLibrary.route(id: id))
+        let route = try #require(EngineRoutes.route(id: id))
         if workout {
             let template = try #require(WorkoutLibrary.templates(in: .threshold).first)
             app.openZephyrRide(template: template)
@@ -25,6 +25,22 @@ struct ZephyrRideTests {
             app.zephyrRide?.worldLoading(.ready)
         }
         return Setup(app: app, ride: try #require(app.zephyrRide), trainer: trainer)
+    }
+
+    /// The route list is the engine's library: every route of the level's routes.json, in its order, as the engine built it.
+    @Test func theRouteListIsTheEnginesLibrary() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../world/level/aeolia/routes.json").standardizedFileURL
+        let json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let ids = try #require(json["routes"] as? [[String: Any]]).compactMap { $0["id"] as? String }
+        #expect(EngineRoutes.all.map(\.id) == ids)
+        #expect(EngineRoutes.classics.map(\.id) == ["ventoux-bedoin", "alpe-dhuez", "stelvio-prato", "koppenberg"])
+        let walls = try #require(EngineRoutes.route(id: "three-walls"))
+        #expect(walls.style == .hills && walls.isLoop && walls.lengthM > 30_000)
+        #expect(!walls.segments.isEmpty && !walls.surfaces.isEmpty && !walls.climbs.isEmpty && walls.track.count > walls.points.count)
+        #expect(RouteBook.route(id: "three-walls") == walls, "ZephyrKit's events and badges read the same library")
+        let ride = EngineRoutes.rideJSON(for: walls)
+        #expect((ride["roomRight"] as? [Double])?.isEmpty == false && ride["id"] as? String == "three-walls")
     }
 
     @Test func powerMovesTheRiderAlongTheRoad() throws {
@@ -40,7 +56,7 @@ struct ZephyrRideTests {
 
     @Test func startWaitsForTheWorldAndGoesAsSoonAsItsIn() throws {
         let app = AppSession.mock()
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         #expect(!ride.isWorldReady)
         ride.start()
@@ -56,7 +72,7 @@ struct ZephyrRideTests {
     @Test func pedallingStartsTheRideOnlyOnceTheWorldIsIn() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: 180)
         ride.second()
@@ -141,7 +157,7 @@ struct ZephyrRideTests {
             let app = AppSession.mock()
             await app.training.updateProfile { $0.weightKg = kg }
             let trainer = try #require(app.trainer as? MockTrainer)
-            app.startZephyrRide(route: try #require(RouteLibrary.route(id: "alpe-dhuez")), startM: 12_000)
+            app.startZephyrRide(route: try #require(EngineRoutes.route(id: "alpe-dhuez")), startM: 12_000)
             let ride = try #require(app.zephyrRide)
             ride.worldLoading(.ready)
             trainer.simulate(power: 250)
@@ -186,7 +202,7 @@ struct ZephyrRideTests {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         let template = try #require(WorkoutLibrary.templates(in: .threshold).first)
-        let alpe = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+        let alpe = try #require(EngineRoutes.route(id: "alpe-dhuez"))
         let matched = try #require(RouteWorkout.best(for: template, ftp: app.training.ftp, physics: app.ridePhysics,
                                                      routes: [alpe]))
         let before = app.training.activities.count

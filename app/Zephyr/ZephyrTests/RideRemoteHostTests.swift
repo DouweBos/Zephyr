@@ -12,7 +12,7 @@ struct RideRemoteHostTests {
         let trainer = try #require(app.trainer as? MockTrainer)
         let template = try #require(WorkoutLibrary.templates(in: .threshold).first)
         app.openZephyrRide(template: template)
-        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let route = try #require(EngineRoutes.route(id: "polder-loop"))
         let matched = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics,
                                    route: route, startM: 0)
         app.startZephyrRide(route: route, workout: matched)
@@ -50,7 +50,7 @@ struct RideRemoteHostTests {
     @Test func thePhoneShiftsAndSetsTheDifficultyOnlyOnTheRoad() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         ride.setFeel(TrainerFeel(virtualShifting: true), keep: false)
         ride.worldLoading(.ready)
@@ -86,7 +86,7 @@ struct RideRemoteHostTests {
     @Test func thePhoneSeesSegmentsAndLapsAndSwitchesWorkouts() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let route = try #require(RouteLibrary.route(id: "coast-road") ?? RouteLibrary.aeolia.first { !$0.segments.isEmpty })
+        let route = try #require(EngineRoutes.route(id: "coast-road") ?? EngineRoutes.aeolia.first { !$0.segments.isEmpty })
         app.startZephyrRide(route: route)
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
@@ -130,7 +130,7 @@ struct RideRemoteHostTests {
     @Test func theMacSaysIdleWithoutARide() throws {
         let app = AppSession.mock()
         #expect(app.rideRemoteMessage == .idle)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         app.zephyrRide?.worldLoading(.ready)
         guard case .status(let status) = app.rideRemoteMessage else { Issue.record("no status"); return }
         #expect(status.title == "Polder Loop")
@@ -140,7 +140,7 @@ struct RideRemoteHostTests {
 @MainActor
 struct RideRemoteSnapshotTests {
     @Test func theClassicClimbCardsRender() throws {
-        let alpe = try #require(RouteLibrary.route(id: "alpe-dhuez")), ventoux = try #require(RouteLibrary.route(id: "ventoux-bedoin"))
+        let alpe = try #require(EngineRoutes.route(id: "alpe-dhuez")), ventoux = try #require(EngineRoutes.route(id: "ventoux-bedoin"))
         let views: [String: AnyView] = [
             "classic-climb-card": AnyView(ClassicClimbCard(route: alpe, island: try #require(ClimbRoutes.island(for: alpe)))),
             "classic-climb-detail": AnyView(ClassicClimbDetailCard(route: ventoux, island: try #require(ClimbRoutes.island(for: ventoux))))

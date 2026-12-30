@@ -3,7 +3,10 @@ import Testing
 @testable import ZephyrKit
 
 struct RouteSuggestionTests {
-  init() { TestCatalog.load() }
+  init() {
+    TestCatalog.load()
+    TestRoutes.install()
+  }
 
   private let physics = RidePhysics(riderKg: 75)
 
@@ -17,7 +20,7 @@ struct RouteSuggestionTests {
       let top = try #require(suggestions.first)
       guard case .flat(let gain) = top.fit else { Issue.record("expected a flat fit"); continue }
       // Flatter than the island's average route, and never an alpine pass or a classic climb.
-      let average = RouteLibrary.all.map { $0.gainM / ($0.lengthM / 1000) }.reduce(0, +) / Double(RouteLibrary.all.count)
+      let average = TestRoutes.all.map { $0.gainM / ($0.lengthM / 1000) }.reduce(0, +) / Double(TestRoutes.all.count)
       #expect(gain < average / 2)
       #expect(suggestions.allSatisfy { $0.route.style != .alpine && $0.route.style != .classic })
       #expect(suggestions.allSatisfy { !RouteWorkout.hasWall($0.route) })
@@ -37,9 +40,9 @@ struct RouteSuggestionTests {
   }
 
   @Test func cobbledOrSteepClimbsAreWalls() throws {
-    let mills = try #require(RouteLibrary.route(id: "polder-classic"))
+    let mills = try #require(TestRoutes.route(id: "polder-classic"))
     #expect(RouteWorkout.hasWall(mills), "the Cobbler's Wall, cobbled at 6%")
-    let polder = try #require(RouteLibrary.route(id: "polder-loop"))
+    let polder = try #require(TestRoutes.route(id: "polder-loop"))
     #expect(!RouteWorkout.hasWall(polder))
     // Picked by hand, a route with a wall still carries an easy workout.
     let recovery = try #require(WorkoutLibrary.templates(in: .recovery).first)

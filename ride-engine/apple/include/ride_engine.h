@@ -49,6 +49,21 @@ int32_t ride_engine_build_world(RideEngine *engine);
 /// built (see ride_engine_last_error).
 float ride_engine_world_progress(RideEngine *engine);
 
+// MARK: The route library
+
+/// The loaded level's route library (its routes.json, else the design's own) in its order, as a JSON array of
+/// summaries: id, name, style, isLoop, lengthM, gainM, summitM (null without a KOM), start [x, y, elevation], climbs,
+/// segments (id, name, kind, startM, endM) and surfaces (the kinds other than asphalt). Builds the world from the
+/// loaded design the first time (seconds). NULL with no design loaded (see ride_engine_routes_error). Strings these
+/// calls return live until the next call returning one on the same thread. Any thread.
+const char *ride_engine_routes(void);
+/// One library route by id in ride_core's route format (as ride_session_create's `route`): points, style, surfaces,
+/// segments, junctions, traversals, turnarounds, the 1 m track and the riders' room; `room` 1 measures that room
+/// against the drawn junction pieces, as a ride needs it (slower, once per route). NULL for an unknown id.
+const char *ride_engine_route(const char *id, uint8_t room);
+/// Why the last ride_engine_routes or ride_engine_route on this thread answered NULL.
+const char *ride_engine_routes_error(void);
+
 // MARK: The ride
 
 /// Who rides and where they start. `day`: whole days since 2001-01-01 UTC, which seeds the bunch.

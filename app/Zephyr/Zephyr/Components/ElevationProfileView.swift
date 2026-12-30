@@ -74,7 +74,7 @@ extension Format {
 #Preview("Elevation profile") {
     VStack(spacing: Theme.Spacing.lg) {
         ForEach(RouteStyle.allCases) { style in
-            if let route = RouteLibrary.all.first(where: { $0.style == style }) {
+            if let route = EngineRoutes.all.first(where: { $0.style == style }) {
                 VStack(alignment: .leading) {
                     Text(route.name).font(.rowTitle)
                     ElevationProfileView(route: route, position: route.lengthM * 0.3)

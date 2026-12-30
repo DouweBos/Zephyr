@@ -59,7 +59,7 @@ nonisolated public struct RideEvent: Hashable, Sendable, Identifiable, Codable {
     self.finish = finish
   }
 
-  public var route: Route? { RouteLibrary.route(id: routeID) }
+  public var route: Route? { RouteBook.route(id: routeID) }
   public var isSummitFinish: Bool { kind == .race && finish == .summit }
   /// To the line: every lap, or on a summit finish the laps before the last and the last up to the climb's top.
   public var distanceM: Double {

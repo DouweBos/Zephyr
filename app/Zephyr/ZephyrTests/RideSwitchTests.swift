@@ -61,7 +61,7 @@ struct RideSwitchTests {
     @Test func aWorkoutDropsBackToFreeRideAndTheRoadEasesIn() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let route = try #require(RouteLibrary.route(id: "beech-hills"))
+        let route = try #require(EngineRoutes.route(id: "beech-hills"))
         app.startZephyrRide(route: route)
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)

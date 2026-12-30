@@ -11,7 +11,7 @@ import ZephyrKit
 struct ZephyrRideSegmentTests {
     private func rideTheSprint(_ app: AppSession, power: Double) throws -> ZephyrRideSession {
         let trainer = try #require(app.trainer as? MockTrainer)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "harbour-crit")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "harbour-crit")))
         app.zephyrRide?.worldLoading(.ready)
         let ride = try #require(app.zephyrRide)
         trainer.simulate(power: power)
@@ -49,7 +49,7 @@ struct ZephyrRideSegmentTests {
         let banner = SegmentResultBanner(effort: second, previousBest: result.seconds)
         again.finish()
         let history = SegmentHistory(activities: app.training.activities)
-        let crit = try #require(RouteLibrary.route(id: "three-walls"))
+        let crit = try #require(EngineRoutes.route(id: "three-walls"))
         try render("ride-segment-live", SegmentLiveCard(live: live, ghost: again.ghostDelta(live) ?? -2.4), CGSize(width: 300, height: 150))
         try render("ride-segment-result", banner, CGSize(width: 340, height: 230))
         try render("ride-summary-segments", RideSummaryCard(ride: again) {}.environment(app), CGSize(width: 760, height: 420))
@@ -71,7 +71,7 @@ struct ZephyrRideSegmentTests {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         let template = try #require(WorkoutLibrary.template(id: "tempo-sprint-6x3"))
-        let route = try #require(RouteLibrary.route(id: "harbour-crit"))
+        let route = try #require(EngineRoutes.route(id: "harbour-crit"))
         app.openZephyrRide(template: template)
         app.startZephyrRide(route: route, workout: RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp,
                                                                 physics: app.ridePhysics, route: route, startM: 0))

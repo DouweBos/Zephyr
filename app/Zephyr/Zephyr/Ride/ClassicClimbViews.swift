@@ -123,7 +123,7 @@ struct ClassicClimbDetailCard: View {
 }
 
 #Preview("Classic climb card") {
-    let route = RouteLibrary.route(id: "alpe-dhuez")!
+    let route = EngineRoutes.route(id: "alpe-dhuez")!
     ClassicClimbCard(route: route, island: ClimbRoutes.island(for: route)!,
                      badge: RouteBadge(id: route.id, name: route.name, isClassicClimb: true, completions: [.now]))
         .padding()
@@ -132,7 +132,7 @@ struct ClassicClimbDetailCard: View {
 }
 
 #Preview("Classic climb detail") {
-    let route = RouteLibrary.route(id: "ventoux-bedoin")!
+    let route = EngineRoutes.route(id: "ventoux-bedoin")!
     ScrollView {
         ClassicClimbDetailCard(route: route, island: ClimbRoutes.island(for: route)!).padding()
     }

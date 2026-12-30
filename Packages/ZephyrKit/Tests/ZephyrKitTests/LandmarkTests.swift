@@ -142,7 +142,7 @@ struct ClimbSignTests {
   }
 
   @Test func aRouteReadsTheKilometreItsBoardsRead() throws {
-    let route = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+    let route = try #require(TestRoutes.route(id: "alpe-dhuez"))
     let climb = try #require(route.segments.first { $0.segment.id == "alpe-dhuez" })
     #expect(route.climbKilometre(at: climb.startM + 100) == nil, "below the first board")
     let fifth = try #require(route.climbKilometre(at: climb.endM - 4500))

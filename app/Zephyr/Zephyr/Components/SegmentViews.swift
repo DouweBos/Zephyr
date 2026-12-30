@@ -236,7 +236,7 @@ extension SegmentEffort {
 }
 
 #Preview("Route segments") {
-    RouteSegmentsCard(segments: RouteLibrary.route(id: "three-walls")?.segments ?? [], history: SegmentHistory(activities: []))
+    RouteSegmentsCard(segments: EngineRoutes.route(id: "three-walls")?.segments ?? [], history: SegmentHistory(activities: []))
         .padding()
         .background(Theme.background)
 }

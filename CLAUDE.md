@@ -57,7 +57,7 @@ Dev launch flags: `-ZephyrMock YES` runs on fixtures with mock providers, weathe
 
 ## ZephyrKit
 
-`Packages/ZephyrKit` is the UI-free engine, re-exported by the root `Package.swift`. Its planner is gone to `engine/`, and the metrics, library and progress code the dashboards still read follow; the ride's runtime (simulation, trainer, sensors, the workout player, the recorder and FIT) is the ride engine's; routes, events, the FIT encoder for imports and the types the HUD shows stay until step 3.
+`Packages/ZephyrKit` is the UI-free engine, re-exported by the root `Package.swift`. Its planner is gone to `engine/`, and the metrics, library and progress code the dashboards still read follow; the ride's runtime (simulation, trainer, sensors, the workout player, the recorder and FIT) is the ride engine's; Zephyr Ride's route library is the engine's (`ride_engine_routes`, installed at launch as ZephyrKit's `RouteBook`; ZephyrKit's tests build it from `world/level/aeolia/routes.json` with `TestRoutes`); free rides, imported routes, events, the FIT encoder for imports and the types the HUD shows stay until the rest of step 3.
 
 - No SwiftUI, AppKit, UIKit, CoreBluetooth, WeatherKit or other platform frameworks, and no `#if os()`. It builds and tests on macOS without a simulator.
 - All network I/O goes through `HTTPTransport`, so tests stub it. Providers are `ConnectionProvider` / `ActivitySource` / `WorkoutDestination`; the planner never sees a provider.

@@ -73,7 +73,7 @@ struct RideMinimapChrome<Map: View>: View {
 #Preview("Ride minimap card") {
     @Previewable @State var zoom = MinimapFrame.Zoom.nearby
     @Previewable @State var collapsed = false
-    let route = RouteLibrary.route(id: "polder-classic")!
+    let route = EngineRoutes.route(id: "polder-classic")!
     MinimapBackdrop.prepare()
     return RideMinimapChrome(zoom: $zoom, collapsed: $collapsed) {
         RideMinimap(route: route, distance: 3000, zoom: zoom, pack: [2980, 3010, 3040])

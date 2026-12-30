@@ -6,7 +6,7 @@ import Testing
 @Suite struct SimRouteGoldenTests {
   /// The routes the sim's other goldens ride: a flat crit, a cobbled classic, an alpine loop and a classic climb.
   static let routeIDs = ["harbour-crit", "polder-classic", "col-du-vent", "alpe-dhuez"]
-  static func route(_ id: String) -> Route { RouteLibrary.route(id: id)! }
+  static func route(_ id: String) -> Route { TestRoutes.route(id: id)! }
 
   static func probes(_ route: Route) -> [[String: AnyEncodable]] {
     stride(from: -35.0, to: route.lengthM * 1.3, by: route.lengthM / 37).map { d in

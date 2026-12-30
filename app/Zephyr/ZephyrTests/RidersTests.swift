@@ -156,7 +156,7 @@ struct RidersTests {
         let sam = riders.session
         let trainer = try #require(sam.trainer as? MockTrainer)
         trainer.connect(MockTrainer.kickr)
-        sam.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        sam.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(sam.zephyrRide)
         ride.worldLoading(.ready)
         ride.start()
@@ -177,7 +177,7 @@ struct RidersTests {
     @Test func theCompanionNamesTheRiderAndOnlyTheirPhoneDrivesTheRide() throws {
         let riders = riders()
         let app = riders.session
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         guard case .status(let status) = app.rideRemoteMessage else { Issue.record("no status"); return }
         #expect(status.riderID == "mock-sam" && status.riderName == "Sam Rider")
         #expect(RideRemoteAccess.allowsControl(phone: "mock-sam", rider: status.riderID))

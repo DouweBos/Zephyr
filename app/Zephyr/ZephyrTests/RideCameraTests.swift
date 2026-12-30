@@ -14,7 +14,7 @@ struct RideCameraTests {
 
     @Test func theCleanViewTogglesAndEndsWithTheRide() throws {
         let app = AppSession.mock()
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
         ride.start()
@@ -36,7 +36,7 @@ struct RideCameraTests {
 
     @Test func theSummaryHidesTheNamesOverTheRiders() throws {
         let app = AppSession.mock()
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
         ride.start()
@@ -50,7 +50,7 @@ struct RideCameraTests {
 
     @Test func cAndTheCommandsChangeTheRidesCamera() throws {
         let app = AppSession.mock()
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         ride.setCamera(.chase)
         ride.cycleCamera()

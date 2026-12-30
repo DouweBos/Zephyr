@@ -84,7 +84,7 @@ struct WorldGoldenTests {
   }
 
   @Test func routes() throws {
-    let routes: [[String: Any]] = RouteLibrary.all.map { route in
+    let routes: [[String: Any]] = TestRoutes.all.map { route in
       let climb = { (c: Climb) -> [Double] in [c.startM, c.lengthM, c.averageGrade, c.maxGrade] }
       return ["id": route.id, "name": route.name, "style": route.style.rawValue, "isLoop": route.isLoop,
               "count": route.points.count, "lengthM": route.lengthM,
@@ -103,7 +103,7 @@ struct WorldGoldenTests {
 
   @Test func signs() throws {
     var boards: [String: Any] = [:], wind: [String: Any] = [:]
-    for route in RouteLibrary.all {
+    for route in TestRoutes.all {
       boards[route.id] = stride(from: 0.0, to: route.lengthM, by: 250).map { d -> Any in
         guard let k = route.climbKilometre(at: d) else { return NSNull() }
         return [k.startM, k.endM, Double(k.kmToGo), k.grade]

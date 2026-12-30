@@ -52,7 +52,7 @@ final class GarageDriver: NSObject {
     @ObservationIgnored private var last: CFTimeInterval?
     /// Radians the camera has circled from its three-quarter start.
     @ObservationIgnored private var angle: Float = 0
-    @ObservationIgnored private let route = RouteLibrary.route(id: GarageDriver.routeID)
+    @ObservationIgnored private let route = EngineRoutes.route(id: GarageDriver.routeID)
         .flatMap { try? JSONSerialization.data(withJSONObject: $0.engineJSON) }
         .map { String(decoding: $0, as: UTF8.self) }
 

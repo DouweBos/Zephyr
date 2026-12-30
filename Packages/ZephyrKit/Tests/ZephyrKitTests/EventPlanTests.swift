@@ -5,7 +5,10 @@ import Testing
 /// The events calendar and how it meets the plan: the schedule, what an event costs, standing in for a session, and
 /// what the replan makes of it.
 struct EventPlanTests {
-  init() { TestCatalog.load() }
+  init() {
+    TestCatalog.load()
+    TestRoutes.install()
+  }
 
   let calendar = Calendar.training
   var monday: Date { calendar.startOfWeek(for: Date(timeIntervalSince1970: 1_767_000_000)) }

@@ -157,7 +157,7 @@ struct FlatRideNumbers: View {
 
 #Preview("Flat ride view, workout") {
     let app = AppSession.preview()
-    app.startZephyrRide(route: RouteLibrary.all[7])
+    app.startZephyrRide(route: EngineRoutes.all[7])
     if let template = WorkoutLibrary.templates(in: .threshold).first { app.startWorkoutInRide(template) }
     return FlatRideView(ride: app.zephyrRide!, showsWorkouts: .constant(false), isFullScreen: false)
         .environment(app)
@@ -166,7 +166,7 @@ struct FlatRideNumbers: View {
 
 #Preview("Flat ride view, simple") {
     let app = AppSession.preview()
-    app.startZephyrRide(route: RouteLibrary.all[7])
+    app.startZephyrRide(route: EngineRoutes.all[7])
     if let template = WorkoutLibrary.templates(in: .threshold).first { app.startWorkoutInRide(template) }
     return FlatRideView(ride: app.zephyrRide!, showsWorkouts: .constant(false), isFullScreen: false,
                         layout: .simple)

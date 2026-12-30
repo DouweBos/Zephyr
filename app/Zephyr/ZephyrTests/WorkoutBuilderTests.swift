@@ -89,7 +89,7 @@ struct WorkoutBuilderTests {
     @Test func aCustomWorkoutRidesInTheWorldOnAnyRoute() async throws {
         let app = AppSession.mock()
         let template = try #require(await vo2(app).template)
-        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let route = try #require(EngineRoutes.route(id: "polder-loop"))
         app.openZephyrRide(template: template)
         let matched = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics, route: route,
                                    startM: 0)

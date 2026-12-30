@@ -5,6 +5,8 @@ import Testing
 /// The island as spec/composites/aeolia-world-design.md draws it: harbours on the sea, walls, winding lanes, square
 /// polder corners and a route for every taste.
 struct AeoliaDesignTests {
+  init() { TestRoutes.install() }
+
   private let world = WorldMap.aeolia
 
   @Test func harbourTownsSitOnTheSea() throws {
@@ -78,7 +80,7 @@ struct AeoliaDesignTests {
   }
 
   @Test func thePortfolioHasARouteForEveryTaste() {
-    let routes = RouteLibrary.all
+    let routes = TestRoutes.all
     #expect(routes.count >= 22)
     #expect(routes.contains { $0.lengthM < 6000 }, "a crit")
     #expect(routes.contains { $0.lengthM > 80_000 }, "an epic")
@@ -92,9 +94,9 @@ struct AeoliaDesignTests {
 
   @Test func easyRidesHaveThreeFlatLoops() throws {
     // Recovery and endurance rides are offered three routes without a wall.
-    #expect(RouteLibrary.aeolia.filter { !RouteWorkout.hasWall($0) }.count >= 3)
+    #expect(TestRoutes.aeolia.filter { !RouteWorkout.hasWall($0) }.count >= 3)
     // Along the Ring Canal, down Sluice Road and home on the South Dyke: never the same road twice.
-    let ring = try #require(RouteLibrary.route(id: "polder-ring"))
+    let ring = try #require(TestRoutes.route(id: "polder-ring"))
     #expect(ring.traversals.map { world.roads[$0.road].name } == ["Canal Road", "Sluice Road", "South Dyke"])
   }
 

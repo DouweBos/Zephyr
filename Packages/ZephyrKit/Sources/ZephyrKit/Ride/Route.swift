@@ -149,6 +149,19 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
     track = dense.map { SIMD2(Float($0.x), Float($0.y)) }
   }
 
+  /// A route from points already every `spacing` metres and its 1 m track, as the ride engine builds them; climbs
+  /// and steady stretches are found from the points.
+  public init(id: String, name: String, style: RouteStyle, isLoop: Bool, points: [RoutePoint], track: [SIMD2<Float>]) {
+    self.id = id
+    self.name = name
+    self.style = style
+    self.isLoop = isLoop
+    self.points = points
+    climbs = Self.climbs(in: points, isLoop: isLoop)
+    steadySections = Self.steadySections(in: points, climbs: climbs, isLoop: isLoop)
+    self.track = track
+  }
+
   static func resample(_ samples: [RoadSample], step spacing: Double = spacing) -> [RoadSample] {
     guard var previous = samples.first else { return [] }
     var out = [previous]

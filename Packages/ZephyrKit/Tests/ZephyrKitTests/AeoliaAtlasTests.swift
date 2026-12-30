@@ -41,7 +41,7 @@ struct AeoliaAtlasTests {
        "bridges": road.bridges.map { [$0.lowerBound, $0.upperBound] },
        "surfaces": road.surfaces.map { [$0.startM, $0.endM, Double($0.surface.rawValue)] }]
     }
-    let routes: [[String: Any]] = RouteLibrary.aeolia.map { route in
+    let routes: [[String: Any]] = TestRoutes.aeolia.map { route in
       ["id": route.id, "name": route.name, "style": route.style.rawValue, "lengthM": route.lengthM, "gainM": route.gainM,
        "points": route.points.enumerated().filter { $0.offset % 5 == 0 }.map {
          [$0.element.x.rounded(), $0.element.y.rounded(), ($0.element.elevationM * 10).rounded() / 10]

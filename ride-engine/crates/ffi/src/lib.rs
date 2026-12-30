@@ -4,6 +4,7 @@
 
 mod devices;
 mod ride;
+mod routes;
 mod session;
 mod world;
 #[cfg(test)]

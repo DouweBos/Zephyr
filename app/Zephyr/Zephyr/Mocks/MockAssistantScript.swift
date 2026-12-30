@@ -42,7 +42,7 @@ enum MockAssistantScript {
                     Line.text("Your last ride, [\(activity.name)](\(ZephyrLink.activity(id: activity.id).url)), sat where the plan wanted it. "
                               + "Fatigue is up a little, so tomorrow stays easy.")]
         } else if lower.contains("route") || lower.contains("climb") {
-            let route = RouteLibrary.rideable.first { $0.id == "alpe-dhuez" } ?? RouteLibrary.rideable.first
+            let route = EngineRoutes.rideable.first { $0.id == "alpe-dhuez" } ?? EngineRoutes.rideable.first
             body = [Line.tool("t\(turn)a", "list_routes"),
                     Line.text(route.map { "[\($0.name)](\(ZephyrLink.route(id: $0.id).url)) suits a long climbing day: steady grade, "
                         + "good for sweet spot efforts uphill." } ?? "There are no routes yet.")]

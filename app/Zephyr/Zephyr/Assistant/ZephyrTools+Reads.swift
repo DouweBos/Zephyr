@@ -65,7 +65,7 @@ extension ZephyrTools {
             return .json(workoutJSON(template, ftp: training.ftp, steps: true))
         case "list_routes":
             let style = string(args, "style").flatMap(RouteStyle.init(rawValue:))
-            let routes = RouteLibrary.rideable.filter { style == nil || $0.style == style }
+            let routes = EngineRoutes.rideable.filter { style == nil || $0.style == style }
             return .json(["routes": .array(routes.map { route in
                 ["id": .string(route.id), "name": .string(route.name), "style": .string(route.style.rawValue),
                  "km": Self.number(route.lengthM / 1000, places: 1), "climbing_m": Self.number(route.gainM),

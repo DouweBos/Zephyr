@@ -4,6 +4,8 @@ import Testing
 
 /// spec/engine/segments.md: Aeolia's sprints, climbs and sectors, where routes ride them, and how efforts are timed.
 struct SegmentTests {
+  init() { TestRoutes.install() }
+
   private let world = WorldMap.aeolia
 
   @Test func everyPlannedSegmentIsOnItsRoad() {
@@ -40,11 +42,11 @@ struct SegmentTests {
   }
 
   @Test func routesRideTheirSegmentsTheRightWay() throws {
-    let crit = try #require(RouteLibrary.route(id: "harbour-crit"))
+    let crit = try #require(TestRoutes.route(id: "harbour-crit"))
     #expect(crit.segments.map(\.id).contains("havenmouth-sprint"))
     #expect(crit.segments.map(\.id).contains("fort-street"))
-    #expect(try #require(RouteLibrary.route(id: "beacon-loop")).segments.contains { $0.id == "beacon-hill" })
-    for route in RouteLibrary.all {
+    #expect(try #require(TestRoutes.route(id: "beacon-loop")).segments.contains { $0.id == "beacon-hill" })
+    for route in TestRoutes.all {
       for placed in route.segments {
         // Where the route says the segment starts and ends is where it is on its road.
         let road = world.roads[placed.segment.road]
@@ -57,7 +59,7 @@ struct SegmentTests {
       }
     }
     for island in world.islands {
-      let route = try #require(RouteLibrary.route(id: island.id))
+      let route = try #require(TestRoutes.route(id: island.id))
       #expect(route.segments.map(\.id) == [island.id], "up the climb, not back down it")
     }
   }

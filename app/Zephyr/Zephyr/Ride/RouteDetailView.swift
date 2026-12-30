@@ -63,7 +63,7 @@ struct RouteDetailView: View {
             if workout != nil {
                 ToolbarItem {
                     Menu {
-                        ForEach(RouteLibrary.rideable) { option in
+                        ForEach(EngineRoutes.rideable) { option in
                             Button(option.name) { Task { await match(on: [option]) } }
                         }
                     } label: {
@@ -79,7 +79,7 @@ struct RouteDetailView: View {
             }
         }
         .task {
-            if workout != nil, matched == nil { await match(on: RouteLibrary.rideable) }
+            if workout != nil, matched == nil { await match(on: EngineRoutes.rideable) }
         }
     }
 
@@ -245,7 +245,7 @@ struct RouteDetailView: View {
 }
 
 #Preview("Route detail") {
-    NavigationStack { RouteDetailView(route: RouteLibrary.all[7]) }
+    NavigationStack { RouteDetailView(route: EngineRoutes.all[7]) }
         .environment(AppSession.preview())
         .frame(width: 900, height: 760)
 }

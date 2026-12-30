@@ -5,7 +5,10 @@ import Testing
 /// Goldens for events' plan side: Aeolia's routes as the engine reads them (engine/catalog/world.json), the day's
 /// calendar over many days and DST changes, what events cost riders, and how they fit seeded plans.
 struct EventsGoldenTests {
-  init() { TestCatalog.load() }
+  init() {
+    TestCatalog.load()
+    TestRoutes.install()
+  }
 
   struct WorldRouteFacts: Encodable {
     let id: String
@@ -31,7 +34,7 @@ struct EventsGoldenTests {
   @Test func world() throws {
     let world = ProgressionWorld.aeolia
     let facts = WorldFacts(
-      routes: RouteLibrary.all.map { route in
+      routes: TestRoutes.all.map { route in
         WorldRouteFacts(id: route.id, name: route.name, lengthM: route.lengthM, isClassicClimb: route.style == .classic,
                         summitM: route.summitM,
                         grades: stride(from: 0.0, to: route.lengthM, by: 100).map { route.smoothedGrade(at: $0, ahead: 100) })

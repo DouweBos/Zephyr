@@ -245,7 +245,7 @@ struct RideNumbers: View {
 
 #Preview("Zephyr Ride, riding") {
     let app = AppSession.preview()
-    app.startZephyrRide(route: RouteLibrary.all[7])
+    app.startZephyrRide(route: EngineRoutes.all[7])
     return ZephyrRideView()
         .environment(app)
         .frame(width: 1100, height: 680)

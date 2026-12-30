@@ -8,7 +8,7 @@ struct AeoliaWestTests {
   private let land = AeoliaLand.shared
   private let world = WorldMap.aeolia
 
-  private func route(_ id: String) throws -> Route { try #require(RouteLibrary.route(id: id)) }
+  private func route(_ id: String) throws -> Route { try #require(TestRoutes.route(id: id)) }
   private func segment(_ id: String, on route: String) throws -> RouteSegment {
     try #require(try self.route(route).segments.first { $0.segment.id == id })
   }
@@ -74,10 +74,10 @@ struct AeoliaWestTests {
     // The longer ones link with the old island, starting from its junctions.
     let old = Set(["sea-sluice", "dyke-gate", "north-dyke", "saltpans"])
     for id in ["newland-ring", "outer-dyke", "isle-circuit", "tern-isle", "grand-tour"] {
-      let plan = try #require(RouteLibrary.plans.first { $0.id == id })
+      let plan = try #require(TestRoutes.plans.first { $0.id == id })
       #expect(!old.isDisjoint(with: plan.stops), "\(id)")
     }
-    #expect(try #require(RouteLibrary.plans.first { $0.id == "tern-isle" }).stops.contains("tern-isle"))
+    #expect(try #require(TestRoutes.plans.first { $0.id == "tern-isle" }).stops.contains("tern-isle"))
   }
 }
 

@@ -9,7 +9,7 @@ struct RideAnnouncementTests {
     @Test func aFreeRideSaysTheKOMLineIsComingAndAWorkoutStaysQuiet() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let route = try #require(RouteLibrary.aeolia.first { $0.segments.contains { $0.segment.kind == .climb } })
+        let route = try #require(EngineRoutes.aeolia.first { $0.segments.contains { $0.segment.kind == .climb } })
         let climb = try #require(route.segments.first { $0.segment.kind == .climb })
         app.startZephyrRide(route: route, startM: climb.endM - 700)
         let ride = try #require(app.zephyrRide)

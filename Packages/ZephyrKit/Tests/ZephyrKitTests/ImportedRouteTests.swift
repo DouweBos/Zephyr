@@ -12,7 +12,10 @@ private enum ImportedWorld {
 }
 
 struct ImportedRouteTests {
-  init() { TestCatalog.load() }
+  init() {
+    TestCatalog.load()
+    TestRoutes.install()
+  }
 
   @Test func importedIslandsAreMooredClearOfEverythingElse() async throws {
     let (climbs, world) = try await ImportedWorld.built.value
@@ -56,7 +59,7 @@ struct ImportedRouteTests {
     let physics = RidePhysics(riderKg: 75)
     let hard = try #require(WorkoutLibrary.templates(in: .threshold).first)
     let easy = try #require(WorkoutLibrary.templates(in: .recovery).first)
-    let flat = try #require(RouteLibrary.route(id: "polder-ring"))
+    let flat = try #require(TestRoutes.route(id: "polder-ring"))
     let imported = try #require(ImportedRoutes.all(in: world).first)
     // Hard intervals go up the Mur rather than round the polders; an easy spin stays on the flat.
     #expect(RouteWorkout.best(for: hard, ftp: 250, physics: physics, routes: [flat, imported])?.route.id == imported.id)

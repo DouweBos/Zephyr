@@ -112,7 +112,7 @@ struct SoundscapeTests {
   }
 
   @Test func theAlpesHairpinCrowdsAreHeard() throws {
-    let route = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+    let route = try #require(TestRoutes.route(id: "alpe-dhuez"))
     #expect(WorldLife.hairpinCrowds.count >= 15)
     let distances = Array(stride(from: 0.0, to: route.lengthM, by: Route.spacing))
     for knot in WorldLife.hairpinCrowds {
@@ -130,7 +130,7 @@ struct SoundscapeTests {
   }
 
   @Test func crowdsLineTheClimbTopsAndSprintLines() throws {
-    let route = try #require(RouteLibrary.aeolia.first { $0.segments.contains { $0.segment.kind == .climb } })
+    let route = try #require(TestRoutes.aeolia.first { $0.segments.contains { $0.segment.kind == .climb } })
     let climb = try #require(route.segments.first { $0.segment.kind == .climb })
     #expect(Soundscape.crowd(on: route, at: climb.endM) > 0.99)
     #expect(abs(Soundscape.crowd(on: route, at: climb.endM - 150) - 0.5) < 0.01)

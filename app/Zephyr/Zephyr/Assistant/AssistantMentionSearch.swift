@@ -25,7 +25,7 @@ enum AssistantMentionSearch {
         let workouts = WorkoutLibrary.all
             .map { AssistantMention(link: .workout(id: $0.id), title: $0.name,
                                     detail: "Workout · \(Format.minutes($0.durationMinutes(for: .indoor)))") }
-        let routes = RouteLibrary.rideable
+        let routes = EngineRoutes.rideable
             .map { AssistantMention(link: .route(id: $0.id), title: $0.name, detail: "Route · \(Int($0.lengthM / 1000)) km") }
         let scored = (sessions + rides + workouts + routes).compactMap { mention -> (AssistantMention, Int)? in
             let title = mention.title.lowercased()

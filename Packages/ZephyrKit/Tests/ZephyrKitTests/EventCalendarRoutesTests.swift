@@ -5,7 +5,10 @@ import Testing
 /// Aeolia's west on the calendar: the Westgate Points Race, the Isle Hill Classic, the Grand Tour
 /// Weekender and the flat loops' group rides and workouts.
 struct EventCalendarRoutesTests {
-  init() { TestCatalog.load() }
+  init() {
+    TestCatalog.load()
+    TestRoutes.install()
+  }
 
   let calendar = Calendar.training
   var monday: Date { calendar.startOfWeek(for: Date(timeIntervalSince1970: 1_767_000_000)) }
@@ -22,14 +25,14 @@ struct EventCalendarRoutesTests {
     let classic = events.filter { $0.name == "Isle Hill Classic" }
     #expect(!classic.isEmpty)
     #expect(classic.allSatisfy { $0.isSummitFinish && $0.routeID == "isle-circuit" && $0.laps == 1 })
-    let top = try #require(RouteLibrary.route(id: "isle-circuit")?.segments.first { $0.segment.id == "isle-hill" }?.endM)
+    let top = try #require(TestRoutes.route(id: "isle-circuit")?.segments.first { $0.segment.id == "isle-hill" }?.endM)
     #expect(classic.allSatisfy { $0.distanceM == top })
     // The flat loops carry group rides and workouts, the field together in ERG.
     let used = Set(events.map(\.routeID))
     #expect(["newland-ring", "outer-dyke", "old-isle", "isle-circuit", "grand-tour", "gull-head", "tern-isle"].allSatisfy(used.contains))
     #expect(events.contains { $0.kind == .groupWorkout && $0.routeID == "newland-ring" })
     #expect(events.contains { $0.kind == .groupWorkout && $0.routeID == "outer-dyke" })
-    #expect(events.filter { $0.kind == .groupWorkout }.allSatisfy { RouteLibrary.route(id: $0.routeID)?.style == .flats })
+    #expect(events.filter { $0.kind == .groupWorkout }.allSatisfy { TestRoutes.route(id: $0.routeID)?.style == .flats })
   }
 
   @Test func theGrandTourWeekenderRidesSaturdayAndSundayMornings() throws {

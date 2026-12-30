@@ -18,7 +18,7 @@ struct RideCompanionTests {
     }
 
     private func riding(_ app: AppSession, route id: String = "polder-loop") throws -> ZephyrRideSession {
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: id)))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: id)))
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
         try #require(app.trainer as? MockTrainer).simulate(power: 210)

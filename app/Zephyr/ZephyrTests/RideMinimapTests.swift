@@ -10,7 +10,7 @@ struct RideMinimapTests {
     private let size = CGSize(width: 220, height: 220)
 
     @Test func nearbyCentresTheRiderAndRouteFitsTheRoute() throws {
-        let route = try #require(RouteLibrary.route(id: "three-walls"))
+        let route = try #require(EngineRoutes.route(id: "three-walls"))
         let here = route.position(at: 2400)
         let nearby = MinimapFrame.nearby(x: here.x, y: here.y, size: size)
         let centre = nearby.point(here.x, here.y)
@@ -28,7 +28,7 @@ struct RideMinimapTests {
     @Test func theMinimapRendersAtBothZooms() throws {
         let app = AppSession.mock()
         let template = try #require(WorkoutLibrary.templates(in: .threshold).first)
-        let route = try #require(RouteLibrary.route(id: "three-walls"))
+        let route = try #require(EngineRoutes.route(id: "three-walls"))
         let workout = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics,
                                    route: route, startM: 0)
         #expect(workout.placements.contains { $0.isHard })
@@ -55,7 +55,7 @@ struct RideMinimapTests {
     }
 
     @Test func theCompanionsNearbyLooksUpTheRoadAndNamesWhatsComing() throws {
-        let route = try #require(RouteLibrary.route(id: "beech-hills"))
+        let route = try #require(EngineRoutes.route(id: "beech-hills"))
         let size = CGSize(width: 345, height: 300), style = RideMinimap.Style.companion
         for distance in stride(from: 0.0, to: route.lengthM, by: 750) {
             let frame = MinimapFrame.nearby(route: route, distance: distance, style: style, size: size)
@@ -80,7 +80,7 @@ struct RideMinimapTests {
     }
 
     @Test func theFlatViewsMapLooksUpTheRoadAtItsCardsScaleAndStaysSharp() throws {
-        let route = try #require(RouteLibrary.route(id: "polder-classic"))
+        let route = try #require(EngineRoutes.route(id: "polder-classic"))
         let style = RideMinimap.Style.flat
         for size in [CGSize(width: 900, height: 480), CGSize(width: 1700, height: 700)] {
             let map = RideMinimap(route: route, distance: 3000, pack: [2980, 3010, 3040, 2900], style: style)

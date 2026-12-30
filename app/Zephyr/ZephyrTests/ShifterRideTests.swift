@@ -16,7 +16,7 @@ struct ShifterRideTests {
 
     private func start(_ app: AppSession) throws -> ZephyrRideSession {
         let trainer = try #require(app.trainer as? MockTrainer)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         ride.setFeel(TrainerFeel(virtualShifting: true), keep: false)
         ride.worldLoading(.ready)

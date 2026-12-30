@@ -154,7 +154,7 @@ public enum EventSchedule {
 
   /// Whole laps of `routeID` closest to `minutes` at a steady `watts`, at least one.
   static func laps(_ routeID: String, minutes: Int, watts: Double, kg: Double = 75) -> Int {
-    guard let route = RouteLibrary.route(id: routeID) else { return 1 }
+    guard let route = RouteBook.route(id: routeID) else { return 1 }
     let lap = RidePhysics(riderKg: kg).estimatedSeconds(for: route, power: watts)
     return max(1, Int((Double(minutes) * 60 / max(lap, 1)).rounded()))
   }

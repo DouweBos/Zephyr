@@ -4,7 +4,10 @@ import Testing
 
 /// What a ride earns as it goes, said once each as a ride announcement.
 struct RideProgressWatchTests {
-  init() { TestCatalog.load() }
+  init() {
+    TestCatalog.load()
+    TestRoutes.install()
+  }
 
   let base = ProgressionTests()
   let world = ProgressionWorld(

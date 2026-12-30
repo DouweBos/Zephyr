@@ -202,44 +202,7 @@ final class RustWorld {
         onSnapped(id, written)
     }
 
-    private static var designLoaded = false
-    private static let worldLog = Logger(subsystem: "dev.houwert.zephyr", category: "RustWorld")
-
-    /// Points the engine at ZephyrKit's design and climbs (ZEPHYR_AEOLIA_DESIGN's file, if set), once, and at the
-    /// baked level when there is one (`levelDirectory`), unless `-ZephyrDesignWorld YES` keeps to the design.
-    private static func loadDesign() -> Bool {
-        if designLoaded { return true }
-        guard let design = WorldResources.designURL, let climbs = WorldResources.climbsDirectory else { return false }
-        designLoaded = ride_engine_load_design(design.path, climbs.path) == 0
-        guard designLoaded else { return false }
-        if UserDefaults.standard.bool(forKey: "ZephyrDesignWorld") {
-            worldLog.info("The world draws from the design: -ZephyrDesignWorld")
-        } else if let level = levelDirectory {
-            let loaded = ride_engine_load_level(level.path) == 0
-            worldLog.info("Baked level \(loaded ? "loaded" : "not loaded", privacy: .public) from \(level.path, privacy: .public)")
-        } else {
-            worldLog.info("No baked level: the world draws from the design")
-        }
-        return true
-    }
-
-    /// `ZEPHYR_AEOLIA_LEVEL`'s folder, else the bundled level (Release, or `ZEPHYR_BUNDLE_WORLD`), else the
-    /// repository's in Debug. None while `ZEPHYR_AEOLIA_DESIGN` names another design, whose level it isn't.
-    private static var levelDirectory: URL? {
-        let environment = ProcessInfo.processInfo.environment
-        if environment["ZEPHYR_AEOLIA_LEVEL"] != nil || environment["ZEPHYR_AEOLIA_DESIGN"] != nil {
-            return WorldResources.levelDirectory
-        }
-        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("WorldLevel/aeolia"),
-           FileManager.default.fileExists(atPath: bundled.appendingPathComponent("level.json").path) {
-            return bundled
-        }
-        #if DEBUG
-        return WorldResources.levelDirectory
-        #else
-        return nil
-        #endif
-    }
+    private static func loadDesign() -> Bool { EngineRoutes.loadDesign() }
 
     /// The imported islands, laid end to end in one buffer and handed over by offset.
     private static func moor(_ islands: [Data]) {

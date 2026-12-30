@@ -102,7 +102,7 @@ struct AssistantReferenceCard: View {
                            subtitle: "\(activity.startDate.formatted(.dateTime.weekday().day().month())) · \(activity.source.title)",
                            stats: stats, graphic: nil)
         case .route(let id):
-            guard let route = RouteLibrary.route(id: id) else { return nil }
+            guard let route = EngineRoutes.route(id: id) else { return nil }
             return Content(symbol: "map", tint: Theme.accent, title: route.name, subtitle: route.style.title,
                            stats: [String(format: "%.1f km", route.lengthM / 1000), "\(Int(route.gainM)) m up"],
                            graphic: AnyView(ElevationProfileView(route: route, height: 36, showsClimbs: false)))
@@ -125,7 +125,7 @@ struct OpenedLinkSheet: View {
                 case .workout(let id):
                     if let template = WorkoutLibrary.template(id: id) { WorkoutTemplateDetail(template: template) }
                 case .route(let id):
-                    if let route = RouteLibrary.route(id: id) { RouteDetailView(route: route) }
+                    if let route = EngineRoutes.route(id: id) { RouteDetailView(route: route) }
                 case .activity(let id):
                     if let activity = app.training.activities.first(where: { $0.id == id }) {
                         ScrollView { AssistantReferenceCard(link: link).padding(Theme.Spacing.lg) }

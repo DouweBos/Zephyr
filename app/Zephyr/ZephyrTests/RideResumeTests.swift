@@ -15,7 +15,7 @@ struct RideResumeTests {
 
     private func workoutRide(_ app: AppSession) throws -> ZephyrRideSession {
         (app.trainer as? MockTrainer)?.connect(MockTrainer.kickr)
-        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let route = try #require(EngineRoutes.route(id: "polder-loop"))
         let template = try #require(WorkoutLibrary.template(id: "thr-2x20"))
         app.openZephyrRide(template: template)
         app.startZephyrRide(route: route, workout: RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp,

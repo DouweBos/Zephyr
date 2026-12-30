@@ -3,7 +3,10 @@ import Testing
 @testable import ZephyrKit
 
 struct RideTests {
-  init() { TestCatalog.load() }
+  init() {
+    TestCatalog.load()
+    TestRoutes.install()
+  }
 
   private let physics = RidePhysics(riderKg: 75)
 
@@ -39,7 +42,7 @@ struct RideTests {
   }
 
   @Test func gradeIsSmoothedOverTheRoadAhead() throws {
-    let route = try #require(RouteLibrary.route(id: "col-du-vent"))
+    let route = try #require(TestRoutes.route(id: "col-du-vent"))
     let steps = stride(from: 0, to: route.lengthM - 100, by: 10).map { route.smoothedGrade(at: $0) }
     let jumps = zip(steps, steps.dropFirst()).map { abs($1 - $0) }
     // Within a road grade changes slowly; the sharpest change is a crest at a junction, still under 2.5% per 10 m.
@@ -49,7 +52,7 @@ struct RideTests {
 
   @Test func hardIntervalsLandOnClimbs() throws {
     let threshold = try #require(WorkoutLibrary.templates(in: .threshold).first { $0.durationMinutes() <= 75 })
-    let hills = RouteLibrary.all.filter { $0.style == .hills }
+    let hills = TestRoutes.all.filter { $0.style == .hills }
     let matched = try #require(RouteWorkout.best(for: threshold, ftp: 250, physics: physics, routes: hills))
     let naive = RouteWorkout(steps: threshold.steps(for: .indoor), ftp: 250, physics: physics, route: hills[0], startM: 0)
     #expect(matched.hardOnClimbs > 0.5)
@@ -57,7 +60,7 @@ struct RideTests {
   }
 
   @Test func routeTimeFollowsPowerAndClimbing() throws {
-    let flat = try #require(RouteLibrary.route(id: "polder-loop"))
+    let flat = try #require(TestRoutes.route(id: "polder-loop"))
     let hours = physics.estimatedSeconds(for: flat, power: 200) / 3600
     #expect(abs(flat.lengthM / 1000 / hours - physics.steadySpeed(power: 200, grade: 0) * 3.6) < 3)
     #expect(physics.estimatedSeconds(for: flat, power: 250) < physics.estimatedSeconds(for: flat, power: 200))

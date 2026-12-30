@@ -90,7 +90,7 @@ struct SurfaceChip: View {
 }
 
 #Preview("Surface strip and shares") {
-    let route = RouteLibrary.route(id: "polder-classic") ?? RouteLibrary.all[0]
+    let route = EngineRoutes.route(id: "polder-classic") ?? EngineRoutes.all[0]
     return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
         ElevationProfileView(route: route, height: 120)
         SurfaceStripView(route: route)

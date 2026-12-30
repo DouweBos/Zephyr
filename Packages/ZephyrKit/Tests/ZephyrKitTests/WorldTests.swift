@@ -61,8 +61,8 @@ struct WorldTests {
   }
 
   @Test func everyRouteIsAClosedLoopThroughTheNetwork() throws {
-    #expect(RouteLibrary.all.count == RouteLibrary.plans.count + ClimbRoutes.all.count)
-    for route in RouteLibrary.all {
+    #expect(TestRoutes.all.count == TestRoutes.ids.count, "every route of routes.json builds")
+    for route in TestRoutes.all {
       let first = try #require(route.points.first), last = try #require(route.points.last)
       #expect(route.isLoop)
       #expect(hypot(last.x - first.x, last.y - first.y) < Route.spacing * 1.5, "\(route.name)")
@@ -71,7 +71,7 @@ struct WorldTests {
   }
 
   @Test func atLeast23LoopsAtLaunchFourPerStyleFrom4To90Km() {
-    let island = RouteLibrary.aeolia
+    let island = TestRoutes.aeolia
     #expect(island.count >= 23)
     for style in [RouteStyle.flats, .coast, .hills, .alpine] {
       #expect(island.filter { $0.style == style }.count >= 4, "\(style)")
@@ -82,12 +82,12 @@ struct WorldTests {
 
   @Test func stylesClimbAsTheirNamesSay() {
     let climbing = { (style: RouteStyle) in
-      let routes = RouteLibrary.all.filter { $0.style == style }
+      let routes = TestRoutes.all.filter { $0.style == style }
       return routes.map { $0.gainM / ($0.lengthM / 1000) }.reduce(0, +) / Double(routes.count)
     }
     #expect(climbing(.flats) < climbing(.hills))
     #expect(climbing(.hills) < climbing(.alpine))
-    let alpine = RouteLibrary.all.filter { $0.style == .alpine }
+    let alpine = TestRoutes.all.filter { $0.style == .alpine }
     #expect(alpine.allSatisfy { route in route.climbs.contains { $0.lengthM >= 5000 } })
   }
 

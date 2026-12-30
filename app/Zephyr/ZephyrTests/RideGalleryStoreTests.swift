@@ -110,7 +110,7 @@ struct RideGalleryStoreTests {
         var script = RideScript("10 snap; 20 snap now")
         #expect(script.due(at: 20) == [.snap, .snap])
         let app = AppSession.mock()
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         let store = scratch()
         defer { try? FileManager.default.removeItem(at: store.root) }
@@ -127,7 +127,7 @@ struct RideGalleryStoreTests {
 
     @Test func theCompanionTakesAShot() throws {
         let app = AppSession.mock()
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         let store = scratch()
         defer { try? FileManager.default.removeItem(at: store.root) }

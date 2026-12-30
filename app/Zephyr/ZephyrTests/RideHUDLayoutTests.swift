@@ -21,7 +21,7 @@ struct RideHUDLayoutTests {
     @Test func theRideSoFarFeedsTheGraphAndAdvancedStaysTheDefault() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
         trainer.simulate(power: 210)

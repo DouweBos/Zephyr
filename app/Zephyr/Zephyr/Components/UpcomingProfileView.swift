@@ -127,7 +127,7 @@ struct UpcomingProfileView: View {
 #Preview("Upcoming profile") {
     VStack(spacing: Theme.Spacing.lg) {
         ForEach(["alpe-dhuez", "polder-loop", "koppenberg"], id: \.self) { id in
-            if let route = RouteLibrary.route(id: id) {
+            if let route = EngineRoutes.route(id: id) {
                 VStack(alignment: .leading) {
                     Text(route.name).font(.rowTitle)
                     UpcomingProfileView(route: route, position: route.lengthM * 0.4)

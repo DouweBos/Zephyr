@@ -24,7 +24,7 @@ struct ZephyrRideFlowTests {
     @Test func endingARideLongerThanAMomentAsksFirst() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         #expect(!ride.endNeedsConfirmation, "nothing to lose before it starts")
         ride.worldLoading(.ready)
@@ -54,7 +54,7 @@ struct ZephyrRideFlowTests {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         let template = try #require(WorkoutLibrary.template(id: "test-ramp"))
-        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let route = try #require(EngineRoutes.route(id: "polder-loop"))
         let matched = RouteWorkout(steps: template.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics,
                                    route: route, startM: 0)
         app.startZephyrRide(route: route, workout: matched, template: template)

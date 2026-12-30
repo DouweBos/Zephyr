@@ -329,7 +329,7 @@ Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline (
 - `ride-engine/crates/sim/src/group/partner.rs`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/PacePartner.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/Route.swift`
-- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteLibrary.swift`
+- `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteBook.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteWorkout.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteSuggestion.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/SteadySections.swift`

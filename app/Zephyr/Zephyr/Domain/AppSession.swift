@@ -226,7 +226,7 @@ final class AppSession {
         if let id = LaunchOptions.route {
             if id == "workout" {
                 await launchRide(on: nil)
-            } else if let route = id == FreeRide.routeID ? Self.freeRideStart.route : RouteLibrary.route(id: id) {
+            } else if let route = id == FreeRide.routeID ? Self.freeRideStart.route : EngineRoutes.route(id: id) {
                 await launchRide(on: route)
             }
         }

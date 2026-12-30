@@ -86,11 +86,11 @@ struct ClimbIslandTests {
   }
 
   @Test func classicRoutesRideTheRealClimb() throws {
-    #expect(ClimbRoutes.all.count == world.islands.count)
-    for route in ClimbRoutes.all {
+    #expect(TestRoutes.classics.count == world.islands.count)
+    for route in TestRoutes.classics {
       let island = try #require(ClimbRoutes.island(for: route))
       #expect(route.style == .classic)
-      #expect(RouteLibrary.route(id: route.id) != nil)
+      #expect(TestRoutes.route(id: route.id) != nil)
       let top = try #require(route.points.max { $0.elevationM < $1.elevationM })
       let foot = try #require(world.junction(island.footJunction))
       #expect(abs(top.elevationM - foot.elevationM - island.climb.simulated.gainM) < 5)
@@ -98,7 +98,7 @@ struct ClimbIslandTests {
   }
 
   @Test func theKoppenbergIsCobbled() throws {
-    let route = try #require(RouteLibrary.route(id: "koppenberg"))
+    let route = try #require(TestRoutes.route(id: "koppenberg"))
     #expect(route.surfaces.contains { $0.surface == .cobbles && $0.name == "Koppenberg" && $0.lengthM > 400 })
   }
 

@@ -78,7 +78,7 @@ nonisolated public struct RideRemoteSetup: Codable, Hashable, Sendable {
 
   /// The ride's road on the phone: the library's own route when it's the same one, else rebuilt from the points.
   public func course() -> RideRemoteCourse {
-    if let known = RouteLibrary.route(id: routeID), abs(known.lengthM - lengthM) < 1 {
+    if let known = RouteBook.route(id: routeID), abs(known.lengthM - lengthM) < 1 {
       return RideRemoteCourse(setup: self, route: known)
     }
     var line = samples

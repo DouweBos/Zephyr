@@ -166,7 +166,7 @@ struct RideRemoteTests {
   }
 
   @Test func theNextSegmentComesRoundALoop() throws {
-    let route = try #require(RouteLibrary.aeolia.first { $0.isLoop && $0.segments.count >= 2 })
+    let route = try #require(TestRoutes.aeolia.first { $0.isLoop && $0.segments.count >= 2 })
     let first = route.segments[0], last = try #require(route.segments.last)
     let before = try #require(route.segmentAhead(of: first.startM - 100))
     #expect(before.segment.id == first.id && abs(before.metres - 100) < 0.001)

@@ -39,12 +39,12 @@ struct RoutePickerView: View {
                 }
                 garageCard
                 RouteFilterChips(filter: $filter)
-                if ClimbRoutes.all.contains(where: filter.matches) { classicClimbs }
+                if EngineRoutes.classics.contains(where: filter.matches) { classicClimbs }
                 if filter == .all || app.importedRoutes.routes.contains(where: filter.matches) {
                     ImportedRoutesSection(filter: filter, columns: columns)
                 }
                 LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
-                    ForEach(RouteLibrary.aeolia.filter(filter.matches)) { route in
+                    ForEach(EngineRoutes.aeolia.filter(filter.matches)) { route in
                         NavigationLink { RouteDetailView(route: route) } label: { RouteCard(route: route) }
                             .buttonStyle(.plain)
                     }
@@ -79,7 +79,7 @@ struct RoutePickerView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Classic climbs").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
             LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
-                ForEach(ClimbRoutes.all.filter(filter.matches)) { route in
+                ForEach(EngineRoutes.classics.filter(filter.matches)) { route in
                     if let island = ClimbRoutes.island(for: route) {
                         NavigationLink { RouteDetailView(route: route) } label: {
                             ClassicClimbCard(route: route, island: island, badge: app.routeBadge(for: route.id))

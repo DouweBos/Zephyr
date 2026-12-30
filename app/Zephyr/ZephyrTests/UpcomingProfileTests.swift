@@ -7,7 +7,7 @@ import ZephyrKit
 @MainActor
 struct UpcomingProfileTests {
     @Test func showsALittleBehindAndTheNextThreeKilometres() throws {
-        let route = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+        let route = try #require(EngineRoutes.route(id: "alpe-dhuez"))
         let window = UpcomingProfileView.window(at: 5000, route: route)
         #expect(window.lowerBound == 4700 && window.upperBound == 8000)
         // Never before a point-to-point route's start; a loop's runs back onto the end of the last lap.
@@ -17,7 +17,7 @@ struct UpcomingProfileTests {
 
     @Test func aClimbFillsTheProfileAndAFlatRoadStaysFlat() throws {
         // Up Alpe d'Huez's hairpins the next 3 km rise far more than the least span, so the climb fills the card.
-        let alpe = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+        let alpe = try #require(EngineRoutes.route(id: "alpe-dhuez"))
         let steepest = try #require(stride(from: 0, to: alpe.lengthM - 3300, by: 500).map { at in
             stride(from: at, through: at + 3300, by: UpcomingProfileView.stepM).map { alpe.elevation(at: $0) }
         }.max { ($0.max()! - $0.min()!) < ($1.max()! - $1.min()!) })

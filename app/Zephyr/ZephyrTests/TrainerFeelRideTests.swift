@@ -17,7 +17,7 @@ struct TrainerFeelRideTests {
     private func start(_ routeID: String, feel: TrainerFeel, watts: Double, app: AppSession? = nil) throws -> (ZephyrRideSession, MockTrainer) {
         let app = app ?? AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: routeID)))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: routeID)))
         let ride = try #require(app.zephyrRide)
         ride.setFeel(feel, keep: false)
         ride.worldLoading(.ready)

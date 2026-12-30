@@ -28,7 +28,7 @@ struct SmartFanRideTests {
         trainer.connect(MockTrainer.kickr)
         let fan = try #require(app.fan.device as? MockFan)
         fan.connect(MockFan.headwind)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-ring")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-ring")))
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
         ride.start()

@@ -20,7 +20,7 @@ struct ProgressionAppTests {
 
     @Test func aSavedRideComesBackWithItsXPAndBadge() async throws {
         let app = AppSession.mock()
-        let route = try #require(RouteLibrary.route(id: "harbour-loop"))
+        let route = try #require(EngineRoutes.route(id: "harbour-loop"))
         let before = app.training.progression
         #expect(before.badge(for: route.id)?.isEarned == false)
         // A week before the plan began, so no planned session claims it: ridden today it may complete today's session
@@ -43,7 +43,7 @@ struct ProgressionAppTests {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         trainer.connect(MockTrainer.kickr)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
         trainer.simulate(power: 200)

@@ -33,7 +33,7 @@ struct RideSoundTests {
 
     @Test func theMenuAndMGoThroughHandleAndMuteTheRide() async throws {
         let app = AppSession.mock()
-        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let route = try #require(EngineRoutes.route(id: "polder-loop"))
         await app.handle(.toggleRideSound)
         app.startZephyrRide(route: route)
         let ride = try #require(app.zephyrRide)

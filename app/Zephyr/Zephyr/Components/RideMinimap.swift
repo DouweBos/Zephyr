@@ -282,7 +282,7 @@ struct RideMinimap: View {
 }
 
 #Preview("Ride minimap, nearby") {
-    let route = RouteLibrary.route(id: "three-walls")!
+    let route = EngineRoutes.route(id: "three-walls")!
     MinimapBackdrop.prepare()
     let here = route.position(at: 2400)
     MinimapTiles.prepare(x: here.x, y: here.y)
@@ -293,7 +293,7 @@ struct RideMinimap: View {
 }
 
 #Preview("Ride minimap, route") {
-    let route = RouteLibrary.route(id: "three-walls")!
+    let route = EngineRoutes.route(id: "three-walls")!
     MinimapBackdrop.prepare()
     return RideMinimap(route: route, distance: 2400, zoom: .route, pack: [2380, 2410])
         .frame(width: 220, height: 220)
@@ -302,7 +302,7 @@ struct RideMinimap: View {
 }
 
 #Preview("Ride minimap, flat") {
-    let route = RouteLibrary.route(id: "polder-classic")!
+    let route = EngineRoutes.route(id: "polder-classic")!
     let map = RideMinimap(route: route, distance: 3000, pack: [2980, 3010, 3040], style: .flat)
     MinimapBackdrop.prepare()
     map.prepareGround(size: CGSize(width: 900, height: 480))

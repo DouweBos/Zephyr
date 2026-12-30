@@ -40,7 +40,7 @@ extension AppSession {
             guard let activity = training.activities.first(where: { $0.id == id }) else { break }
             return AssistantMention(link: link, title: activity.name, detail: Format.dayMonth(activity.startDate))
         case .route(let id):
-            guard let route = RouteLibrary.route(id: id) else { break }
+            guard let route = EngineRoutes.route(id: id) else { break }
             return AssistantMention(link: link, title: route.name)
         case .screen(let name):
             return AssistantMention(link: link, title: name == "progress" ? "Fitness and form" : AppTab(rawValue: name)?.title ?? name)

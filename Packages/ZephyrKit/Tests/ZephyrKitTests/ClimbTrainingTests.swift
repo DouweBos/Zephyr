@@ -3,14 +3,17 @@ import Testing
 @testable import ZephyrKit
 
 struct ClimbTrainingTests {
-  init() { TestCatalog.load() }
+  init() {
+    TestCatalog.load()
+    TestRoutes.install()
+  }
 
   private let physics = RidePhysics(riderKg: 75)
   private let alpine = ["ventoux-bedoin", "alpe-dhuez", "stelvio-prato"]
 
   @Test func steadyStretchesHoldTheirGrade() throws {
     for id in alpine {
-      let route = try #require(RouteLibrary.route(id: id))
+      let route = try #require(TestRoutes.route(id: id))
       #expect(!route.steadySections.isEmpty, "\(id)")
       let centred = Route.smooth(route.points.map(\.grade), radius: 10)
       for steady in route.steadySections {
@@ -22,7 +25,7 @@ struct ClimbTrainingTests {
       }
     }
     // The Koppenberg is a wall, too short to hold a power on.
-    #expect(try #require(RouteLibrary.route(id: "koppenberg")).steadySections.isEmpty)
+    #expect(try #require(TestRoutes.route(id: "koppenberg")).steadySections.isEmpty)
   }
 
   @Test func thresholdAndSweetSpotIntervalsSitOnTheClimbsSteadyStretches() throws {
@@ -30,7 +33,7 @@ struct ClimbTrainingTests {
                     try #require(WorkoutLibrary.templates(in: .sweetSpot).first)]
     for template in sessions {
       for id in alpine {
-        let route = try #require(RouteLibrary.route(id: id))
+        let route = try #require(TestRoutes.route(id: id))
         let matched = try #require(RouteWorkout.best(for: template, ftp: 250, physics: physics, routes: [route]))
         let naive = RouteWorkout(steps: template.steps(for: .indoor), ftp: 250, physics: physics, route: route, startM: 0)
         #expect(matched.hardOnClimbs > 0.95, "\(template.id) on \(id)")
@@ -41,7 +44,7 @@ struct ClimbTrainingTests {
   }
 
   @Test func aSteadierStartWinsATieOnTheClimb() throws {
-    let route = try #require(RouteLibrary.route(id: "alpe-dhuez"))
+    let route = try #require(TestRoutes.route(id: "alpe-dhuez"))
     let template = try #require(WorkoutLibrary.templates(in: .sweetSpot).first)
     let steps = template.steps(for: .indoor)
     let starts = stride(from: 0, to: route.lengthM, by: 250).map {
@@ -55,7 +58,7 @@ struct ClimbTrainingTests {
 
   @Test func placementsKeepPaceWithTheRideAtClimbingSpeeds() throws {
     // A long warm-up on the Col du Vent's 9–10% is where coarse steps lost the plot: the ride at 20 Hz is the truth.
-    let route = try #require(RouteLibrary.route(id: "col-du-vent"))
+    let route = try #require(TestRoutes.route(id: "col-du-vent"))
     for id in ["test-ftp20", "test-ramp"] {
       let template = try #require(WorkoutLibrary.template(id: id))
       let steps = template.steps(for: .indoor), start = try #require(route.climbs.first).startM
@@ -74,7 +77,7 @@ struct ClimbTrainingTests {
   }
 
   @Test func amongStartsAsGoodTheLeastEasyTimeOnClimbsWins() throws {
-    let route = try #require(RouteLibrary.route(id: "col-du-vent"))
+    let route = try #require(TestRoutes.route(id: "col-du-vent"))
     let template = try #require(WorkoutLibrary.template(id: "test-ramp"))
     let steps = template.steps(for: .indoor)
     let best = try #require(RouteWorkout.best(for: template, ftp: 250, physics: physics, routes: [route]))

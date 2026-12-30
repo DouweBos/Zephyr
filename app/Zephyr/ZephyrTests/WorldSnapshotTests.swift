@@ -17,9 +17,9 @@ struct WorldSnapshotTests {
         try SnapshotWriter.save(image, name: "island-map")
     }
 
-    @Test(arguments: RouteLibrary.all.map(\.id))
+    @Test(arguments: EngineRoutes.all.map(\.id))
     func routeMap(id: String) throws {
-        let route = try #require(RouteLibrary.route(id: id))
+        let route = try #require(EngineRoutes.route(id: id))
         try SnapshotWriter.save(Self.island(map: map, highlight: route, size: 900), name: "route-\(id)")
     }
 

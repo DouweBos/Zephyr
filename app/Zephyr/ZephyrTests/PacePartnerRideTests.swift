@@ -14,7 +14,7 @@ struct PacePartnerRideTests {
     @Test func aSteadySessionOnAPacePartnerRidesTheRoadOnTheirWheel() throws {
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
-        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let route = try #require(EngineRoutes.route(id: "polder-loop"))
         let template = try steadySession(app)
         let partner = try #require(app.pacePartners(for: template).first)
         app.choosePacePartner(partner)
@@ -35,7 +35,7 @@ struct PacePartnerRideTests {
 
     @Test func aZonePartnerRidesARouteAndNotAWorkout() throws {
         let app = AppSession.mock()
-        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let route = try #require(EngineRoutes.route(id: "polder-loop"))
         let partners = app.pacePartners(for: nil)
         #expect(partners.map(\.pace) == PacePartner.Pace.allCases)
         app.choosePacePartner(partners[1])
@@ -51,7 +51,7 @@ struct PacePartnerRideTests {
 
     @Test func thePartnerChangesMidRideAndWearsTheirPacesKit() throws {
         let app = AppSession.mock()
-        let route = try #require(RouteLibrary.route(id: "polder-loop"))
+        let route = try #require(EngineRoutes.route(id: "polder-loop"))
         app.choosePacePartner(app.pacePartners(for: nil)[1])
         app.startZephyrRide(route: route)
         let ride = try #require(app.zephyrRide)
@@ -78,7 +78,7 @@ struct PacePartnerRideTests {
     @Test func theGroupAloneTakesOnAPartnerMidRide() throws {
         let app = AppSession.mock()
         app.choosePacePartner(nil)
-        app.startZephyrRide(route: try #require(RouteLibrary.route(id: "polder-loop")))
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
         ride.start()
