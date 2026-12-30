@@ -83,6 +83,11 @@ final class RustWorld: WorldRenderer {
         log.info("The ride engine started at \(width)×\(height), dressed: \(dressed)")
     }
 
+    /// The scene's riders go again (a new look), without rebuilding the world round them.
+    func redress() {
+        streamer?.redress()
+    }
+
     func stop() {
         if let engine { ride_engine_destroy(engine) }
         engine = nil

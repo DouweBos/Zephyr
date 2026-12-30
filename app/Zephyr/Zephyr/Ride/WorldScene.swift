@@ -33,6 +33,8 @@ final class WorldScene {
     var ftp: Double?
     /// The hour and weather Zephyr World lights the world for.
     var atmosphere = Atmosphere.afternoon
+    /// A camera placed by its owner instead of the ride's rig (the Garage's turntable), camera-to-world.
+    var cameraOverride: simd_float4x4?
     /// An event's arches, lines and pen, worked out once its group is posed.
     private(set) var course: EventCourse?
 
@@ -140,7 +142,7 @@ final class WorldScene {
 
     /// The camera and riders as Zephyr World draws them.
     var linkFrame: WorldLink.Frame {
-        WorldLink.Frame(camera: camera.transformMatrix(relativeTo: nil), fieldOfView: fieldOfView,
+        WorldLink.Frame(camera: cameraOverride ?? camera.transformMatrix(relativeTo: nil), fieldOfView: cameraOverride == nil ? fieldOfView : 30,
                         riders: riders.map(\.linkPieces),
                         standing: [Float(posture.standing)] + pack.riders.map { Float($0.posture.standing) },
                         sprint: [Float(posture.sprint)] + pack.riders.map { Float($0.posture.sprint) }, view: cameraMode)
