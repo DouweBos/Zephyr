@@ -107,5 +107,10 @@ One-time setup: `bundle exec fastlane ios testflight_setup` creates the App Stor
 
 ## TODO: to review
 
+- [ ] Aeolia's west reshaped (island-design): review the Cove, Gull Head, Seal Bay, the High Dunes, North Hook and Tern Isle, the Old Isle round Isle Mere, and Newland Polder as the one flat piece. Calls to confirm: Gull Head at 255 m with 190 m cliffs (taller than the Vineyards' coast, Atlantic-headland scale); the climbs' even grades with a gentle start (pins at 80 m and 56 m), so Gull Head is a steady 4% and Isle Hill 2 km at 6%; Tern Isle reached out and back over its causeway, with a loop round the isle; the new names (Gull Head, the Gannets, Cove Point, Seal Bay, Westholt, Tern Isle, Isle Mere, Marsh Gate).
+- [ ] The west's new routes joined the group rides: the Old Isle in the Endurance Club, Gull Head in the Climbers' Club, Tern Isle in the Coastal Coffee Ride. The Westgate Points Race moved from the Outer Dyke and Old Isle to the Outer Dyke and Newland Ring: the reshaped Old Isle is 32 km and hilly, so it fitted only one lap in 75 minutes, and the points race is flat now.
+- [ ] No new biome for the west: it uses the existing ones (heath on the headland, dunes with pine, meadow and beech wood, marsh, polder). A Dutch bulb-field or a machair biome would need paint in the renderers; worth it?
+- [ ] Islets (and the flats and lakes the island editor can now add) need porting to the Rust ride engine's island generator.
+
 - [ ] Garage in Godot (queue item 113) dropped: Godot is being retired for the Rust ride engine, so the Garage should move to the new renderer instead.
 - [ ] Event calendar: the Isle Hill Classic can now land on any race slot, so summit finishes aren't only at 11:00 and 20:00 any more (Summit Showdown keeps those). No echelon race, since riders don't feel the wind yet.

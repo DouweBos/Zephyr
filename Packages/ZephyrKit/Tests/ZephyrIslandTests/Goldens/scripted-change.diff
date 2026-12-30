@@ -1,14 +1,14 @@
-@@ -286,7 +286,8 @@
-     {"id": "hook-sluice", "name": "Hook Sluice", "x": -16.5, "y": -9.3, "elevation": 7},
-     {"id": "west-hook", "name": "West Hook", "x": -21.85, "y": -8.95, "elevation": 7},
-     {"id": "north-hook", "name": "North Hook", "x": -21.75, "y": 4.6, "elevation": 7},
--    {"id": "isleby", "name": "Isleby", "x": -17, "y": 3.4}
-+    {"id": "isleby", "name": "Isleby", "x": -17, "y": 3.4},
+@@ -395,7 +395,8 @@
+     {"id": "gull-head", "name": "Gull Head", "x": -22.25, "y": -2.4, "elevation": 250},
+     {"id": "seal-bay", "name": "Seal Bay", "x": -20.65, "y": 1},
+     {"id": "westholt", "name": "Westholt", "x": -18.65, "y": -0.75},
+-    {"id": "tern-isle", "name": "Tern Isle", "x": -18.45, "y": 9.2}
++    {"id": "tern-isle", "name": "Tern Isle", "x": -18.45, "y": 9.2},
 +    {"id": "hawthorn-farm", "name": "Hawthorn Farm", "x": -2.55, "y": 0.75}
    ],
    "roads": [
      {
-@@ -425,7 +426,7 @@
+@@ -534,7 +535,7 @@
        "name": "Ridgeway",
        "from": "hawthorn",
        "to": "beacon",
@@ -17,10 +17,10 @@
        "radius": 180,
        "sectors": [[0.3, 0.52, "gravel", "Ridgeway Strade"], [0.66, 0.86, "gravel", "Beacon Track"]]
      },
-@@ -712,6 +713,14 @@
-       "path": [[-16.2, 3.9], [-15.3, 4.5], [-14.3, 5.1], [-13.2, 5.4], [-12, 5.45], [-11, 5.35]],
-       "radius": 160,
-       "wiggle": 8
+@@ -929,6 +930,14 @@
+       "to": "tern-isle",
+       "path": [[-18.1, 9.2], [-18.12, 9.52], [-18.55, 9.6], [-18.85, 9.38]],
+       "radius": 90
 +    },
 +    {
 +      "name": "Farm Lane",
@@ -32,12 +32,12 @@
      }
    ],
    "centres": [
-@@ -766,7 +775,8 @@
-     {"kind": "windmill", "name": "Newland mill", "point": [-16.25, -0.15], "heading": 3.1416},
-     {"kind": "windmill", "name": "Hook Sluice mill", "point": [-16.75, -9.05], "heading": 0},
-     {"kind": "windmill", "name": "Westgate mill", "point": [-21.7, -0.65], "heading": 0},
--    {"kind": "chapel", "name": "Isleby church", "road": "Isle Lane", "fraction": 0.03, "side": 18}
-+    {"kind": "chapel", "name": "Isleby church", "road": "Isle Lane", "fraction": 0.03, "side": 18},
+@@ -991,7 +1000,8 @@
+     {"kind": "fort", "name": "Gull Head battery", "point": [-22.55, -2.95]},
+     {"kind": "boat", "name": "West Hook boat", "moored": [-19.5, -7.45], "heading": 0.4},
+     {"kind": "boat", "name": "West Hook boat", "moored": [-19.8, -7.5], "heading": 2.2},
+-    {"kind": "boat", "name": "West Hook boat", "moored": [-19.25, -7.6], "heading": 1.1}
++    {"kind": "boat", "name": "West Hook boat", "moored": [-19.25, -7.6], "heading": 1.1},
 +    {"kind": "windmill", "name": "Hawthorn mill", "point": [-2.75, 0.95], "heading": 0}
    ],
    "bridges": [

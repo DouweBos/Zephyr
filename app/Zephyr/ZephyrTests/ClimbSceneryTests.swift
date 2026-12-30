@@ -30,8 +30,8 @@ struct ClimbSceneryTests {
             #expect(TileKey.farTiles.contains(key), "\(island.id)")
         }
         #expect(TileKey.farTiles.contains(TileKey(level: 3, x: 0, y: 0)))
-        // The New Polder's west coast and the Old Isle, past where Aeolia ended before it grew.
-        for (x, y) in [(-21_500.0, -8_500.0), (-21_500.0, 5_000.0)] {
+        // The west past where Aeolia ended before it grew: Cove Point, the High Dunes, the Gannets and Tern Isle.
+        for (x, y) in [(-21_500.0, -8_500.0), (-21_500.0, 5_000.0), (-24_150.0, -3_250.0), (-18_450.0, 9_300.0)] {
             #expect(TileKey.farTiles.contains(TileKey(level: 3, x: Int(floor(x / 4096)), y: Int(floor(y / 4096)))), "\(x), \(y)")
         }
     }

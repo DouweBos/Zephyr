@@ -30,7 +30,7 @@ const RACES: Series[] = [
   { name: "Hill Masters", routes: ["beacon-loop", "chapel-circuit", "ridgeway"], minutes: 45 },
   { name: "Coast Road Race", routes: ["harbour-loop", "lighthouse-loop", "north-coast"], minutes: 60 },
   { name: "Col du Vent Challenge", routes: ["col-du-vent", "high-passes"], minutes: 75 },
-  { name: "Westgate Points Race", routes: ["outer-dyke", "old-isle"], minutes: 75 },
+  { name: "Westgate Points Race", routes: ["outer-dyke", "newland-ring"], minutes: 75 },
   { name: "Isle Hill Classic", routes: ["isle-circuit"], minutes: 0, finish: "summit" },
 ];
 const SUMMIT_RACE: Series = {
@@ -43,12 +43,12 @@ const SUMMIT_HOURS = [11, 20];
 const LONG_RACE: Series = { name: "Tour of Aeolia", routes: ["island-tour", "tour-of-aeolia", "grand-tour"], minutes: 120 };
 const GROUP_RIDES: Series[] = [
   { name: "Social Spin", routes: ["polder-ring", "dyke-and-saltpans", "harbour-loop", "newland-ring"], minutes: 45, band: [1.5, 2.0] },
-  { name: "Endurance Club", routes: ["two-bays", "mills-and-marsh", "valley-circuit", "isle-circuit"], minutes: 75, band: [2.0, 2.5] },
-  { name: "Coastal Coffee Ride", routes: ["cliffs-and-vines", "lighthouse-loop", "north-coast"], minutes: 60, band: [1.8, 2.3] },
+  { name: "Endurance Club", routes: ["two-bays", "mills-and-marsh", "valley-circuit", "isle-circuit", "old-isle"], minutes: 75, band: [2.0, 2.5] },
+  { name: "Coastal Coffee Ride", routes: ["cliffs-and-vines", "lighthouse-loop", "north-coast", "tern-isle"], minutes: 60, band: [1.8, 2.3] },
   { name: "Tempo Train", routes: ["windmill-run", "polder-loop", "saltpans-and-sluices", "outer-dyke"], minutes: 50, band: [2.8, 3.3] },
   {
     name: "Climbers' Club",
-    routes: ["beech-hills", "pinewood-gravel", "ventoux-bedoin", "alpe-dhuez"],
+    routes: ["beech-hills", "pinewood-gravel", "ventoux-bedoin", "alpe-dhuez", "gull-head"],
     minutes: 70,
     band: [2.3, 2.8],
   },

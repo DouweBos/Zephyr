@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ZephyrKit
 
-/// The New Polder and the Old Isle on the calendar: the Westgate Points Race, the Isle Hill Classic, the Grand Tour
+/// Aeolia's west on the calendar: the Westgate Points Race, the Isle Hill Classic, the Grand Tour
 /// Weekender and the flat loops' group rides and workouts.
 struct EventCalendarRoutesTests {
   init() { TestCatalog.load() }
@@ -26,7 +26,7 @@ struct EventCalendarRoutesTests {
     #expect(classic.allSatisfy { $0.distanceM == top })
     // The flat loops carry group rides and workouts, the field together in ERG.
     let used = Set(events.map(\.routeID))
-    #expect(["newland-ring", "outer-dyke", "old-isle", "isle-circuit", "grand-tour"].allSatisfy(used.contains))
+    #expect(["newland-ring", "outer-dyke", "old-isle", "isle-circuit", "grand-tour", "gull-head", "tern-isle"].allSatisfy(used.contains))
     #expect(events.contains { $0.kind == .groupWorkout && $0.routeID == "newland-ring" })
     #expect(events.contains { $0.kind == .groupWorkout && $0.routeID == "outer-dyke" })
     #expect(events.filter { $0.kind == .groupWorkout }.allSatisfy { RouteLibrary.route(id: $0.routeID)?.style == .flats })

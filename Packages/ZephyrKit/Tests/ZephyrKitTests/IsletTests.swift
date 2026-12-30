@@ -27,7 +27,7 @@ struct IsletTests {
     #expect(p.land.inland(x: x * 1000, y: y * 1000) > 300)
     #expect(p.land.seaCliff(x: x * 1000, y: (y + 0.47) * 1000) > 0.5)
     let listed = try IslandQueries.run("list", args: .object([("what", .string("islets"))]), editor: e)
-    #expect(listed.array?.first?["name"]?.string == "Test Rock")
+    #expect(listed.array?.last?["name"]?.string == "Test Rock")
     try e.apply(.removeIslet(.name("Test Rock")))
     #expect(e.text == (try String(contentsOf: #require(AeoliaDesign.bundledURL), encoding: .utf8)))
   }
