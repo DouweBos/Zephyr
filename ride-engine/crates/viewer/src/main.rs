@@ -126,7 +126,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // A --look camera streams the tiles round itself, to look anywhere on the island.
                     let (x, y) = args.look.map_or((at.0, at.1), |l| (l[0] as f64, l[1] as f64));
                     let mut bytes = built::stream(&w, &built::wanted(&w, x, y));
-                    bytes.extend(built::chase_frame(&w, at));
+                    bytes.extend(built::chase_frame(at));
                     bytes
                 }
                 (_, Some(recorded)) => {
