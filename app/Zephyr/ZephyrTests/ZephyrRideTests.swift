@@ -27,6 +27,24 @@ struct ZephyrRideTests {
         return Setup(app: app, ride: try #require(app.zephyrRide), trainer: trainer)
     }
 
+    /// In Marit Dahl's group on the flat Windmill Run, where she is right now: nobody rides round you otherwise, so
+    /// this is where the draft is. The world riders' routes are built first, as the launch's warm-up does.
+    private func rideInAGroup(workout: Bool = false) async throws -> (setup: Setup, watts: Double) {
+        await RouteWarmUp.shared.worldRidersReady()
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        let pacer = try #require(app.pacers().first { $0.matches("Marit") })
+        let route = try #require(EngineRoutes.route(id: pacer.routeID))
+        let template = workout ? try #require(WorkoutLibrary.templates(in: .threshold).first) : nil
+        let matched = template.map {
+            RouteWorkout(steps: $0.steps(for: .indoor), ftp: app.training.ftp, physics: app.ridePhysics, route: route, startM: 0)
+        }
+        app.startZephyrRide(route: route, workout: matched, template: template, pacer: pacer)
+        app.zephyrRide?.worldLoading(.ready)
+        let setup = Setup(app: app, ride: try #require(app.zephyrRide), trainer: trainer)
+        return (setup, pacer.wattsPerKg * app.training.profile.weightKg)
+    }
+
     /// The route list is the engine's library: every route of the level's routes.json, in its order, as the engine built it.
     @Test func theRouteListIsTheEnginesLibrary() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -96,13 +114,13 @@ struct ZephyrRideTests {
         #expect(ride.phase == .riding)
     }
 
-    @Test func theRiderRidesInTheGroupsDraftAndTheTrainerFeelsIt() throws {
-        let setup = try ride(on: "col-du-vent")
+    @Test func theRiderRidesInTheGroupsDraftAndTheTrainerFeelsIt() async throws {
+        let (setup, watts) = try await rideInAGroup()
         let ride = setup.ride, trainer = setup.trainer
-        trainer.simulate(power: 200)
+        trainer.simulate(power: watts)
         ride.start()
         var drafted = 0.0
-        for k in 1...3000 {
+        for _ in 1...3000 {
             ride.tick(dt: 0.05)
             drafted = max(drafted, ride.draft)
         }
@@ -113,10 +131,10 @@ struct ZephyrRideTests {
         #expect(trainer.draft == (ride.draft * 20).rounded() / 20)
     }
 
-    @Test func theDraftBadgeSaysTheWattsTheDraftSavesAtYourSpeed() throws {
-        let setup = try ride(on: "col-du-vent")
+    @Test func theDraftBadgeSaysTheWattsTheDraftSavesAtYourSpeed() async throws {
+        let (setup, watts) = try await rideInAGroup()
         let ride = setup.ride
-        setup.trainer.simulate(power: 200)
+        setup.trainer.simulate(power: watts)
         ride.start()
         for _ in 1...1200 { ride.tick(dt: 0.05) }
         #expect(ride.draft > 0.05)
@@ -141,26 +159,29 @@ struct ZephyrRideTests {
         #expect(trainer.grade != nil)
     }
 
-    @Test func aWorkoutInErgNeverTellsTheTrainerTheRoad() throws {
-        // The Polder Classic: bricks, cobbles and the group's draft, none of which may reach a held ERG target.
-        let setup = try ride(on: "polder-classic", workout: true)
+    @Test func aWorkoutInErgNeverTellsTheTrainerTheRoad() async throws {
+        // In a pacer's group, ERG switched on: the Windmill Run's bricks and the group's draft may never reach a held
+        // ERG target. A pacer start rides the workout on the road, so ERG is the rider's choice here.
+        let (setup, watts) = try await rideInAGroup(workout: true)
         let ride = setup.ride, trainer = setup.trainer
-        trainer.simulate(power: 230)
+        trainer.simulate(power: watts)
+        ride.toggleErg()
+        let (simulations, drafts) = (trainer.simulationWrites, trainer.draftWrites)
         ride.start()
         var drafted = 0.0
-        for k in 1...2400 {
+        for _ in 1...2400 {
             ride.tick(dt: 0.05)
             drafted = max(drafted, ride.draft)
         }
         #expect(ride.player?.ergStatus == .holding)
         #expect(trainer.target == ride.player?.targetWatts)
-        #expect(trainer.simulationWrites == 0 && trainer.draftWrites == 0)
+        #expect(trainer.simulationWrites == simulations && trainer.draftWrites == drafts)
         // The world stays honest: the draft and the surface still move the rider at that power.
         #expect(drafted > 0.1)
         #expect(ride.ridden > 500)
         // Off ERG the road takes over.
         ride.toggleErg()
-        #expect(trainer.target == nil && trainer.simulationWrites == 1)
+        #expect(trainer.target == nil && trainer.simulationWrites == simulations + 1)
     }
 
     @Test func aHeavierRiderClimbsSlowerByTheirProfileWeight() async throws {
