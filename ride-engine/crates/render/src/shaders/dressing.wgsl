@@ -271,6 +271,9 @@ fn kit(rest_color: vec3<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_body(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    if (faded_near_camera(in.world, in.clip.xy)) {
+        discard;
+    }
     let mode = u32(mat.base.w);
     let t0 = textureSample(tex0, mat_sampler, in.uv);
     let t1 = textureSample(tex1, mat_sampler, in.uv);

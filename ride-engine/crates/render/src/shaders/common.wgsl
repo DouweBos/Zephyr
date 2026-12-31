@@ -359,3 +359,11 @@ fn shade_mirror(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>
 fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> FragmentOut {
     return finish(in, lit(in, front, albedo, normal, roughness, specular, kind));
 }
+
+// A rider beside the camera dissolves rather than filling the frame: hidden inside 1.4 m, whole past 2.8 m (your own
+// rider rides about 4.9 m from the chase camera). Dithered per pixel and per frame, so the resolve blends it.
+fn faded_near_camera(world: vec3<f32>, pixel: vec2<f32>) -> bool {
+    let keep = smoothstep(1.4, 2.8, distance(world, g.camera.xyz));
+    let p = pixel + 5.588238 * (floor(g.sun_color.w * 60.0) % 64.0);
+    return keep < fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
+}
