@@ -40,16 +40,19 @@ pub enum Class {
     Alpine,
     Rock,
     Woodland,
+    /// Built-up ground: a town's houses, gardens and back streets, mown and kept clear of the woods.
+    Town,
 }
 
 impl Class {
-    pub const ALL: [Class; 17] = [
+    pub const ALL: [Class; 18] = [
         Class::Sea, Class::Water, Class::Sand, Class::Mud, Class::Grass, Class::Lawn, Class::Yard, Class::Polder, Class::Pasture,
         Class::Heath, Class::Dunes, Class::Marsh, Class::VinesX, Class::VinesY, Class::Alpine, Class::Rock, Class::Woodland,
+        Class::Town,
     ];
-    pub const NAMES: [&'static str; 17] = [
+    pub const NAMES: [&'static str; 18] = [
         "sea", "water", "sand", "mud", "grass", "lawn", "yard", "polder", "pasture", "heath", "dunes", "marsh", "vines-x", "vines-y",
-        "alpine", "rock", "woodland",
+        "alpine", "rock", "woodland", "town",
     ];
 
     /// The class a stored byte holds, its keep-clear and painted bits ignored.

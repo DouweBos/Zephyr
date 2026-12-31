@@ -92,9 +92,11 @@ fn ground(ours: &Mesh, theirs: &Mesh) -> Result<Floats, String> {
         .and(if ours.positions.len() == theirs.positions.len() { Ok(()) } else { Err(format!("{} vertices, swift {}", ours.positions.len(), theirs.positions.len())) })?;
     let worst = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
     let (h, n) = (worst(&flat3(&ours.positions), &flat3(&theirs.positions)), worst(&flat3(&ours.normals), &flat3(&theirs.normals)));
+    // A town's built-up ground is clamped to 7 m from the road since the towns went deep (spec `zephyr-world.md`).
     let uvs = |m: &Mesh| m.uvs.iter().flatten().copied().collect::<Vec<_>>();
     let (ua, ub) = (uvs(ours), uvs(theirs));
-    let stepped = ua.iter().zip(&ub).filter(|(x, y)| (*x - *y).abs() > TOLERANCE).count();
+    let built_up = |k: usize| k.is_multiple_of(2) && ua[k] <= 7.0 && ub[k] > 7.0;
+    let stepped = ua.iter().zip(&ub).enumerate().filter(|&(k, (x, y))| (*x - *y).abs() > TOLERANCE && !built_up(k)).count();
     if h > HEIGHT_TOLERANCE || n > NORMAL_TOLERANCE || stepped as f64 > ua.len() as f64 * UV_STEPS {
         return Err(format!("heights {h:e}, normals {n:e} off, {stepped}/{} uvs stepped", ua.len()));
     }
@@ -303,6 +305,25 @@ fn without_regions(key: tiles::TileKey, ours: &[zwl::Instance], theirs: &[zwl::I
     (kept, theirs_kept)
 }
 
+/// The placements without the towns, which came after the Swift builders went (spec `zephyr-world.md`): their rows,
+/// gardens, greens and farmsteads stand where Swift's single row did, and the scattered trees stay out of them.
+fn without_towns(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
+    const TOWN: [u8; 8] = [0, 1, 2, 5, 8, 9, 27, 32];
+    let w = world();
+    let plan = meshes::place::town_plan::plan(w);
+    let in_town = |x: f64, y: f64| {
+        plan.occupied(x, y, 30.0) || meshes::place::town::in_town_core(w, x, y) || meshes::place::town::in_hamlet(w, x, y)
+    };
+    instances
+        .iter()
+        .filter(|i| {
+            let (x, y) = (i.transform.origin[0] as f64, -i.transform.origin[2] as f64);
+            !(TOWN.contains(&i.kind) && in_town(x, y))
+        })
+        .cloned()
+        .collect()
+}
+
 /// Fans and flags stand on whatever's drawn under them: their height may follow the road's pieces by this much.
 const ON_THE_ROAD: [u8; 2] = [37, 41];
 const FEET_TOLERANCE: f32 = 0.2;
@@ -336,6 +357,7 @@ fn tiles_match_swift() {
         let outcome = mesh(&a.water, &b.water, &mut f).map(|_| f);
         report.result(format!("tile {name} water"), same, outcome);
         let (ours, theirs) = without_regions(key, &without_sea_life(&a.instances), &without_sea_life(&b.instances), &mut report, &name);
+        let (ours, theirs) = (without_towns(&ours), without_towns(&theirs));
         let (ka, kb) = (by_kind(&ours), by_kind(&theirs));
         let kinds: std::collections::BTreeSet<u8> = ka.keys().chain(kb.keys()).copied().collect();
         for kind in kinds {

@@ -59,7 +59,7 @@ fn no_ribbon_or_edge_line_inside_a_junction() {
             let across = (uv.x - 20.0 * surface).abs() as f64;
             let q = (p.x as f64, -p.z as f64);
             // Lines are painted on the carriageway; verges of arms leaving close together may overlap.
-            let carriageway = world::road::RoadClass::ALL[class.min(6)].half_width();
+            let carriageway = if class == 7 { world::road::RoadClass::Main } else { world::road::RoadClass::ALL[class.min(6)] }.half_width();
             if kind >= 6 || across > carriageway || !inside(&b.outline, q.0, q.1) {
                 continue;
             }

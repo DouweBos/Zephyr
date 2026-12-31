@@ -89,6 +89,8 @@ pub struct GroundPoint {
     pub height: f64,
     pub forest_ninths: u8,
     pub polder: f32,
+    /// Built-up town ground (`Class::Town`) at the 4 m point at or south-west of it.
+    pub built_up: bool,
     /// The climb island the ground is here, by its place in the world's list.
     pub island: Option<usize>,
 }
@@ -115,7 +117,7 @@ impl TileGround {
         let (tile, i, j) = ((gx.div_euclid(n), gy.div_euclid(n)), gx.rem_euclid(n) as usize, gy.rem_euclid(n) as usize);
         let (class, ground) = self.tiles.get(&tile)?;
         match class {
-            TileClass::Sea => Some(GroundPoint { height: self.seabed, forest_ninths: 0, polder: 0.0, island: None }),
+            TileClass::Sea => Some(GroundPoint { height: self.seabed, forest_ninths: 0, polder: 0.0, built_up: false, island: None }),
             TileClass::Generated => None,
             TileClass::Level => {
                 let g = ground.as_ref()?.as_ref().as_ref()?;
@@ -126,17 +128,20 @@ impl TileGround {
                     _ => Some(2),
                 };
                 let island = g.cover.island(i, j);
+                let built_up = level::Class::from_byte(g.cover.class(i, j)) == level::Class::Town;
                 Some(match slot {
                     None => GroundPoint {
                         height: level::height_m(g.terrain.height(i, j)),
                         forest_ninths: g.cover.forest(i, j),
                         polder: level::polder_share(g.cover.polder(i, j)),
+                        built_up,
                         island,
                     },
                     Some(k) => GroundPoint {
                         height: level::height_m(g.terrain.cell_fine(i, j)[k]),
                         forest_ninths: 0,
                         polder: level::polder_share(g.cover.cell_fine(i, j)[k]),
+                        built_up,
                         island,
                     },
                 })

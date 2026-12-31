@@ -131,6 +131,9 @@ impl<'a> Classifier<'a> {
         if self.glades.iter().any(|&(gx, gy, r)| (gx - x).hypot(gy - y) < r) {
             return Class::Lawn;
         }
+        if crate::place::town_plan::built_up(self.w, x, y) {
+            return Class::Town;
+        }
         if self.towns.iter().any(|&(tx, ty, spread, core)| {
             let d = (tx - x).hypot(ty - y);
             d < spread || d < core

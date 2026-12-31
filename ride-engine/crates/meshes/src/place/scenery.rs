@@ -53,6 +53,7 @@ pub fn placed(key: TileKey, w: &World) -> TileScenery {
     // Level 1 stands its trees where level 0 does (sampled as asked), so a baked tree needs one height for both.
     let lazy = DrawnGround::new(w, key.min_x(), key.min_y(), 0.0);
     let drawn = ground.as_ref().unwrap_or(&lazy);
+    let towns = crate::place::town_plan::plan(w);
     let cell = 10.0;
     let count = (key.size() / cell) as i64;
     for j in 0..count {
@@ -68,7 +69,8 @@ pub fn placed(key: TileKey, w: &World) -> TileScenery {
                 continue;
             }
             let Some(item) = choose(x, y, roll, pick, w) else { continue };
-            if !clears_road(&item, x, y, scale, w) {
+            // The towns' cores and farmsteads plant their own (`town_plan`).
+            if !clears_road(&item, x, y, scale, w) || crate::place::town::in_town_core(w, x, y) || towns.occupied(x, y, 4.0) {
                 continue;
             }
             let h = drawn.sample(x, y).0 - 0.35;

@@ -286,8 +286,10 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
             let k = j * n + i;
             let (x, y) = (key.min_x() + i as f64 * step, key.min_y() + j as f64 * step);
             // From the level where it holds this point (exactly what the generator gives), else generated.
+            let built_up;
             let (height, road, island) = match baked.as_ref().and_then(|b| b.point(x, y)) {
                 Some(p) => {
+                    built_up = p.built_up;
                     let (height, road) = sunk(p.height, x, y, key.level, w);
                     if p.island.is_none() {
                         covers[k] = Some((if key.level >= 2 { p.forest_ninths as f64 / 9.0 } else { 0.0 }, p.polder));
@@ -295,6 +297,9 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
                     (height, road, p.island)
                 }
                 None => {
+                    // As the bake classes the grid point: a glade or a climb island before the town.
+                    let (gx, gy) = ((x / level::GRID_M).floor() * level::GRID_M, (y / level::GRID_M).floor() * level::GRID_M);
+                    built_up = !w.in_glade(gx, gy) && w.map.island(gx, gy).is_none() && crate::place::town_plan::built_up(w, gx, gy);
                     let (height, road) = ground_height(x, y, key.level, w);
                     let island = crate::ground::island_at(w, x, y).and_then(|isl| w.map.islands.iter().position(|o| std::ptr::eq(o, isl)));
                     if island.is_none() {
@@ -309,6 +314,10 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
             // Under 14 m Zephyr World grows no woods: the landmarks stand in the open.
             if key.level < 2 && w.in_glade(x, y) {
                 roadside = world::swift::smin(roadside, 13.5);
+            }
+            // On a town's built-up ground nothing of the renderer's grows (under 7.35 m) and it's mown like a verge.
+            if built_up {
+                roadside = world::swift::smin(roadside, 7.0);
             }
             roadsides[k] = roadside;
             near[k] = road.as_ref().map_or(99.0, |r| r.roadside_m()) < FINE_REACH_M;
