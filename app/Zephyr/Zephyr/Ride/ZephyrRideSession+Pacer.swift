@@ -39,7 +39,7 @@ extension ZephyrRideSession {
     /// Gives the rider whose thumbs-up is showing one back (T, or the line's button); the backend may answer.
     func thumbBack() {
         guard let announcement, announcement.canThumbBack, let rider = announcement.rider else { return }
-        command(["do": "thumbsUp", "id": rider])
+        thumbsUp(to: rider)
         guard let link = lobbyLink else { return }
         Task { [weak self] in
             guard let back = await link.kudos(rider) else { return }

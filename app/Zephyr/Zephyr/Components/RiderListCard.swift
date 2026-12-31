@@ -1,7 +1,8 @@
 // Components/RiderListCard.swift
 // Zephyr
 //
-// The riders round you in a ride, front to back: name, W/kg and the gap to you in seconds, your own row lit, a
+// The riders round you in a ride, front to back: a dot in their kit's colour, name, W/kg and the gap to you in seconds,
+// your own row filled, a thumbs-up a click away on a world rider's row, a
 // slipstream badge with the drag it saves while you're on a wheel, the pacer's group you're in, how many ride on Aeolia,
 // and your race rivals starred.
 
@@ -19,20 +20,29 @@ struct RiderListCard: View {
     var pacerGroup: PacerGroupStatus?
     /// How many ride on Aeolia right now, you included.
     var ridingOnAeolia: Int?
+    /// Each rider's kit colour by id, as the world dresses them.
+    var kits: [Int: Color] = [:]
+    /// Gives a world rider a thumbs-up; nil where there's none to give (an event's field, the phone).
+    var thumbsUp: ((Int) -> Void)?
+    @State private var hovered: Int?
 
     static let shownDraft = 0.05
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            if let pacerGroup { PacerGroupLine(status: pacerGroup).font(floating ? .rowTitle : .caption.weight(.medium)) }
             HStack {
-                Text("GROUP").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                if let ridingOnAeolia {
+                    Label("\(ridingOnAeolia) riding on Aeolia", systemImage: "globe.europe.africa.fill")
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                } else {
+                    Text("GROUP").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                }
                 Spacer(minLength: Theme.Spacing.sm)
                 if draft >= Self.shownDraft { DraftBadge(draft: draft, watts: draftWatts) }
             }
-            if let ridingOnAeolia {
-                Text("\(ridingOnAeolia) riding on Aeolia").font(.caption).foregroundStyle(Theme.textSecondary)
-            }
-            if let pacerGroup { PacerGroupLine(status: pacerGroup) }
+            .padding(.bottom, 2)
             ForEach(standings) { rider in
                 row(rider)
             }
@@ -47,8 +57,8 @@ struct RiderListCard: View {
             if floating {
                 content
                     .padding(Theme.Spacing.md)
-                    .frame(width: 236, alignment: .leading)
-                    .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+                    .frame(width: 320, alignment: .leading)
+                    .hudPanel(in: RoundedRectangle(cornerRadius: Theme.Radius.glass, style: .continuous))
             } else {
                 content.frame(maxWidth: .infinity, alignment: .leading).card()
             }
@@ -57,6 +67,11 @@ struct RiderListCard: View {
 
     private func row(_ rider: GroupStanding) -> some View {
         HStack(spacing: Theme.Spacing.sm) {
+            Circle()
+                .fill(kits[rider.id] ?? Theme.textSecondary)
+                .frame(width: 12, height: 12)
+                .overlay(Circle().stroke(rider.isYou ? Theme.onAccent : Theme.surface, lineWidth: 2))
+                .accessibilityHidden(true)
             if rider.isPacer {
                 Image(systemName: "figure.outdoor.cycle").font(.caption).foregroundStyle(Theme.accent).accessibilityHidden(true)
             }
@@ -64,26 +79,38 @@ struct RiderListCard: View {
                 Image(systemName: "star.fill").font(.caption).foregroundStyle(Theme.accent).accessibilityHidden(true)
             }
             Text(rider.name)
-                .font(rider.isYou ? .rowTitle.weight(.semibold) : .rowTitle)
-                .foregroundStyle(Theme.textPrimary)
+                .font(floating ? .body.weight(rider.isYou ? .bold : .medium) : rider.isYou ? .rowTitle.weight(.bold) : .rowTitle)
+                .foregroundStyle(rider.isYou ? Theme.onAccent : Theme.textPrimary)
                 .lineLimit(1)
             if let country = rider.country {
                 Text(country).font(.monoCaption).foregroundStyle(Theme.textSecondary)
             }
             Spacer(minLength: Theme.Spacing.xs)
+            if let thumbsUp, !rider.isYou, hovered == rider.id {
+                Button { thumbsUp(rider.id) } label: {
+                    Image(systemName: "hand.thumbsup.fill").font(.caption).foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Give \(rider.name) a thumbs-up")
+            }
             Text(String(format: "%.1f", rider.wattsPerKg))
                 .font(.monoCaption)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(rider.isYou ? Theme.onAccent.opacity(0.85) : Theme.textSecondary)
             Text(rider.isYou ? "" : Self.gap(rider.gapSeconds))
-                .font(.monoCaption)
+                .font(floating ? .metricSmall : .monoCaption)
                 .foregroundStyle(Theme.textPrimary)
-                .frame(width: 44, alignment: .trailing)
+                .frame(width: floating ? 50 : 44, alignment: .trailing)
         }
         .padding(.horizontal, Theme.Spacing.sm)
-        .padding(.vertical, 3)
-        .background(rider.isYou ? Theme.selectionFill : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.tile))
+        .padding(.vertical, floating ? 5 : 3)
+        .background(rider.isYou ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+        .contentShape(Rectangle())
+        .onHover { inside in hovered = inside ? rider.id : (hovered == rider.id ? nil : hovered) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(rider))
+        .accessibilityActions {
+            if let thumbsUp, !rider.isYou { Button("Give \(rider.name) a thumbs-up") { thumbsUp(rider.id) } }
+        }
     }
 
     /// "+4s" ahead of you, "−12s" behind, "0s" level, minutes past a minute.
@@ -116,7 +143,6 @@ struct PacerGroupLine: View {
             Spacer(minLength: Theme.Spacing.xs)
             Text(String(format: "%.1f W/kg", status.wattsPerKg)).font(.monoCaption)
         }
-        .font(.caption.weight(.medium))
         .foregroundStyle(status.isIn ? Theme.accent : Theme.textPrimary)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(status))
@@ -176,6 +202,11 @@ extension GroupStanding {
     ]
 }
 
+extension GroupStanding {
+    static let previewKits: [Int: Color] = [902: Theme.World.kit(.mint), 31: Theme.World.kits[1], 0: Theme.World.jersey,
+                                            48: Theme.World.kits[3], 112: Theme.World.kits[0]]
+}
+
 extension PacerGroupStatus {
     static let preview = PacerGroupStatus(pacerId: 902, name: "Marit Dahl", country: "NO", wattsPerKg: 2.8, riders: 12,
                                           gapSeconds: 1.4, isIn: true)
@@ -189,7 +220,8 @@ extension PacerGroupStatus {
 
 #Preview("Rider list, in a pacer's group") {
     VStack(spacing: Theme.Spacing.md) {
-        RiderListCard(standings: GroupStanding.pacerPreview, draft: 0.31, draftWatts: 52, pacerGroup: .preview, ridingOnAeolia: 72)
+        RiderListCard(standings: GroupStanding.pacerPreview, draft: 0.31, draftWatts: 52, pacerGroup: .preview, ridingOnAeolia: 72,
+                      kits: GroupStanding.previewKits, thumbsUp: { _ in })
         RiderListCard(standings: GroupStanding.preview, draft: 0.0,
                       pacerGroup: PacerGroupStatus(pacerId: 902, name: "Marit Dahl", country: "NO", wattsPerKg: 2.8, riders: 12,
                                                    gapSeconds: 12, isIn: false),
