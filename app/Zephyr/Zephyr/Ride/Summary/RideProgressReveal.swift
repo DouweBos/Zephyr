@@ -52,7 +52,7 @@ private struct RideProgressAnimated: View {
 
     private var items: [(item: EarnedItem, kind: String)] {
         moment.unlocks.map { ($0, "Unlocked") } + moment.routeBadges.map { ($0, "Route badge") }
-            + moment.achievements.map { ($0, "Achievement") }
+            + moment.achievements.map { ($0, "Achievement") } + (moment.stages ?? []).map { ($0, "Frame upgraded") }
     }
 
     /// Where the bar stood before the ride: empty after a level-up.
@@ -73,6 +73,9 @@ private struct RideProgressAnimated: View {
                             .contentTransition(.numericText(value: Double(shownXP)))
                         if moment.bonus != .none {
                             Text("\(moment.bonus.title), +\(moment.bonusXP.formatted())").font(.monoCaption).foregroundStyle(Theme.success)
+                        }
+                        if let drops = moment.drops, drops > 0 {
+                            Label("+\(drops.formatted()) drops", systemImage: "drop.fill").font(.monoCaption).foregroundStyle(Theme.accent)
                         }
                         Spacer()
                         if moment.leveledUp {
@@ -104,7 +107,7 @@ private struct RideProgressAnimated: View {
         .padding(Theme.Spacing.md)
         .background(Theme.subtleFill, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("+\(moment.xp) XP. \(levelLine)")
+        .accessibilityLabel("+\(moment.xp) XP\(moment.drops.map { ", +\($0) drops" } ?? ""). \(levelLine)")
         .accessibilityValue(items.map { "\($0.kind): \($0.item.title)" }.joined(separator: ", "))
         .task { await play() }
     }

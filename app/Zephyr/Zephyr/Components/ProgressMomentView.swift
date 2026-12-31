@@ -20,6 +20,9 @@ struct ProgressMomentView: View {
                         if moment.bonus != .none {
                             Text("\(moment.bonus.title), +\(moment.bonusXP.formatted())").font(.monoCaption).foregroundStyle(Theme.success)
                         }
+                        if let drops = moment.drops, drops > 0 {
+                            Label("+\(drops.formatted()) drops", systemImage: "drop.fill").font(.monoCaption).foregroundStyle(Theme.accent)
+                        }
                     }
                     ProgressView(value: moment.level.progress).tint(Theme.accent).accessibilityHidden(true)
                     Text(levelLine).font(.monoCaption).foregroundStyle(Theme.textSecondary)
@@ -29,7 +32,7 @@ struct ProgressMomentView: View {
                 Label("Level \(moment.level.number)", systemImage: "arrow.up.circle.fill").font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.accent)
             }
-            ForEach(moment.unlocks + moment.routeBadges + moment.achievements, id: \.self) { item in
+            ForEach(moment.unlocks + moment.routeBadges + moment.achievements + (moment.stages ?? []), id: \.self) { item in
                 Label(item.title, systemImage: item.symbol).font(.subheadline).foregroundStyle(Theme.textPrimary)
                     .accessibilityLabel(label(for: item))
             }
@@ -45,6 +48,7 @@ struct ProgressMomentView: View {
     private func label(for item: EarnedItem) -> String {
         if moment.unlocks.contains(item) { return "Unlocked in the Garage: \(item.title)" }
         if moment.routeBadges.contains(item) { return "Route badge: \(item.title)" }
+        if moment.stages?.contains(item) == true { return "Frame upgraded: \(item.title)" }
         return "Achievement: \(item.title)"
     }
 }
@@ -69,7 +73,8 @@ extension ProgressMoment {
         xp: 1_140, bonus: .nailed, bonusXP: 570, level: Level(number: 11, xp: 33_000, startXP: 32_500, nextXP: 38_500), previousLevel: 10,
         unlocks: [EarnedItem(title: "Gold mirror lenses", symbol: "eyeglasses")],
         routeBadges: [EarnedItem(title: "Polder Ring", symbol: "checkmark.seal.fill")],
-        achievements: [EarnedItem(title: "VO2max, nailed", symbol: "lungs.fill")])
+        achievements: [EarnedItem(title: "VO2max, nailed", symbol: "lungs.fill")], drops: 1_240,
+        stages: [EarnedItem(title: "Gale: stage 3/5", symbol: "wrench.and.screwdriver.fill")])
 }
 
 #Preview("Progress moment") {
