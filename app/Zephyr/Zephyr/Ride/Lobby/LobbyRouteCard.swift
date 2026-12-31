@@ -41,16 +41,22 @@ struct LobbyRouteCard: View {
                     ElevationProfileView(route: route, height: 36, showsClimbs: false)
                     SurfaceStripView(route: route, height: 3)
                     HStack(spacing: Theme.Spacing.md) {
-                        Label(Format.km(route.lengthM), systemImage: "arrow.left.and.right")
-                        Label("\(Int(route.gainM)) m", systemImage: "arrow.up.right")
+                        // Length and gain never truncate; the third figure shortens or goes first.
+                        Label(Format.km(route.lengthM), systemImage: "arrow.left.and.right").fixedSize()
+                        Label("\(Int(route.gainM)) m", systemImage: "arrow.up.right").fixedSize()
                         Spacer(minLength: 0)
                         if let roughest = route.surfaceShares.first, roughest.metres >= 1000 {
                             ViewThatFits {
                                 Label("\(roughest.surface.title) \(Format.km(roughest.metres))", systemImage: roughest.surface.symbol)
                                 Label(roughest.surface.title, systemImage: roughest.surface.symbol)
+                                Image(systemName: roughest.surface.symbol).accessibilityLabel(roughest.surface.title)
+                                Color.clear.frame(width: 0)
                             }
                         } else if !route.climbs.isEmpty {
-                            Label(route.climbs.count == 1 ? "1 climb" : "\(route.climbs.count) climbs", systemImage: "mountain.2")
+                            ViewThatFits {
+                                Label(route.climbs.count == 1 ? "1 climb" : "\(route.climbs.count) climbs", systemImage: "mountain.2")
+                                Color.clear.frame(width: 0)
+                            }
                         }
                     }
                     .font(.monoCaption)

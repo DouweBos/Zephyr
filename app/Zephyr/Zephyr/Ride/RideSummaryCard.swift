@@ -40,6 +40,8 @@ struct RideSummaryCard: View {
             }
             // A card in the middle of the road, not a band across a wide window.
             .frame(maxWidth: 880, alignment: .leading)
+            // Mostly opaque: clear glass let the riders on the road show through the numbers.
+            .background(Theme.surface.opacity(0.86), in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
             .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.glass))
             .padding(Theme.Spacing.xl)
