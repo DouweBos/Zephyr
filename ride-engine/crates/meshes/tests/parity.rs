@@ -259,6 +259,8 @@ fn without_sea_life(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
                 12 if i.variant > 0 => false,
                 // Rails and walls span edge point to edge point, with steel on Aeolia's passes and cliffs, since its fourteenth.
                 32 => false,
+                // Shrubs keep their drawn canopy off the road and its shoulder since its fifteenth (`clumps.rs`).
+                1 => false,
                 26 => !moored.iter().any(|m| (m.x - x).abs() < 0.01 && (m.y - y).abs() < 0.01),
                 40 => {
                     let f = i.transform.basis[2];
@@ -280,7 +282,8 @@ fn without_sea_life(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
 fn without_regions(key: tiles::TileKey, ours: &[zwl::Instance], theirs: &[zwl::Instance], report: &mut Report, name: &str) -> (Vec<zwl::Instance>, Vec<zwl::Instance>) {
     use meshes::place::region::{regions, Want};
     use meshes::scenery::TileScenery;
-    const KINDS: [u8; 7] = [0, 1, 2, 4, 34, 35, 36];
+    // Shrubs are left out of parity since the fifteenth pass (`without_sea_life`).
+    const KINDS: [u8; 6] = [0, 2, 4, 34, 35, 36];
     let w = world();
     let mut grown = TileScenery::default();
     if key.level <= 1 {

@@ -25,9 +25,68 @@ pub const SHRUBS: usize = 3;
 pub const ROCKS: usize = 3;
 const LINE_SPANS: [f32; 3] = [4.6, 3.0, 2.2];
 
+/// How far a shrub's canopy spreads at scale 1 as the renderer draws it: the tree library's shrubs stood at their
+/// species' 2.45 to 2.72 m, up to 1.46 m from the trunk in the model, and jittered up to 12% larger.
+pub const SHRUB_CANOPY_M: f64 = 2.3;
+/// A reed clump's and a marram tussock's spread at scale 1, by variant (`models/nature/reeds`, `tussock`).
+const TUSSOCK_SPREAD_M: [f64; 2] = [1.1, 0.75];
+/// What a clump keeps clear past the hard edge: a shoulder's chippings, the edge line's slack and a hand's width.
+pub const CLUMP_MARGIN_M: f64 = 0.9;
+
 /// How far a rock spreads from where it stands at scale 1 (`Scenery.rockSpreadM`).
 pub fn rock_spread_m(variant: usize) -> f64 {
     1.65 + variant as f64 * 0.3
+}
+
+/// How far a shrub, tussock or rock spreads from where it stands, at its scale; None for what may overhang a road.
+pub fn clump_reach_m(i: &crate::scenery::SceneryInstance) -> Option<f64> {
+    let spread = match i.kind {
+        K::Shrub => SHRUB_CANOPY_M,
+        K::Tussock => TUSSOCK_SPREAD_M[(i.variant as usize).min(1)],
+        K::Rock => rock_spread_m(i.variant as usize),
+        _ => return None,
+    };
+    let c = i.transform.cols[0];
+    Some(spread * (c.x * c.x + c.z * c.z).sqrt() as f64)
+}
+
+/// Whether a clump reaching `reach` at x, y stays off every road's paving, shoulder and edge lines, a kerbed street's
+/// footpath included.
+pub fn clump_clear(w: &World, x: f64, y: f64, reach: f64) -> bool {
+    let Some(hit) = w.map.nearest_road(x, y) else { return true };
+    if hit.bridge {
+        return true;
+    }
+    hit.distance_m - hit.path_verge_m - reach >= hard_edge_m(w, &hit) + CLUMP_MARGIN_M
+}
+
+/// How far from its centre line a road is hard as the renderer draws it (render `ground::terrain::edge`): a town
+/// street's footpath and a boulevard's included, a pass's, coast road's or main road's paved shoulder too.
+pub fn hard_edge_m(w: &World, hit: &world::world_map::RoadHit) -> f64 {
+    use world::road::RoadClass as C;
+    use world::surface::RoadSurface as S;
+    let road = &w.map.roads[hit.road];
+    let class = crate::road_profile::drawn_class(road, hit.along_m);
+    let hw = hit.half_width;
+    match (hit.surface, class) {
+        (S::Gravel, _) => 2.4,
+        (S::Boardwalk, _) => hit.surface.verge_m(hw),
+        // Footpaths: a boulevard's and a cobbled main street's out to 2.3 m past the carriageway, a kerbed lane's 1.4.
+        (_, C::Boulevard) | (S::Bricks | S::Cobbles, C::Main) => hw + 2.3,
+        (S::Bricks | S::Cobbles, C::Country | C::Polder) => hw + 1.4,
+        (_, C::Pass | C::Coast | C::Main) => hw + 1.1,
+        _ => hw + 0.04,
+    }
+}
+
+/// Drops the shrubs, tussocks and rocks from `from` on whose spread reaches onto a road, whoever placed them.
+pub fn keep_clumps_off_roads(w: &World, out: &mut TileScenery, from: usize) {
+    let mut k = 0;
+    out.instances.retain(|i| {
+        k += 1;
+        let (x, y) = (i.transform.cols[3].x as f64, -i.transform.cols[3].z as f64);
+        k <= from || clump_reach_m(i).is_none_or(|reach| clump_clear(w, x, y, reach))
+    });
 }
 
 /// Everything the generator places in a near tile: `placed`, then the clutter scattered from the cover classes.
@@ -40,8 +99,10 @@ pub fn scatter(key: TileKey, w: &World) -> TileScenery {
 /// A near tile's clutter (`clutter`) from the cover classes and heights `ground` holds.
 pub fn clutter(key: TileKey, w: &World, ground: &dyn crate::clutter::Ground, out: &mut TileScenery) {
     if key.level <= 1 {
+        let from = out.instances.len();
         crate::place::region::regions(key, w, ground, crate::place::region::Want::Clutter, out);
         crate::place::climb::island_planting(key, w, ground, out);
+        keep_clumps_off_roads(w, out, from);
     }
 }
 
@@ -92,6 +153,7 @@ pub fn placed(key: TileKey, w: &World) -> TileScenery {
     crate::place::climb::climb_furniture(key, w, &mut out);
     crate::place::bridges::bridges(key, w, &mut out);
     crate::place::aeolia_bridges::aeolia_bridges(key, w, &mut out);
+    keep_clumps_off_roads(w, &mut out, 0);
     out
 }
 
@@ -104,7 +166,7 @@ pub fn seeded(key: TileKey, salt: u64) -> SeededRandom {
 /// How far a shrub or rock spreads at scale 1; trees' crowns may overhang the road.
 fn spread_m(c: &Choice) -> f64 {
     match c.kind {
-        K::Shrub => 1.6,
+        K::Shrub => SHRUB_CANOPY_M,
         K::Rock => rock_spread_m(c.variant),
         _ => 0.0,
     }

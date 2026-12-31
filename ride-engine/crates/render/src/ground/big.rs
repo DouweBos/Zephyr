@@ -25,7 +25,20 @@ const FENCE_LINE: (f32, f32) = (14.3, 10.4);
 const POST_STEP: f32 = 3.2;
 const DITCH_MIDDLE: f32 = 11.6;
 
+/// How far an own shrub's cards spread from its middle at size 1 (`props::shrub`: a dome up to 0.85 m, cards 0.8 m).
+const SHRUB_SPREAD: f32 = 1.3;
+
+/// What a shrub keeps clear past the hard surface: a shoulder's chippings, the edge line's slack and a hand's width,
+/// and the most the road can slip between two of `on_tarmac`'s eight samples round a ring.
+const SHRUB_MARGIN: f32 = 1.5;
+
 type Placed = Vec<(MeshId, Mat4)>;
+
+/// Whether a shrub spreading `reach` at x, z stays off the road's hard surface and shoulder, sampled on three rings.
+fn clear_of_road(g: &Ground, x: f32, z: f32, reach: f32) -> bool {
+    let r = reach + SHRUB_MARGIN;
+    [1.0, 0.7, 0.4].iter().all(|k| !g.on_tarmac(x, z, r * k))
+}
 
 impl Cover {
     pub fn big(&self, g: &Ground, origin: Vec2, rng: &mut Rng, detailed: bool, models: &TreeModels) -> Placed {
@@ -50,8 +63,7 @@ impl Cover {
             }
             let hedge = self.detail.get(x * 0.3, z * 0.3);
             let size = rng.range(0.8, 1.5);
-            // A shrub spreads about 1.3 m at size 1: it stays half a metre off a lane.
-            let clear = s.roadside - 1.3 * size > 7.5 && !g.on_road(x, z, 1.3 * size, false);
+            let clear = s.roadside - SHRUB_SPREAD * size > 7.5 && !g.on_road(x, z, SHRUB_SPREAD * size, false) && clear_of_road(g, x, z, SHRUB_SPREAD * size);
             let by_road = clear && s.roadside < 16.0 && hedge > 0.05;
             // A grassy bank grows thick with scrub along its slope and crest, so it frames the road.
             let on_bank = clear
@@ -152,8 +164,8 @@ impl Cover {
                         continue;
                     }
                     let size = rng.range(1.0, 1.45) * lerp(0.75, 1.0, thick);
-                    // On the outer part of the road mesh's verge strip too, but two metres or so off the tarmac.
-                    if g.on_tarmac(x, z, 1.1 * size + 1.0) {
+                    // On the outer part of the road mesh's verge strip too, but its canopy clear of the shoulder.
+                    if !clear_of_road(g, x, z, SHRUB_SPREAD * size * 1.25) {
                         continue;
                     }
                     let tall = rng.range(1.25, 1.7) * lerp(0.7, 1.0, thick);
@@ -268,5 +280,74 @@ fn row(g: &Ground, out: &mut Placed, cx: f32, cz: f32, r0: f32, n: Vec2, line: f
                 out.push((MeshId::Own(props::WIRE), wire(Vec3::new(back.x, b.height + w, back.y), Vec3::new(p.x, s.height + w, p.y))));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ground::noise;
+
+    fn world() -> meshes::World {
+        let res = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../Packages/ZephyrKit/Sources/ZephyrKit/Resources");
+        let mut names: Vec<_> = std::fs::read_dir(res.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
+        names.sort();
+        let climbs: Vec<Vec<u8>> = names.iter().map(|p| std::fs::read(p).unwrap()).collect();
+        meshes::World::from_design(&std::fs::read_to_string(res.join("Aeolia/aeolia.json")).unwrap(), &climbs).unwrap()
+    }
+
+    /// The middle layer's shrubs, swept along whole routes through woods and hills chunk by chunk as a ride builds
+    /// them: none reaches within a shoulder's width of the road's hard surface (as drawn) at its full spread.
+    #[test]
+    fn middle_layer_shrubs_keep_off_the_road_along_whole_routes() {
+        let w = world();
+        let mut keys = std::collections::BTreeSet::new();
+        let mut chunks = std::collections::BTreeSet::new();
+        for id in ["beech-hills", "pinewood-gravel", "ridgeway", "valley-circuit"] {
+            let route = world::route_library::by_id(&w.map, id).unwrap();
+            for p in route.points.iter().step_by(3) {
+                let (kx, ky) = ((p.x / 256.0).floor() as i64, (p.y / 256.0).floor() as i64);
+                for dx in -1..=1 {
+                    for dy in -1..=1 {
+                        keys.insert((kx + dx, ky + dy));
+                    }
+                }
+                let (x, z) = (p.x as f32, -p.y as f32);
+                chunks.insert(((x / BIG_CHUNK).floor() as i32, (z / BIG_CHUNK).floor() as i32));
+            }
+        }
+        let mut g = Ground::default();
+        for &(x, y) in &keys {
+            let bytes = meshes::link::tile(&meshes::tiles::build(meshes::TileKey::new(0, x, y), &w));
+            if let Ok(zwl::Message::Tile(t)) = zwl::decode(bytes[0], &bytes[5..], zwl::VERSION) {
+                g.add_tile(&t);
+            }
+        }
+        let (cover, models) = (Cover::default(), TreeModels::default());
+        let (mut checked, mut bad) = (0, Vec::new());
+        for &(cx, cz) in &chunks {
+            let origin = Vec2::new(cx as f32 * BIG_CHUNK, cz as f32 * BIG_CHUNK);
+            let mut rng = noise::Rng::new(noise::Rng::seed(&[0, cx as i64, cz as i64]));
+            for (id, m) in cover.big(&g, origin, &mut rng, true, &models) {
+                let MeshId::Own(own) = id else { continue };
+                if !(props::SHRUBS..props::SHRUBS + 4).contains(&own) {
+                    continue;
+                }
+                let reach = SHRUB_SPREAD * m.x_axis.truncate().length().max(m.z_axis.truncate().length());
+                let (x, y) = (m.w_axis.x as f64, -m.w_axis.z as f64);
+                checked += 1;
+                // Every road cell within the canopy and a shoulder's width of it, densely: none may be hard.
+                let r = reach + 0.9;
+                let n = (r / 0.25).ceil() as i32;
+                let on = (-n..=n).flat_map(|i| (-n..=n).map(move |j| (i as f32 * 0.25, j as f32 * 0.25))).find(|&(dx, dz)| {
+                    dx.hypot(dz) <= r && g.on_tarmac(m.w_axis.x + dx, m.w_axis.z + dz, 0.0)
+                });
+                if let Some((dx, dz)) = on {
+                    bad.push(format!("({x:.0}, {y:.0}) reaching {reach:.1} m, hard ground {:.1} m off", dx.hypot(dz)));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{} of {checked} shrubs reach a road: {:?}", bad.len(), &bad[..bad.len().min(10)]);
+        assert!(checked > 300, "{checked} shrubs swept");
     }
 }

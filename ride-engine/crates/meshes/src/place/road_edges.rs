@@ -5,7 +5,7 @@
 
 use crate::num::{cosd, sind, stride_through, stride_to};
 use crate::place::common::{place, point};
-use crate::place::scenery::{rock_spread_m, ROCKS, SHRUBS};
+use crate::place::scenery::{rock_spread_m, CLUMP_MARGIN_M, ROCKS, SHRUBS, SHRUB_CANOPY_M};
 use crate::scenery::{SceneryKind as K, TileScenery};
 use crate::tiles::TileKey;
 use crate::World;
@@ -239,7 +239,8 @@ fn lane_edges(road: &Road, flemish: bool, key: TileKey, w: &World, out: &mut Til
             if !(inside < BEND_CLEAR_TURN) {
                 continue;
             }
-            let p = e.at(hw + 1.9 + 4.0 * smoothstep(BEND_CLEAR_TURN * 0.4, BEND_CLEAR_TURN, inside), side);
+            let bend = 4.0 * smoothstep(BEND_CLEAR_TURN * 0.4, BEND_CLEAR_TURN, inside);
+            let p = e.at(hw + 1.9 + bend, side);
             if !((map.height(p.0, p.1) - e.elevation).abs() < 1.5) {
                 continue;
             }
@@ -256,6 +257,9 @@ fn lane_edges(road: &Road, flemish: bool, key: TileKey, w: &World, out: &mut Til
                     }
                     let v = tick.wrapping_add(block) as usize % SHRUBS;
                     let scale = 0.55 + (tick.wrapping_mul(13) % 5) as f32 * 0.05;
+                    // A hedgerow shrub's canopy stands just clear of the shoulder, as `scenery::clump_clear` keeps it.
+                    let set_back = (hw + 0.04 + CLUMP_MARGIN_M + SHRUB_CANOPY_M * scale as f64 + 0.15).max(hw + 1.9);
+                    let p = e.at(set_back + bend, side);
                     out.place(K::Shrub, v, place(p.0, p.1, map.height(p.0, p.1) - 0.3, tick as f32 * 1.7, scale));
                 }
                 3 if tick % 4 == 0 => {
