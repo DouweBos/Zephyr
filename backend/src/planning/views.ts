@@ -9,6 +9,8 @@ import {
   addedLoadMessage,
   assessRiderProfile,
   computeProgression,
+  progressionAnswer,
+  type ProgressionAnswer,
   currentWeek,
   eftpHistory,
   estimateCriticalPowerFrom,
@@ -238,7 +240,7 @@ export async function getAchievements(ctx: Ctx): Promise<Response> {
   )
     .bind(ctx.userId, JSON.stringify(progression), ctx.now)
     .run();
-  return json(progression);
+  return json(progressionAnswer(rider.ctx, progression, rider.activities, rider.ctx.now) satisfies ProgressionAnswer);
 }
 
 /** One cycle per focus for a template rider, at `hours` a week (8 by default), from this week in `tz`. Public. */

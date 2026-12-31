@@ -1,5 +1,5 @@
 // Progression's rules (spec/engine/progression.md), ported from ProgressionTests.swift, AchievementTests.swift and
-// EventPlanTests' XP rule. The ride-side RideProgressWatchTests stay in Swift.
+// EventPlanTests' XP rule, and the ride snapshot and Garage the answer carries.
 import { describe, expect, it } from "vitest";
 import {
   type Achievement,
@@ -9,6 +9,7 @@ import {
   GARAGE_SCHEDULE,
   type GarageItem,
   garageItemTitle,
+  garageProgress,
   garageUnlocked,
   isGarageUnlocked,
   LEVEL_MAXIMUM,
@@ -21,6 +22,8 @@ import {
   type PlannedSession,
   progressionBadge,
   progressMoment,
+  progressionAnswer,
+  rideProgressSnapshot,
   testFTP,
   testFTPFromCurve,
   type TrainingWeek,
@@ -321,5 +324,46 @@ describe("EventPlanTests", () => {
     expect(result[0]!.eventXP === 150 && awardTotal(result[0]!) === 600 + 300 + 150).toBe(true);
     expect(result[1]!.eventXP).toBe(150);
     expect(result[2]!.eventXP).toBe(0);
+  });
+});
+
+describe("The answer's ride snapshot and Garage", () => {
+  it("theRideSnapshotHoldsTheLevelsAheadTheMinutesLeftAndWhatsLeftToEarn", () => {
+    const earlier = { ...ride("earlier", day(0), 99, 60), elevationM: 8000 };
+    const lap = { ...ride("lap", day(1, 9), 60, 50), routeID: "polder-ring", distanceM: 10_000 };
+    const now = day(1, 12);
+    const p = compute([earlier, lap], [], now);
+    const snapshot = rideProgressSnapshot(ctx, p, [earlier, lap], now, world);
+    expect(snapshot.day).toBe(cal.day(now));
+    expect(snapshot.xp).toBe(1590);
+    expect(snapshot.xpPerMinute).toBe(10);
+    expect(snapshot.minutesLeftToday).toBe(240);
+    expect(snapshot.levels[0]).toEqual({ number: 3, xp: 2500, unlock: { title: "Yellow paint", symbol: "paintpalette.fill" } });
+    expect(snapshot.levels.at(-1)?.number).toBe(LEVEL_MAXIMUM);
+    expect(snapshot.levels.find((l) => l.number === 15)?.unlock).toBeUndefined();
+    expect(snapshot.routes).toEqual([
+      { id: "polder-ring", name: "Polder Ring", badgeM: 9900, earned: true },
+      { id: "ventoux-bedoin", name: "Mont Ventoux", badgeM: 39_600, earned: false },
+    ]);
+    expect(snapshot.climbs).toEqual([{ segmentID: "ventoux-bedoin", name: "Mont Ventoux", earned: false }]);
+    expect(snapshot.everest.count).toBe(0);
+    expect(snapshot.everest.nextInM).toBeCloseTo(848, 6);
+    // A day already past the cap earns nothing more.
+    const long = ride("long", day(1, 13), 400, 200);
+    expect(rideProgressSnapshot(ctx, p, [earlier, lap, long], day(1, 20), world).minutesLeftToday).toBe(0);
+  });
+
+  it("theGarageAnswerListsWhatsLockedAndWhatsNext", () => {
+    const garage = garageProgress(10);
+    expect(garage.unlocked).toBe(9);
+    expect(garage.total).toBe(GARAGE_SCHEDULE.length);
+    expect(garage.locked[0]).toEqual({ key: "lens.gold", level: 11 });
+    expect(garage.locked.map((l) => l.key)).not.toContain("tanWalls");
+    expect(garage.next).toEqual({ level: 11, title: "Gold mirror lenses", symbol: "eyeglasses" });
+    expect(garageProgress(LEVEL_MAXIMUM).next).toBeUndefined();
+    expect(garageProgress(LEVEL_MAXIMUM).locked).toEqual([]);
+    const answer = progressionAnswer(ctx, compute([], [], day(0)), [], day(0), world);
+    expect(answer.garage.locked).toHaveLength(GARAGE_SCHEDULE.length);
+    expect(answer.ride.levels[0]?.number).toBe(2);
   });
 });

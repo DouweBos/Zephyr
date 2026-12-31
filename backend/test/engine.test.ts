@@ -281,6 +281,11 @@ describe("engine routes", () => {
     const achievements = await svc.call("GET", "/api/achievements", { token });
     expect(achievements.json.awards.length).toBe(20);
     expect(achievements.json.level.number).toBeGreaterThanOrEqual(1);
+    // The Garage's locks and the ride snapshot come with it, so no device holds the rules.
+    expect(achievements.json.garage.total).toBe(achievements.json.garage.unlocked + achievements.json.garage.locked.length);
+    expect(achievements.json.ride.xp).toBe(achievements.json.level.xp);
+    expect(achievements.json.ride.levels[0].number).toBe(achievements.json.level.number + 1);
+    expect(achievements.json.ride.minutesLeftToday).toBeLessThanOrEqual(300);
   });
 
   it("keeps custom workouts: save, read, list, preview and delete", async () => {

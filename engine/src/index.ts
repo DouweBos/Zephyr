@@ -68,6 +68,7 @@ export * from "./progress/garage";
 export * from "./progress/streak";
 export * from "./progress/achievements";
 export * from "./progress/progression";
+export * from "./progress/snapshot";
 export * from "./ride/route";
 export * from "./ride/segments";
 export * from "./ride/judge";

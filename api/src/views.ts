@@ -21,6 +21,7 @@ import type {
   PowerCurve,
   PowerRecord,
   Progression,
+  ProgressionAnswer,
   Readiness,
   RiderProfile,
   SwapOption,
@@ -45,6 +46,9 @@ export type { ServedCatalog, ServedStep, ServedVariant, ServedWorkout, ServedZon
 
 /** A custom workout as the backend answers it: what the rider wrote, and the workout expanded (null if it no longer rides). */
 export type CustomWorkoutView = EngineCustomWorkout & { template: ServedWorkout | null };
+
+/** `GET /api/achievements`: the progression, the Garage's locks and the ride snapshot live progress is read off. */
+export type AchievementsView = ProgressionAnswer;
 
 /** How a ridden session went: compliance when the ride had power to judge, and what the week does about it. */
 export interface SessionReviewView {
