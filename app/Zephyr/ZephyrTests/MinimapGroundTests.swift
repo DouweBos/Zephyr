@@ -34,7 +34,8 @@ struct MinimapGroundTests {
         app.joinEvent(race, penSeconds: 60)
         let ride = try #require(app.zephyrRide)
         ride.worldLoading(.ready)
-        #expect(ride.isInPen && ride.distance < 0)
+        // On a loop the pen lines up where the road has room for it, which needn't be behind the route's start.
+        #expect(ride.isInPen && ride.phase == .ready)
         // The same map at the same distance: only the ground landing can make SwiftUI draw it again, so its body
         // has to depend on the ground's revision.
         let map = RideMinimap(route: ride.route, distance: ride.distance, style: .flat)
