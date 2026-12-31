@@ -30,7 +30,8 @@ final class RideConditions {
     static let defaultSound = SoundMode.on
 
     /// `forecast` is the hour of today's forecast nearest now, for Today's weather.
-    init(forecast: HourlyForecast? = nil, defaults: UserDefaults = .standard) {
+    /// `startsMuted` opens the ride silent; unmuting brings back the sound last chosen (On or Chimes only).
+    init(forecast: HourlyForecast? = nil, defaults: UserDefaults = .standard, startsMuted: Bool = false) {
         self.defaults = defaults
         let clock = defaults.string(forKey: ZephyrPreferences.Key.worldClock).flatMap(WorldClock.init) ?? Self.defaultClock
         let weather = defaults.string(forKey: ZephyrPreferences.Key.worldWeather).flatMap(WorldWeather.init) ?? Self.defaultWeather
@@ -38,7 +39,7 @@ final class RideConditions {
         self.weather = weather
         volume = defaults.object(forKey: ZephyrPreferences.Key.rideVolume) as? Double ?? Self.defaultVolume
         let sound = defaults.string(forKey: ZephyrPreferences.Key.rideSound).flatMap(SoundMode.init) ?? Self.defaultSound
-        self.sound = sound
+        self.sound = startsMuted ? .off : sound
         audible = sound == .off ? .on : sound
         director = AtmosphereDirector(clock: clock, weather: weather, forecast: forecast)
     }

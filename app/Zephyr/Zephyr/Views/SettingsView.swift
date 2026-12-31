@@ -165,6 +165,7 @@ private struct RideSection: View {
     @AppStorage(ZephyrPreferences.Key.worldWeather) private var weather = RideConditions.defaultWeather
     @AppStorage(ZephyrPreferences.Key.rideVolume) private var volume = RideConditions.defaultVolume
     @AppStorage(ZephyrPreferences.Key.rideSound) private var sound = RideConditions.defaultSound
+    @AppStorage(ZephyrPreferences.Key.ridesStartMuted, store: .standard) private var startsMuted = false
 
     var body: some View {
         Section {
@@ -196,6 +197,10 @@ private struct RideSection: View {
             }
             .disabled(sound == .off)
             .accessibilityLabel("Ride sound volume")
+            Toggle(isOn: $startsMuted) {
+                Text("Start rides muted")
+                Text("Every ride opens silent; the sound button or M brings back the ride sound.")
+            }
         } header: {
             Text("Zephyr Ride")
         } footer: {

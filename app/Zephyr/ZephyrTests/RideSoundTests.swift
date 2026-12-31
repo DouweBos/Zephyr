@@ -31,6 +31,17 @@ struct RideSoundTests {
         #expect(muted.sound == .on)
     }
 
+    @Test func aRideCanStartMutedAndUnmutesToTheSoundLastChosen() throws {
+        let defaults = try scratchDefaults()
+        RideConditions(defaults: defaults).setSound(.chimesOnly)
+        let ride = RideConditions(defaults: defaults, startsMuted: true)
+        #expect(ride.isMuted)
+        // Starting muted leaves the rider's own choice alone for rides that don't.
+        #expect(RideConditions(defaults: defaults).sound == .chimesOnly)
+        ride.toggleMute()
+        #expect(ride.sound == .chimesOnly)
+    }
+
     @Test func theMenuAndMGoThroughHandleAndMuteTheRide() async throws {
         let app = AppSession.mock()
         let route = try #require(EngineRoutes.route(id: "polder-loop"))
