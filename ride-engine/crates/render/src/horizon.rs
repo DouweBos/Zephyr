@@ -74,9 +74,9 @@ impl Horizon {
                 if height < 3.0 || grid.normals[a][1] < 0.78 || packed[0].rem_euclid(100.0) < 14.0 || packed[1] > 0.5 {
                     continue;
                 }
-                // The bake packs where the woods are, on Aeolia and the climb islands alike.
+                // The bake packs where the woods are, on Aeolia and the climb islands alike; a climb island has more lone trees.
                 let wooded = (packed[0] / 100.0).floor() / 9.0 > rng.f();
-                if !wooded && rng.f() > 0.004 {
+                if !wooded && rng.f() > if packed[1] < 0.0 { 0.04 } else { 0.004 } {
                     continue;
                 }
                 let conifer = rng.f() < ((height - 35.0) / 90.0).clamp(0.0, 0.92);

@@ -40,16 +40,20 @@ impl Cover {
             // trees grow there in clusters, and only the odd one in the open.
             let forest = (s.uv.x / 100.0).floor() / 9.0;
             // A climb island packs uv.y as -(1 + rock ninths + 10 x snow ninths + alpine): woods only where it has forest.
-            if s.polder < 0.0 {
+            let open = if s.polder < 0.0 {
+                let open = self.woods.get(x, z) < 0.12;
                 let packed = -s.polder - 1.0;
-                if packed >= 1.0 || rng.f() < packed.rem_euclid(1.0) || rng.f() > forest + 0.04 {
+                if (open && rng.f() > 0.07) || packed >= 1.0 || rng.f() < packed.rem_euclid(1.0) || rng.f() > forest + 0.04 {
                     continue;
                 }
+                open
             } else if rng.f() > forest + 0.006 {
                 continue;
-            }
+            } else {
+                forest < 0.3
+            };
             let mut kind = kind_at(s.height, rng);
-            if forest < 0.3 && rng.f() < 0.5 {
+            if open && rng.f() < 0.5 {
                 kind = 2;
             }
             let picked = models.tree(kind, Habitat::at(g, x, z), rng);

@@ -21,6 +21,8 @@ pub struct Spot {
 pub struct Cover {
     pub patches: Fractal,
     pub detail: Fractal,
+    /// Where a climb island's far woods thin out between its forest map's (Aeolia's come from the bake).
+    pub woods: Fractal,
     /// Where the roadside runs of hedge and tree line are, tens of metres long with gaps between.
     pub runs: Fractal,
 }
@@ -30,6 +32,7 @@ impl Default for Cover {
         Self {
             patches: Fractal::new(31, 0.035, 3),
             detail: Fractal::new(47, 0.18, 5),
+            woods: Fractal::new(83, 0.004, 3),
             runs: Fractal::new(59, 0.014, 2),
         }
     }
