@@ -118,9 +118,14 @@ impl World {
         self.level.as_ref().and_then(|l| l.routes()).unwrap_or_else(|| world::route_library::entries(&self.map))
     }
 
-    /// A library route by id, built from `route_entries`, its riders' room measured against the tarmac as drawn.
+    /// A library route by id (`<id>:reverse` the other way round), built from `route_entries`, its riders' room
+    /// measured against the tarmac as drawn.
     pub fn route(&self, id: &str) -> Option<world::route::Route> {
-        let mut route = self.route_entries().iter().find(|e| e.id == id).and_then(|e| world::route_library::from_entry(&self.map, e))?;
+        let (forward, back) = id.strip_suffix(world::route_library::REVERSE).map_or((id, false), |f| (f, true));
+        let mut route = self.route_entries().iter().find(|e| e.id == forward).and_then(|e| world::route_library::from_entry(&self.map, e))?;
+        if back {
+            route = world::route_library::reversed(&self.map, &route);
+        }
         route.measure_room(&self.paved(&route));
         Some(route)
     }

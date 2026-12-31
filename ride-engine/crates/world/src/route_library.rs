@@ -154,7 +154,7 @@ pub fn entries(world: &WorldMap) -> Vec<Entry> {
 /// One route of a written library by id: a loop from the roads between its stops, a classic climb from its island.
 pub fn from_entry(world: &WorldMap, entry: &Entry) -> Option<Route> {
     if entry.style == RouteStyle::Classic && entry.stops.len() == 1 && world.islands.iter().any(|i| i.id == entry.stops[0]) {
-        return climbs(world).into_iter().find(|r| r.id == entry.stops[0]).map(|mut r| {
+        return climb_by_id(world, &entry.stops[0]).map(|mut r| {
             r.id = entry.id.clone();
             r.name = entry.name.clone();
             r
@@ -167,36 +167,55 @@ pub fn from_entry(world: &WorldMap, entry: &Entry) -> Option<Route> {
     Some(route)
 }
 
-/// One library route by id, built alone (`RouteLibrary.route(id:)` without the imported ones).
+/// A route's id ridden the other way round: the world's riders ride some loops backwards, so you meet them head on.
+pub const REVERSE: &str = ":reverse";
+
+/// `route` the other way round, its roads in the opposite order and direction, as `<id>:reverse`.
+pub fn reversed(world: &WorldMap, route: &Route) -> Route {
+    let t: Vec<Traversal> = route.traversals.iter().rev().map(|t| Traversal { road: t.road, forward: !t.forward }).collect();
+    let mut back = world.route(&format!("{}{REVERSE}", route.id), &route.name, route.style, &t, route.is_loop);
+    back.traversals = t;
+    back
+}
+
+/// One library route by id, built alone (`RouteLibrary.route(id:)` without the imported ones); `<id>:reverse` the
+/// other way round.
 pub fn by_id(world: &WorldMap, id: &str) -> Option<Route> {
+    if let Some(forward) = id.strip_suffix(REVERSE) {
+        return by_id(world, forward).map(|r| reversed(world, &r));
+    }
     if let Some(plan) = plans().find(|p| p.id == id) {
         let traversals = world.traversals(plan.stops)?;
         let mut route = world.route(plan.id, plan.name, plan.style, &traversals, true);
         route.traversals = traversals;
         return Some(route);
     }
-    climbs(world).into_iter().find(|r| r.id == id)
+    climb_by_id(world, id)
 }
 
 /// Each classic climb from its bridgehead, up and back.
 pub fn climbs(world: &WorldMap) -> Vec<Route> {
-    world
-        .islands
-        .iter()
-        .filter_map(|island| {
-            let bridge = world.roads.iter().find(|r| r.from == island.bridgehead && r.to == island.foot_junction())?;
-            let climb = world.roads.iter().find(|r| r.from == island.foot_junction() && r.to == island.top_junction())?;
-            let t = vec![
-                Traversal { road: bridge.id, forward: true },
-                Traversal { road: climb.id, forward: true },
-                Traversal { road: climb.id, forward: false },
-                Traversal { road: bridge.id, forward: false },
-            ];
-            let mut route = world.route(&island.id, &island.climb.name, RouteStyle::Classic, &t, true);
-            route.traversals = t;
-            Some(route)
-        })
-        .collect()
+    world.islands.iter().filter_map(|island| climb(world, island)).collect()
+}
+
+/// One island's classic climb from its bridgehead, up and back.
+fn climb(world: &WorldMap, island: &crate::climb_island::ClimbIsland) -> Option<Route> {
+    let bridge = world.roads.iter().find(|r| r.from == island.bridgehead && r.to == island.foot_junction())?;
+    let climb = world.roads.iter().find(|r| r.from == island.foot_junction() && r.to == island.top_junction())?;
+    let t = vec![
+        Traversal { road: bridge.id, forward: true },
+        Traversal { road: climb.id, forward: true },
+        Traversal { road: climb.id, forward: false },
+        Traversal { road: bridge.id, forward: false },
+    ];
+    let mut route = world.route(&island.id, &island.climb.name, RouteStyle::Classic, &t, true);
+    route.traversals = t;
+    Some(route)
+}
+
+/// The classic climb whose route id is `id`, built alone.
+fn climb_by_id(world: &WorldMap, id: &str) -> Option<Route> {
+    world.islands.iter().filter(|i| i.id == id).find_map(|island| climb(world, island))
 }
 
 /// Imported routes: a loop round and round, anything else out to its end and back.
