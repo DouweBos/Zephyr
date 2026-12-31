@@ -79,9 +79,9 @@ struct RideEventTests {
         let decoded = try JSONDecoder.zephyr.decode(Activity.self, from: JSONEncoder.zephyr.encode(activity))
         #expect(decoded.eventResult == result)
         #expect(session.savedFIT?.isEmpty == false)
-        // A first race finished is an achievement of its own, once the backend has the ride.
+        // The device's result is provisional: the race's achievement waits for the server's own result.
         await app.rideUpload?.value
-        #expect(app.training.progression.achievements.first { $0.id == "first-race" }?.isEarned == true)
+        #expect(app.training.progression.achievements.first { $0.id == "first-race" }?.isEarned == false)
     }
 
     @Test func rivalsPickedInThePenFollowTheRaceToTheResult() throws {
