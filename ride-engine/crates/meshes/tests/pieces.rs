@@ -259,3 +259,41 @@ fn dyke_strips_run_through_their_junctions() {
     }
     assert!(checked > 0);
 }
+
+/// A brick junction's kerbed brick streets are each edged at its mouth by a band of grey setts across the street.
+#[test]
+fn brick_junctions_edge_their_mouths_with_setts() {
+    use meshes::pieces::markings::GUTTER_V;
+    use world::road::RoadClass;
+    use world::surface::RoadSurface;
+    let w = world();
+    let mut checked = 0;
+    for b in built().iter().filter(|b| b.piece.surface == RoadSurface::Bricks) {
+        let mut mesh = WorldMesh::default();
+        let key = key0(b.centre.0, b.centre.1);
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                mesh.append(&tiles::roads(meshes::TileKey::new(0, key.x + dx, key.y + dy), w), &meshes::simd::M4::IDENTITY);
+            }
+        }
+        let paint = junction_mesh::paint_u();
+        let setts: Vec<(f64, f64)> = mesh
+            .positions
+            .iter()
+            .zip(&mesh.uvs)
+            .filter(|(_, uv)| (uv.x - paint).abs() < 0.5 && uv.y >= GUTTER_V)
+            .map(|(p, _)| (p.x as f64, -p.z as f64))
+            .collect();
+        for a in &b.arms {
+            let road = &w.map.roads[a.arm.road];
+            let look = change::look(road, a.along);
+            if look.0 != RoadSurface::Bricks || !matches!(look.1, RoadClass::Boulevard | RoadClass::Main | RoadClass::Country | RoadClass::Polder) {
+                continue;
+            }
+            let near = setts.iter().filter(|p| (p.0 - a.mouth.0).hypot(p.1 - a.mouth.1) < a.edge.0.max(a.edge.1) + 1.0).count();
+            assert!(near >= 4, "{}: no setts across road {}'s mouth", b.piece.junction, road.id);
+            checked += 1;
+        }
+    }
+    assert!(checked > 0);
+}

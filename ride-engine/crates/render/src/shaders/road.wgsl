@@ -44,6 +44,15 @@ fn red_asphalt(grey: vec3<f32>, rp: vec2<f32>, tyre: f32, edge: f32) -> vec3<f32
     return mix(c, c * vec3<f32>(0.86, 0.84, 0.76), grime);
 }
 
+// A town street's gutter `off` metres from the kerb: two rows of grey concrete setts 15 cm wide and 20 cm long, their
+// joints fading with distance; alpha is where the gutter lies.
+fn gutter_setts(along: f32, off: f32, px: f32, dist: f32) -> vec4<f32> {
+    let s = units(vec2<f32>(along, off), vec2<f32>(0.2, 0.15), 0.014, 0.0, px);
+    let near = 1.0 - smoothstep(6.0, 20.0, dist);
+    let c = CONCRETE * 0.62 * mix(1.0, mix(0.88, 1.08, s.x), fade(px, 5.0)) * mix(1.0, 0.7, s.y * near);
+    return vec4<f32>(c, step(0.0, off) * step(off, 0.3));
+}
+
 fn units(p: vec2<f32>, size_in: vec2<f32>, joint_width: f32, irregular: f32, px: f32) -> vec4<f32> {
     var size = size_in;
     let row = floor(p.y / size.y);
@@ -94,6 +103,8 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let junction_patch = raw_kind == 6;
     let painted = raw_kind == 7;
     var x = in.uv.x - 20.0 * surface;
+    // Paint keeps its own metres across in its u, as the town gutters use.
+    let paint_x = x;
     var cls = i32(floor((surface + 0.5) / 8.0));
     var kind = raw_kind;
     var along = in.uv.y;
@@ -206,6 +217,12 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         albedo = paint_strokes(albedo, rp, px * 4.0) * mix(0.94, 1.04, noise(rp * 0.25));
         nmap = mix(flat_n, normalize(vec3<f32>(b.w, b.z, 6.0)) * 0.5 + 0.5, close);
         rough = 0.85 - 0.08 * tracks;
+        if (kerbed) {
+            // The gutter: two rows of grey concrete setts along the kerb, edging the street as a line would.
+            let g = gutter_setts(along, hw - 0.06 - across, px, dist);
+            albedo = mix(albedo, g.rgb, g.a);
+            rough = mix(rough, 0.8, g.a);
+        }
     } else if (paved && lane_road) {
         let lined = select(0.0, 1.0, cls == 3 || cls == 4 || main_road);
         let centre = smoothstep(0.07, 0.055, across) * step(fract(along / select(9.0, 6.0, cls == 1)), select(select(0.45, 0.4, main_road), 0.3, cls == 1))
@@ -360,13 +377,18 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     if (painted) {
         // Worn through in flecks where the aggregate shows, so the asphalt's grain reads under it.
         let worn = 0.86 + 0.12 * wear - 0.3 * max(fleck, 0.0) - 0.08 * max(grain, 0.0);
-        // A v of 10 and over is a dyke's red strip carried through a junction, worn as the ribbon's by its metres out.
-        let red = in.uv.y > 5.0;
+        // A v from 10 is a dyke's red strip carried through a junction, worn as the ribbon's by its metres out; from
+        // 20 a town street's gutter carried round a corner, metres along it in v and from the kerb in u.
+        let red = in.uv.y > 5.0 && in.uv.y < 20.0;
         let out = in.uv.y - 10.0;
         let strip = red_asphalt(albedo, rp, abs(out - 2.2), min(out - 1.46, 2.9 - out));
         albedo = select(mix(albedo, LINE_COLOR, clamp(worn, 0.0, 1.0)), strip, red);
         nmap = flat_n;
         rough = select(0.6, 0.86, red);
+        if (in.uv.y >= 20.0) {
+            albedo = gutter_setts(in.uv.y - 20.0, paint_x, px, dist).rgb;
+            rough = 0.8;
+        }
     }
 
     wet_ground(rp, select(0.0, 0.55, kind == 3), &albedo, &rough, &nmap);

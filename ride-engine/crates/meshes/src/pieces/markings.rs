@@ -24,8 +24,18 @@ const BLOCKS: (f64, f64, f64) = (0.5, 0.5, 0.12);
 /// white paint it lies.
 pub const RED_V: f32 = 10.0;
 const RED_UNDER: f64 = 0.004;
+/// A band of gutter setts' width, and the uv.v from which paint is those setts, metres along the band added.
+const GUTTER_M: f64 = 0.3;
+pub const GUTTER_V: f32 = 20.0;
+/// How far inside a brick junction's mouth its band of setts lies.
+const MOUTH_INSET: f64 = 0.4;
 
 type P = (f64, f64);
+
+/// A kerbed brick street, whose gutter of concrete setts `road.wgsl` lays along its kerbs.
+fn is_guttered(look: (RoadSurface, RoadClass)) -> bool {
+    look.0 == RoadSurface::Bricks && matches!(look.1, RoadClass::Boulevard | RoadClass::Main | RoadClass::Country | RoadClass::Polder)
+}
 
 fn is_dyke(look: (RoadSurface, RoadClass)) -> bool {
     look.1 == RoadClass::Dyke && matches!(look.0, RoadSurface::Asphalt | RoadSurface::Worn)
@@ -69,18 +79,39 @@ impl Painter<'_> {
         self.mesh.vertex(world(p.0, p.1, h), v3(0.0, 1.0, 0.0), v2(paint_u(), RED_V + across as f32))
     }
 
+    /// Gutter setts between rows of (one edge's point, the other's, metres along).
+    fn gutter_band(&mut self, rows: &[(P, P, f64)]) {
+        let mut previous: Option<(u32, u32)> = None;
+        for &(k, i, along) in rows {
+            let mut vertex = |p: P, from: f64| {
+                let h = ground(self.ring, self.tris, self.centre, p) + paint_lift() - RED_UNDER;
+                self.mesh.vertex(world(p.0, p.1, h), v3(0.0, 1.0, 0.0), v2(paint_u() + from as f32, GUTTER_V + along as f32))
+            };
+            let pair = (vertex(k, 0.0), vertex(i, GUTTER_M));
+            if let Some(last) = previous {
+                self.quad_of(last, pair);
+            }
+            previous = Some(pair);
+        }
+    }
+
+    /// Two triangles between one row's pair of vertices and the next's, wound counter-clockwise.
+    fn quad_of(&mut self, (pi, po): (u32, u32), (ni, no): (u32, u32)) {
+        let ccw = |a: P, b: P, c: P| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0) > 0.0;
+        for [a, b, c] in [[pi, po, no], [pi, no, ni]] {
+            let pos = |k: u32| { let v = self.mesh.positions[k as usize]; (v.x as f64, -v.z as f64) };
+            let turn = ccw(pos(a), pos(b), pos(c));
+            if turn { self.mesh.triangle(a, b, c) } else { self.mesh.triangle(a, c, b) }
+        }
+    }
+
     /// A band of red asphalt between rows of (inner point, outer point, the outer's metres out); the inner at `inner`.
     fn red_band(&mut self, rows: &[(P, P, f64)], inner: f64) {
         let mut previous: Option<(u32, u32)> = None;
         for &(i, o, out) in rows {
             let pair = (self.red_vertex(i, inner), self.red_vertex(o, out));
-            if let Some((pi, po)) = previous {
-                let ccw = |a: P, b: P, c: P| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0) > 0.0;
-                for [a, b, c] in [[pi, po, pair.1], [pi, pair.1, pair.0]] {
-                    let pos = |k: u32| { let v = self.mesh.positions[k as usize]; (v.x as f64, -v.z as f64) };
-                    let turn = ccw(pos(a), pos(b), pos(c));
-                    if turn { self.mesh.triangle(a, b, c) } else { self.mesh.triangle(a, c, b) }
-                }
+            if let Some(last) = previous {
+                self.quad_of(last, pair);
             }
             previous = Some(pair);
         }
@@ -168,6 +199,7 @@ pub fn markings(b: &Built, rows: &[Row], ring: &[V3], tris: &[[usize; 3]], top: 
     let mut paint = Painter { ring, tris, centre, mesh };
     let main = main_path(b);
     dyke_strips(b, rows, main.as_ref(), &mut paint);
+    gutters(b, rows, &mut paint);
     if let Some((ia, ib, path)) = &main {
         if let Some((centre_dash, ..)) = lines(rows[*ia].look).filter(|_| lines(rows[*ib].look).is_some()) {
             if let Some((dash, gap)) = centre_dash {
@@ -276,5 +308,26 @@ fn dyke_strips(b: &Built, rows: &[Row], main: Option<&(usize, usize, Vec<P>)>, p
         paint.red_band(&rows, inner);
         let (on, off, width) = BLOCKS;
         paint.line(path, side * (inner - width / 2.0), width, |s| s.rem_euclid(on + off) < on);
+    }
+}
+
+/// A brick junction's mouths each edged by a band of grey setts across the street, inside the mouth, so the square
+/// reads as a plateau set into the streets (their gutters already sweep round its kerbs with the corners).
+fn gutters(b: &Built, rows: &[Row], paint: &mut Painter) {
+    if b.piece.surface != RoadSurface::Bricks {
+        return;
+    }
+    for (a, _) in b.arms.iter().zip(rows).filter(|(_, r)| is_guttered(r.look)) {
+        // Across the mouth from its right edge to its left, the band's metres along; inward along -dir.
+        let across = |s: f64, inward: f64| (a.mouth.0 - a.dir.0 * inward - a.dir.1 * s, a.mouth.1 - a.dir.1 * inward + a.dir.0 * s);
+        let (from, to) = (-a.edge.1 + 0.05, a.edge.0 - 0.05);
+        let steps = ((to - from) / 0.5).ceil().max(1.0) as usize;
+        let band: Vec<(P, P, f64)> = (0..=steps)
+            .map(|k| {
+                let s = from + (to - from) * k as f64 / steps as f64;
+                (across(s, MOUTH_INSET), across(s, MOUTH_INSET + GUTTER_M), s - from)
+            })
+            .collect();
+        paint.gutter_band(&band);
     }
 }
