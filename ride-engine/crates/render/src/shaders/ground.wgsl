@@ -100,7 +100,7 @@ fn art_green(c: vec3<f32>) -> vec3<f32> {
     let l = luma(c);
     let muted = mix(vec3<f32>(l), c, 0.86);
     let lead = (c.g - max(c.r, c.b)) / max(c.g, 1e-4);
-    let shifted = muted * mix(vec3<f32>(1.0), vec3<f32>(1.06, 1.0, 0.84), smoothstep(0.05, 0.4, lead));
+    let shifted = muted * mix(vec3<f32>(1.0), vec3<f32>(1.0, 1.0, 0.9), smoothstep(0.05, 0.4, lead));
     return shifted * (l / max(luma(shifted), 1e-5));
 }
 
@@ -155,7 +155,7 @@ fn vs_tuft(v: BladeIn) -> BladeOut {
     let part = v.custom.x;
     let phase = v.pick.z;
     let own = fract(v.custom.y * 13.7 + phase * 7.31);
-    let straw = srgb_to_linear(vec3<f32>(0.78, 0.7, 0.42));
+    let straw = srgb_to_linear(vec3<f32>(0.7, 0.68, 0.4));
     var base = art_green(v.tone);
     // More saturated than the ground under it; each blade a touch cooler or warmer, some gone to straw.
     let l = luma(base);
@@ -164,7 +164,7 @@ fn vs_tuft(v: BladeIn) -> BladeOut {
     let strawy = step(own, mix(0.02, 0.22, v.pick.y)) * (1.0 - v.pick.w);
     base = mix(base, straw * mix(0.85, 1.1, own), strawy * 0.8);
     if (part > 0.5 && part < 1.5) {
-        base = mix(base * 0.8, straw * vec3<f32>(1.05, 1.0, 0.9), smoothstep(0.3, 0.9, v.uv.y) * 0.7);
+        base = mix(base * 0.8, straw * vec3<f32>(1.0, 1.0, 0.9), smoothstep(0.3, 0.9, v.uv.y) * 0.4);
     }
     if (part > 1.5) {
         // Held to HEAD_PIXELS, a head melts into the grass as it falls below them.
@@ -205,7 +205,7 @@ fn fs_tuft(in: BladeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     // Light through the thin blades when looking toward the sun, yellower.
     let toward = max(dot(-view, l), 0.0);
     let through = mix(0.35 * toward * toward, 0.9 * clamp(-nl, 0.0, 1.0) * toward, near) * mix(0.3, 1.0, tip) * select(1.0, 0.2, part > 1.5);
-    diffuse += sun * attenuation * anchor * through * vec3<f32>(1.1, 1.15, 0.6) / PI + headlights(in.world, up);
+    diffuse += sun * attenuation * anchor * through * vec3<f32>(0.95, 1.15, 0.6) / PI + headlights(in.world, up);
     let h = normalize(l + view);
     // No sheen or glow-through on flower heads: either washed their colour out to cream.
     let head = select(1.0, 0.0, part > 1.5);

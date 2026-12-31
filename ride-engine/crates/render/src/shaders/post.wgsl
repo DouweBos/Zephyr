@@ -199,6 +199,11 @@ fn grade(c: vec3<f32>, cloud: f32) -> vec3<f32> {
     let green = smoothstep(0.45, 0.8, (v.y - v.z) / max(v.y, 1e-3)) * smoothstep(0.9, 1.05, v.y / max(v.x, 1e-3));
     let deep = green * (1.0 - smoothstep(0.16, 0.46, l)) * 0.3;
     v = mix(v, l * vec3<f32>(0.94, 1.15, 0.92), deep);
+    // Yellow-greens turn toward a deeper leaf green, as Zwift's verges read: red pulled toward blue where green leads.
+    let span = v.y - v.z;
+    let lead = smoothstep(0.02, 0.1, span) * step(v.x, v.y) * step(v.z, v.x);
+    let yellow = (v.x - v.z) / max(span, 1e-4);
+    v.x = mix(v.x, v.z + span * yellow * 0.8, lead * smoothstep(0.35, 0.7, yellow));
     return clamp(v * mix(vec3<f32>(1.0), vec3<f32>(0.97, 0.99, 1.03), cloud), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 

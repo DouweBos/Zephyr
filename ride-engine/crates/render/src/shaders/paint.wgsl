@@ -32,7 +32,7 @@ fn art_green(c: vec3<f32>) -> vec3<f32> {
     let l = luma(c);
     let muted = mix(vec3<f32>(l), c, 0.86);
     let lead = (c.g - max(c.r, c.b)) / max(c.g, 1e-4);
-    let shifted = muted * mix(vec3<f32>(1.0), vec3<f32>(1.06, 1.0, 0.84), smoothstep(0.05, 0.4, lead));
+    let shifted = muted * mix(vec3<f32>(1.0), vec3<f32>(1.0, 1.0, 0.9), smoothstep(0.05, 0.4, lead));
     return shifted * (l / max(luma(shifted), 1e-5));
 }
 

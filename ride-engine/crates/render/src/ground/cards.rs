@@ -34,15 +34,15 @@ impl Tuft {
 }
 
 /// terrain.gdshader's palette (sRGB), for the ground colour under a tuft.
-const C_MEADOW: Vec3 = Vec3::new(0.45, 0.585, 0.19);
-const C_MEADOW_DRY: Vec3 = Vec3::new(0.66, 0.68, 0.3);
+const C_MEADOW: Vec3 = Vec3::new(0.4, 0.58, 0.2);
+const C_MEADOW_DRY: Vec3 = Vec3::new(0.56, 0.64, 0.28);
 const C_SWARD: Vec3 = Vec3::new(0.33, 0.5, 0.15);
 const C_WHEAT: Vec3 = Vec3::new(0.71, 0.6, 0.28);
 const C_BARLEY: Vec3 = Vec3::new(0.66, 0.63, 0.37);
 const C_MAIZE: Vec3 = Vec3::new(0.26, 0.42, 0.15);
 const C_BEET: Vec3 = Vec3::new(0.22, 0.39, 0.17);
 const C_POTATO: Vec3 = Vec3::new(0.3, 0.48, 0.15);
-const C_HAY: Vec3 = Vec3::new(0.6, 0.68, 0.27);
+const C_HAY: Vec3 = Vec3::new(0.5, 0.64, 0.25);
 const C_WOODS: Vec3 = Vec3::new(0.2, 0.32, 0.12);
 const C_MARRAM: Vec3 = Vec3::new(0.62, 0.68, 0.43);
 pub const C_REED: Vec3 = Vec3::new(0.56, 0.6, 0.28);

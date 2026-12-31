@@ -126,7 +126,7 @@ impl Default for Look {
             sky_horizon: Vec3::new(1.15, 1.30, 1.45),
             haze_density: 0.000_09,
             haze_falloff: 0.0012,
-            exposure: 0.48,
+            exposure: 0.31,
             bloom: 0.06,
             bloom_threshold: 1.5,
             shadow_strength: 1.0,

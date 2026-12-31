@@ -3,7 +3,7 @@
 // asphalt, 1 rough, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) + 160 per class (0 boulevard, 1 country, 2 lane, 3 pass,
 // 4 coast, 5 dyke, 6 polder, 7 main: a boulevard out of town); UV.y metres along.
 
-const ASPHALT = vec3<f32>(0.0560, 0.0590, 0.0680);
+const ASPHALT = vec3<f32>(0.0540, 0.0590, 0.0720);
 const ASPHALT_PATCH = vec3<f32>(0.0440, 0.0462, 0.0530);
 // Grey stone chippings on the shoulder, so the road's edge reads clean rather than as a muddy strip.
 const CHIPPINGS = vec3<f32>(0.1500, 0.1450, 0.1320);

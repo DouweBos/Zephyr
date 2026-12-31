@@ -20,10 +20,13 @@ const MOON: f32 = 0.0025;
 const CLOUD_LIGHT: f32 = 2600.0;
 const ADAPT_MAX: f32 = 16.0;
 const SHADE_PALE: f32 = 0.6;
-/// stylized.gd's scales on the atmosphere's exposure and fill, and the warmth added to a high sun.
-const EXPOSURE: f32 = 0.48;
+/// The camera's exposure under a high sun and under a low one or the moon: a high sun is held mid-key, as Zwift's
+/// noon is, while golden hour, dawn and dusk keep their light rather than going muddy.
+const EXPOSURE: f32 = 0.31;
+const EXPOSURE_LOW_SUN: f32 = 0.48;
+/// stylized.gd's fill, and the warmth added to a high sun.
 const AMBIENT: f32 = 0.88;
-const SUN_WARMTH: Vec3 = Vec3::new(1.0, 0.98, 0.88);
+const SUN_WARMTH: Vec3 = Vec3::new(1.0, 0.985, 0.93);
 /// Godot's own environment (look.gd): the aerial perspective and the thin air's glow toward the sun.
 const AERIAL: f32 = 0.35;
 const AIR_LENGTH: f32 = 160.0;
@@ -273,7 +276,8 @@ pub fn look(a: &zwl::Atmosphere) -> Look {
     } else {
         elevation_colour(sun_y) * Vec3::ONE.lerp(SUN_WARMTH, smoothstep(0.05, 0.5, sun_y))
     });
-    let exposure = (2.6 + (1.0 - 2.6) * daylight) * (1.0 + 0.2 * clouds * daylight) * EXPOSURE;
+    let high_sun = smoothstep(0.15, 0.6, sun_y) * daylight;
+    let exposure = (2.6 + (1.0 - 2.6) * daylight) * (1.0 + 0.2 * clouds * daylight) * (EXPOSURE_LOW_SUN + (EXPOSURE - EXPOSURE_LOW_SUN) * high_sun);
     let ambient_energy = (2.6 + (0.8 - 2.6) * daylight) * (1.0 + (AMBIENT - 1.0) * daylight);
     // SDFGI's energy (atmosphere.gd): a low sun leaves the woods lit by bounce, so it fills harder then.
     let elevation = sun_y.clamp(-1.0, 1.0).asin().to_degrees();
