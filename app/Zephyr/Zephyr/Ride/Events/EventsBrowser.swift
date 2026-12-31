@@ -40,7 +40,9 @@ struct EventsBrowser: View {
                 section("Starting in the next 60 minutes", events: split.soon, day: today,
                         empty: app.hasEventCalendar ? "Nothing of these starts in the next hour." : Self.offline)
                 section("Later today", events: split.later, day: today, empty: "That's all for today: the calendar starts again at 06:00.")
-                if !tomorrow.events.isEmpty { section("Tomorrow", events: next.soon + next.later, day: tomorrow, empty: "Nothing of these tomorrow.") }
+                if !tomorrow.events.isEmpty {
+                    section("Tomorrow", events: next.soon + next.later, day: tomorrow, empty: "Nothing of these tomorrow.")
+                }
             }
             .padding(Theme.Spacing.xl)
             .frame(maxWidth: 980, alignment: .leading)

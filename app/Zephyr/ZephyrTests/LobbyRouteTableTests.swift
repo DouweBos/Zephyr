@@ -15,7 +15,7 @@ struct LobbyRouteTableTests {
             RouteTableRow(route: polder, world: .aeolia, minutes: 32, done: true),
             RouteTableRow(route: col, world: .aeolia, minutes: 75, done: false),
             RouteTableRow(route: crit, world: .aeolia, minutes: 7, done: true),
-            RouteTableRow(route: alpe, world: .classicClimbs, minutes: 150, done: false),
+            RouteTableRow(route: alpe, world: .classicClimbs, minutes: 150, done: false)
         ]
     }
 

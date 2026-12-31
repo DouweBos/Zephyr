@@ -23,7 +23,7 @@ struct EventBrowseTests {
             event("race", .race, inMinutes: 20),
             event("summit", .race, inMinutes: 50, summit: true),
             event("tempo-train", .groupRide, inMinutes: 90, leader: 3.0),
-            event("easy-spin", .groupWorkout, inMinutes: 120, workout: "nope"),
+            event("easy-spin", .groupWorkout, inMinutes: 120, workout: "nope")
         ]
     }
 
