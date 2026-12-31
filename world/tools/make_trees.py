@@ -28,7 +28,7 @@ class Species:
 
     defaults = dict(leader=0.0, wander=0.12, foliage="twigs", clump_level=2, clump_radius=(1.5, 2.0), clump_flat=1.0,
                     clump_cards=11.0, clump_low=-0.75, twig_levels=(), fronds=False, cone=False, face_up=0.0,
-                    taper_children=False, flare=1.6, mid_keep=0.26, clump_gap=0.82, clump_inner=1.6)
+                    taper_children=False, flare=1.6, mid_keep=0.26, clump_gap=0.82, clump_inner=1.6, whorl=0, mid_bark=2)
 
     def __init__(self, **kw):
         self.__dict__.update(Species.defaults)
@@ -74,19 +74,19 @@ SPECIES = {
                       foliage="column", clump_radius=(1.25, 1.55), clump_cards=28.0, mid_keep=0.3, bark_levels=0),
     # A spruce up the pass: one leader, whorls of near-level branches shortening to a point, needle sprays.
     "conifer": Species(height=13.0, leader=4.0, trunk_radius=0.26, levels=2, children=(64, 7), angle=(80, 55),
-                       length=(4.0, 1.0), start=(0.1, 0.2), droop=(0.0, 0.16, 0.22), up=(0.7, -0.02, 0.0),
+                       length=(5.4, 1.1), start=(0.1, 0.2), droop=(0.0, 0.1, 0.2), up=(0.7, 0.02, 0.0),
                        leaf_size=(1.0, 1.4), leaf_every=0.28, leaf_levels=(1, 2), crown=(0, 0, 7), cone=True, face_up=0.35,
-                       fronds=True, bark_levels=0),
+                       fronds=True, bark_levels=1, mid_bark=0, whorl=5),
     # A silver fir: denser, more level tiers than the spruce, a broader cone with a blunter top.
     "fir": Species(height=10.0, leader=4.5, trunk_radius=0.3, levels=2, children=(80, 7), angle=(84, 55),
-                   length=(4.4, 1.0), start=(0.08, 0.2), droop=(0.0, 0.06, 0.12), up=(0.7, 0.04, 0.02),
-                   leaf_size=(1.1, 1.5), leaf_every=0.26, leaf_levels=(1, 2), crown=(0, 0, 6), cone=True, face_up=0.45,
-                   fronds=True, bark_levels=0),
+                   length=(5.6, 1.1), start=(0.08, 0.2), droop=(0.0, 0.06, 0.12), up=(0.7, 0.04, 0.02),
+                   leaf_size=(1.2, 1.6), leaf_every=0.34, leaf_levels=(1, 2), crown=(0, 0, 6), cone=True, face_up=0.45,
+                   fronds=True, bark_levels=1, mid_bark=0, whorl=6),
     # A Scots pine: a long bare orange bole and a flat, ragged crown of needle clumps.
-    "pine": Species(height=7.5, leader=3.0, trunk_radius=0.36, levels=2, children=(9, 6), angle=(68, 45),
-                    length=(4.2, 1.7), start=(0.7, 0.3), droop=(0.0, 0.1, 0.12), up=(0.5, 0.15, 0.05), wander=0.18,
+    "pine": Species(height=7.5, leader=3.0, trunk_radius=0.36, levels=2, children=(12, 6), angle=(74, 45),
+                    length=(4.8, 1.9), start=(0.66, 0.3), droop=(0.0, 0.14, 0.12), up=(0.5, 0.12, 0.08), wander=0.26,
                     leaf_size=(1.25, 1.6), leaf_every=0.28, leaf_levels=(1, 2), crown=(0, 0, 11), face_up=0.3,
-                    foliage="clumps", clump_level=2, clump_radius=(1.0, 1.35), clump_flat=0.55, clump_cards=26.0,
+                    foliage="clumps", clump_level=2, clump_radius=(1.0, 1.35), clump_flat=0.45, clump_cards=24.0, clump_inner=9.0, clump_gap=1.0,
                     clump_low=-0.5, flare=1.4),
     # Undergrowth: several stems from the ground, leafy throughout.
     "shrub": Species(height=0.0, trunk_radius=0.05, levels=2, children=(7, 5), angle=(40, 45),
@@ -172,10 +172,17 @@ def tree(sp, seed):
             for k in range(count):
                 if parent is parents[0] and sp.height + sp.leader == 0 and level == 1:
                     t = 1.0
+                elif sp.whorl and level == 1:
+                    # A conifer's limbs come in whorls, one tier a year, with bare leader between.
+                    tiers = math.ceil(count / sp.whorl)
+                    t = sp.start[0] + (1 - sp.start[0]) * (k // sp.whorl + 0.5 + rng.uniform(-0.08, 0.08)) / tiers
                 else:
                     t = sp.start[level - 1] + (1 - sp.start[level - 1]) * (k + rng.uniform(0.2, 0.8)) / count
                 p, d, r = parent.at(min(t, 0.98))
-                spin += math.radians(137.5)
+                if sp.whorl and level == 1:
+                    spin = (k // sp.whorl) * 0.7 + (k % sp.whorl) / sp.whorl * math.tau + rng.uniform(-0.25, 0.25)
+                else:
+                    spin += math.radians(137.5)
                 side = rotate_towards(perpendicular(d), d, spin)
                 a = math.radians(sp.angle[level - 1] + rng.uniform(-10, 10))
                 cd = (d * math.cos(a) + side * math.sin(a)).normalized()
@@ -433,8 +440,9 @@ def build(name, sp, seed, mid=False):
     # The finest twigs hide inside the leaf sprays, whose pictures carry their own twigs.
     # A conifer's fronds carry their own stems, so only its trunk is a tube.
     # Near, every limb down to the twigs shows through the gaps between clumps; mid keeps the limbs, not the twigs.
-    top = min(getattr(sp, "bark_levels", sp.levels), min(2, sp.levels - 1) if mid else sp.levels)
-    tube_mesh(branches, bm, uv, colour, lambda level: (10, 6, 4, 3)[min(level, 3)], top)
+    top = min(getattr(sp, "bark_levels", sp.levels), min(sp.mid_bark, sp.levels - 1) if mid else sp.levels)
+    # A conifer's many limbs are thin enough to read as three-sided.
+    tube_mesh(branches, bm, uv, colour, lambda level: 3 if sp.cone and level else (10, 6, 4, 3)[min(level, 3)], top)
     bark_faces = len(bm.faces)
     if sp.foliage == "twigs":
         cards = leaf_cards(branches, sp, rng)
