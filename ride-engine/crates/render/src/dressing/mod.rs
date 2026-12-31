@@ -73,13 +73,27 @@ impl Textures {
         if let Some(t) = self.loaded.get(name) {
             return t.clone();
         }
-        let view = match library.image(name, max_side) {
-            Some(image) => material::texture(&self.device, &self.queue, image, srgb),
+        let view = match library.mips(name, max_side) {
+            Some(mips) => material::texture(&self.device, &self.queue, &mips, srgb),
             None => self.white.clone(),
         };
         self.loaded.insert(name.to_string(), view.clone());
         view
     }
+}
+
+/// Decodes the pictures the dressing and its riders read and simplifies the bikes, side by side and once per process,
+/// so an engine created after finds them ready. Needs no device: any thread may call it.
+pub fn prepare(library: &assets::Library) {
+    #[cfg(not(target_arch = "wasm32"))]
+    std::thread::scope(|s| {
+        s.spawn(|| bike::prepare(library));
+        let mut images = trees::textures();
+        images.extend(rider::textures(library));
+        library.prefetch(&images);
+    });
+    #[cfg(target_arch = "wasm32")]
+    let _ = library;
 }
 
 /// The scene's side of the dressing: the asset files, the trees' GPU models and what riders are dressed from.
@@ -97,7 +111,7 @@ pub struct Dressing {
 impl Dressing {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, library: assets::Library) -> Dressing {
         let layouts = material::Layouts::new(device);
-        let white = material::texture(device, queue, assets::Image::solid([255; 4]), true);
+        let white = material::texture(device, queue, &[assets::Image::solid([255; 4])], true);
         let sampler = material::sampler(device);
         let trees = trees::load(device, queue, &library, &layouts, &sampler, &white);
         let bodies = rider::Bodies::load(&library);

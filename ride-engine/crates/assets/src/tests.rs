@@ -137,3 +137,14 @@ fn overlap_area(pane: &[Vec3; 3], n: Vec3, o: &[Vec3; 3]) -> f32 {
     }
     (1..poly.len() - 1).map(|i| (poly[i] - poly[0]).cross(poly[i + 1] - poly[0]).dot(n) * 0.5).sum::<f32>().abs()
 }
+
+#[test]
+fn a_picture_from_a_directory_is_decoded_once_for_every_library() {
+    let Some(lib) = world_assets() else { return };
+    let name = "generated/foliage/broadleaf_color.webp".to_string();
+    lib.prefetch(std::slice::from_ref(&(name.clone(), 256)));
+    let again = world_assets().unwrap();
+    let (a, b) = (lib.mips(&name, 256).unwrap(), again.mips(&name, 256).unwrap());
+    assert!(std::sync::Arc::ptr_eq(&a, &b), "a second engine's library finds the first's decode");
+    assert_eq!((a[0].width, a.last().unwrap().width), (256, 1));
+}

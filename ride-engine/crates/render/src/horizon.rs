@@ -30,8 +30,8 @@ pub struct Wood {
 
 pub struct Horizon {
     woods_noise: Fractal,
-    /// Each tile's woods, with the grid they were planted on, to plant again when it's replaced.
-    pub tiles: HashMap<zwl::TileKey, (*const f32, Vec<Wood>)>,
+    /// Each tile's woods, with the address of the grid they were planted on (an address keeps the engine Send), to plant again when it's replaced.
+    pub tiles: HashMap<zwl::TileKey, (usize, Vec<Wood>)>,
 }
 
 impl Default for Horizon {
@@ -47,13 +47,13 @@ impl Horizon {
         if variants.contains(&0) {
             return;
         }
-        self.tiles.retain(|key, (ptr, _)| ground.grids.get(key).is_some_and(|g| g.heights.as_ptr() == *ptr));
+        self.tiles.retain(|key, (ptr, _)| ground.grids.get(key).is_some_and(|g| g.heights.as_ptr().addr() == *ptr));
         for (key, grid) in &ground.grids {
             if key.level < 1 || self.tiles.contains_key(key) {
                 continue;
             }
             let woods = self.plant(device, *key, grid, variants);
-            self.tiles.insert(*key, (grid.heights.as_ptr(), woods));
+            self.tiles.insert(*key, (grid.heights.as_ptr().addr(), woods));
         }
     }
 

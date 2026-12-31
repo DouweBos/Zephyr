@@ -22,6 +22,8 @@ struct ZephyrApp: App {
     init() {
         // The island and its routes take seconds to build: start now, off the main thread, before a screen asks for them.
         RouteWarmUp.shared.start()
+        // Likewise the world's pictures, so a ride or the Garage opens without decoding them.
+        RustWorld.prepare()
         let riders: Riders = LaunchOptions.isMock || LaunchOptions.isSandboxed ? .mock() : .live()
         _riders = State(initialValue: riders)
         // The launch heartbeat; a mock or test-hosting Mac's client has nowhere to send it.

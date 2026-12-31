@@ -177,6 +177,21 @@ pub struct Cell {
     pub max: Vec3,
 }
 
+/// Sampled a mip or two soft anyway (foliage.gdshader), so a quarter of the 4K atlas is plenty.
+const FOLIAGE_SIDE: u32 = 1024;
+
+fn foliage(name: &str) -> String {
+    format!("generated/foliage/{name}_color.webp")
+}
+
+/// The foliage atlases `load` decodes, with the size it decodes them at.
+pub fn textures() -> Vec<(String, u32)> {
+    let mut names: Vec<&str> = SPECIES.iter().map(|s| s.foliage).collect();
+    names.sort();
+    names.dedup();
+    names.into_iter().map(|n| (foliage(n), FOLIAGE_SIDE)).collect()
+}
+
 /// The trees of each kind, in SPECIES order; a species whose files are missing is left out.
 pub fn load(
     device: &wgpu::Device,
@@ -190,9 +205,8 @@ pub fn load(
     let mut out: HashMap<u8, Vec<Tree>> = HashMap::new();
     for (species, spec) in SPECIES.iter().enumerate() {
         let picture = leaves.entry(spec.foliage).or_insert_with(|| {
-            // Sampled a mip or two soft anyway (foliage.gdshader), so a quarter of the 4K atlas is plenty.
-            let image = library.image(&format!("generated/foliage/{}_color.webp", spec.foliage), 1024);
-            image.map(|i| material::texture(device, queue, i, true))
+            let mips = library.mips(&foliage(spec.foliage), FOLIAGE_SIDE);
+            mips.map(|m| material::texture(device, queue, &m, true))
         });
         let Some(picture) = picture.clone() else { continue };
         let path = format!("generated/trees/{}", spec.file);

@@ -1,6 +1,6 @@
 //! The engine's C interface for the Mac and iPhone apps (`apple/include/ride_engine.h`). The app hands it a
-//! CAMetalLayer, where the design is, and each frame's camera and riders; the engine builds the world itself. Every
-//! call but the design's is on the thread that created the engine.
+//! CAMetalLayer, where the design is, and each frame's camera and riders; the engine builds the world itself. An
+//! engine's calls may come from any thread, one at a time, so the apps create and dress it off the main thread.
 
 mod devices;
 mod free_ride;
@@ -148,6 +148,19 @@ pub unsafe extern "C" fn ride_engine_load_assets(engine: *mut RideEngine, direct
     let e = &mut engine.engine;
     e.scene.set_assets(&e.device, &e.queue, library);
     i32::from(dressed && e.scene.dressing.is_some())
+}
+
+/// Decodes the pictures `ride_engine_load_assets` and the riders' dressing read from `directory`, once per process.
+///
+/// # Safety
+/// `directory` must be a NUL-terminated path.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_engine_prepare_assets(directory: *const c_char) {
+    if directory.is_null() {
+        return;
+    }
+    let dir = unsafe { std::ffi::CStr::from_ptr(directory) }.to_string_lossy().into_owned();
+    ride_core::render::dressing::prepare(&ride_core::assets::Library::from_dir(dir));
 }
 
 /// A gallery still: the scene from `transform` (16 floats, column-major camera-to-world) with `field_of_view`, at

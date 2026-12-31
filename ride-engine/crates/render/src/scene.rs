@@ -131,6 +131,7 @@ fn srgb8(c: [f32; 3]) -> [u8; 3] {
 impl Scene {
     /// Dresses what streams in from now on with Zephyr World's models (its `world/assets`).
     pub fn set_assets(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, library: assets::Library) {
+        crate::dressing::prepare(&library);
         let (models, levels) = crate::dressing::modelled::load(device, &library);
         self.models.extend(models);
         self.levels = levels;

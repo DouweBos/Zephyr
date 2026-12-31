@@ -1,4 +1,5 @@
-// Zephyr's ride engine (Rust, wgpu on Metal), for the Mac and iPhone apps. Every call on the creating thread.
+// Zephyr's ride engine (Rust, wgpu on Metal), for the Mac and iPhone apps. An engine's calls may come from any thread,
+// one at a time: creating, dressing and building it off the main thread keeps a ride's opening smooth.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -24,6 +25,9 @@ const char *ride_engine_last_error(const RideEngine *engine);
 /// Dresses the world with Zephyr World's assets under `directory` (world/assets or the app's bundled copy).
 /// 1 when riders can be dressed, 0 when not. Call before feeding the stream.
 int32_t ride_engine_load_assets(RideEngine *engine, const char *directory);
+/// Decodes the pictures ride_engine_load_assets and the riders' dressing read from `directory`, once per process, so
+/// every engine created after finds them ready. Slow (a few hundred ms): call it off the main thread. Any thread.
+void ride_engine_prepare_assets(const char *directory);
 /// A gallery still from `transform` (16 floats, column-major camera-to-world) with `field_of_view`, written to
 /// `path` as a JPEG. 0 when written, -1 when not (see ride_engine_last_error).
 int32_t ride_engine_still(RideEngine *engine, const float *transform, float field_of_view, uint32_t width,

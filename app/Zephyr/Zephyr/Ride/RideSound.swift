@@ -9,19 +9,29 @@ import AVFoundation
 import SwiftUI
 import ZephyrKit
 
+/// Opened and started off the main actor (`opened()`), then only updated and stopped on it.
 @MainActor
-final class RideSound {
+final class RideSound: @unchecked Sendable {
     private let engine = AVAudioEngine()
     private let synth: SoundSynth
     private var ambience = Ambience.fields
     private var ambienceAt = Date.distantPast
 
-    init() {
+    nonisolated init() {
         let rate = engine.outputNode.outputFormat(forBus: 0).sampleRate
         synth = SoundSynth(sampleRate: rate > 0 ? rate : 48_000)
     }
 
-    func start() {
+    /// A started sound, its audio engine spun up off the main thread (a fifth of a second).
+    nonisolated static func opened() async -> RideSound {
+        await Task.detached(priority: .userInitiated) {
+            let sound = RideSound()
+            sound.start()
+            return sound
+        }.value
+    }
+
+    nonisolated func start() {
         #if os(iOS)
         // Ambient: the ring/silent switch silences it, and it plays under the rider's own music.
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
@@ -84,8 +94,7 @@ extension View {
     func rideSound(_ ride: ZephyrRideSession) -> some View {
         task {
             guard !LaunchOptions.isSandboxed else { return }
-            let sound = RideSound()
-            sound.start()
+            let sound = await RideSound.opened()
             while !Task.isCancelled {
                 sound.update(from: ride)
                 try? await Task.sleep(for: .milliseconds(100))

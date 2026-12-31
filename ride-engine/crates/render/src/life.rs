@@ -97,7 +97,8 @@ pub struct Life {
     by_path: HashMap<String, Option<usize>>,
     /// Each build's shoulder (x, height) and arm length, for the flag in a raised hand.
     builds: Vec<([f32; 2], f32)>,
-    tiles: HashMap<zwl::TileKey, (*const Vec<zwl::Instance>, Vec<Cell>, Vec<sea::Stretch>)>,
+    /// Each tile's cells, with its life's address to spot a rebuilt tile (an address keeps the engine Send).
+    tiles: HashMap<zwl::TileKey, (usize, Vec<Cell>, Vec<sea::Stretch>)>,
     /// The lane boats this frame.
     fleet: sea::Fleet,
 }
@@ -247,14 +248,14 @@ impl Life {
         let Some(library) = scene.dressing.as_ref().map(|d| &d.library) else { return };
         let about = scene.atmosphere.as_ref().map_or(1.0, |a| birds::presence(a.daylight, a.rain));
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&scene.focus.extend(about).to_array()));
-        self.tiles.retain(|key, (ptr, _, _)| scene.tiles.get(key).is_some_and(|t| Arc::as_ptr(&t.life) == *ptr));
+        self.tiles.retain(|key, (ptr, _, _)| scene.tiles.get(key).is_some_and(|t| Arc::as_ptr(&t.life).addr() == *ptr));
         for (key, tile) in &scene.tiles {
             if tile.life.is_empty() || self.tiles.contains_key(key) {
                 continue;
             }
             let cells = self.cells(device, library, &tile.life);
             let stretches = tile.life.iter().filter(|i| i.kind == SEA_LANE).map(sea::Stretch::from_instance).collect();
-            self.tiles.insert(*key, (Arc::as_ptr(&tile.life), cells, stretches));
+            self.tiles.insert(*key, (Arc::as_ptr(&tile.life).addr(), cells, stretches));
         }
         self.place_fleet(device, queue, library, scene, seconds);
     }

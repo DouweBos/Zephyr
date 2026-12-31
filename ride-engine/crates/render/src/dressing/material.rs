@@ -110,8 +110,7 @@ impl Layouts {
 }
 
 /// A texture with its mip chain, sRGB for colour or linear for data.
-pub fn texture(device: &wgpu::Device, queue: &wgpu::Queue, image: assets::Image, srgb: bool) -> wgpu::TextureView {
-    let mips = image.mips();
+pub fn texture(device: &wgpu::Device, queue: &wgpu::Queue, mips: &[assets::Image], srgb: bool) -> wgpu::TextureView {
     let format = if srgb { wgpu::TextureFormat::Rgba8UnormSrgb } else { wgpu::TextureFormat::Rgba8Unorm };
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("dressing"),

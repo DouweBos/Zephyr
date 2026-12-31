@@ -230,6 +230,8 @@ final class AppSession {
     /// `-ZephyrRoute` and `-ZephyrImportGPX` ride straight away.
     private func launchRideFromOptions() async {
         if let id = LaunchOptions.route {
+            // The library is built off the main thread at launch; looking a route up before then would build it here.
+            await RouteWarmUp.shared.ready()
             if id == "workout" {
                 await launchRide(on: nil)
             } else if let route = id == EngineFreeRide.routeID ? Self.freeRideStart.route : EngineRoutes.route(id: id) {

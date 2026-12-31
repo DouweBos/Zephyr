@@ -142,3 +142,9 @@ fn a_hosted_ride_runs_on_trainer_bytes_through_its_own_handles() {
         ride_session_destroy(session);
     }
 }
+
+#[test]
+fn an_engine_may_move_between_threads() {
+    fn send<T: Send>() {}
+    send::<RideEngine>();
+}

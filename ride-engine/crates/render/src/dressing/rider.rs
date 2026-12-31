@@ -183,6 +183,30 @@ fn lin4(c: [f32; 3], w: f32) -> [f32; 4] {
     [l[0], l[1], l[2], w]
 }
 
+const PHOTO_SIDE: u32 = 1024;
+const BROWS_SIDE: u32 = 512;
+
+fn skin_photo(name: &str) -> String {
+    format!("generated/rider/skin_{name}.jpg")
+}
+
+fn face(build: usize) -> String {
+    format!("generated/rider/face_{build}.png")
+}
+
+/// The pictures `dress` decodes for any rider (skins, faces, hair, brows), with the size it decodes each at.
+pub fn textures(library: &assets::Library) -> Vec<(String, u32)> {
+    let Some(bodies) = Bodies::load(library) else { return vec![] };
+    let skins = bodies.skins.iter().map(|(name, _, _)| (skin_photo(name), PHOTO_SIDE));
+    let faces = (0..bodies.builds.len()).map(|b| (face(b), PHOTO_SIDE));
+    let strands = assets::FILES.iter().filter_map(|f| {
+        let name = f.strip_prefix("generated/rider/")?;
+        let side = if name.starts_with("brows_") { BROWS_SIDE } else { name.starts_with("hair_").then_some(PHOTO_SIDE)? };
+        Some((f.to_string(), side))
+    });
+    skins.chain(faces).chain(strands).collect()
+}
+
 pub struct Bodies {
     /// bodies.json: each build's sex and the frame size it was baked on.
     pub builds: Vec<(bool, f32)>,
@@ -281,8 +305,8 @@ pub fn dress(
                     .iter()
                     .filter(|s| s.2 == female)
                     .min_by(|a, b| (lum(a.1) - lum(c)).abs().total_cmp(&(lum(b.1) - lum(c)).abs()))?;
-                let photo = textures.get(library, &format!("generated/rider/skin_{pick}.jpg"), true, 1024);
-                let face = textures.get(library, &format!("generated/rider/face_{build}.png"), false, 1024);
+                let photo = textures.get(library, &skin_photo(pick), true, PHOTO_SIDE);
+                let face = textures.get(library, &face(build), false, PHOTO_SIDE);
                 let stubble = if female { 0.0 } else { [0.35, 0.75, 0.15, 0.55][index % 4] };
                 let mut p = Params::plain([1.0; 3], 0.5, 0.0).mode(Mode::Skin);
                 p.base = [c[0] / mean[0], c[1] / mean[1], c[2] / mean[2], Mode::Skin as u32 as f32];
@@ -296,13 +320,13 @@ pub fn dress(
                 plain(s.color, s.roughness, s.metallic)
             }
             _ if name.starts_with("brows_") => {
-                let t = textures.get(library, &format!("generated/rider/{name}.png"), true, 512);
+                let t = textures.get(library, &format!("generated/rider/{name}.png"), true, BROWS_SIDE);
                 let mut p = Params::plain(scaled(hair, 0.8), 0.8, 0.0).mode(Mode::Cutout);
                 p.shorts[3] = 0.4;
                 Some((p, t, white.clone()))
             }
             _ if name.starts_with("hair_") => {
-                let t = textures.get(library, &format!("generated/rider/{name}.png"), true, 1024);
+                let t = textures.get(library, &format!("generated/rider/{name}.png"), true, PHOTO_SIDE);
                 let mut p = Params::plain(hair, 0.5, 0.0).mode(Mode::Hair);
                 p.extra[0] = 0.35;
                 Some((p, t, white.clone()))

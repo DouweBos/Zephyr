@@ -3,6 +3,8 @@
 //! vertices (the paint fading to its second colour toward the back, tan tyre walls), drawn as the app's rider parts are.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 use glam::Vec3;
 
@@ -17,7 +19,35 @@ pub struct Shared {
     lods: Vec<Lod>,
 }
 
-fn share(device: &wgpu::Device, p: &assets::Primitive) -> Shared {
+/// Each primitive's coarser index lists (`lod::simplify`).
+type Levels = Arc<Vec<Vec<(Vec<u32>, f32)>>>;
+
+/// Each bike file's levels, simplified once per process (a tenth of a second for them all): every engine shares them.
+static SIMPLIFIED: LazyLock<Mutex<HashMap<PathBuf, Arc<OnceLock<Levels>>>>> = LazyLock::new(Default::default);
+
+fn levels(library: &assets::Library, file: &str, merged: &[assets::Primitive]) -> Levels {
+    let simplify = || Arc::new(merged.iter().map(|p| lod::simplify(&p.positions, &p.indices)).collect());
+    match library.path(file) {
+        Some(path) => SIMPLIFIED.lock().unwrap_or_else(|e| e.into_inner()).entry(path).or_default().clone().get_or_init(simplify).clone(),
+        None => simplify(),
+    }
+}
+
+/// Simplifies every bike file side by side, ahead of the riders' first dressing.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn prepare(library: &assets::Library) {
+    std::thread::scope(|s| {
+        for file in assets::FILES.iter().filter(|f| f.starts_with("generated/bike/")) {
+            s.spawn(move || {
+                if let Some(model) = library.model(file) {
+                    levels(library, file, &model.merged());
+                }
+            });
+        }
+    });
+}
+
+fn share(device: &wgpu::Device, p: &assets::Primitive, levels: &[(Vec<u32>, f32)]) -> Shared {
     use wgpu::util::DeviceExt;
     Shared {
         indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -26,7 +56,7 @@ fn share(device: &wgpu::Device, p: &assets::Primitive) -> Shared {
             usage: wgpu::BufferUsages::INDEX,
         }),
         count: p.indices.len() as u32,
-        lods: lod::upload(device, &lod::simplify(&p.positions, &p.indices)),
+        lods: lod::upload(device, levels),
     }
 }
 
@@ -112,7 +142,10 @@ pub fn parts(
             let Some(model) = library.model(&file) else { continue };
             let offset = if name == "pedal" { PEDAL } else { Vec3::ZERO };
             let merged = model.merged();
-            let shared = shared.entry(file).or_insert_with(|| merged.iter().map(|p| share(device, p)).collect());
+            let shared = shared.entry(file).or_insert_with_key(|file| {
+                let levels = levels(library, file, &merged);
+                merged.iter().zip(levels.iter()).map(|(p, l)| share(device, p, l)).collect()
+            });
             for (p, s) in merged.iter().zip(shared.iter()) {
                 if let Some(mesh) = gpu_mesh(device, p, s, offset, |at| unorm(colour(&p.material, at))) {
                     out.push((piece, mesh));

@@ -7,6 +7,7 @@ mod image_data;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 pub use gltf_model::{Animation, Channel, Model, Node, Primitive, Property, Skin};
 pub use image_data::Image;
@@ -272,6 +273,10 @@ pub fn modelled_files() -> Vec<String> {
     MODELLED.iter().flat_map(|s| ["json", "glb"].map(|e| format!("{s}.{e}")).into_iter().chain(["_mid", "_far"].map(|l| format!("{s}{l}.glb")))).collect()
 }
 
+type Decoded = Arc<OnceLock<Option<Arc<[Image]>>>>;
+
+static DECODED: LazyLock<Mutex<HashMap<(PathBuf, u32), Decoded>>> = LazyLock::new(Default::default);
+
 /// Asset files by their path under `world/assets`: handed in as bytes, or read from a directory on demand.
 #[derive(Default)]
 pub struct Library {
@@ -301,6 +306,14 @@ impl Library {
         std::fs::read(root.join(name)).ok().map(Cow::Owned)
     }
 
+    /// Where `name` is read from on disk, when it isn't a file handed in: a key that holds for the whole process.
+    pub fn path(&self, name: &str) -> Option<PathBuf> {
+        if self.files.contains_key(name) {
+            return None;
+        }
+        self.root.as_ref().map(|r| r.join(name))
+    }
+
     pub fn has(&self, name: &str) -> bool {
         self.files.contains_key(name) || self.root.as_ref().is_some_and(|r| r.join(name).is_file())
     }
@@ -314,6 +327,31 @@ impl Library {
     pub fn image(&self, name: &str, max_side: u32) -> Option<Image> {
         let bytes = self.get(name)?;
         Image::decode(&bytes, max_side).map_err(|e| log::warn!("{name}: {e}")).ok()
+    }
+
+    /// `image` with its mip chain. One read from a directory is decoded once per process, so every engine (each ride,
+    /// the Garage) shares it; a second ask while it decodes waits for that decode.
+    pub fn mips(&self, name: &str, max_side: u32) -> Option<Arc<[Image]>> {
+        let decode = || self.image(name, max_side).map(|i| Arc::from(i.mips()));
+        match self.path(name) {
+            Some(path) => {
+                let cell = DECODED.lock().unwrap_or_else(|e| e.into_inner()).entry((path, max_side)).or_default().clone();
+                cell.get_or_init(decode).clone()
+            }
+            None => decode(),
+        }
+    }
+
+    /// Decodes `images` (each name with its `max_side`) side by side, ahead of the `mips` calls that want them.
+    pub fn prefetch(&self, images: &[(String, u32)]) {
+        #[cfg(target_arch = "wasm32")]
+        let _ = images;
+        #[cfg(not(target_arch = "wasm32"))]
+        std::thread::scope(|s| {
+            for (name, side) in images {
+                s.spawn(move || drop(self.mips(name, *side)));
+            }
+        });
     }
 
     pub fn json(&self, name: &str) -> Option<Json> {

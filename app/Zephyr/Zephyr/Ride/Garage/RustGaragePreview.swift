@@ -69,8 +69,7 @@ final class GarageDriver: NSObject {
     }
 
     func start(islands: [Data]) {
-        world.start(islands: islands)
-        isDrawing = world.phase == .engine
+        world.start(islands: islands, kits: RiderKits.you(look: look))
         #if os(macOS)
         let link = NSScreen.main?.displayLink(target: self, selector: #selector(frame(_:)))
         #else
@@ -100,6 +99,8 @@ final class GarageDriver: NSObject {
         last = link.timestamp
         angle += dt * 0.3
         world.dress(RiderKits.you(look: look))
+        // The engine opens off the main thread; the stage shows once it's there.
+        if isDrawing != (world.phase == .engine) { isDrawing = world.phase == .engine }
         // Starts at the front three-quarter, as the stage's camera did.
         world.showcase(route, distance: Self.distance, angle: angle + 0.7, radius: Self.orbitRadius, height: Self.orbitHeight,
                        aim: Self.aimHeight)

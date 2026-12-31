@@ -29,6 +29,8 @@ final class RustWorld {
     let surface = RustWorldLayerView()
     var onSnapped: (UInt32, Bool) -> Void = { _, _ in }
     private var engine: OpaquePointer?
+    /// The engine opening off the main thread.
+    private var opening: Task<Void, Never>?
     /// The kits and light last handed in, so each goes again only when it changes.
     private var kits: String?
     private var lit: String?
@@ -66,40 +68,78 @@ final class RustWorld {
         return .building(min(0.99, Double(progress)))
     }
 
-    /// Starts the engine and its world: Aeolia with its climbs' islands and `islands`, the rider's imported ones
-    /// (ImportedRouteStore's files, in the order they're moored).
-    func start(islands: [Data] = []) {
-        guard engine == nil else { return }
-        guard Self.loadDesign() else {
-            log.error("No world design for the ride engine")
-            phase = .gone
-            return
-        }
-        Self.moor(islands)
+    /// Starts the engine and its world off the main thread: Aeolia with its climbs' islands and `islands`, the rider's
+    /// imported ones (ImportedRouteStore's files, in the order they're moored), its riders dressed in `kits`. The world
+    /// stays `starting` (the loading card's cover) until the engine is there.
+    func start(islands: [Data] = [], kits: String? = nil) {
+        guard engine == nil, opening == nil, phase == .starting else { return }
         let (width, height) = surface.pixelSize
-        guard let created = ride_engine_create(Unmanaged.passUnretained(surface.metalLayer).toOpaque(), width, height) else {
-            log.error("The ride engine didn't start")
+        let layer = OpeningLayer(layer: surface.metalLayer)
+        let assets = Self.assetsDirectory?.path
+        opening = Task { [weak self] in
+            let opened = await Task.detached(priority: .userInitiated) {
+                Self.open(layer, width: width, height: height, islands: islands, assets: assets, kits: kits)
+            }.value
+            guard let self else {
+                if let engine = opened.engine { ride_engine_destroy(engine.pointer) }
+                return
+            }
+            self.opened(opened, kits: kits)
+        }
+    }
+
+    /// Decodes the world's pictures and loads the design off the main thread, once a launch, so the first ride and the
+    /// Garage find them ready.
+    static func prepare() {
+        guard !LaunchOptions.hostsTests, let assets = assetsDirectory?.path else { return }
+        Task.detached(priority: .utility) {
+            _ = EngineRoutes.loadDesign()
+            ride_engine_prepare_assets(assets)
+        }
+    }
+
+    private func opened(_ opened: Opened, kits: String?) {
+        opening = nil
+        guard let created = opened.engine?.pointer else {
+            log.error("\(opened.failure ?? "The ride engine didn't start", privacy: .public)")
             phase = .gone
             return
         }
+        // Stopped while it opened: the ride or the Garage has closed.
+        guard phase == .starting else { return ride_engine_destroy(created) }
         engine = created
-        var dressed = false
-        if let assets = Self.assetsDirectory {
-            dressed = ride_engine_load_assets(created, assets.path) == 1
-        } else {
-            log.info("No world assets: the riders aren't drawn")
-        }
-        ride_engine_build_world(created)
+        self.kits = kits
         started = .now
         surface.resized = { [weak self] width, height in
             guard let self, let engine = self.engine else { return }
             ride_engine_resize(engine, width, height)
         }
-        // The view may have settled before the engine existed: size the surface to it now.
+        // The view may have settled while the engine opened: size the surface to it now.
         let (w, h) = surface.pixelSize
         ride_engine_resize(created, w, h)
         phase = .engine
-        log.info("The ride engine started at \(width)×\(height), dressed: \(dressed)")
+        log.info("The ride engine started in \(opened.took, privacy: .public), dressed: \(opened.dressed)")
+    }
+
+    /// Creates, dresses and starts building the engine, off the main thread: the C calls may come from any thread, one
+    /// at a time.
+    nonisolated private static func open(_ layer: OpeningLayer, width: UInt32, height: UInt32, islands: [Data], assets: String?,
+                                         kits: String?) -> Opened {
+        let began = ContinuousClock.now
+        guard EngineRoutes.loadDesign() else { return Opened(failure: "No world design for the ride engine") }
+        moor(islands)
+        // Configuring the layer off the main thread: its changes go in this thread's own transaction.
+        CATransaction.begin()
+        let created = ride_engine_create(Unmanaged.passUnretained(layer.layer).toOpaque(), width, height)
+        CATransaction.commit()
+        guard let created else { return Opened(failure: "The ride engine didn't start") }
+        let dressed = assets.map { ride_engine_load_assets(created, $0) == 1 } ?? false
+        ride_engine_build_world(created)
+        if let kits, ride_engine_dress(created, kits) != 0, let message = ride_engine_last_error(created) {
+            Logger(subsystem: "dev.houwert.zephyr", category: "RustWorld")
+                .error("The riders weren't dressed: \(String(cString: message), privacy: .public)")
+        }
+        return Opened(engine: EnginePointer(pointer: created), dressed: dressed, took: began.duration(to: .now))
     }
 
     /// Dresses the riders in `kits` (RiderKits' JSON), in place: a new look or a partner's kit swaps them. False until
@@ -140,6 +180,8 @@ final class RustWorld {
     }
 
     func stop() {
+        // An engine still opening is destroyed once it's there (`opened`).
+        opening = nil
         if let engine { ride_engine_destroy(engine) }
         engine = nil
         kits = nil
@@ -202,10 +244,8 @@ final class RustWorld {
         onSnapped(id, written)
     }
 
-    private static func loadDesign() -> Bool { EngineRoutes.loadDesign() }
-
     /// The imported islands, laid end to end in one buffer and handed over by offset.
-    private static func moor(_ islands: [Data]) {
+    nonisolated private static func moor(_ islands: [Data]) {
         let joined = [UInt8](islands.reduce(into: Data()) { $0.append($1) })
         var lengths = islands.map(\.count)
         let offsets = lengths.reduce(into: [0]) { $0.append($0.last! + $1) }
@@ -214,4 +254,22 @@ final class RustWorld {
             _ = ride_engine_moor_islands(pointers, &lengths, islands.count)
         }
     }
+}
+
+/// What opening the engine off the main thread came to.
+private struct Opened: Sendable {
+    var engine: EnginePointer?
+    var dressed = false
+    var took: Duration = .zero
+    var failure: String?
+}
+
+/// The engine handed from the thread that opened it to the main actor; only one thread calls it at a time.
+private struct EnginePointer: @unchecked Sendable {
+    let pointer: OpaquePointer
+}
+
+/// The surface's layer, configured by the engine as it opens; the surface keeps it while the world shows.
+private struct OpeningLayer: @unchecked Sendable {
+    let layer: CAMetalLayer
 }
