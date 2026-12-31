@@ -5,8 +5,10 @@
 # pedal and shoe (on each of the app's shoes).
 #
 #   blender -b -P tools/make_bike.py
+#   blender -b -P tools/make_bike.py -- frames   (only frame_climb and frame_aero, the Garage's other frames)
 import math
 import os
+import sys
 
 import bmesh
 import bpy
@@ -202,39 +204,57 @@ def fuse(objs, name, voxel=0.0018, keep=0.12):
     return obj
 
 
-def frame():
+def frame(style="standard"):
+    """The frame shell: the standard aero-ish frame, the Ascent's slim round tubes ("climb") or the Gale's deep,
+    truncated aero tubes ("aero")."""
+    climb, aero = style == "climb", style == "aero"
+
+    def tube(name, points, size, round_size=None, **kw):
+        """A frame tube: round and slim on the climbing frame, deeper and flatter-sided on the aero one."""
+        if climb and round_size is not None:
+            return sweep(name, points, round_size, "bike_paint", power=2.0, **kw)
+        if aero:
+            return sweep(name, points, lambda t: (size(t)[0] * 0.85, size(t)[1] * 1.4), "bike_paint", power=3.4, **kw)
+        return sweep(name, points, size, "bike_paint", **kw)
+
     parts = []
     head_axis = (HEAD_TOP - HEAD_BOTTOM).normalized()
     # Tapered head tube with an aero fairing behind it.
-    parts.append(sweep("head", [B(HEAD_BOTTOM - head_axis * 0.025), B(HEAD_TOP + head_axis * 0.012)],
-                       lambda t: (0.027 - 0.005 * t, 0.04 - 0.007 * t), "bike_paint"))
+    parts.append(tube("head", [B(HEAD_BOTTOM - head_axis * 0.025), B(HEAD_TOP + head_axis * 0.012)],
+                      lambda t: (0.027 - 0.005 * t, 0.04 - 0.007 * t), lambda t: (0.022 - 0.004 * t, 0.022 - 0.004 * t)))
     # Down tube: deep and flat-sided, flaring into the head tube and the bottom bracket.
-    parts.append(sweep("down", [B(BB + Vector((0, 0.025, -0.035))), B(BB.lerp(HEAD_BOTTOM, 0.5)), B(HEAD_BOTTOM + Vector((0, 0.01, 0.012)))],
-                       lambda t: (0.03 - 0.004 * t, 0.042 - 0.007 * t), "bike_paint"))
+    down_foot = BB + (Vector((0, 0.012, -0.014)) if climb else Vector((0, 0.025, -0.035)))
+    parts.append(tube("down", [B(down_foot), B(BB.lerp(HEAD_BOTTOM, 0.5)), B(HEAD_BOTTOM + Vector((0, 0.01, 0.012)))],
+                      lambda t: (0.03 - 0.004 * t, 0.042 - 0.007 * t), lambda t: (0.021 - 0.003 * t, 0.021 - 0.003 * t)))
     # Top tube, sloping, slimming toward the seat.
-    parts.append(sweep("top", [B(HEAD_TOP + Vector((0, -0.028, 0.012))), B(HEAD_TOP.lerp(SEAT, 0.5) + Vector((0, -0.004, 0))), B(SEAT + Vector((0, 0.005, 0.004)))],
-                       lambda t: (0.022 - 0.004 * t, 0.03 - 0.007 * t), "bike_paint"))
-    # Aero seat tube curving round the rear wheel.
-    parts.append(sweep("seat", [B(BB), B(Vector((0, 0.52, 0.132))), B(SEAT + Vector((0, 0.05, 0.014)))],
-                       lambda t: (0.024 - 0.004 * t, 0.037 - 0.009 * t), "bike_paint"))
+    parts.append(tube("top", [B(HEAD_TOP + Vector((0, -0.028, 0.012))), B(HEAD_TOP.lerp(SEAT, 0.5) + Vector((0, -0.004, 0))), B(SEAT + Vector((0, 0.005, 0.004)))],
+                      lambda t: (0.022 - 0.004 * t, 0.03 - 0.007 * t), lambda t: (0.016 - 0.002 * t, 0.016 - 0.002 * t)))
+    if climb:
+        # A straight round seat tube, bottom bracket to the top tube.
+        parts.append(tube("seat", [B(BB), B(SEAT + Vector((0, 0.03, 0.009)))], None, lambda t: (0.017, 0.017)))
+    else:
+        # Aero seat tube curving round the rear wheel.
+        parts.append(tube("seat", [B(BB), B(Vector((0, 0.52, 0.132))), B(SEAT + Vector((0, 0.05, 0.014)))],
+                          lambda t: (0.024 - 0.004 * t, 0.037 - 0.009 * t)))
     # Bottom bracket shell.
     parts.append(sweep("bb", [A(-0.044, BB.y, BB.z), A(0.044, BB.y, BB.z)], lambda t: (0.024, 0.024), "bike_paint",
                        ref=Vector((0, 0, 1))))
     for side in (-1, 1):
         dropout = Vector((side * 0.064, REAR.y, REAR.z))
-        # Dropped seat stays, meeting the seat tube well below the top tube.
-        parts.append(sweep("stay", [B(SEAT + Vector((side * 0.014, -0.065, 0.006))), B(SEAT.lerp(dropout, 0.5) + Vector((side * 0.012, 0, 0))), B(dropout + Vector((0, 0.012, -0.004)))],
-                           lambda t: (0.0105 - 0.002 * t, 0.017 - 0.004 * t), "bike_paint"))
+        # Seat stays: dropped well below the top tube, or meeting it on the climbing frame.
+        stay_top = SEAT + Vector((side * 0.014, -0.065, 0.006)) if not climb else SEAT + Vector((side * 0.013, -0.012, 0.012))
+        parts.append(tube("stay", [B(stay_top), B(stay_top.lerp(dropout, 0.5) + Vector((side * 0.012, 0, 0))), B(dropout + Vector((0, 0.012, -0.004)))],
+                          lambda t: (0.0105 - 0.002 * t, 0.017 - 0.004 * t), lambda t: (0.0075 - 0.0015 * t, 0.0075 - 0.0015 * t)))
         # Chain stays, deep at the bottom bracket.
-        parts.append(sweep("chainstay", [B(BB + Vector((side * 0.032, 0.004, 0.012))), B(BB.lerp(dropout, 0.5) + Vector((side * 0.012, 0.0, 0))), B(dropout + Vector((0, -0.004, -0.01)))],
-                           lambda t: (0.013 - 0.003 * t, 0.025 - 0.01 * t), "bike_paint"))
+        parts.append(tube("chainstay", [B(BB + Vector((side * 0.032, 0.004, 0.012))), B(BB.lerp(dropout, 0.5) + Vector((side * 0.012, 0.0, 0))), B(dropout + Vector((0, -0.004, -0.01)))],
+                          lambda t: (0.013 - 0.003 * t, 0.025 - 0.01 * t), lambda t: (0.01 - 0.002 * t, 0.012 - 0.003 * t)))
         parts.append(box("dropout", B(dropout), (0.008, 0.03, 0.03), "bike_paint", 0.004))
-        # Fork blades, deep and bladed, bowing forward to the axle.
+        # Fork blades, deep and bladed, bowing forward to the axle; slim and round on the climbing frame.
         crown = HEAD_BOTTOM + Vector((side * 0.043, -0.03, -0.006))
         tip = Vector((side * 0.05, FRONT.y, FRONT.z))
-        parts.append(sweep("fork", [B(crown), B(crown.lerp(tip, 0.5) + Vector((0, 0, -0.012))), B(tip)],
-                           lambda t: (0.014 - 0.004 * t, 0.03 - 0.012 * t), "bike_paint"))
-    parts.append(box("crown", B(HEAD_BOTTOM + Vector((0, -0.024, -0.004))), (0.105, 0.05, 0.03), "bike_paint", 0.012))
+        parts.append(tube("fork", [B(crown), B(crown.lerp(tip, 0.5) + Vector((0, 0, -0.012))), B(tip)],
+                          lambda t: (0.014 - 0.004 * t, 0.03 - 0.012 * t), lambda t: (0.011 - 0.003 * t, 0.014 - 0.004 * t)))
+    parts.append(box("crown", B(HEAD_BOTTOM + Vector((0, -0.024, -0.004))), (0.105 if not climb else 0.098, 0.05, 0.03), "bike_paint", 0.012))
     shell = fuse(parts, "frame")
     return [shell]
 
@@ -294,13 +314,14 @@ def saddle_and_post():
     return objs
 
 
-def bottle():
+def bottle(lift=0.068):
+    """The bottle and cage on the down tube, `lift` off its axis (less on a slim tube)."""
     objs = []
     axis = (HEAD_BOTTOM - BB).normalized()
     up = Vector((0, axis.z, -axis.y)) * -1
     if up.y < 0:
         up = -up
-    base = BB + axis * 0.16 + up * 0.068
+    base = BB + axis * 0.16 + up * lift
     tip = base + axis * 0.2
     objs.append(sweep("bottle", [B(base), B(base + axis * 0.012), B(tip - axis * 0.03), B(tip)],
                       lambda t: (0.036 if 0.04 < t < 0.85 else 0.03, 0.036 if 0.04 < t < 0.85 else 0.03), "bike_bottle",
@@ -308,7 +329,7 @@ def bottle():
     objs.append(sweep("cap", [B(tip - axis * 0.004), B(tip + axis * 0.03)], lambda t: (0.016 - 0.008 * t, 0.016 - 0.008 * t),
                       "bike_carbon", samples=4, sides=16, power=2.0))
     for k in (0.03, 0.17):
-        objs.append(sweep("cage", [B(BB + axis * (0.16 + k) + up * 0.03), B(BB + axis * (0.16 + k) + up * 0.065)],
+        objs.append(sweep("cage", [B(BB + axis * (0.16 + k) + up * (lift - 0.038)), B(BB + axis * (0.16 + k) + up * (lift - 0.003))],
                           lambda t: (0.004, 0.038), "bike_carbon", samples=2, sides=8))
     return objs
 
@@ -488,6 +509,13 @@ def export(objs, name):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    # The Garage's other frames (the Ascent and the Gale); `-- frames` writes only these.
+    for style, name in (("climb", "frame_climb"), ("aero", "frame_aero")):
+        clear()
+        export(frame(style) + cockpit() + saddle_and_post() + bottle(0.05 if style == "climb" else 0.068) + drivetrain(), name)
+    if "frames" in args:
+        return
     clear()
     export(frame() + cockpit() + saddle_and_post() + bottle() + drivetrain(), "frame")
     clear()
