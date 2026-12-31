@@ -171,7 +171,7 @@ impl RideHost {
 
 /// The finished ride as the apps save it: the activity with its streams, the session's load, compliance, segment
 /// efforts and event result.
-pub fn summary(s: RideSummary) -> Value {
+pub fn summary(s: RideSummary, session: &sim::ride::RideSession) -> Value {
     let activity = s.activity;
     let mean_max: Option<Vec<Value>> = activity.mean_max.as_ref().map(|m| m.iter().map(|(d, w)| json!({ "seconds": d, "watts": w })).collect());
     let mut a = serde_json::to_value(&activity).unwrap_or(Value::Null);
@@ -184,7 +184,7 @@ pub fn summary(s: RideSummary) -> Value {
         "compliance": s.compliance.as_ref().map(compliance),
         "segmentEfforts": s.segment_efforts,
         "eventResult": s.event_result,
-        "groupTimes": group_times(&host.session),
+        "groupTimes": group_times(session),
     })
 }
 

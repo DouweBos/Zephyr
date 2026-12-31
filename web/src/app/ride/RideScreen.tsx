@@ -9,7 +9,7 @@ import { routeById, useWorldRoutes } from "./catalog";
 import { useRider, useRideWorkout, workoutQuery } from "./context";
 import type { RideDriver } from "./driver";
 import { openEngineRide } from "./engine";
-import { pacerById } from "./pacers";
+import { pacerById, usePacers } from "./pacers";
 import { RideControls } from "./RideControls";
 import { RideHud } from "./RideHud";
 import { RideSummary } from "./RideSummary";
@@ -37,6 +37,8 @@ export function RideScreen() {
   const { params, query } = useRoute();
   const routes = useWorldRoutes((s) => s.routes);
   useEffect(() => void useWorldRoutes.getState().load(), []);
+  const pacers = usePacers((s) => s.pacers);
+  useEffect(() => void usePacers.getState().load(), []);
   const route = routeById(routes, params.routeId!);
   const rider = useRider();
   const { loading, workout } = useRideWorkout(query);
@@ -44,7 +46,7 @@ export function RideScreen() {
   const [devices, setDevices] = useState<{ available: boolean; name: (role: number) => string | null }>({ available: false, name: () => null });
   const ride = useRide();
   const back = `/ride${workoutQuery(query)}`;
-  const pacer = pacerById(Number(query.get("pacer")));
+  const pacer = pacerById(pacers, Number(query.get("pacer")));
 
   const ready = !!route && rider.ready && !loading;
   useEffect(() => {

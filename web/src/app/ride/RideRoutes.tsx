@@ -9,7 +9,7 @@ import { Failure, Page, Skeleton } from "../shell/states";
 import { WorkoutProfile } from "../ui/WorkoutProfile";
 import { routeById, STYLES, useWorldRoutes, WORKOUT_ROUTE, type RouteStyle } from "./catalog";
 import { useRider, useRideWorkout, workoutQuery } from "./context";
-import { PACERS, pacerRouteName, pacerZone } from "./pacers";
+import { pacerRouteName, pacerZone, usePacers } from "./pacers";
 import { RouteProfile } from "./RouteProfile";
 
 export const hasWebBluetooth = () => typeof navigator !== "undefined" && "bluetooth" in navigator;
@@ -21,6 +21,8 @@ export function RideRoutes() {
   const carry = workoutQuery(query);
   const world = useWorldRoutes();
   useEffect(() => void useWorldRoutes.getState().load(), []);
+  const pacers = usePacers((s) => s.pacers);
+  useEffect(() => void usePacers.getState().load(), []);
   const shown = (world.routes ?? []).filter((r) => style === "all" || r.style === style);
   const suggested = routeById(world.routes, WORKOUT_ROUTE);
   const bluetooth = hasWebBluetooth();
@@ -71,7 +73,7 @@ export function RideRoutes() {
         </div>
         <p className="secondary small">Six pacers ride their own route all day, each with a group behind them. You start in the group, wherever it is now.</p>
         <div className="pacer-list">
-          {PACERS.map((p) => (
+          {(pacers ?? []).map((p) => (
             <Link
               key={p.id}
               to={`/ride/${p.routeID}${devicesQuery ? `${devicesQuery}&` : "?"}pacer=${p.id}`}

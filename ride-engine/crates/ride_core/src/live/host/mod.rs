@@ -451,7 +451,7 @@ impl RideHost {
             }
             // The FIT is written from this, so it carries what the summary does.
             self.activity = Some(s.activity.clone());
-            status::summary(s)
+            status::summary(s, &self.session)
         });
         self.events.push(Event::Checkpoint(None));
         self.events.push(Event::Finished(summary));

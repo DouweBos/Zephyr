@@ -1,10 +1,11 @@
 import type { TodayView } from "@zephyr/api";
 import { dayString } from "../src/app/lib/dates";
 // The backend expands the catalog; the tests ask the engine for the same answer.
-import { Library, servedCatalog } from "@zephyr/engine";
+import { Library, PACERS, servedCatalog } from "@zephyr/engine";
 import { ServedLibrary } from "../src/app/lib/library";
 import { useCatalog } from "../src/app/stores/catalog";
 import { useWorldRoutes } from "../src/app/ride/catalog";
+import { usePacers } from "../src/app/ride/pacers";
 import WORLD from "../../engine/catalog/world.json";
 
 export const CATALOG = {
@@ -20,6 +21,7 @@ export const CATALOG = {
 export function useFixtureCatalog() {
   useCatalog.setState({ library: new ServedLibrary(servedCatalog(new Library(CATALOG as never))), error: null, loading: false });
   useWorldRoutes.setState({ routes: WORLD.routes as never, error: null, loading: false });
+  usePacers.setState({ pacers: PACERS, loading: false });
 }
 
 const TODAY = dayString(new Date());

@@ -568,6 +568,7 @@ export const LobbyPacer = z.object({
   routeID: z.string(),
   look: z.number().int(),
 });
+export type LobbyPacer = z.infer<typeof LobbyPacer>;
 export const Lobby = z.object({
   at: z.number().int(),
   riding: z.number().int(),
