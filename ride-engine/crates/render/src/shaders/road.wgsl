@@ -84,6 +84,7 @@ fn crack_net(rp: vec2<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    riders_cast = true;
     let surface = floor((in.uv.x + 10.0) / 20.0);
     let raw_kind = i32(gmod(surface, 8.0) + 0.5);
     // A junction piece's patch (6) carries its paving in the class slot and is laid out in island metres, no lines or

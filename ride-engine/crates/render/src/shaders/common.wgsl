@@ -175,9 +175,12 @@ fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     return mix(1.0, mix(lit, 1.0, fade), g.shadow.w);
 }
 
-// The riders' own tight cascade over the nearest metres, laid over the scene's by the lit surfaces (not the grass).
+// The riders' own tight cascade over the nearest metres, laid over the scene's on the road and the riders only (their
+// entry points set this): elsewhere the extra tap cost the terrain about a millisecond.
+var<private> riders_cast: bool = false;
+
 fn rider_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
-    if (length(world - g.camera.xyz) > g.shadow.x) {
+    if (!riders_cast || length(world - g.camera.xyz) > g.shadow.x) {
         return 1.0;
     }
     return mix(1.0, cascade_lit(world, normal, 0, g.shadow.x, false), g.shadow.w);
@@ -193,7 +196,10 @@ struct Light {
 fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> Light {
     let l = g.sun.xyz;
     let ndl = dot(n, l);
-    var shadow = min(sun_shadow(world, n), rider_shadow(world, n));
+    var shadow = sun_shadow(world, n);
+    if (riders_cast) {
+        shadow = min(shadow, rider_shadow(world, n));
+    }
     let attenuation = shadow;
     var sun = g.sun_color.rgb * g.sun.w;
     // A low warm sun on brick and tile compounds into oxblood: reds take it whiter, and no dimmer.
