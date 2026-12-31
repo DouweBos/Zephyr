@@ -338,7 +338,8 @@ fn bake(
             for k in 0..3 {
                 globals[k * 16..k * 16 + 16].copy_from_slice(&m);
             }
-            globals[100..103].copy_from_slice(&s.toward.to_array());
+            let sun = std::mem::offset_of!(crate::Globals, sun) / 4;
+            globals[sun..sun + 3].copy_from_slice(&s.toward.to_array());
             let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("impostor bake"),
                 contents: bytemuck::cast_slice(&globals),
