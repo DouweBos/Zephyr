@@ -22,7 +22,7 @@ fn kit(k: usize) -> Kit {
         let t = (k as f32 * 0.137 + s).fract() * std::f32::consts::TAU;
         [0.5 + 0.45 * t.cos(), 0.5 + 0.45 * (t + 2.1).cos(), 0.5 + 0.45 * (t + 4.2).cos()]
     };
-    Kit {
+    let mut kit = Kit {
         index: k as u8,
         build: (k % 8) as u8,
         frame_scale: 0.94 + (k % 5) as f32 * 0.03,
@@ -37,8 +37,26 @@ fn kit(k: usize) -> Kit {
         shoes: [0.1; 3],
         bibs: [0.05; 3],
         rubber: [0.08; 3],
+        gloves: None,
         look: None,
+    };
+    // VIEWER_GARAGE_LOOKS=1 dresses everyone in a Garage look cycling the frames, the last three designs and gloves.
+    if std::env::var_os("VIEWER_GARAGE_LOOKS").is_some() {
+        kit.gloves = Some(hue(0.4));
+        kit.look = Some(ride_core::dress::LookJson {
+            design: 5 + (k % 3) as u8,
+            sponsor: 0,
+            helmet: [0.95; 3],
+            lens: [0.1; 3],
+            hair: [0.2, 0.14, 0.1],
+            fade: hue(0.2),
+            rims: [30, 50, 80][k % 3],
+            tan_walls: false,
+            hair_style: 0,
+            frame_model: (k % 3) as u8,
+        });
     }
+    kit
 }
 
 fn transform(m: Mat4) -> zwl::Transform {
@@ -52,6 +70,9 @@ pub fn add(scene: &mut render::Scene, device: &wgpu::Device, queue: &wgpu::Queue
     let mut riders = Vec::new();
     for k in 0..=n {
         let kit = kit(k);
+        if let Some(look) = kit.look_payload() {
+            scene.apply(device, queue, zwl::Message::Other(8, look));
+        }
         scene.apply(device, queue, zwl::Message::Rider(kit.rider()));
         let (along, right) = spot(k);
         let p = route.position((km * 1000.0 + along).max(0.0));
@@ -59,6 +80,12 @@ pub fn add(scene: &mut render::Scene, device: &wgpu::Device, queue: &wgpu::Queue
         let at = Vec3::new(x as f32, p.elevation_m as f32 + 0.08, -y as f32);
         let ahead = Vec3::new(p.heading.cos() as f32, 0.0, -(p.heading.sin() as f32));
         let root = glam::camera::rh::view::look_at_mat4(at, at + ahead, Vec3::Y).inverse();
+        // VIEWER_SIDE=<k>: the camera 3 m off rider k's right, looking at their bike.
+        if std::env::var("VIEWER_SIDE").ok().and_then(|v| v.parse::<usize>().ok()) == Some(k) {
+            let side = Vec3::new(ahead.z, 0.0, -ahead.x) * -4.0;
+            let target = at + Vec3::Y * 0.7;
+            scene.camera.transform = glam::camera::rh::view::look_at_mat4(target + side + Vec3::Y * 0.3, target, Vec3::Y).inverse();
+        }
         let avatar = Avatar::new(kit.frame_scale, k as f32 * 0.9);
         let pieces = avatar.pieces(root).into_iter().map(transform).collect();
         riders.push(zwl::FrameRider { pieces, standing: 0.0, sprint: 0.0 });
