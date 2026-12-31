@@ -138,15 +138,8 @@ fn stylized_ramp(ndl: f32) -> f32 {
     return mix(k[i], k[i + 1u], f - f32(i)) / 255.0;
 }
 
-// The sun's visibility at `world`: three cascades, filtered over a few taps.
-fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
-    let distance = length(world - g.camera.xyz);
-    let last = g.shadow_far.x;
-    if (distance > last) {
-        return 1.0;
-    }
-    let cascade = select(select(2, 1, distance < g.shadow.y), 0, distance < g.shadow.x);
-    let reach = select(select(last, g.shadow.y, cascade == 1), g.shadow.x, cascade == 0);
+// One cascade's light at `world`, `reach` its split, over 3x3 taps or, not `wide`, 2x2; 1 outside it.
+fn cascade_lit(world: vec3<f32>, normal: vec3<f32>, cascade: i32, reach: f32, wide: bool) -> f32 {
     // Pushed off the surface by a texel's footprint, more at grazing angles, so faces don't shadow themselves.
     let lift = reach / 1024.0 * (1.5 + 2.0 * (1.0 - abs(dot(normal, g.sun.xyz))));
     let p = g.shadow_from_world[cascade] * vec4<f32>(world + normal * lift, 1.0);
@@ -157,14 +150,41 @@ fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     }
     let texel = g.shadow.z;
     var lit = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + vec2<f32>(f32(x), f32(y)) * texel, cascade, depth);
+    if (wide) {
+        for (var y = -1; y <= 1; y++) {
+            for (var x = -1; x <= 1; x++) {
+                lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + vec2<f32>(f32(x), f32(y)) * texel, cascade, depth);
+            }
         }
+        return lit / 9.0;
+    }
+    for (var k = 0; k < 4; k++) {
+        let o = vec2<f32>(f32(k & 1), f32(k >> 1u)) - 0.5;
+        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + o * texel, cascade, depth);
+    }
+    return lit / 4.0;
+}
+
+// The sun's visibility at `world`: the riders' own tight cascade over the nearest metres, on top of the two the whole
+// scene casts in.
+fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let distance = length(world - g.camera.xyz);
+    let last = g.shadow_far.x;
+    if (distance > last) {
+        return 1.0;
+    }
+    var lit: f32;
+    if (distance < g.shadow.y) {
+        lit = cascade_lit(world, normal, 1, g.shadow.y, true);
+        if (distance < g.shadow.x) {
+            lit = min(lit, cascade_lit(world, normal, 0, g.shadow.x, false));
+        }
+    } else {
+        lit = cascade_lit(world, normal, 2, last, true);
     }
     let fade = smoothstep(last * 0.85, last, distance);
     // Cloud fades shadows (Godot's shadow opacity) rather than softening them.
-    return mix(1.0, mix(lit / 9.0, 1.0, fade), g.shadow.w);
+    return mix(1.0, mix(lit, 1.0, fade), g.shadow.w);
 }
 
 struct Light {

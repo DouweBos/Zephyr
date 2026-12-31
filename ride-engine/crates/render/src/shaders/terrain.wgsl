@@ -191,18 +191,23 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let alpine = clamp(alp + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0);
     if (alpine > 0.0) {
         var turf = ALPINE * (0.9 + 0.16 * noise(p * 0.06)) * (0.94 + 0.1 * clumps);
-        // Above the tree line the pasture thins to an olive, browner sward.
-        turf = mix(turf, ALPINE_HIGH * (0.85 + 0.3 * noise(p * 0.05 + 4.0)), smoothstep(0.6, 0.98, island_alpine) * 0.7);
-        // Tundra: a dun, olive-brown short turf, darker than the pastures, so the high slopes don't pale to beige.
-        turf = mix(turf, vec3<f32>(0.115, 0.11, 0.06) * (0.8 + 0.4 * fbm(p * 0.04 + 1.3)), tundra * 0.85);
+        if (island_alpine > 0.6) {
+            // Above the tree line the pasture thins to an olive, browner sward.
+            turf = mix(turf, ALPINE_HIGH * (0.85 + 0.3 * noise(p * 0.05 + 4.0)), smoothstep(0.6, 0.98, island_alpine) * 0.7);
+            // Tundra: a dun, olive-brown short turf, darker than the pastures, so the high slopes don't pale to beige.
+            turf = mix(turf, vec3<f32>(0.115, 0.11, 0.06) * (0.8 + 0.4 * fbm(p * 0.04 + 1.3)), tundra * 0.85);
+        }
         color = mix(color, turf, alpine);
     }
     // Scree fans below the crags above a climb island's tree line: grey stone run down the fall line.
-    let fall = normalize(wn.xz + vec2<f32>(1e-4, 0.0));
-    let downhill = vec2<f32>(dot(p, fall), dot(p, vec2<f32>(-fall.y, fall.x)));
-    let fan = fbm(vec2<f32>(downhill.x * 0.006, downhill.y * 0.03) + 5.3);
-    let alp_scree = select(0.0, smoothstep(0.75, 0.97, island_alpine) * smoothstep(0.1, 0.22, slope)
-        * smoothstep(0.5, 0.6, fan + (fine - 0.5) * 0.06), island) * (1.0 - forest);
+    var alp_scree = 0.0;
+    if (island_alpine > 0.75 && slope > 0.1 && forest < 1.0) {
+        let fall = normalize(wn.xz + vec2<f32>(1e-4, 0.0));
+        let downhill = vec2<f32>(dot(p, fall), dot(p, vec2<f32>(-fall.y, fall.x)));
+        let fan = fbm(vec2<f32>(downhill.x * 0.006, downhill.y * 0.03) + 5.3);
+        alp_scree = smoothstep(0.75, 0.97, island_alpine) * smoothstep(0.1, 0.22, slope)
+            * smoothstep(0.5, 0.6, fan + (fine - 0.5) * 0.06) * (1.0 - forest);
+    }
     let scree = select(smoothstep(800.0, 880.0, in.world.y) * smoothstep(1300.0, 1220.0, in.world.y)
         * smoothstep(0.5, 0.62, fbm(vec2<f32>(p.x * 0.012, in.world.y * 0.03)) + fine * 0.08) * (1.0 - forest), 0.0, island);
     // Rock: a flat grey in soft bands along its strata, broken stone up close so limestone never reads as snow.
@@ -221,13 +226,14 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         rock = mix(rock, LIMESTONE * (0.9 + 0.12 * fbm(p * 0.02)), smoothstep(0.88, 0.98, island_rock) * 0.85);
         // A climb island's crags: dark weathered granite in bands, lighter on the broken faces, so far peaks keep their
         // contrast rather than reading as one pale wall.
-        let crag = GRANITE * (0.7 + 0.7 * strata) * (0.8 + 0.5 * smoothstep(0.3, 0.7, fbm(p * 0.03 + 2.0)));
-        // On the flatter ground it is scree and gravel with tufts of dun turf, not one bare slab.
-        let pebbles = noise(p * 1.9 + 8.1) * 0.6 + noise(p * 5.7) * 0.4 * fade(px, 5.7);
-        var gravel = SCREE * (0.8 + 0.4 * fbm(p * 0.04 + 6.0)) * mix(1.0, mix(0.72, 1.15, pebbles), fade(px, 1.9) * 0.8 + 0.2);
-        gravel = mix(gravel, vec3<f32>(0.1, 0.097, 0.052), smoothstep(0.6, 0.72, fbm(p * 0.06 + 3.3) + (fine - 0.5) * 0.1) * 0.6);
-        let island_rock_col = mix(gravel, crag, smoothstep(0.18, 0.34, slope + (mid - 0.5) * 0.12));
-        rock = select(rock, island_rock_col, island);
+        if (island) {
+            let crag = GRANITE * (0.7 + 0.7 * strata) * (0.8 + 0.5 * smoothstep(0.3, 0.7, fbm(p * 0.03 + 2.0)));
+            // On the flatter ground it is scree and gravel with tufts of dun turf, not one bare slab.
+            let pebbles = noise(p * 1.9 + 8.1) * 0.6 + noise(p * 5.7) * 0.4 * fade(px, 5.7);
+            var gravel = SCREE * (0.8 + 0.4 * fbm(p * 0.04 + 6.0)) * mix(1.0, mix(0.72, 1.15, pebbles), fade(px, 1.9) * 0.8 + 0.2);
+            gravel = mix(gravel, vec3<f32>(0.1, 0.097, 0.052), smoothstep(0.6, 0.72, fbm(p * 0.06 + 3.3) + (fine - 0.5) * 0.1) * 0.6);
+            rock = mix(gravel, crag, smoothstep(0.18, 0.34, slope + (mid - 0.5) * 0.12));
+        }
         rock = mix(rock, select(ROCK_GREY * 1.25, SCREE * (0.9 + 0.3 * strata), island), tundra * 0.7);
         let stones = noise(p * 1.8 + 4.1) * 0.6 + noise(p * 5.3) * 0.4 * fade(px, 5.3);
         rock *= mix(1.0, mix(0.72, 1.1, smoothstep(0.25, 0.7, stones)), fade(px, 1.8) * 0.8 + 0.2);
@@ -314,15 +320,17 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let slope_in = smoothstep(29.8, 32.9, ditch);
     let bank = slope_in * wet;
     let water = smoothstep(32.9, 33.1, ditch) * wet;
-    let rank = MEADOW * vec3<f32>(0.72, 0.8, 0.62) * (0.85 + 0.3 * noise(p * 0.9 + 3.0));
-    let mud = mix(SOIL * 0.8, PEAT, 0.5 + 0.3 * noise(p * 1.3));
-    color = mix(color, mix(rank, mud, smoothstep(0.55, 1.0, slope_in)), bank * 0.9);
-    let toward = select(vec2<f32>(0.0, sign(fract(parcel.y) - 0.5)), vec2<f32>(sign(fract(parcel.x) - 0.5), 0.0), edge.x > edge.y - 70.0);
-    let bevel = sin(slope_in * PI) * 0.42 * bank * (1.0 - water);
-    nmap = mix(nmap, vec3<f32>(0.5 - toward.x * bevel, 0.5 - toward.y * bevel, 1.0), step(0.001, bevel));
     // A roadside ditch's dug banks stand steeper than the 2 m ground can bevel: paint them as wet banks, not turf.
     let dug = polder * step(0.5, polder) * smoothstep(9.4, 10.2, roadside) * smoothstep(15.0, 13.5, roadside) * smoothstep(0.12, 0.3, slope);
-    color = mix(color, mix(rank, mud, smoothstep(0.3, 0.6, slope)), dug * 0.85);
+    if (bank + dug > 0.0) {
+        let rank = MEADOW * vec3<f32>(0.72, 0.8, 0.62) * (0.85 + 0.3 * noise(p * 0.9 + 3.0));
+        let mud = mix(SOIL * 0.8, PEAT, 0.5 + 0.3 * noise(p * 1.3));
+        color = mix(color, mix(rank, mud, smoothstep(0.55, 1.0, slope_in)), bank * 0.9);
+        color = mix(color, mix(rank, mud, smoothstep(0.3, 0.6, slope)), dug * 0.85);
+        let toward = select(vec2<f32>(0.0, sign(fract(parcel.y) - 0.5)), vec2<f32>(sign(fract(parcel.x) - 0.5), 0.0), edge.x > edge.y - 70.0);
+        let bevel = sin(slope_in * PI) * 0.42 * bank * (1.0 - water);
+        nmap = mix(nmap, vec3<f32>(0.5 - toward.x * bevel, 0.5 - toward.y * bevel, 1.0), step(0.001, bevel));
+    }
     color = mix(color, DITCH_WATER, water);
     nmap = mix(nmap, flat_n, water);
 

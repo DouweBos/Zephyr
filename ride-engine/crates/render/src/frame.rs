@@ -146,10 +146,13 @@ impl Renderer {
                 continue;
             }
             let casts = |_: &mut wgpu::RenderPass<'_>, m: Material| m.casts();
-            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, self.parts(), casts);
             if !self.skips("riders") {
                 draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), casts);
             }
+            if i == shadow::RIDERS {
+                continue;
+            }
+            draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, self.parts(), casts);
             // Grass and animals cast too small a shadow to see in the far cascade.
             if !far && !self.skips("cover") && !self.skips("cshadow") {
                 for d in ground_shadows.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {

@@ -1,5 +1,6 @@
-//! The sun's shadow in three cascades: a tight one over the first fourteen metres so riders' and bikes' shadows stay crisp,
-//! one over the road just ahead (as Zephyr World cast its first), a wider one out to where shadows fade.
+//! The sun's shadow in three cascades: a tight one of only the riders over the first fourteen metres, so their and their
+//! bikes' shadows stay crisp, laid over the scene's own two: one over the road just ahead, a wider one out to where
+//! shadows fade.
 
 use glam::{Mat4, Vec3, Vec4Swizzles};
 
@@ -7,10 +8,13 @@ use crate::targets::DEPTH;
 
 pub const SIZE: u32 = 2048;
 pub const CASCADES: usize = 3;
+/// The riders' own cascade over the first metres, drawn with nothing else and laid over the scene's first (`SCENE`).
+pub const RIDERS: usize = 0;
+pub const SCENE: usize = 1;
 /// The widest cascade, reused every other frame.
 pub const FAR: usize = CASCADES - 1;
 /// Where each cascade ends, in metres from the eye.
-pub const SPLITS: [f32; CASCADES] = [14.0, 40.0, 150.0];
+pub const SPLITS: [f32; CASCADES] = [14.0, 30.0, 150.0];
 
 pub struct Shadows {
     #[allow(dead_code)]
@@ -89,6 +93,10 @@ pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3) -> [Mat4; CASC
     let mut near = 0.0;
     std::array::from_fn(|i| {
         let far = SPLITS[i];
+        // The riders' cascade sits inside the scene's first, which covers the view from the eye too.
+        if i == SCENE {
+            near = 0.0;
+        }
         // The bounding sphere of the frustum slice: stable under rotation, so the box never changes size.
         let mid = (near + far) * 0.5;
         let centre_depth = (mid + (far * far - near * near) * tan_d * tan_d / (2.0 * (far - near)).max(1e-3)).min(far);
