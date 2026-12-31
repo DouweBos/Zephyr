@@ -174,6 +174,8 @@ impl RideHost {
 pub fn summary(s: RideSummary, session: &sim::ride::RideSession) -> Value {
     let activity = s.activity;
     let mean_max: Option<Vec<Value>> = activity.mean_max.as_ref().map(|m| m.iter().map(|(d, w)| json!({ "seconds": d, "watts": w })).collect());
+    let bin = sim::workout::activity::POWER_HISTOGRAM_BIN_WATTS;
+    let histogram = activity.streams.as_ref().and_then(|s| s.power.as_deref()).map(|p| sim::workout::activity::power_histogram(p, bin));
     let mut a = serde_json::to_value(&activity).unwrap_or(Value::Null);
     a["meanMax"] = json!(mean_max);
     json!({
@@ -185,6 +187,7 @@ pub fn summary(s: RideSummary, session: &sim::ride::RideSession) -> Value {
         "segmentEfforts": s.segment_efforts,
         "eventResult": s.event_result,
         "groupTimes": group_times(session),
+        "powerHistogram": histogram.filter(|h| !h.is_empty()).map(|h| json!({ "binWatts": bin, "seconds": h })),
     })
 }
 

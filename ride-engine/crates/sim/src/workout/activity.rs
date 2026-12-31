@@ -167,6 +167,22 @@ pub fn mean_max(power: &[f64]) -> Vec<(i64, f64)> {
     out
 }
 
+/// Watts per bar of the ride summary's power distribution (convention: Zephyr; Zwift's report bins by about as much).
+pub const POWER_HISTOGRAM_BIN_WATTS: f64 = 25.0;
+
+/// Seconds ridden in each `bin`-watt band from 0, coasting in the first; empty without power.
+pub fn power_histogram(power: &[f64], bin: f64) -> Vec<i64> {
+    let mut out: Vec<i64> = vec![];
+    for &w in power.iter().filter(|w| w.is_finite()) {
+        let i = (w.max(0.0) / bin) as usize;
+        if out.len() <= i {
+            out.resize(i + 1, 0);
+        }
+        out[i] += 1;
+    }
+    out
+}
+
 impl RideActivity {
     /// Fills in NP, average power, mean-max and TSS (`TrainingLoad.score`, ride path).
     pub fn score(&mut self, ftp: f64, threshold_hr: f64) -> LoadMethod {

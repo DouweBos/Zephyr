@@ -64,6 +64,8 @@ final class ZephyrRideSession {
     internal(set) var savedActivity: Activity?
     /// The saved ride's FIT file, as the engine wrote it: what uploads and Export FIT send.
     internal(set) var savedFIT: Data?
+    /// The ride's seconds per power band, as the engine counted them at the finish.
+    internal(set) var powerHistogram: PowerHistogram?
     var compliance: WorkoutCompliance?
     internal(set) var testResults: [TestResult] = []
     internal(set) var suggestedFTP: Double?

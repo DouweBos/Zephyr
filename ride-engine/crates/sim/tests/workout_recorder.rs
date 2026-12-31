@@ -92,3 +92,11 @@ fn fit_files_match_swift_bytes() {
         }
     }
 }
+
+#[test]
+fn the_power_distribution_counts_seconds_per_band_with_coasting_in_the_first() {
+    use sim::workout::activity::power_histogram;
+    let power = [0.0, 10.0, 24.9, 25.0, 199.0, 260.0, f64::NAN, -5.0];
+    assert_eq!(power_histogram(&power, 25.0), vec![4, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1]);
+    assert!(power_histogram(&[], 25.0).is_empty());
+}

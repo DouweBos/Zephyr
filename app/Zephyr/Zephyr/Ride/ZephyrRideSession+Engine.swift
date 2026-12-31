@@ -116,6 +116,7 @@ extension ZephyrRideSession {
             if part.session != nil { activity.compliance = done.compliance }
             if let test = part.template.test { score(test, part: part) }
         }
+        powerHistogram = done.powerHistogram
         savedActivity = activity
         savedFIT = engine.fit()
         onFinish(activity, savedFIT)
@@ -167,6 +168,7 @@ struct EngineSummary: Decodable {
     var compliance: WorkoutCompliance?
     var segmentEfforts: [SegmentEffort]
     var eventResult: EventResult?
+    var powerHistogram: PowerHistogram?
 
     func activity(sessionID: String?) -> Activity {
         let a = activity
