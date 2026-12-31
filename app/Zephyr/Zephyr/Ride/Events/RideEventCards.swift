@@ -239,11 +239,14 @@ struct RideEventSide: View {
 }
 
 extension View {
-    /// The pen's countdown in the middle, and a line's points at the top, over whatever the ride shows.
-    func rideEventOverlays(_ ride: ZephyrRideSession) -> some View {
+    /// The pen's countdown in the middle, its last five seconds in big numerals, and a line's points at the top.
+    func rideEventOverlays(_ ride: ZephyrRideSession, topInset: CGFloat = 90) -> some View {
         overlay {
-            if let event = ride.event, let seconds = ride.penSeconds, seconds > 0 {
+            // The last five seconds count down big instead, with the gun's "GO" in the HUD's moments.
+            if let event = ride.event, let seconds = ride.penSeconds, seconds > RaceCountdown.fromSeconds {
                 EventPenCard(event: event, seconds: seconds, riders: ride.riderCount, category: ride.category, ride: ride)
+            } else if ride.event != nil, let label = RaceCountdown.label(penSeconds: ride.penSeconds) {
+                RaceCountdownMoment(label: label)
             }
         }
         .overlay(alignment: .top) {
@@ -252,7 +255,7 @@ extension View {
                 if let fence = ride.fence { FenceCard(status: fence).transition(.opacity) }
                 if ride.showsLeftCard { LeftEventCard().transition(.opacity) }
             }
-            .padding(.top, 90)
+            .padding(.top, topInset)
         }
     }
 }

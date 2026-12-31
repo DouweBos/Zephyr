@@ -16,6 +16,15 @@ extension Segment.Kind {
         case .sector: Theme.warning
         }
     }
+
+    /// What a finished pass is called in its moment.
+    var doneTitle: String {
+        switch self {
+        case .sprint: "SPRINT"
+        case .climb: "KOM"
+        case .sector: "SECTOR"
+        }
+    }
 }
 
 enum SegmentFormat {
@@ -90,7 +99,8 @@ struct SegmentLiveCard: View {
     }
 }
 
-/// At the finish line: your time, against your record, and your place in the group that rode it with you.
+/// At the finish line, as a moment over the world: what was done, your time, your place in the group that rode it with
+/// you against your record, and the top five.
 struct SegmentResultBanner: View {
     let effort: SegmentEffort
     /// Your best before this effort, if you had one.
@@ -100,28 +110,39 @@ struct SegmentResultBanner: View {
     private var isRecord: Bool { previousBest.map { effort.seconds < $0 } ?? true }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.sm) {
-                Image(systemName: effort.kind.symbol).foregroundStyle(effort.kind.color).frame(width: 24).accessibilityHidden(true)
-                Text(effort.name).font(.rowTitle).foregroundStyle(Theme.textPrimary)
-                Text(SegmentFormat.time(effort.seconds)).font(compact ? .monoCaption : .metric).foregroundStyle(Theme.textPrimary)
+                Image(systemName: effort.kind.symbol)
+                    .font(.headline)
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(width: 34, height: 34)
+                    .background(effort.kind.color, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(effort.kind.doneTitle) DONE").font(.sectionLabel).tracking(1.5).foregroundStyle(effort.kind.color)
+                    Text(effort.name).font(.cardTitle).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                }
+                Spacer(minLength: Theme.Spacing.md)
                 if effort.erg { Text("ERG").font(.sectionLabel).foregroundStyle(Theme.textSecondary) }
+                Text(SegmentFormat.time(effort.seconds)).font(compact ? .metric : .metricLarge).foregroundStyle(Theme.textPrimary)
             }
-            Text(verdict).font(.subheadline).foregroundStyle(isRecord ? Theme.success : Theme.textSecondary)
+            Text(verdict).font(.subheadline.weight(.medium)).foregroundStyle(isRecord ? Theme.success : Theme.textSecondary)
             if !compact, !effort.field.isEmpty {
-                ForEach(Array(board.enumerated()), id: \.offset) { index, row in
-                    HStack {
-                        Text("\(index + 1)").font(.monoCaption).foregroundStyle(Theme.textSecondary).frame(width: 18, alignment: .trailing)
-                        Text(row.name).font(.subheadline.weight(row.isYou ? .semibold : .regular))
-                            .foregroundStyle(row.isYou ? Theme.accent : Theme.textPrimary)
-                        Spacer()
-                        Text(SegmentFormat.time(row.seconds)).font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                VStack(spacing: 2) {
+                    ForEach(Array(board.enumerated()), id: \.offset) { index, row in
+                        HStack {
+                            Text("\(index + 1)").font(.monoCaption).foregroundStyle(Theme.textSecondary).frame(width: 18, alignment: .trailing)
+                            Text(row.name).font(.subheadline.weight(row.isYou ? .semibold : .regular))
+                                .foregroundStyle(row.isYou ? Theme.accent : Theme.textPrimary)
+                            Spacer()
+                            Text(SegmentFormat.time(row.seconds)).font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                        }
                     }
                 }
             }
         }
         .padding(Theme.Spacing.md)
-        .frame(width: compact ? nil : 300, alignment: .leading)
+        .frame(width: 380, alignment: .leading)
         .rideSurface()
         .accessibilityElement(children: .combine)
     }
