@@ -7,7 +7,7 @@ import { round } from "../core/swift";
 import { stepWatts, templateBreakdown } from "../library/breakdown";
 import { isRideKind, sortByDate, templateIdOf, variantOf } from "../planning/plan";
 
-export interface CalendarEvent {
+export interface PlanCalendarEvent {
   sessionId: string;
   title: string;
   /** The session's day, `YYYY-MM-DD`. */
@@ -110,7 +110,7 @@ export function calendarEvents(
   equipment: Equipment,
   times: WeekdayMap<number> | undefined,
   activities: readonly Activity[],
-): CalendarEvent[] {
+): PlanCalendarEvent[] {
   const cal = ctx.cal;
   const today = cal.startOfDay(ctx.now);
   const byId = new Map(activities.map((a) => [a.id, a] as const));

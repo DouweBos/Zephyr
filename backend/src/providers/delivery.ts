@@ -5,7 +5,7 @@ import {
   DeliveryPatch,
   PlanCalendar,
   PlanSend,
-  type CalendarEvents,
+  type PlanCalendarEvents,
   type DeliveryState,
   type PlanCalendarAnswer,
   type PlanSendAnswer,
@@ -257,7 +257,7 @@ export async function getPlanCalendarEvents(ctx: Ctx): Promise<Response> {
   const rider = await loadRider(ctx.env, ctx.userId, ctx.now);
   const { profile, plan, onboarded } = rider.state;
   const events = onboarded ? calendarEvents(rider.ctx, plan, derive(rider).ftp, profile.equipment, profile.trainingTimes, rider.activities) : [];
-  return json({ events } satisfies CalendarEvents);
+  return json({ events } satisfies PlanCalendarEvents);
 }
 
 /** `PUT /api/plan/calendar/:provider {on}`: the account's toggle; the coming week on the calendar, or Zephyr's entries off. */
