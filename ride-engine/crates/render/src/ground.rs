@@ -12,6 +12,8 @@ pub(crate) mod noise;
 mod place;
 mod props;
 mod schedule;
+#[cfg(test)]
+mod sweeps;
 pub mod terrain;
 
 use std::collections::HashMap;

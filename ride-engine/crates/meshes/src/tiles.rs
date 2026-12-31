@@ -315,7 +315,7 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
             if key.level < 2 && w.in_glade(x, y) {
                 roadside = world::swift::smin(roadside, 13.5);
             }
-            // On a town's built-up ground nothing of the renderer's grows (under 7.35 m) and it's mown like a verge.
+            // A town's built-up ground is mown like a verge (under 7.35 m): the renderer grows only its short lawn there.
             if built_up {
                 roadside = world::swift::smin(roadside, 7.0);
             }

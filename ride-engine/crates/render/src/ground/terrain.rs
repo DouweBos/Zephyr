@@ -275,10 +275,16 @@ impl Grid {
         let corner = if fx >= fy { a + 1 } else { a + n };
         let (wa, wc, wk) = (1.0 - fx.max(fy), fx.min(fy), (fx - fy).abs());
         let uv = |k: usize| Vec2::from(self.uvs[k]);
+        let mixed = uv(a) * wa + uv(c) * wc + uv(corner) * wk;
+        // uv.x packs the forest share's ninths over the roadside metres: unpacked at each corner before they're mixed,
+        // as the terrain shader does, or a corner in the woods reads as tens of metres from the road.
+        let (forest, roadside) = [(a, wa), (c, wc), (corner, wk)]
+            .iter()
+            .fold((0.0, 0.0), |(f, r), &(k, w)| (f + (self.uvs[k][0] / 100.0).floor() * w, r + self.uvs[k][0].rem_euclid(100.0) * w));
         Sample {
             height: self.heights[a] * wa + self.heights[c] * wc + self.heights[corner] * wk,
             normal: Vec3::from(self.normals[a]),
-            uv: uv(a) * wa + uv(c) * wc + uv(corner) * wk,
+            uv: Vec2::new(forest.round() * 100.0 + roadside.min(99.99), mixed.y),
         }
     }
 }
@@ -339,6 +345,22 @@ mod tests {
                 let h = g.sample(x, z).expect("sampled").height;
                 assert!((h - (x - 2.0 * z)).abs() < 1e-3, "{cells} cells at {x}, {z}: {h}");
             }
+        }
+    }
+
+    /// Between a corner in the woods and one in the open, both 7 m from the road (a town's lawn by a wood), the
+    /// roadside stays 7 m: the forest share is unpacked from it at each corner first.
+    #[test]
+    fn mixes_the_roadside_apart_from_the_forest_share() {
+        let mut t = tile(64);
+        for (k, uv) in t.terrain.uvs.iter_mut().enumerate() {
+            *uv = [if k % 2 == 0 { 907.0 } else { 7.0 }, 0.0];
+        }
+        let mut g = Ground::default();
+        g.add_tile(&t);
+        for x in [0.5, 1.0, 2.0, 3.3, 5.9] {
+            let uv = g.sample(x, -10.0).expect("sampled").uv;
+            assert!((uv.x.rem_euclid(100.0) - 7.0).abs() < 1e-3, "at {x}: {}", uv.x);
         }
     }
 

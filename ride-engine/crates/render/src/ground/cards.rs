@@ -8,6 +8,7 @@ use glam::{Vec2, Vec3};
 use super::blades::REED;
 use super::noise::{lerp, remap, smoothstep, value_noise, Rng};
 use super::terrain::{Ground, Sample};
+use super::place::built_up;
 use super::{Cover, Spot, CHUNK};
 
 const MEADOW: usize = 0;
@@ -77,6 +78,10 @@ impl Cover {
             // Down a parcel ditch's bevelled bank: reeds in clumps along the waterline.
             if let Some(reed) = self.ditch_reed(x, z, raw, rng) {
                 out[REED].extend(reed);
+                continue;
+            }
+            if let Some(lawn) = raw.filter(|s| edge && built_up(g, x, z, s.uv.x % 100.0)) {
+                out[MEADOW].extend(self.lawn(g, x, z, lawn, rng));
                 continue;
             }
             let Some(s) = self.spot(g, x, z, rng, edge, raw) else { continue };
@@ -188,6 +193,25 @@ impl Cover {
             }
         }
         out
+    }
+
+    /// A town's mown lawn: a few short tufts, none within 2 m of the street's paving, so its sidewalks and the facades
+    /// along them stay clean.
+    fn lawn(&self, g: &Ground, x: f32, z: f32, s: Sample, rng: &mut Rng) -> Option<Tuft> {
+        if rng.f() > 0.3 || s.normal.y < 0.8 || g.on_tarmac(x, z, 2.0) {
+            return None;
+        }
+        let spot = Spot { height: s.height, normal: s.normal, uv: s.uv, roadside: s.uv.x % 100.0, polder: 0.0 };
+        let (size, dryness) = (rng.range(0.4, 0.6), rng.range(0.05, 0.25));
+        let tone = self.tone(g, x, z, &spot, true, dryness, 0.0, false);
+        Some(Tuft {
+            position: [x, s.height - 0.04, z],
+            yaw: rng.f() * std::f32::consts::TAU,
+            size,
+            tall: size * rng.range(0.8, 1.1),
+            tone: tone.into(),
+            custom: unorm([0.0, dryness, rng.f(), 0.0]),
+        })
     }
 
     /// The ground's colour under a tuft (linear), as the terrain paints it before its turf: the kept verge near the

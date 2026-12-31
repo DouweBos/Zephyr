@@ -18,6 +18,15 @@ pub struct Spot {
     pub polder: f32,
 }
 
+/// The roadside the bake gives a town's built-up ground (7 m), with slack for the grid's interpolation.
+pub const BUILT_UP: f32 = 7.15;
+
+/// Every road's verge ends at 7.3 m, so less off its mesh is a town's built-up ground, mown as a lawn: only the
+/// cards' short lawn grows there.
+pub fn built_up(g: &Ground, x: f32, z: f32, roadside: f32) -> bool {
+    roadside < BUILT_UP && !g.on_road(x, z, 0.0, false)
+}
+
 pub struct Cover {
     pub patches: Fractal,
     pub detail: Fractal,
@@ -49,6 +58,9 @@ impl Cover {
         let steepest = if roadside < 26.0 && uv.y >= 0.0 { 0.66 } else { 0.8 };
         let low = if uv.y > 0.5 { 1.0 } else { 3.0 };
         if (!edge && roadside < 7.35 + rng.f() * 0.5) || normal.y < steepest || s.height < low {
+            return None;
+        }
+        if edge && built_up(g, x, z, roadside) {
             return None;
         }
         // A sea cliff's face is bare rock, only its brink turfed.
