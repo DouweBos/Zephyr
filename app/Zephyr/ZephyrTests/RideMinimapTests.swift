@@ -104,15 +104,33 @@ struct RideMinimapTests {
                 }
             }
         }
-        // The HUD's and the companion's keep their 5 m tiles round the centre.
-        let hud = RideMinimap(route: route, distance: 3000)
-        #expect(hud.groundTiles(for: hud.mapFrame(in: size)).count == 9)
-        #expect(hud.groundTiles(for: hud.mapFrame(in: size)).allSatisfy { $0.metresPerPixel == MinimapTiles.metresPerPixel })
+        // The companion's keeps its 5 m tiles round the centre; the HUD's clean map has none.
+        let companion = RideMinimap(route: route, distance: 3000, style: .companion)
+        #expect(companion.groundTiles(for: companion.mapFrame(in: size)).count == 25)
+        #expect(companion.groundTiles(for: companion.mapFrame(in: size)).allSatisfy { $0.metresPerPixel == MinimapTiles.metresPerPixel })
         MinimapBackdrop.prepare()
         let card = CGSize(width: 900, height: 480)
         let map = RideMinimap(route: route, distance: 3000, pack: [2980, 3010, 3040, 2900], style: style)
         map.prepareGround(size: card)
         try render("ride-minimap-flat", map.frame(width: card.width, height: card.height), CGSize(width: card.width + 32, height: card.height + 32))
+    }
+
+    @Test func theHUDsMapIsTheIslandsShapeWithoutItsTiles() throws {
+        let route = try #require(EngineRoutes.route(id: "three-walls"))
+        let hud = RideMinimap(route: route, distance: 2400)
+        #expect(RideMinimap.Style.hud.clean && !RideMinimap.Style.companion.clean && !RideMinimap.Style.flat.clean)
+        #expect(hud.groundTiles(for: hud.mapFrame(in: size)).isEmpty)
+        MinimapBackdrop.prepare()
+        let shape = try #require(MinimapBackdrop.shape)
+        #expect(shape.width == MinimapBackdrop.image?.width && shape.height == MinimapBackdrop.image?.height)
+        // The open sea past the islands is clear, so the panel's pale sea shows through.
+        let data = try #require(shape.dataProvider?.data as Data?)
+        #expect(data[3] == 0, "the top-left corner is sea")
+        #expect(stride(from: 3, to: data.count, by: 4).contains { data[$0] == 255 }, "and there's land")
+        let card = RideMinimapChrome(zoom: .constant(.route), collapsed: .constant(false)) {
+            RideMinimap(route: route, distance: 2400, zoom: .route, pack: [2380, 2410, 2440], rivals: [2440])
+        }
+        try render("ride-minimap-hud", card, CGSize(width: 300, height: 300))
     }
 
     private func render(_ name: String, _ view: some View, _ size: CGSize) throws {

@@ -1,7 +1,7 @@
 // Ride/RideMinimapCard.swift
 // Zephyr
 //
-// The minimap in the ride's HUD: a glass card with its zoom and a collapse button, the rider's arrow moving four times a
+// The minimap in the ride's HUD: a frosted card with its zoom and a collapse button, the rider's arrow moving four times a
 // second; collapsed, one map button. Both choices are remembered.
 
 import SwiftUI
@@ -31,39 +31,43 @@ struct RideMinimapCard: View {
     }
 }
 
-/// The card round the map: its zoom and collapse buttons, or only a map button while collapsed.
+/// The card round the map: the map edge to edge in the frost, its zoom and collapse buttons over its top corner, or only
+/// a map button while collapsed.
 struct RideMinimapChrome<Map: View>: View {
     @Binding var zoom: MinimapFrame.Zoom
     @Binding var collapsed: Bool
     @ViewBuilder let map: () -> Map
 
-    static var side: CGFloat { 220 }
+    static var side: CGFloat { 240 }
 
     var body: some View {
         if collapsed {
             GlassIconButton(symbol: "map", label: "Show the map") { withAnimation { collapsed = false } }
         } else {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                HStack(spacing: Theme.Spacing.xs) {
+            map()
+                .frame(width: Self.side, height: Self.side)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                .overlay(alignment: .topLeading) {
                     Text(zoom.title.uppercased())
                         .font(.sectionLabel)
                         .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Spacer(minLength: 0)
-                    GlassIconButton(symbol: zoom == .nearby ? "arrow.up.left.and.arrow.down.right" : "location.fill",
-                                    label: zoom == .nearby ? "Show the whole route" : "Show nearby", size: 30) {
-                        zoom = zoom == .nearby ? .route : .nearby
-                    }
-                    GlassIconButton(symbol: "chevron.up", label: "Hide the map", size: 30) { withAnimation { collapsed = true } }
+                        .padding(.horizontal, Theme.Spacing.sm)
+                        .padding(.vertical, 3)
+                        .background(Theme.surface.opacity(0.8), in: Capsule())
+                        .padding(Theme.Spacing.sm)
                 }
-                map()
-                    .frame(width: Self.side, height: Self.side)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile))
-            }
-            .padding(Theme.Spacing.sm)
-            .frame(width: Self.side + Theme.Spacing.sm * 2)
-            .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+                .overlay(alignment: .topTrailing) {
+                    HStack(spacing: Theme.Spacing.xs) {
+                        GlassIconButton(symbol: zoom == .nearby ? "arrow.up.left.and.arrow.down.right" : "location.fill",
+                                        label: zoom == .nearby ? "Show the whole route" : "Show nearby", size: 28) {
+                            zoom = zoom == .nearby ? .route : .nearby
+                        }
+                        GlassIconButton(symbol: "chevron.down", label: "Hide the map", size: 28) { withAnimation { collapsed = true } }
+                    }
+                    .padding(Theme.Spacing.xs)
+                }
+                .padding(Theme.Spacing.xs)
+                .hudPanel(in: RoundedRectangle(cornerRadius: Theme.Radius.card + Theme.Spacing.xs, style: .continuous))
         }
     }
 }

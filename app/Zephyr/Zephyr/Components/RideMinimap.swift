@@ -92,8 +92,10 @@ struct RideMinimap: View {
         /// The ground's tiles painted at the scale drawn, at both zooms, so a big card stays sharp.
         var sharpGround = false
         var labelFont = Font.caption2
+        /// The HUD's clean map: the islands' shape in white over a pale sea, no biomes or tiles, dark marks on it.
+        var clean = false
 
-        static let hud = Style(nearbySpanM: MinimapFrame.nearbySpanM, lookAheadM: 0, tileRing: 1, marksAhead: false)
+        static let hud = Style(nearbySpanM: MinimapFrame.nearbySpanM, lookAheadM: 0, tileRing: 1, marksAhead: false, clean: true)
         static let companion = Style(nearbySpanM: 3_500, lookAheadM: 1_400, tileRing: 2, marksAhead: true)
         static let flat = Style(nearbySpanM: 3_500, lookAheadM: 1_400, tileRing: 2, marksAhead: true, metresPerPoint: 2.5,
                                 sharpGround: true, labelFont: .callout)
@@ -107,6 +109,7 @@ struct RideMinimap: View {
 
     /// The ground tiles a frame draws: those it covers at its own scale with sharp ground, else Nearby's round its centre.
     func groundTiles(for frame: MinimapFrame) -> [MinimapTiles.Key] {
+        if style.clean { return [] }
         if style.sharpGround { return MinimapTiles.covering(frame, metresPerPixel: MinimapTiles.scale(for: frame)) }
         return zoom == .nearby ? MinimapTiles.around(x: frame.centerX, y: frame.centerY, ring: style.tileRing) : []
     }
@@ -124,8 +127,8 @@ struct RideMinimap: View {
             _ = ground
             draw(in: &context, frame: mapFrame(in: size), here: route.position(at: distance))
         }
-        // Neutral until the land and sea are painted, rather than all sea.
-        .background(Theme.surfaceRaised)
+        // Neutral until the land and sea are painted, rather than all sea; the clean map lets its panel show.
+        .background(style.clean ? .clear : Theme.surfaceRaised)
         .onAppear { MinimapBackdrop.warm() }
         .accessibilityElement()
         .accessibilityLabel("Map")
@@ -147,6 +150,10 @@ struct RideMinimap: View {
 
     /// The island under everything: land and sea, Nearby's sharp tiles round you, and the towns.
     private func drawLand(in context: inout GraphicsContext, frame: MinimapFrame, here: RoutePosition) {
+        if style.clean {
+            drawShape(in: &context, frame: frame)
+            return
+        }
         if let backdrop = MinimapBackdrop.image {
             // Past every island there's only open sea, never the empty background.
             context.fill(Path(CGRect(origin: .zero, size: frame.size)), with: .color(Theme.World.paint(.water)))
@@ -168,11 +175,26 @@ struct RideMinimap: View {
         }
     }
 
+    /// The clean map's ground: a pale sea and the islands' shape over it.
+    private func drawShape(in context: inout GraphicsContext, frame: MinimapFrame) {
+        context.fill(Path(CGRect(origin: .zero, size: frame.size)), with: .color(Theme.World.paint(.water).opacity(0.3)))
+        guard let shape = MinimapBackdrop.shape else { return }
+        let extent = MinimapBackdrop.extent
+        let topLeft = frame.point(extent.minX, extent.maxY), bottomRight = frame.point(extent.maxX, extent.minY)
+        context.draw(Image(decorative: shape, scale: 1).interpolation(.high),
+                     in: CGRect(x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y))
+    }
+
+    /// The marks' ink: white over the painted map, dark over the clean one.
+    private var ink: Color { style.clean ? Theme.textPrimary : Theme.World.signWhite }
+    private var outline: Color { style.clean ? Theme.surface : Theme.World.tyre }
+
     private func draw(in context: inout GraphicsContext, frame: MinimapFrame, here: RoutePosition) {
         let transform = frame.transform
         drawLand(in: &context, frame: frame, here: here)
         let thin = zoom == .nearby ? 2.5 : 1.2
-        context.stroke(MinimapPaths.roads.applying(transform), with: .color(Theme.World.paint(.roadLine).opacity(0.7)),
+        let roads = style.clean ? Theme.textSecondary.opacity(0.35) : Theme.World.paint(.roadLine).opacity(0.7)
+        context.stroke(MinimapPaths.roads.applying(transform), with: .color(roads),
                        style: StrokeStyle(lineWidth: thin, lineCap: .round, lineJoin: .round))
         let line = zoom == .nearby ? 5.0 : 3.0
         // Climbs glow under the route, so the intervals drawn over it keep their own colours.
@@ -200,11 +222,12 @@ struct RideMinimap: View {
                            style: StrokeStyle(lineWidth: line - 1, lineCap: .round, dash: [4, 4]))
         }
         for junction in WorldMap.aeolia.junctions {
-            dot(frame.point(junction.x, junction.y), radius: zoom == .nearby ? 3.5 : 2, color: Theme.World.signWhite, in: &context)
+            dot(frame.point(junction.x, junction.y), radius: zoom == .nearby ? 3.5 : 2,
+                color: style.clean ? Theme.textSecondary.opacity(0.5) : Theme.World.signWhite, in: &context)
         }
         if let junction {
             let p = frame.point(junction.x, junction.y)
-            context.stroke(Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)), with: .color(Theme.World.signWhite),
+            context.stroke(Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)), with: .color(ink),
                            lineWidth: 2)
         }
         for segment in route.segments {
@@ -223,12 +246,13 @@ struct RideMinimap: View {
         for bot in pack {
             let position = route.position(at: bot), p = frame.point(position.x, position.y)
             // On the phone the riders are outlined dots, big enough to count at arm's length.
-            if style.marksAhead { dot(p, radius: 4.5, color: Theme.World.tyre, in: &context) }
-            dot(p, radius: style.marksAhead ? 3 : 2.5, color: Theme.World.signWhite, in: &context)
+            if style.marksAhead || style.clean { dot(p, radius: 4.5, color: outline, in: &context) }
+            dot(p, radius: style.marksAhead || style.clean ? 3 : 2.5, color: style.clean ? Theme.textSecondary : Theme.World.signWhite,
+                in: &context)
         }
         for rival in rivals {
             let position = route.position(at: rival), p = frame.point(position.x, position.y)
-            dot(p, radius: 5, color: Theme.World.tyre, in: &context)
+            dot(p, radius: 5, color: outline, in: &context)
             dot(p, radius: 3.5, color: Theme.accent, in: &context)
         }
     }
@@ -240,9 +264,10 @@ struct RideMinimap: View {
             .filter { frame.contains($0.1, inset: 4) }
             .sorted { hypot($0.1.x - middle.x, $0.1.y - middle.y) < hypot($1.1.x - middle.x, $1.1.y - middle.y) }
         var shadowed = context
-        shadowed.addFilter(.shadow(color: Theme.World.cover.opacity(0.9), radius: 1.5))
+        if !style.clean { shadowed.addFilter(.shadow(color: Theme.World.cover.opacity(0.9), radius: 1.5)) }
         for (town, p) in towns {
-            let text = shadowed.resolve(Text(town.name).font(style.labelFont.weight(.semibold)).foregroundStyle(Theme.World.signWhite))
+            let text = shadowed.resolve(Text(town.name).font(style.labelFont.weight(.semibold))
+                .foregroundStyle(style.clean ? Theme.textSecondary : Theme.World.signWhite))
             let size = text.measure(in: CGSize(width: 320, height: 60))
             let rect = CGRect(x: p.x - size.width / 2, y: p.y - size.height - 4, width: size.width, height: size.height)
             guard frame.contains(CGPoint(x: rect.minX, y: rect.minY)), frame.contains(CGPoint(x: rect.maxX, y: rect.maxY)),
@@ -276,8 +301,8 @@ struct RideMinimap: View {
         var path = Path()
         path.addLines([at(11, 0), at(-7, 7.5), at(-3, 0), at(-7, -7.5)])
         path.closeSubpath()
-        context.stroke(path, with: .color(Theme.World.tyre), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
-        context.fill(path, with: .color(Theme.World.signWhite))
+        context.stroke(path, with: .color(outline), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+        context.fill(path, with: .color(ink))
     }
 }
 
