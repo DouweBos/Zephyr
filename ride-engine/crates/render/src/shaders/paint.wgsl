@@ -27,12 +27,12 @@ fn art_white(c: vec3<f32>) -> vec3<f32> {
     return c * select(1.0, (0.25 + (l - 0.25) * 0.3) / l, l > 0.25);
 }
 
-// Greens pushed toward yellow at their own brightness, the rest a touch muted.
+// Greens leaned a little toward yellow at their own brightness (a fresh grass green, not a straw one), the rest a touch muted.
 fn art_green(c: vec3<f32>) -> vec3<f32> {
     let l = luma(c);
     let muted = mix(vec3<f32>(l), c, 0.86);
     let lead = (c.g - max(c.r, c.b)) / max(c.g, 1e-4);
-    let shifted = muted * mix(vec3<f32>(1.0), vec3<f32>(1.13, 0.96, 0.76), smoothstep(0.05, 0.4, lead));
+    let shifted = muted * mix(vec3<f32>(1.0), vec3<f32>(1.06, 1.0, 0.84), smoothstep(0.05, 0.4, lead));
     return shifted * (l / max(luma(shifted), 1e-5));
 }
 

@@ -3,8 +3,10 @@
 // asphalt, 1 rough, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) + 160 per class (0 boulevard, 1 country, 2 lane, 3 pass,
 // 4 coast, 5 dyke, 6 polder, 7 main: a boulevard out of town); UV.y metres along.
 
-const ASPHALT = vec3<f32>(0.0780, 0.0800, 0.0860);
-const ASPHALT_PATCH = vec3<f32>(0.0600, 0.0615, 0.0660);
+const ASPHALT = vec3<f32>(0.0560, 0.0590, 0.0680);
+const ASPHALT_PATCH = vec3<f32>(0.0440, 0.0462, 0.0530);
+// Grey stone chippings on the shoulder, so the road's edge reads clean rather than as a muddy strip.
+const CHIPPINGS = vec3<f32>(0.1500, 0.1450, 0.1320);
 const LINE_COLOR = vec3<f32>(0.7600, 0.7600, 0.7400);
 const LANE_RED = vec3<f32>(0.1789, 0.0529, 0.0509);
 const BRICK = vec3<f32>(0.2140, 0.1065, 0.0684);
@@ -230,7 +232,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         let in_edge = hw - across;
         albedo *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.08 + 0.1 * noise(vec2<f32>(along * 0.4, x)), in_edge));
         let grit = (1.0 - smoothstep(0.03, 0.25 * noise(vec2<f32>(along * 0.43, sign(x) * 4.0)) + 0.05, in_edge)) * step(0.0, in_edge);
-        albedo = mix(albedo, DIRT * 0.45, grit * 0.5);
+        albedo = mix(albedo, CHIPPINGS * 0.55, grit * 0.5);
         // Grass reaching over the edge in runs and tufts.
         let run = noise(vec2<f32>(along / 4.5, sign(x) * 3.0 + 3.0));
         let tuft = noise(vec2<f32>(along / 0.7, sign(x) * 3.0 + 9.0));
@@ -245,9 +247,9 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         var verge = turf.color;
         if ((cls >= 1 && cls <= 4) || main_road) {
             // Out of the polder and the towns the edge line has a gravel shoulder before the grass, narrower on a lane.
-            let width = select(0.9, 0.35, cls == 2);
-            let shoulder = smoothstep(hw + width, hw + width + 0.7, across + (noise(vec2<f32>(along * 0.5, x * 1.3)) - 0.5) * 0.7);
-            verge = mix(paint_strokes(GRAVEL * 0.72 * (0.9 + 0.15 * noise(rp * 0.8)), rp * 1.5, px), turf.color, shoulder);
+            let width = select(0.55, 0.25, cls == 2);
+            let shoulder = smoothstep(hw + width, hw + width + 0.3, across + (noise(vec2<f32>(along * 0.5, x * 1.3)) - 0.5) * 0.3);
+            verge = mix(paint_strokes(CHIPPINGS * (0.9 + 0.15 * noise(rp * 0.8)), rp * 1.5, px), turf.color, shoulder);
         }
         albedo = mix(albedo, verge, grass);
         nmap = mix(nmap, normalize(vec3<f32>(turf.tilt * 0.6, 1.0)) * 0.5 + 0.5, grass);

@@ -100,7 +100,7 @@ fn art_green(c: vec3<f32>) -> vec3<f32> {
     let l = luma(c);
     let muted = mix(vec3<f32>(l), c, 0.86);
     let lead = (c.g - max(c.r, c.b)) / max(c.g, 1e-4);
-    let shifted = muted * mix(vec3<f32>(1.0), vec3<f32>(1.13, 0.96, 0.76), smoothstep(0.05, 0.4, lead));
+    let shifted = muted * mix(vec3<f32>(1.0), vec3<f32>(1.06, 1.0, 0.84), smoothstep(0.05, 0.4, lead));
     return shifted * (l / max(luma(shifted), 1e-5));
 }
 
@@ -152,10 +152,10 @@ fn vs_tuft(v: BladeIn) -> BladeOut {
     let l = luma(base);
     base = max(vec3<f32>(0.0), vec3<f32>(l) + (base - vec3<f32>(l)) * 1.3);
     base *= mix(vec3<f32>(0.84, 1.0, 0.94), vec3<f32>(1.08, 1.02, 0.84), own);
-    let strawy = step(own, mix(0.05, 0.4, v.pick.y)) * (1.0 - v.pick.w);
+    let strawy = step(own, mix(0.02, 0.22, v.pick.y)) * (1.0 - v.pick.w);
     base = mix(base, straw * mix(0.85, 1.1, own), strawy * 0.8);
     if (part > 0.5 && part < 1.5) {
-        base = mix(base * 0.8, straw * vec3<f32>(1.05, 1.0, 0.9), smoothstep(0.3, 0.9, v.uv.y));
+        base = mix(base * 0.8, straw * vec3<f32>(1.05, 1.0, 0.9), smoothstep(0.3, 0.9, v.uv.y) * 0.7);
     }
     if (part > 1.5) {
         // Held to HEAD_PIXELS, a head melts into the grass as it falls below them.
@@ -174,7 +174,7 @@ fn fs_tuft(in: BladeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let part = in.tip_near_part.z;
     // Darker down in the sward, warmer and lighter at the tips (the max keeps pow off a root's slightly negative tip).
     let lift = select(mix(0.46, 1.0, pow(max(tip, 0.0), 0.7)), 1.0, part > 1.5);
-    let albedo = in.tone * lift * mix(vec3<f32>(1.0), vec3<f32>(1.04, 1.04, 0.88), smoothstep(0.6, 1.0, tip));
+    let albedo = in.tone * lift * mix(vec3<f32>(1.0), vec3<f32>(1.03, 1.05, 0.95), smoothstep(0.6, 1.0, tip));
     // A back face's normal mirrored up, so a shaded blade takes the sky's fill as the turf under it does.
     let up = vec3<f32>(0.0, 1.0, 0.0);
     var n = normalize(in.normal);
@@ -196,7 +196,7 @@ fn fs_tuft(in: BladeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     // Light through the thin blades when looking toward the sun, yellower.
     let toward = max(dot(-view, l), 0.0);
     let through = mix(0.35 * toward * toward, 0.9 * clamp(-nl, 0.0, 1.0) * toward, near) * mix(0.3, 1.0, tip);
-    diffuse += sun * attenuation * anchor * through * vec3<f32>(1.2, 1.12, 0.45) / PI + headlights(in.world, up);
+    diffuse += sun * attenuation * anchor * through * vec3<f32>(1.1, 1.15, 0.6) / PI + headlights(in.world, up);
     let h = normalize(l + view);
     let specular = sun * attenuation * 0.35 * pow(max(dot(n, h), 0.0), 14.0) * near * tip * anchor / PI;
     // Flower heads take only part of the sky's fill, so in shade they sit in the grass instead of glowing.
