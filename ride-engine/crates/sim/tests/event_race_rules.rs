@@ -141,7 +141,8 @@ fn sprint_and_kom_lines_score_points_lap_by_lap() {
 #[test]
 fn the_fields_most_points_take_the_jersey() {
     let mut group = bunch_race().group.clone();
-    let most = group.run.as_ref().unwrap().sprint_points.values().copied().max().unwrap();
+    // The most anyone else scored: you may have scored the most yourself.
+    let most = group.run.as_ref().unwrap().sprint_points.iter().filter(|(id, _)| **id != 0).map(|(_, p)| *p).max().unwrap();
     let jerseys = |g: &GroupRide| g.event_result("test", None, 10).unwrap().jerseys.unwrap();
     group.run.as_mut().unwrap().sprint_points.insert(0, most + 1);
     group.run.as_mut().unwrap().kom_points.insert(0, 0);

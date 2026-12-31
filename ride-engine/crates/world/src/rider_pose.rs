@@ -36,6 +36,8 @@ impl Route {
     pub const TIGHTEST_TURN_M: f64 = 4.0;
     /// A rider's line moves across by at most this much a metre along.
     pub const ROOM_SLOPE: f32 = 0.15;
+    /// Room samples between the knots it's eased through: a line moves across over metres, never at one.
+    pub const ROOM_EASE: i64 = 4;
 
     /// How sharply the road turns at `distance_m`, in 1/m (positive turning left), from its heading `span` metres either side.
     pub fn curvature(&self, distance_m: f64, span: f64) -> f64 {
@@ -115,17 +117,24 @@ impl Route {
         RiderPose { x, y, elevation_m: self.position(d).elevation_m, heading: facing }
     }
 
-    /// Room (left, right) of the line at `distance_m`, the tighter of the samples either side; None without measurements.
+    /// Room (left, right) of the line at `distance_m`, eased over `ROOM_EASE` samples at a time so a rider's line
+    /// never steps or twitches across the road (the measurement's 10 cm steps flicker from metre to metre): each knot's
+    /// room is the tightest of the samples on either side of it, so no point gets more than its own samples allow.
+    /// None without measurements.
     pub fn room(&self, distance_m: f64) -> Option<(f64, f64)> {
         if self.room_right.is_empty() {
             return None;
         }
-        let n = self.room_right.len();
-        let u = self.wrap(distance_m) / Self::ROOM_SPACING;
-        let i = (u as i64 % n as i64) as usize;
-        let j = if self.is_loop { (i + 1) % n } else { (n - 1).min(i + 1) };
-        let left = fmin(self.room_left[i], self.room_left[j]) as f64;
-        let right = fmin(self.room_right[i], self.room_right[j]) as f64;
+        let n = self.room_right.len() as i64;
+        let ease = Self::ROOM_EASE;
+        let u = self.wrap(distance_m) / Self::ROOM_SPACING / ease as f64;
+        let knot = u.floor() as i64;
+        let at = |k: i64| if self.is_loop { k.rem_euclid(n) as usize } else { k.clamp(0, n - 1) as usize };
+        let tight = |room: &[f32], knot: i64| (knot * ease - ease..=knot * ease + ease).map(|k| room[at(k)]).fold(f32::INFINITY, fmin) as f64;
+        let t = (u - u.floor()).clamp(0.0, 1.0);
+        let t = t * t * (3.0 - 2.0 * t);
+        let eased = |room: &[f32]| tight(room, knot) + (tight(room, knot + 1) - tight(room, knot)) * t;
+        let (left, right) = (eased(&self.room_left), eased(&self.room_right));
         // Where the road's edge and the corner leave no line between them, the middle of what's left.
         Some(if -left <= right { (left, right) } else { ((left - right) / 2.0, (right - left) / 2.0) })
     }

@@ -14,7 +14,7 @@ const SPAN_OPEN_M: f64 = 0.5;
 
 /// The sim's span across (left, right) at `distance`, the drawn span it's stretched onto, and the drawn room's edges.
 fn spans(route: &Route, distance: f64) -> ((f64, f64), (f64, f64), (f64, f64)) {
-    let (paved, shift) = (route.paved_half_width(distance), route.lane_shift(distance));
+    let (paved, shift) = (paved_half_width(route, distance), route.lane_shift(distance));
     let (lo, hi) = sim::group::lanes(route, distance);
     let edge = (paved - Route::EDGE_MARGIN_M).max(0.0);
     let (left, right) = route.room(distance).unwrap_or((edge, edge));
@@ -27,17 +27,25 @@ fn spans(route: &Route, distance: f64) -> ((f64, f64), (f64, f64), (f64, f64)) {
     ((a, b), (a + (-left_edge - a) * t, b + (right_edge - b) * t), (-left_edge, right_edge))
 }
 
+/// The tarmac's half width, eased over a junction's mouth (where it steps out) as the room is, so a rider held to
+/// the edge never jumps out with it.
+fn paved_half_width(route: &Route, distance: f64) -> f64 {
+    let u = distance.floor();
+    let tight = |at: f64| (-2..=2).map(|o| route.paved_half_width(at + o as f64)).fold(f64::INFINITY, f64::min);
+    let t = distance - u;
+    let t = t * t * (3.0 - 2.0 * t);
+    tight(u) + (tight(u + 1.0) - tight(u)) * t
+}
+
 /// Metres right of the road's middle the rider in `lane` is drawn, and how much faster than the sim's they move across.
 pub fn drawn_across(route: &Route, distance: f64, lane: f64) -> (f64, f64) {
     let x = route.across(distance, lane);
     let ((a, b), (a2, b2), (lowest, highest)) = spans(route, distance);
-    let scale = if b - a > 0.05 && b2 - a2 > 0.05 { (b2 - a2) / (b - a) } else { 1.0 };
-    let mapped = a2 + (x - a) * scale;
     // Where the sim's span closes up (a corner cut tight) a place within it means nothing: riders ease to the drawn
-    // span's middle as it closes rather than jump from one side to the other.
-    let open = ((b - a) / SPAN_OPEN_M).clamp(0.0, 1.0);
+    // span's middle as it closes, never dividing by a span near nothing, so they never jump across.
+    let scale = (b2 - a2).max(0.0) / (b - a).max(SPAN_OPEN_M);
     let middle = (a2 + b2) / 2.0;
-    ((middle + (mapped - middle) * open).max(lowest).min(highest), scale * open)
+    ((middle + (x - (a + b) / 2.0) * scale).max(lowest).min(highest), scale)
 }
 
 /// The rider in `lane` posed as drawn: on the road's curve at their drawn place across.

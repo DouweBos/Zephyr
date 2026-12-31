@@ -108,14 +108,19 @@ impl GroupRide {
                 if self.rolls_out(k) && self.rolls_out(o) {
                     continue;
                 }
-                for _ in 0..16 {
-                    if touching(&self.riders, &mut poses, k, o) {
-                        self.riders[k].distance -= 0.2;
-                        if brakes {
-                            self.riders[k].speed = self.riders[k].speed.min(self.riders[o].speed);
-                        }
+                if touching(&self.riders, &mut poses, k, o) {
+                    self.riders[k].distance -= clearance(|d| {
+                        self.riders[k].distance -= d;
                         poses.remove(&k);
+                        let t = touching(&self.riders, &mut poses, k, o);
+                        self.riders[k].distance += d;
+                        poses.remove(&k);
+                        t
+                    });
+                    if brakes {
+                        self.riders[k].speed = self.riders[k].speed.min(self.riders[o].speed);
                     }
+                    poses.remove(&k);
                 }
             }
         }
@@ -128,13 +133,41 @@ impl GroupRide {
                 if self.rolls_out(k) && self.rolls_out(order[p]) {
                     continue;
                 }
-                for _ in 0..16 {
-                    if touching(&self.riders, &mut poses, order[p], k) {
-                        self.riders[k].distance += 0.2;
+                if touching(&self.riders, &mut poses, order[p], k) {
+                    let o = order[p];
+                    self.riders[k].distance += clearance(|d| {
+                        self.riders[k].distance += d;
                         poses.remove(&k);
+                        let t = touching(&self.riders, &mut poses, o, k);
+                        self.riders[k].distance -= d;
+                        poses.remove(&k);
+                        t
+                    });
+                    // Moved on by another rider they ride at their speed; you ride past, so you only nudge them.
+                    if o != 0 {
+                        self.riders[k].speed = self.riders[k].speed.max(self.riders[o].speed);
                     }
+                    poses.remove(&k);
                 }
             }
         }
     }
+}
+
+/// The least push (metres, to a few millimetres) that leaves a rider clear, `touching_after(d)` telling whether they
+/// still touch pushed `d`, and a few centimetres' air: about the overlap, so a rider riding into a wheel is held off it
+/// rather than knocked back.
+fn clearance(mut touching_after: impl FnMut(f64) -> bool) -> f64 {
+    const AIR: f64 = 0.05;
+    const STEP: f64 = 0.2;
+    let mut clear = STEP;
+    while clear < STEP * 16.0 && touching_after(clear) {
+        clear += STEP;
+    }
+    let mut touching = clear - STEP;
+    for _ in 0..6 {
+        let mid = (touching + clear) / 2.0;
+        if touching_after(mid) { touching = mid } else { clear = mid }
+    }
+    clear + AIR
 }

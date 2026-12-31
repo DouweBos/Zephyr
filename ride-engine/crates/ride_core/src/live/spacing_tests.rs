@@ -8,7 +8,7 @@ use sim::route::{RiderPose, Route};
 /// Bikes as drawn (1.7 m wheel to wheel, 0.5 m bar end to bar end) may brush but never sit inside one another.
 const OVERLAP_M: f64 = 0.05;
 
-fn world_routes() -> std::sync::Arc<Vec<Route>> {
+pub(super) fn world_routes() -> std::sync::Arc<Vec<Route>> {
     use std::sync::{Arc, OnceLock};
     static ALL: OnceLock<Arc<Vec<Route>>> = OnceLock::new();
     ALL.get_or_init(|| {

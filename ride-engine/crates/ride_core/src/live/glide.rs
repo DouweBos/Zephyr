@@ -1,33 +1,40 @@
 //! A rider's drawn distance from frame to frame. The sim moves at 20 Hz and corrects riders now and then (a bot
 //! dropped back off a wheel, moved up onto one), so carrying its distance on by speed between ticks inched a rider
-//! forward and snapped them back at the next tick. Drawn a tick behind instead, between the sim's last two
-//! distances, a rider moves exactly as the sim did, spread smoothly over the tick. Their lane glides the same way,
-//! so a move across the road is smooth rather than stepping at 20 Hz.
+//! forward and snapped them back at the next tick. Drawn behind instead, on a quadratic B-spline through the sim's
+//! last three distances, a rider moves as the sim did with no corner in their speed at a tick: a correction becomes a
+//! short, even ease rather than a jolt. Their lane glides the same way, so a move across the road never steps.
 
 /// A jump this big (a rejoin, a new rider in the slot) is taken at once.
 pub const SNAP_M: f64 = 5.0;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Glide {
-    /// The rider it follows, their distance at the sim's tick before last and last, and where it last drew them.
-    last: Option<(i64, f64, f64, f64)>,
+    /// The rider it follows, their distance at the sim's last three ticks (oldest first), and where it last drew them.
+    last: Option<(i64, [f64; 3], f64)>,
 }
 
 impl Glide {
+    /// Where it drew its rider last.
+    pub fn shown(&self) -> Option<f64> {
+        self.last.map(|l| l.2)
+    }
+
     /// Where to draw rider `id`, at `distance` after the sim's last tick, `into` that tick's way to the next (0 to 1);
     /// `ticked` when the sim has ticked since the last frame. Never back down the road while `moving`.
     pub fn step(&mut self, id: i64, distance: f64, into: f64, ticked: bool, moving: bool) -> f64 {
-        let (from, to, was) = match self.last {
-            Some((who, from, to, was)) if who == id && (distance - to).abs() < SNAP_M => {
-                if ticked { (to, distance, was) } else { (from, to, was) }
+        let (p, was) = match self.last {
+            Some((who, p, was)) if who == id && (distance - p[2]).abs() < SNAP_M => {
+                if ticked { ([p[1], p[2], distance], was) } else { (p, was) }
             }
-            _ => (distance, distance, f64::NEG_INFINITY),
+            _ => ([distance; 3], f64::NEG_INFINITY),
         };
-        let mut shown = from + (to - from) * into.clamp(0.0, 1.0);
+        // From the middle of the older pair to the middle of the newer: on through the ticks with a steady speed.
+        let t = into.clamp(0.0, 1.0);
+        let mut shown = p[0] * (1.0 - t).powi(2) / 2.0 + p[1] * (0.5 + t - t * t) + p[2] * t * t / 2.0;
         if moving {
             shown = shown.max(was);
         }
-        self.last = Some((id, from, to, shown));
+        self.last = Some((id, p, shown));
         shown
     }
 }
@@ -55,7 +62,7 @@ mod tests {
             }
             let shown = g.step(1, sim, since / step, ticked, true);
             assert!(shown >= last, "frame {k}: {shown} after {last}");
-            assert!(sim - shown <= 10.0 * step + 0.1 + 1e-9 && shown <= sim + 1e-9, "frame {k}: {shown} vs {sim}");
+            assert!(sim - shown <= 1.5 * 10.0 * step + 0.1 + 1e-9 && shown <= sim + 1e-9, "frame {k}: {shown} vs {sim}");
             if k > 0 {
                 // Steady: no frame moves more than a frame's riding and a share of the correction.
                 assert!(shown - last <= 10.0 * dt * 1.5 + 1e-9, "frame {k} jumped {}", shown - last);
