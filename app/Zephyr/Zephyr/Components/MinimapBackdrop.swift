@@ -109,16 +109,20 @@ enum MinimapBackdrop {
         let image = paint(palette, world: world, minX: e.minX, maxY: e.maxY, width: width, height: height,
                           metresPerPixel: metresPerPixel, detail: false)
         let shape = paint(palette, world: world, minX: e.minX, maxY: e.maxY, width: width, height: height,
-                          metresPerPixel: metresPerPixel, detail: false, shapeOnly: true)
+                          metresPerPixel: metresPerPixel, detail: false, look: .shape)
         return Painted(image: image, shape: shape, extent: e)
     }
+
+    /// How the ground paints: in its colours; the islands' shape alone (white land, clear sea); or the HUD's clean
+    /// tiles, white land with the sea and inland water pale, opaque so they lie over the shape.
+    nonisolated enum Look: Sendable { case painted, shape, clean }
 
     // swiftlint:disable function_parameter_count
     /// Land and sea from `minX`, `maxY` (the top-left corner) east and south; with `detail`, woods, polder fields and
     /// inland water too, for the nearby tiles. The ground is worked out on posts no closer than 10 m and blended
     /// between them: the land and its cover change no faster, and a 2.5 m tile paints in a fraction of the time.
     nonisolated static func paint(_ palette: Palette, world map: WorldMap = .aeolia, minX: Double, maxY: Double, width: Int,
-                                  height: Int, metresPerPixel: Double, detail: Bool, shapeOnly: Bool = false) -> CGImage? {
+                                  height: Int, metresPerPixel: Double, detail: Bool, look: Look = .painted) -> CGImage? {
         // swiftlint:enable function_parameter_count
         let step = detail ? max(metresPerPixel, 10) : metresPerPixel
         let posts = MinimapGround(map: map, palette: palette, detail: detail, minX: minX - step, maxY: maxY + step, step: step,
@@ -133,15 +137,17 @@ enum MinimapBackdrop {
                 let here = posts.sample(x: x, y: y)
                 var c: SIMD3<Double>
                 let k = (row * width + column) * 4
-                if shapeOnly {
-                    // Premultiplied: the sea clear, the land white with its relief barely shaded.
+                if look != .painted {
+                    // Premultiplied: land white with its relief barely shaded; the sea clear for the shape, pale for clean.
                     let east = posts.sample(x: x + reach, y: y).relief
-                    let lit = here.height < IslandTerrain.seaLevel ? 0 : 0.94 + max(-0.06, min(0.06, (here.relief - east) / reach))
-                    let alpha: UInt8 = here.height < IslandTerrain.seaLevel ? 0 : 255
-                    pixels[k] = UInt8(min(255, lit * 255))
-                    pixels[k + 1] = pixels[k]
-                    pixels[k + 2] = pixels[k]
-                    pixels[k + 3] = alpha
+                    let wet = here.height < IslandTerrain.seaLevel || (look == .clean && here.water > 0.5)
+                    let lit = 0.94 + max(-0.06, min(0.06, (here.relief - east) / reach))
+                    let pale = simd_mix(SIMD3<Double>(repeating: 1), palette.sea, SIMD3(repeating: 0.3))
+                    let colour = wet ? (look == .clean ? pale : .zero) : SIMD3(repeating: lit)
+                    pixels[k] = UInt8(max(0, min(255, colour.x * 255)))
+                    pixels[k + 1] = UInt8(max(0, min(255, colour.y * 255)))
+                    pixels[k + 2] = UInt8(max(0, min(255, colour.z * 255)))
+                    pixels[k + 3] = wet && look == .shape ? 0 : 255
                     continue
                 }
                 if here.height < IslandTerrain.seaLevel {

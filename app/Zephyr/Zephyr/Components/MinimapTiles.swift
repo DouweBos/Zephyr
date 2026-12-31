@@ -23,6 +23,8 @@ enum MinimapTiles {
     struct Key: Hashable, Sendable {
         let x: Int, y: Int
         var metresPerPixel: Double = MinimapTiles.metresPerPixel
+        /// The HUD's clean look rather than the painted ground.
+        var clean = false
 
         var minX: Double { Double(x) * MinimapTiles.sizeM }
         var maxY: Double { Double(y + 1) * MinimapTiles.sizeM }
@@ -117,6 +119,6 @@ enum MinimapTiles {
 
     nonisolated static func paint(_ key: Key, _ palette: MinimapBackdrop.Palette) -> CGImage? {
         MinimapBackdrop.paint(palette, minX: key.minX, maxY: key.maxY, width: key.pixels, height: key.pixels,
-                              metresPerPixel: key.metresPerPixel, detail: true)
+                              metresPerPixel: key.metresPerPixel, detail: true, look: key.clean ? .clean : .painted)
     }
 }

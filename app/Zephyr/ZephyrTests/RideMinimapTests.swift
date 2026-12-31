@@ -119,7 +119,17 @@ struct RideMinimapTests {
         let route = try #require(EngineRoutes.route(id: "three-walls"))
         let hud = RideMinimap(route: route, distance: 2400)
         #expect(RideMinimap.Style.hud.clean && !RideMinimap.Style.companion.clean && !RideMinimap.Style.flat.clean)
-        #expect(hud.groundTiles(for: hud.mapFrame(in: size)).isEmpty)
+        let tiles = hud.groundTiles(for: hud.mapFrame(in: size))
+        #expect(tiles.count == 25 && tiles.allSatisfy(\.clean), "Nearby's clean tiles, none painted in the biomes")
+        #expect(RideMinimap(route: route, distance: 2400, zoom: .route).groundTiles(for: hud.mapFrame(in: size)).isEmpty)
+        let frame = hud.mapFrame(in: size)
+        #expect(abs(frame.metresPerPoint * size.width - RideMinimap.Style.hudNearbySpanM) < 0.001)
+        // A clean tile is white land with water pale blue: never the painted fields' greens.
+        let here = route.position(at: 2400)
+        let tile = try #require(MinimapTiles.paint(MinimapTiles.Key(x: Int(floor(here.x / 1000)), y: Int(floor(here.y / 1000)),
+                                                                     clean: true), MinimapBackdrop.Palette()))
+        let pixels = try #require(tile.dataProvider?.data as Data?)
+        #expect(stride(from: 0, to: pixels.count, by: 4).allSatisfy { pixels[$0 + 2] >= pixels[$0 + 1] && pixels[$0 + 3] == 255 })
         MinimapBackdrop.prepare()
         let shape = try #require(MinimapBackdrop.shape)
         #expect(shape.width == MinimapBackdrop.image?.width && shape.height == MinimapBackdrop.image?.height)
@@ -131,6 +141,12 @@ struct RideMinimapTests {
             RideMinimap(route: route, distance: 2400, zoom: .route, pack: [2380, 2410, 2440], rivals: [2440])
         }
         try render("ride-minimap-hud", card, CGSize(width: 300, height: 300))
+        let hereNow = route.position(at: 2400)
+        MinimapTiles.prepare(MinimapTiles.around(x: hereNow.x, y: hereNow.y, ring: 2).map { MinimapTiles.Key(x: $0.x, y: $0.y, clean: true) })
+        let nearby = RideMinimapChrome(zoom: .constant(.nearby), collapsed: .constant(false)) {
+            RideMinimap(route: route, distance: 2400, pack: [2380, 2410, 2440])
+        }
+        try render("ride-minimap-hud-nearby", nearby, CGSize(width: 300, height: 300))
     }
 
     private func render(_ name: String, _ view: some View, _ size: CGSize) throws {

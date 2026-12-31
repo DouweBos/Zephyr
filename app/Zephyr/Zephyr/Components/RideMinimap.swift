@@ -92,10 +92,12 @@ struct RideMinimap: View {
         /// The ground's tiles painted at the scale drawn, at both zooms, so a big card stays sharp.
         var sharpGround = false
         var labelFont = Font.caption2
-        /// The HUD's clean map: the islands' shape in white over a pale sea, no biomes or tiles, dark marks on it.
+        /// The HUD's clean map: the islands' shape in white over a pale sea with inland water, no biomes, dark marks.
         var clean = false
 
-        static let hud = Style(nearbySpanM: MinimapFrame.nearbySpanM, lookAheadM: 0, tileRing: 1, marksAhead: false, clean: true)
+        static let hud = Style(nearbySpanM: hudNearbySpanM, lookAheadM: 0, tileRing: 2, marksAhead: false, clean: true)
+        /// Wider than the painted Nearby, so the roads round you read as a map rather than one line.
+        static let hudNearbySpanM = 2500.0
         static let companion = Style(nearbySpanM: 3_500, lookAheadM: 1_400, tileRing: 2, marksAhead: true)
         static let flat = Style(nearbySpanM: 3_500, lookAheadM: 1_400, tileRing: 2, marksAhead: true, metresPerPoint: 2.5,
                                 sharpGround: true, labelFont: .callout)
@@ -109,7 +111,10 @@ struct RideMinimap: View {
 
     /// The ground tiles a frame draws: those it covers at its own scale with sharp ground, else Nearby's round its centre.
     func groundTiles(for frame: MinimapFrame) -> [MinimapTiles.Key] {
-        if style.clean { return [] }
+        if style.clean {
+            let keys = zoom == .nearby ? MinimapTiles.around(x: frame.centerX, y: frame.centerY, ring: style.tileRing) : []
+            return keys.map { MinimapTiles.Key(x: $0.x, y: $0.y, clean: true) }
+        }
         if style.sharpGround { return MinimapTiles.covering(frame, metresPerPixel: MinimapTiles.scale(for: frame)) }
         return zoom == .nearby ? MinimapTiles.around(x: frame.centerX, y: frame.centerY, ring: style.tileRing) : []
     }
@@ -152,6 +157,7 @@ struct RideMinimap: View {
     private func drawLand(in context: inout GraphicsContext, frame: MinimapFrame, here: RoutePosition) {
         if style.clean {
             drawShape(in: &context, frame: frame)
+            drawTiles(in: &context, frame: frame)
             return
         }
         if let backdrop = MinimapBackdrop.image {
@@ -162,12 +168,7 @@ struct RideMinimap: View {
             context.draw(Image(decorative: backdrop, scale: 1).interpolation(.medium),
                          in: CGRect(x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y))
         }
-        // The kilometre tiles paint over it finer, with the woods and fields: Nearby's at 5 m a pixel, or at the card's scale.
-        for (key, image) in MinimapTiles.tiles(groundTiles(for: frame)) {
-            let topLeft = frame.point(key.minX, key.maxY), side = MinimapTiles.sizeM / frame.metresPerPoint
-            context.draw(Image(decorative: image, scale: 1).interpolation(.high),
-                         in: CGRect(x: topLeft.x, y: topLeft.y, width: side, height: side))
-        }
+        drawTiles(in: &context, frame: frame)
         for town in MinimapPaths.towns {
             let p = frame.point(town.x, town.y), r = max(3, town.radiusM / frame.metresPerPoint)
             context.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
@@ -175,9 +176,21 @@ struct RideMinimap: View {
         }
     }
 
+    /// The kilometre tiles over the backdrop, finer: Nearby's at 5 m a pixel, or at the card's scale.
+    private func drawTiles(in context: inout GraphicsContext, frame: MinimapFrame) {
+        for (key, image) in MinimapTiles.tiles(groundTiles(for: frame)) {
+            let topLeft = frame.point(key.minX, key.maxY), side = MinimapTiles.sizeM / frame.metresPerPoint
+            context.draw(Image(decorative: image, scale: 1).interpolation(.high),
+                         in: CGRect(x: topLeft.x, y: topLeft.y, width: side, height: side))
+        }
+    }
+
     /// The clean map's ground: a pale sea and the islands' shape over it.
     private func drawShape(in context: inout GraphicsContext, frame: MinimapFrame) {
-        context.fill(Path(CGRect(origin: .zero, size: frame.size)), with: .color(Theme.World.paint(.water).opacity(0.3)))
+        // Opaque, as the clean tiles' pale water is, so the two meet without a seam.
+        let all = Path(CGRect(origin: .zero, size: frame.size))
+        context.fill(all, with: .color(Theme.World.signWhite))
+        context.fill(all, with: .color(Theme.World.paint(.water).opacity(0.3)))
         guard let shape = MinimapBackdrop.shape else { return }
         let extent = MinimapBackdrop.extent
         let topLeft = frame.point(extent.minX, extent.maxY), bottomRight = frame.point(extent.maxX, extent.minY)
@@ -192,8 +205,8 @@ struct RideMinimap: View {
     private func draw(in context: inout GraphicsContext, frame: MinimapFrame, here: RoutePosition) {
         let transform = frame.transform
         drawLand(in: &context, frame: frame, here: here)
-        let thin = zoom == .nearby ? 2.5 : 1.2
-        let roads = style.clean ? Theme.textSecondary.opacity(0.35) : Theme.World.paint(.roadLine).opacity(0.7)
+        let thin = zoom == .nearby ? (style.clean ? 3 : 2.5) : 1.2
+        let roads = style.clean ? Theme.textSecondary.opacity(0.45) : Theme.World.paint(.roadLine).opacity(0.7)
         context.stroke(MinimapPaths.roads.applying(transform), with: .color(roads),
                        style: StrokeStyle(lineWidth: thin, lineCap: .round, lineJoin: .round))
         let line = zoom == .nearby ? 5.0 : 3.0
