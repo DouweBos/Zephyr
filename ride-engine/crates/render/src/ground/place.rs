@@ -58,7 +58,7 @@ impl Cover {
         // A climb island's rock grows next to nothing, its snow nothing.
         if uv.y < 0.0 {
             let zones = (-uv.y - 1.0 + 0.001).floor();
-            if rng.f() < zones.rem_euclid(10.0) / 9.0 * 0.96 + (zones / 10.0).floor() / 9.0 {
+            if rng.f() < zones.rem_euclid(100.0) / 99.0 * 0.96 + (zones / 100.0).floor() / 99.0 {
                 return None;
             }
         }

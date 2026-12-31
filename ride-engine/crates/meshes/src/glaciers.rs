@@ -140,7 +140,7 @@ pub fn on_ice(w: &World, x: f64, y: f64) -> bool {
     })
 }
 
-/// Old snow on the ground, 0 or 1 with a sharp edge: north slopes and hollows from about 2400 m, most ground above 2800.
+/// Old snow on the ground, its half-way line its edge: north slopes and hollows from about 2400 m, most ground above 2800.
 /// The slope and hollow are read off the 4 m grid's heights (`grid`, by grid index, on its triangles), as a baked level
 /// holds them.
 pub fn snow(x: f64, y: f64, altitude: f64, grid: &dyn Fn(i64, i64) -> f64) -> f64 {
@@ -154,7 +154,8 @@ pub fn snow(x: f64, y: f64, altitude: f64, grid: &dyn Fn(i64, i64) -> f64) -> f6
     let lie = 0.9 * smoothstep(2350.0, 2800.0, altitude) + 1.4 * smin(smax(north, 0.0), 0.5) - 0.3 * smax(-north, 0.0) + 0.09 * hollow
         + 0.3 * world::noise::fbm(x / 140.0, y / 140.0, 3, 0x5A0)
         - 0.72;
-    smoothstep(-0.03, 0.03, lie)
+    // A soft edge, so the ground's grid interpolates it into a curve the terrain shader cuts crisply.
+    smoothstep(-0.12, 0.12, lie)
 }
 
 /// Broken ice blocks along each tongue, bigger and closer toward the snout; the far tiles keep every other one.

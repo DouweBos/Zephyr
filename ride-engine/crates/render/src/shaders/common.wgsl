@@ -76,6 +76,10 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
 
 @vertex
 fn vs_main(v: VertexIn) -> VertexOut {
+    return vertex_out(v);
+}
+
+fn vertex_out(v: VertexIn) -> VertexOut {
     let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
     let world = model * vec4<f32>(v.position, 1.0);
     var out: VertexOut;

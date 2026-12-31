@@ -94,10 +94,12 @@ fn ground(ours: &Mesh, theirs: &Mesh) -> Result<Floats, String> {
     let (h, n) = (worst(&flat3(&ours.positions), &flat3(&theirs.positions)), worst(&flat3(&ours.normals), &flat3(&theirs.normals)));
     // Aeolia's woods share (uv.x's hundreds) is the bake's own since the towns and woods (spec `island-level.md`), and
     // a town's built-up ground is clamped to 7 m from the road: only the roadside metres elsewhere and uv.y compare.
+    // A climb island's cover (uv.y negative) is the engine's own since it packs 99ths and blends the cover cells.
     let uvs = |m: &Mesh| m.uvs.iter().flat_map(|uv| [uv[0].rem_euclid(100.0), uv[1]]).collect::<Vec<_>>();
     let (ua, ub) = (uvs(ours), uvs(theirs));
     let built_up = |k: usize| k.is_multiple_of(2) && ua[k] <= 7.0 && ub[k] > 7.0;
-    let stepped = ua.iter().zip(&ub).enumerate().filter(|&(k, (x, y))| (*x - *y).abs() > TOLERANCE && !built_up(k)).count();
+    let island = |k: usize| !k.is_multiple_of(2) && ub[k] < 0.0;
+    let stepped = ua.iter().zip(&ub).enumerate().filter(|&(k, (x, y))| (*x - *y).abs() > TOLERANCE && !built_up(k) && !island(k)).count();
     if h > HEIGHT_TOLERANCE || n > NORMAL_TOLERANCE || stepped as f64 > ua.len() as f64 * UV_STEPS {
         return Err(format!("heights {h:e}, normals {n:e} off, {stepped}/{} uvs stepped", ua.len()));
     }

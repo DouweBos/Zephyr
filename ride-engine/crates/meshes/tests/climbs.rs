@@ -178,7 +178,8 @@ fn snow_lies_on_the_stelvios_north_slopes_with_a_sharp_edge() {
     }
     let (n, s) = (north / f64::max(north_count, 1.0), south / f64::max(south_count, 1.0));
     assert!(n > 0.5 && n > 2.0 * s, "north {n}, south {s}");
-    let edge = shares.iter().filter(|&&v| v > 0.05 && v < 0.95).count();
+    // The share ramps softly so the ground's grid interpolates it; the terrain shader cuts it between 0.42 and 0.5.
+    let edge = shares.iter().filter(|&&v| v > 0.4 && v < 0.52).count();
     assert!((edge as f64) < shares.len() as f64 * 0.1, "a sharp edge: {edge} of {}", shares.len());
 }
 

@@ -90,7 +90,7 @@ impl Renderer {
         let surfaces = Material::ALL
             .iter()
             .map(|&m| {
-                let p = scene_pipeline(m.entry_point(), &surfaces_module, "vs_main", m.entry_point(), &buffers, true, wgpu::CompareFunction::Greater);
+                let p = scene_pipeline(m.entry_point(), &surfaces_module, m.vertex_entry(), m.entry_point(), &buffers, true, wgpu::CompareFunction::Greater);
                 (m, p)
             })
             .collect();

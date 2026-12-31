@@ -1,6 +1,7 @@
 // The island's ground (terrain.gdshader): zones, parcels and regions in each region's palette with soft low-frequency
 // noise. UV.x metres to the road (under 100) with the forest share in ninths above it; UV.y how much is polder, or on a
-// climb island -(1 + rock ninths + 10 x snow ninths + alpine share). Palettes are Godot's source colours, in linear.
+// climb island -(1 + rock hundredths + 100 x snow
+// hundredths + alpine share), the shares in 99ths. Palettes are Godot's source colours, in linear.
 
 const MEADOW = vec3<f32>(0.1329, 0.2633, 0.0245);
 const MEADOW_LIGHT = vec3<f32>(0.2140, 0.3424, 0.0363);
@@ -50,6 +51,21 @@ fn land_uv(p: vec2<f32>, wobble: vec2<f32>) -> vec2<f32> {
     return (vec2<f32>(p.x, -p.y) - land.xy + wobble) / max(land.zw, vec2<f32>(1e-3));
 }
 
+// The cover unpacked per vertex, so each share interpolates on its own: flooring an interpolated pack banded every
+// triangle whose corners differed. color: rock, snow and alpine shares, forest; uv: metres to the road, polder or -1.
+@vertex
+fn vs_terrain(v: VertexIn) -> VertexOut {
+    var out = vertex_out(v);
+    let island = v.uv.y < 0.0;
+    let whole = floor(-v.uv.y - 1.0 + 0.001);
+    let rock = gmod(whole, 100.0) / 99.0;
+    let snow = floor(whole / 100.0) / 99.0;
+    let alpine = fract(-v.uv.y - 1.0 + 0.001);
+    out.color = vec4<f32>(select(vec3<f32>(0.0), vec3<f32>(rock, snow, alpine), island), floor(v.uv.x / 100.0) / 9.0);
+    out.uv = vec2<f32>(gmod(v.uv.x, 100.0), select(v.uv.y, -1.0, island));
+    return out;
+}
+
 @fragment
 fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let p = in.world.xz;
@@ -59,7 +75,9 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let fp = footprint(p);
     let px = fp.px;
     let tex = turf_texture(p);
-    let slope = max(1.0 - wn.y, 1.0 - face_n.y);
+    let island = in.uv.y < 0.0;
+    // A climb island's coarse far tiles would draw their facets' slope as flat polygons: there the smooth normal.
+    let slope = select(max(1.0 - wn.y, 1.0 - face_n.y), 1.0 - wn.y, island);
     let broad = fbm(p * 0.0035);
     let mid = fbm(p * 0.035);
     let fine = noise(p * 0.9);
@@ -74,13 +92,14 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     base = mix(base, MEADOW_DRY, smoothstep(0.6, 0.82, fbm(p * 0.012 + 9.0)) * 0.55);
     base *= 0.93 + 0.1 * noise(p * 0.08) + 0.06 * (clumps - 0.5);
 
-    let island = in.uv.y < 0.0;
-    let packed = -in.uv.y - 1.0;
     let cliff = select(0.0, smoothstep(0.4, 0.6, 1.0 - face_n.y), island);
-    let island_rock = mix(select(0.0, gmod(floor(packed + 0.001), 10.0) / 9.0, island), 0.6, cliff);
-    let island_snow = select(0.0, floor(floor(packed + 0.001) / 10.0) / 9.0, island);
-    let island_alpine = select(0.0, fract(packed + 0.001), island) * (1.0 - cliff);
-    let tundra = select(0.0, step(0.05, island_rock) * (1.0 - smoothstep(0.88, 0.98, island_rock)) * smoothstep(0.85, 0.98, island_alpine), island);
+    let island_rock = mix(in.color.x, 0.6, cliff);
+    let island_snow = in.color.y;
+    let island_alpine = in.color.z * (1.0 - cliff);
+    // Tundra starts at the first ninth of rock: cut where the interpolated share crosses it, wobbled so the cut curves
+    // through the grid's cells instead of stepping along them.
+    let first_rock = smoothstep(0.045, 0.065, island_rock + (mid - 0.5) * 0.15 + (fine - 0.5) * 0.03);
+    let tundra = select(0.0, first_rock * (1.0 - smoothstep(0.88, 0.98, island_rock)) * smoothstep(0.85, 0.98, island_alpine), island);
 
     // Polders: each parcel one clean colour, its rows soft and only where they can't shimmer.
     let polder = smoothstep(0.05, 0.6, in.uv.y);
@@ -171,7 +190,7 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     }
 
     // Far off, broad swathes of light and shade, and dark masses of scrub on open grass where the ground cover stops.
-    let forest = floor(in.uv.x / 100.0) / 9.0;
+    let forest = in.color.w;
     let far = smoothstep(60.0, 400.0, dist);
     if (far > 0.0) {
         let swathes = fbm(p * 0.011) * 0.6 + fbm(p * 0.047 + 3.1) * 0.4;
@@ -247,7 +266,7 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     }
 
     let snow = select(smoothstep(1280.0, 1380.0, in.world.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope),
-        smoothstep(0.42, 0.5, island_snow + (fine - 0.5) * 0.12) * smoothstep(0.5, 0.38, 1.0 - face_n.y), island);
+        smoothstep(0.42, 0.5, island_snow + (mid - 0.5) * 0.4 + (fine - 0.5) * 0.12) * smoothstep(0.5, 0.38, slope), island);
     // Snow worked by the wind: drift ridges and lee hollows, sastrugi close by, crust scoured grey-blue, rock where thin.
     var snow_cover = 0.0;
     var scour = 0.0;
@@ -272,7 +291,7 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         color = mix(color, snow_col, snow_cover);
         let tilt = wave * cos(wa.y * 0.07 + wobble) * 0.07 * 22.0;
         let slope_xz = vec2<f32>(-wind_dir.y, wind_dir.x) * (tilt + (sastrugi - 0.5) * 0.6 * near_eye);
-        nmap = mix(nmap, vec3<f32>(0.5 - slope_xz.x * 0.5, 0.5 - slope_xz.y * 0.5, 1.0), snow_cover * select(1.0, 0.3, face_n.y < 0.8));
+        nmap = mix(nmap, vec3<f32>(0.5 - slope_xz.x * 0.5, 0.5 - slope_xz.y * 0.5, 1.0), snow_cover * mix(1.0, 0.3, smoothstep(0.15, 0.25, slope)));
     }
 
     let beach = smoothstep(4.0, 1.5, in.world.y + (mid - 0.5) * 2.0) * smoothstep(0.25, 0.1, slope) * (1.0 - marsh) * (1.0 - polder);
@@ -290,7 +309,7 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         color = mix(color, vec3<f32>(0.9, 0.93, 0.93), foam * 0.9);
     }
     // A kept verge along the road, giving way to the land over a dozen metres in ragged clumps.
-    let roadside = gmod(in.uv.x, 100.0);
+    let roadside = in.uv.x;
     let beyond = max(roadside - 8.0, 0.0);
     let ragged = noise(p * 0.17) * 0.65 + noise(p * 0.7 + 2.0) * 0.35;
     let kept = (1.0 - smoothstep(0.0, 1.0, beyond / 13.0 + (ragged - 0.5) * 1.3 * min(beyond / 3.0, 1.0)))

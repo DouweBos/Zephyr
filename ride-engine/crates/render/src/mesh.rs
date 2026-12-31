@@ -59,6 +59,11 @@ impl Material {
         }
     }
 
+    /// Its vertex entry point: the terrain unpacks its cover so each share interpolates on its own.
+    pub fn vertex_entry(self) -> &'static str {
+        if self == Material::Terrain { "vs_terrain" } else { "vs_main" }
+    }
+
     /// Whether it casts the sun's shadow.
     pub fn casts(self) -> bool {
         !matches!(self, Material::Water)

@@ -39,11 +39,14 @@ impl Cover {
             // The bake packs each point's woods (its woods, copses and tree lines, in ninths) above the roadside metres:
             // trees grow there in clusters, and only the odd one in the open.
             let forest = (s.uv.x / 100.0).floor() / 9.0;
-            // A climb island packs uv.y as -(1 + rock ninths + 10 x snow ninths + alpine): woods only where it has forest.
+            // A climb island packs uv.y as -(1 + rock 99ths + 100 x snow 99ths + alpine): woods only where it has forest,
+            // none on rock or snow past a twentieth.
             let open = if s.polder < 0.0 {
                 let open = self.woods.get(x, z) < 0.12;
                 let packed = -s.polder - 1.0;
-                if (open && rng.f() > 0.07) || packed >= 1.0 || rng.f() < packed.rem_euclid(1.0) || rng.f() > forest + 0.04 {
+                let zones = (packed + 0.001).floor();
+                let bare = zones.rem_euclid(100.0) >= 5.5 || zones >= 550.0;
+                if (open && rng.f() > 0.07) || bare || rng.f() < packed.rem_euclid(1.0) || rng.f() > forest + 0.04 {
                     continue;
                 }
                 open

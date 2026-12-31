@@ -392,6 +392,6 @@ pub fn tundra(uv: Vec2) -> bool {
         return false;
     }
     let packed = -uv.y - 1.0;
-    let rock = (packed + 0.001).floor().rem_euclid(10.0);
-    packed.rem_euclid(1.0) > 0.9 && (1.0..=8.0).contains(&rock)
+    let rock = (packed + 0.001).floor().rem_euclid(100.0);
+    packed.rem_euclid(1.0) > 0.9 && (5.5..=93.5).contains(&rock)
 }

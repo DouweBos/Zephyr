@@ -52,12 +52,12 @@ fn above_the_pastures_the_ground_is_tundra() {
             }
             let packed = -(ground_cover(x, y, height, w, None).1 as f64) - 1.0;
             let whole = packed.floor() as i64;
-            let (rock, snow) = (whole % 10, whole / 10);
+            let (rock, snow) = (whole % 100, whole / 100);
             if snow != 0 {
                 continue;
             }
             open += 1;
-            if (1..=8).contains(&rock) && packed % 1.0 > 0.9 {
+            if (6..=93).contains(&rock) && packed % 1.0 > 0.9 {
                 tundra += 1;
             }
         }
