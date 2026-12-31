@@ -307,12 +307,22 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     color = mix(brushed, painted.color, green);
     nmap = mix(nmap, normalize(vec3<f32>(painted.tilt * 0.6, 1.0)) * 0.5 + 0.5, green * (1.0 - smoothstep(30.0, 90.0, dist)));
 
-    // Polder ditches round each parcel, a darker bank and still water.
+    // Polder ditches round each parcel: a bank bevelled down to still water over its last three metres, rank grass
+    // at the top going to wet mud at the waterline, lit as a slope by tipping its normal toward the ditch.
     let wet = polder * step(0.5, polder) * smoothstep(9.0, 12.0, roadside);
     let ditch = max(edge.x, edge.y - 70.0) + (noise(p * 0.7) - 0.5) * 0.3;
-    let bank = smoothstep(31.8, 32.8, ditch) * wet;
+    let slope_in = smoothstep(29.8, 32.9, ditch);
+    let bank = slope_in * wet;
     let water = smoothstep(32.9, 33.1, ditch) * wet;
-    color = mix(color, color * 0.7, bank);
+    let rank = MEADOW * vec3<f32>(0.72, 0.8, 0.62) * (0.85 + 0.3 * noise(p * 0.9 + 3.0));
+    let mud = mix(SOIL * 0.8, PEAT, 0.5 + 0.3 * noise(p * 1.3));
+    color = mix(color, mix(rank, mud, smoothstep(0.55, 1.0, slope_in)), bank * 0.9);
+    let toward = select(vec2<f32>(0.0, sign(fract(parcel.y) - 0.5)), vec2<f32>(sign(fract(parcel.x) - 0.5), 0.0), edge.x > edge.y - 70.0);
+    let bevel = sin(slope_in * PI) * 0.42 * bank * (1.0 - water);
+    nmap = mix(nmap, vec3<f32>(0.5 - toward.x * bevel, 0.5 - toward.y * bevel, 1.0), step(0.001, bevel));
+    // A roadside ditch's dug banks stand steeper than the 2 m ground can bevel: paint them as wet banks, not turf.
+    let dug = polder * step(0.5, polder) * smoothstep(9.4, 10.2, roadside) * smoothstep(15.0, 13.5, roadside) * smoothstep(0.12, 0.3, slope);
+    color = mix(color, mix(rank, mud, smoothstep(0.3, 0.6, slope)), dug * 0.85);
     color = mix(color, DITCH_WATER, water);
     nmap = mix(nmap, flat_n, water);
 

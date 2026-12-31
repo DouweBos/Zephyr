@@ -74,6 +74,11 @@ impl Cover {
                     continue;
                 }
             }
+            // Down a parcel ditch's bevelled bank: reeds in clumps along the waterline.
+            if let Some(reed) = self.ditch_reed(x, z, raw, rng) {
+                out[REED].extend(reed);
+                continue;
+            }
             let Some(s) = self.spot(g, x, z, rng, edge, raw) else { continue };
             // A bank's face turns to the camera, so its tufts crowd more to the pixel than on flat ground: fewer there.
             let tilt = s.normal.y;
@@ -276,6 +281,31 @@ impl Cover {
             tone: tone.into(),
             custom: unorm([0.0, dry, phase, 0.0]),
         }])
+    }
+}
+
+impl Cover {
+    /// A tuft on a polder parcel ditch's bank (the terrain shader's bevel, 29.8 to 32.9 m from the parcel's middle):
+    /// None off the bank, an empty list where it's bare or in the water, else a reed in its clumps.
+    fn ditch_reed(&self, x: f32, z: f32, s: Option<Sample>, rng: &mut Rng) -> Option<Vec<Tuft>> {
+        let s = s?;
+        if s.uv.y < 0.5 || s.uv.x % 100.0 < 12.0 {
+            return None;
+        }
+        let ex = ((x / 70.0).rem_euclid(1.0) - 0.5).abs() * 70.0;
+        let ez = ((z / 210.0).rem_euclid(1.0) - 0.5).abs() * 210.0;
+        let d = ex.max(ez - 70.0);
+        if d < 31.2 {
+            return None;
+        }
+        // Thickest just above the waterline, in clumps a few metres long with gaps of open bank.
+        if d > 32.9 || self.detail.get(x * 0.35, z * 0.35) < -0.15 || rng.f() > smoothstep(31.2, 32.6, d) {
+            return Some(Vec::new());
+        }
+        let size = rng.range(0.85, 1.3);
+        let tone = drift(Vec2::new(x, z), srgb_to_linear(C_REED.lerp(C_VERGE, 0.3)));
+        let (yaw, tall, dry, phase) = (rng.f() * std::f32::consts::TAU, rng.range(0.85, 1.2), rng.range(0.25, 0.55), rng.f());
+        Some(vec![Tuft { position: [x, s.height - 0.05, z], yaw, size, tall: size * tall, tone: tone.into(), custom: unorm([0.0, dry, phase, 0.0]) }])
     }
 }
 

@@ -7,3 +7,4 @@
 - Vine rows on their posts and wires line the vineyard roads.
 - The coast's dunes are sand ridges with masses of marram grass and pines instead of a green savannah.
 - Riders' shadows are crisp and bike-shaped.
+- Polder ditches have sloping banks with reeds along the water.
