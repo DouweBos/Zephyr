@@ -92,10 +92,11 @@ fn vs_tree(v: VertexIn) -> TreeOut {
         }
         let basis = mat3x3<f32>(v.m0.xyz, v.m1.xyz, v.m2.xyz);
         p += transpose(basis) * offset / max(dot(v.m0.xyz, v.m0.xyz), 1e-6);
-        // One rounded mass: the cards face out from the crown's axis (a point for a round crown, a poplar's spindle).
+        // The crown's axis (a point for a round crown, a poplar's spindle) rounds it off; the cards' own normals, out
+        // from their clump, keep its clumps reading as lit masses with shade between.
         let axis = vec3<f32>(0.0, clamp(p.y, mat.column.x, mat.column.y), 0.0);
         let out_n = select(vec3<f32>(0.0, 1.0, 0.0), normalize((p - axis) * vec3<f32>(1.0, 0.8, 1.0)), crown);
-        n = normalize(mix(n, out_n, select(0.6, 0.85, crown)));
+        n = normalize(mix(n, out_n, select(0.6, 0.4, crown)));
     }
     let world = model * vec4<f32>(p, 1.0);
     var out: TreeOut;

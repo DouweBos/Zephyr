@@ -28,7 +28,7 @@ class Species:
 
     defaults = dict(leader=0.0, wander=0.12, foliage="twigs", clump_level=2, clump_radius=(1.5, 2.0), clump_flat=1.0,
                     clump_cards=11.0, clump_low=-0.75, twig_levels=(), fronds=False, cone=False, face_up=0.0,
-                    taper_children=False, flare=1.6, mid_keep=0.26)
+                    taper_children=False, flare=1.6, mid_keep=0.26, clump_gap=0.82, clump_inner=1.6)
 
     def __init__(self, **kw):
         self.__dict__.update(Species.defaults)
@@ -40,22 +40,22 @@ SPECIES = {
     "oak": Species(height=4.2, trunk_radius=0.42, levels=3, children=(6, 5, 4), angle=(54, 46, 42),
                    length=(5.2, 2.6, 1.2), start=(0.6, 0.25, 0.2), droop=(0.0, 0.03, 0.08, 0.12), up=(0.3, 0.2, 0.12, 0.02),
                    wander=0.24, leaf_size=(1.25, 1.65), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 6.5),
-                   foliage="clumps", clump_level=2, clump_radius=(1.35, 1.85), clump_cards=26.0),
+                   foliage="clumps", clump_level=2, clump_radius=(1.5, 2.0), clump_cards=26.0, clump_inner=9.0, clump_gap=1.0),
     # A beech: a tall smooth grey bole and a dense, high dome.
     "beech": Species(height=3.6, trunk_radius=0.34, levels=3, children=(8, 5, 4), angle=(42, 40, 35),
                      length=(6.0, 2.8, 1.1), start=(0.5, 0.25, 0.2), droop=(0.0, 0.03, 0.1, 0.18), up=(0.35, 0.3, 0.12, 0.0),
                      leaf_size=(1.25, 1.65), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 8.0),
-                     foliage="clumps", clump_level=2, clump_radius=(1.8, 2.3), clump_cards=26.0),
+                     foliage="clumps", clump_level=2, clump_radius=(1.95, 2.5), clump_cards=19.0, clump_inner=9.0, clump_gap=0.85),
     # A lime by the road or in a town square: its leader runs up through a tall, even ovoid crown.
     "lime": Species(height=2.6, leader=8.4, trunk_radius=0.32, levels=3, children=(14, 5, 3), angle=(55, 42, 35),
                     length=(4.4, 2.0, 0.9), start=(0.3, 0.25, 0.2), droop=(0.0, 0.05, 0.12, 0.2), up=(0.5, 0.2, 0.1, 0.0),
                     leaf_size=(1.2, 1.55), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 7.0), taper_children=True,
-                    foliage="clumps", clump_level=2, clump_radius=(1.35, 1.75), clump_cards=28.0),
+                    foliage="clumps", clump_level=2, clump_radius=(1.5, 1.95), clump_cards=20.0, clump_inner=9.0, clump_gap=0.85),
     # A silver birch on the heath and by water: a slim pale leader, drooping twigs, an airy, light crown.
     "birch": Species(height=3.0, leader=8.0, trunk_radius=0.2, levels=2, children=(18, 5), angle=(48, 45),
                      length=(3.2, 1.4), start=(0.3, 0.2), droop=(0.0, 0.12, 0.45), up=(0.6, 0.15, 0.0),
                      leaf_size=(0.95, 1.25), leaf_every=0.2, leaf_levels=(1, 2), crown=(0, 0, 7.5), taper_children=True,
-                     foliage="clumps", clump_level=2, clump_radius=(0.85, 1.15), clump_cards=20.0, flare=1.3),
+                     foliage="clumps", clump_level=2, clump_radius=(0.7, 1.0), clump_cards=14.0, flare=1.3),
     # A weeping willow by water: a short thick trunk, arching limbs and curtains of hanging shoots.
     "willow": Species(height=2.4, trunk_radius=0.45, levels=2, children=(7, 9), angle=(52, 35),
                       length=(4.6, 3.4), start=(0.6, 0.15), droop=(0.0, 0.1, 1.1), up=(0.25, 0.45, 0.0),
@@ -66,12 +66,12 @@ SPECIES = {
     "apple": Species(height=1.7, trunk_radius=0.17, levels=3, children=(5, 4, 4), angle=(46, 40, 36),
                      length=(2.6, 1.4, 0.7), start=(0.75, 0.25, 0.2), droop=(0.0, 0.04, 0.1, 0.15), up=(0.3, 0.15, 0.05, 0.0),
                      wander=0.2, leaf_size=(0.9, 1.15), leaf_every=0.2, leaf_levels=(2, 3), crown=(0, 0, 3.0),
-                     foliage="clumps", clump_level=2, clump_radius=(0.75, 1.0), clump_cards=30.0, flare=1.3),
+                     foliage="clumps", clump_level=2, clump_radius=(0.85, 1.1), clump_cards=30.0, flare=1.3, clump_inner=9.0, clump_gap=1.0),
     # A Lombardy poplar: one tall leader in a dense, lobed spindle of short, steep shoots that hides it to the foot.
     "poplar": Species(height=1.2, leader=18.0, trunk_radius=0.3, levels=1, children=(54,), angle=(24,),
                       length=(2.2,), start=(0.04,), droop=(0.0, 0.0), up=(0.6, 0.6), wander=0.06,
                       leaf_size=(1.05, 1.35), leaf_every=0.2, leaf_levels=(1,), crown=(0, 0, 9.0), taper_children=True,
-                      foliage="column", clump_radius=(1.25, 1.55), clump_cards=28.0, mid_keep=0.3),
+                      foliage="column", clump_radius=(1.25, 1.55), clump_cards=28.0, mid_keep=0.3, bark_levels=0),
     # A spruce up the pass: one leader, whorls of near-level branches shortening to a point, needle sprays.
     "conifer": Species(height=13.0, leader=4.0, trunk_radius=0.26, levels=2, children=(64, 7), angle=(80, 55),
                        length=(4.0, 1.0), start=(0.1, 0.2), droop=(0.0, 0.16, 0.22), up=(0.7, -0.02, 0.0),
@@ -322,9 +322,9 @@ def clumps(branches, sp, rng):
     for b in branches:
         if b.level != sp.clump_level:
             continue
-        for t in ((1.0,) if b.length() < 1.6 else (0.55, 1.0)):
+        for t in ((1.0,) if b.length() < sp.clump_inner else (0.55, 1.0)):
             p, _, _ = b.at(t)
-            r = rng.uniform(*sp.clump_radius) * (0.8 if t < 1 else 1.0)
+            r = rng.uniform(*sp.clump_radius) * (0.8 if t < 1 else 1.0) * sp.clump_gap
             out.append((p, Vector((r, r, r * sp.clump_flat))))
     return out
 
@@ -365,7 +365,8 @@ def clump_cards(branches, sp, rng):
                        base - right * size / 2 + up * size]
             half = 0.0 if rng.random() < 0.5 else 0.5
             uvs = [(half, 0.0), (half + 0.5, 0.0), (half + 0.5, 1.0), (half, 1.0)]
-            cards.append((corners, uvs, (out * 0.6 + d * 0.4).normalized()))
+            # Each clump shades as its own ball, so the crown breaks into lit masses with shade between them.
+            cards.append((corners, uvs, (out * 0.35 + d * 0.65).normalized()))
     return cards
 
 
@@ -431,7 +432,8 @@ def build(name, sp, seed, mid=False):
     colour = bm.loops.layers.float_color.new("Col")
     # The finest twigs hide inside the leaf sprays, whose pictures carry their own twigs.
     # A conifer's fronds carry their own stems, so only its trunk is a tube.
-    top = min(getattr(sp, "bark_levels", max(sp.levels - 1, 0)), 1 if mid else max(sp.levels - 1, 0))
+    # Near, every limb down to the twigs shows through the gaps between clumps; mid keeps the limbs, not the twigs.
+    top = min(getattr(sp, "bark_levels", sp.levels), min(2, sp.levels - 1) if mid else sp.levels)
     tube_mesh(branches, bm, uv, colour, lambda level: (10, 6, 4, 3)[min(level, 3)], top)
     bark_faces = len(bm.faces)
     if sp.foliage == "twigs":
@@ -476,7 +478,9 @@ def build(name, sp, seed, mid=False):
         mesh.materials.append(mat)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
-    print(f"{name}: {len(mesh.polygons)} faces, {len(cards)} leaf cards")
+    per_level = [sum(1 for b in branches if b.level == lv) for lv in range(sp.levels + 1)]
+    drawn = sum(1 for b in branches if b.level <= top)
+    print(f"TREE {name}: {len(mesh.polygons)} faces, {len(cards)} leaf cards, branches by level {per_level}, {drawn} drawn as bark")
     return obj
 
 
