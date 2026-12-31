@@ -105,11 +105,15 @@ extension RiderLook {
   public static func worldKit(_ k: Int) -> RiderLook {
     let p = worldPairings[k % worldPairings.count]
     let design = worldDesigns[(k / worldPairings.count + k) % worldDesigns.count]
-    return RiderLook(build: Build.allCases[(k * 3 + 1) % Build.allCases.count], skin: Skin.allCases[(k * 2 + 1) % Skin.allCases.count],
+    let build = Build.allCases[(k * 3 + 1) % Build.allCases.count]
+    var look = RiderLook(build: build, skin: Skin.allCases[(k * 2 + 1) % Skin.allCases.count],
                      hair: Hair.allCases[(k * 5) % Hair.allCases.count], jersey: p.0, accent: p.1, design: design,
                      sponsor: Sponsor.allCases[(k / 2) % Sponsor.allCases.count], helmet: k % 3 == 0 ? p.0 : p.1,
                      lens: Lens.allCases[(k * 7) % Lens.allCases.count], frame: p.2, fade: p.3,
                      rims: Rims.allCases[k % Rims.allCases.count], tanWalls: k % 4 == 1, socks: k % 2 == 0 ? .white : p.1,
                      shoes: k % 3 == 2 ? .black : .white)
+    // A style of their sex's own, so a group isn't four haircuts by build.
+    look.hairStyle = build == .woman ? [.ponytail, .bob][(k / 4) % 2] : [.crewCut, .swept, .tousled][(k / 4 + k) % 3]
+    return look
   }
 }

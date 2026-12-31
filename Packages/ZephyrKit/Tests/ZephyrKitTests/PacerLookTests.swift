@@ -25,4 +25,12 @@ struct PacerLookTests {
     #expect(Set(kits.map(\.jersey)).count >= 10 && Set(kits.map(\.frame)).count >= 6)
     #expect(kits.allSatisfy { $0.design != .yoke })
   }
+
+  @Test func theWorldsRidersWearHairOfTheirOwnByTheirBody() {
+    let kits = (0..<39).map(RiderLook.worldKit)
+    let women = kits.filter { $0.build == .woman }.map(\.wornHairStyle)
+    let men = kits.filter { $0.build != .woman }.map(\.wornHairStyle)
+    #expect(Set(women) == [.ponytail, .bob])
+    #expect(Set(men) == [.crewCut, .swept, .tousled])
+  }
 }

@@ -33,6 +33,20 @@ const HAIR_COLOURS: [[f32; 3]; 7] = [
 ];
 const MIRRORS: [[f32; 3]; 5] = [[0.15, 0.45, 0.95], [1.0, 0.45, 0.1], [0.95, 0.8, 0.2], [0.55, 0.35, 0.9], [0.9, 0.2, 0.25]];
 const DESIGNS: usize = 6;
+/// The hair cards every body carries, in `RiderLook.HairStyle`'s order (make_rider.py's HAIR_STYLES): crew cut, swept
+/// crop, tousled crop, bob, ponytail.
+const HAIR_STYLES: [&str; 5] = ["short02", "short04", "short01", "bob01", "ponytail01"];
+
+/// The one hair style a rider wears of the five on their body: their look's, else a crop for a man and a ponytail or
+/// bob for a woman, by their place.
+fn hair_style(look: Option<&Look>, female: bool, index: usize) -> &'static str {
+    let style = match look.and_then(|l| l.hair_style) {
+        Some(s) => s as usize,
+        None if female => [4, 3][index % 2],
+        None => [0, 1, 2][index % 3],
+    };
+    HAIR_STYLES[style % HAIR_STYLES.len()]
+}
 /// The app's skin tones (Theme.World.skins), for riders sent without a kit.
 const SKIN_TONES: [[f32; 3]; 3] = [[0.839, 0.635, 0.494], [0.725, 0.51, 0.373], [0.478, 0.314, 0.22]];
 const GLOVE: [f32; 3] = [0.11, 0.118, 0.133];
@@ -298,6 +312,7 @@ pub fn dress(
     let design = look.map_or((index * 5 + 2) % DESIGNS, |l| l.design as usize);
     let helmet = look.map_or([[0.92, 0.92, 0.9], jersey, [0.06, 0.06, 0.07], accent][index % 4], |l| l.helmet);
     let lens = look.map_or(MIRRORS[(index * 3 + 1) % MIRRORS.len()], |l| l.lens);
+    let worn_hair = format!("hair_{}", hair_style(look, female, index));
     let white = textures.white.clone();
     let material_for = |name: &str, textures: &mut Textures| -> Option<(Params, wgpu::TextureView, wgpu::TextureView)> {
         let name = name.trim_start_matches("kit_");
@@ -333,6 +348,7 @@ pub fn dress(
                 p.shorts[3] = 0.4;
                 Some((p, t, white.clone()))
             }
+            _ if name.starts_with("hair_") && name != worn_hair => None,
             _ if name.starts_with("hair_") => {
                 let t = textures.get(library, &format!("generated/rider/{name}.png"), true, PHOTO_SIDE);
                 let mut p = Params::plain(hair, 0.5, 0.0).mode(Mode::Hair);
@@ -436,5 +452,20 @@ mod tests {
         sock.color = [0.1, 0.2, 0.3];
         sent.insert(SOCK, sock);
         assert_eq!(kit_with_defaults(&sent, 0)[&SOCK].color, [0.1, 0.2, 0.3], "a sent kit wins");
+    }
+
+    #[test]
+    fn a_rider_wears_one_hair_style_their_look_or_their_bodys() {
+        let look = |s: Option<u8>| Look {
+            design: 0, sponsor: 0, helmet: [1.0; 3], lens: [0.0; 3], hair: [0.1; 3], fade: [0.0; 3], rims: 0, tan_walls: false,
+            hair_style: s,
+        };
+        for (s, name) in HAIR_STYLES.iter().enumerate() {
+            assert_eq!(hair_style(Some(&look(Some(s as u8))), false, 0), *name, "a look's style wins on any body");
+        }
+        let men: std::collections::HashSet<_> = (0..12).map(|i| hair_style(Some(&look(None)), false, i)).collect();
+        assert!(men.len() == 3 && men.iter().all(|s| s.starts_with("short")), "men without a style wear the three crops: {men:?}");
+        let women: std::collections::HashSet<_> = (0..12).map(|i| hair_style(None, true, i)).collect();
+        assert_eq!(women, ["ponytail01", "bob01"].into(), "women without a style wear a ponytail or a bob");
     }
 }
