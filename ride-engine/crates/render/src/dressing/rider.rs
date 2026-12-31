@@ -183,6 +183,8 @@ pub struct DressedRider {
     pose: RiderPose,
     pub parts: Vec<BodyPart>,
     joints: wgpu::Buffer,
+    /// Last frame's joints, drawn beside this frame's so the body's motion vectors carry its own movement.
+    before: Option<[[[f32; 4]; 4]; MAX_JOINTS]>,
     pub joints_group: wgpu::BindGroup,
     /// Roughly where the body is this frame, for culling.
     pub centre: glam::Vec3,
@@ -399,7 +401,7 @@ pub fn dress(
     }
     let joints = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("joints"),
-        size: (MAX_JOINTS * 64) as u64,
+        size: (2 * MAX_JOINTS * 64) as u64,
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -408,7 +410,7 @@ pub fn dress(
         layout: &layouts.joints,
         entries: &[wgpu::BindGroupEntry { binding: 0, resource: joints.as_entire_binding() }],
     });
-    Some(DressedRider { skeleton, pose, parts, joints, joints_group, centre: glam::Vec3::ZERO })
+    Some(DressedRider { skeleton, pose, parts, joints, before: None, joints_group, centre: glam::Vec3::ZERO })
 }
 
 impl DressedRider {
@@ -429,7 +431,9 @@ impl DressedRider {
         }
         let skeleton_world = pieces[0] * self.pose.unsize;
         self.centre = skeleton_world.transform_point3(glam::Vec3::new(0.0, 0.8, 0.0));
-        queue.write_buffer(&self.joints, 0, bytemuck::cast_slice(&self.skeleton.joints(skeleton_world)));
+        let now = self.skeleton.joints(skeleton_world);
+        let before = self.before.replace(now).unwrap_or(now);
+        queue.write_buffer(&self.joints, 0, bytemuck::cast_slice(&[now, before]));
     }
 }
 

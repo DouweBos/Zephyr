@@ -16,7 +16,8 @@ struct Mat {
 @group(1) @binding(1) var tex0: texture_2d<f32>;
 @group(1) @binding(2) var tex1: texture_2d<f32>;
 @group(1) @binding(3) var mat_sampler: sampler;
-@group(2) @binding(0) var<uniform> joints: array<mat4x4<f32>, 64>;
+// This frame's joints, then last frame's (64 on).
+@group(2) @binding(0) var<uniform> joints: array<mat4x4<f32>, 128>;
 
 fn flag(bit: u32) -> bool {
     return (u32(mat.column.w) & bit) != 0u;
@@ -28,6 +29,11 @@ fn leaf_hash(p: vec2<f32>) -> f32 {
 
 fn skin_matrix(j: vec4<u32>, w: vec4<f32>) -> mat4x4<f32> {
     return joints[j.x] * w.x + joints[j.y] * w.y + joints[j.z] * w.z + joints[j.w] * w.w;
+}
+
+fn skin_matrix_before(j: vec4<u32>, w: vec4<f32>) -> mat4x4<f32> {
+    let b = j + vec4<u32>(64u);
+    return joints[b.x] * w.x + joints[b.y] * w.y + joints[b.z] * w.z + joints[b.w] * w.w;
 }
 
 // Interleaved gradient noise, shifting each frame so TAA blends cut-outs and crossovers.

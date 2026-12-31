@@ -98,6 +98,11 @@ fn vertex_out(v: VertexIn) -> VertexOut {
 // harder so spinning wheels and pedalling legs don't ghost.
 const RIDER_MOTION: f32 = -1.0;
 
+// The rider mark for a fragment at `world` whose roughness is `w`, left off where it dissolves beside the camera.
+fn rider_mark(world: vec3<f32>, w: f32) -> f32 {
+    return select(w, RIDER_MOTION, near_camera_keep(world) >= 1.0);
+}
+
 // Screen motion since last frame, in UV units, for the temporal resolve.
 fn motion(in: VertexOut) -> vec4<f32> {
     let now = in.now.xy / in.now.w;
@@ -343,6 +348,12 @@ fn occlusion(before: vec4<f32>) -> f32 {
     return textureSampleLevel(ao_tex, linear_clamp, uv, 0.0).r;
 }
 
+// The screen's AO for a surface of `kind`, none on riders: on a limb's curve at riding distance its few samples
+// mottle into dark blotches wherever the sun doesn't reach, and the body's own grooves shade it instead.
+fn screen_occlusion(before: vec4<f32>, kind: u32) -> f32 {
+    return select(occlusion(before), 1.0, kind == 3u);
+}
+
 // Albedo lit by the stylized sun and the sky's fill, before haze, for surfaces that add their own reflection or glow.
 fn lit(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> vec3<f32> {
     var n = normalize(normal);
@@ -351,7 +362,7 @@ fn lit(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughne
     }
     let view = normalize(g.camera.xyz - in.world);
     let light = sunlight(albedo, n, view, in.world, roughness, specular, kind);
-    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before);
+    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * screen_occlusion(in.before, kind);
     return albedo * (light.diffuse + fill) + light.specular + sky_reflection(n, view, roughness, specular).rgb;
 }
 
@@ -388,10 +399,16 @@ fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, rough
     return finish(in, lit(in, front, albedo, normal, roughness, specular, kind));
 }
 
-// A rider beside the camera dissolves rather than filling the frame: hidden inside 1.4 m, whole past 2.8 m (your own
-// rider rides about 4.9 m from the chase camera). Dithered per pixel and per frame, so the resolve blends it.
+// How much of a rider beside the camera shows: hidden inside 1.4 m, whole past 2.8 m (your own rider rides about
+// 4.9 m from the chase camera).
+fn near_camera_keep(world: vec3<f32>) -> f32 {
+    return smoothstep(1.4, 2.8, distance(world, g.camera.xyz));
+}
+
+// A rider beside the camera dissolves rather than filling the frame, dithered per pixel and per frame; its fragments
+// leave the rider mark off (`rider_mark`) so the resolve's full history blends the dither into a fade.
 fn faded_near_camera(world: vec3<f32>, pixel: vec2<f32>) -> bool {
-    let keep = smoothstep(1.4, 2.8, distance(world, g.camera.xyz));
+    let keep = near_camera_keep(world);
     let p = pixel + 5.588238 * (floor(g.sun_color.w * 60.0) % 64.0);
     return keep < fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
 }

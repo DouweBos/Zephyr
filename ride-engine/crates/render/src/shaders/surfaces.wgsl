@@ -13,7 +13,7 @@ fn fs_rider(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     }
     riders_cast = true;
     var out = shade(in, front, in.color.rgb, in.normal, 0.7, 0.5, 3u);
-    out.motion.w = RIDER_MOTION;
+    out.motion.w = rider_mark(in.world, out.motion.w);
     return out;
 }
 

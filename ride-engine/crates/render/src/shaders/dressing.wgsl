@@ -9,7 +9,7 @@ fn shade_ao(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, ro
     }
     let view = normalize(g.camera.xyz - in.world);
     let light = sunlight(albedo, n, view, in.world, roughness, specular, kind);
-    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before) * ao;
+    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * screen_occlusion(in.before, kind) * ao;
     var out: FragmentOut;
     let mirror = sky_reflection(n, view, roughness, specular).rgb;
     out.color = vec4<f32>(haze(albedo * (light.diffuse + fill) + light.specular + mirror, in.world), 1.0);
@@ -200,7 +200,8 @@ fn vs_skinned(v: SkinnedIn) -> VertexOut {
     // make_rider.py's data, raw: the kit's rest position, the skin's muscle grooves.
     out.color = v.color;
     out.now = g.clip_from_world * world;
-    out.before = g.prev_clip_from_world * world;
+    // Where this point of the body was last frame, so the resolve and last frame's AO follow pedalling legs.
+    out.before = g.prev_clip_from_world * (skin_matrix_before(v.joints, v.weights) * vec4<f32>(v.position, 1.0));
     return out;
 }
 
@@ -290,7 +291,9 @@ fn fs_body(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         var c = t0.rgb * mat.base.rgb;
         c = mix(c, min(c * vec3<f32>(1.45, 1.35, 1.3) + vec3<f32>(0.04, 0.025, 0.02), vec3<f32>(1.0)), t1.a * 0.6);
         c = mix(c, c * vec3<f32>(1.05, 0.62, 0.6), t1.r * 0.6);
-        let dots = step(0.55, hash(floor(in.uv * 2600.0)));
+        // Stubble's dots average to their mean once a pixel spans one, or they sparkle as the head moves.
+        let stubble_uv = in.uv * 2600.0;
+        let dots = mix(step(0.55, hash(floor(stubble_uv))), 0.45, smoothstep(0.4, 1.0, length(fwidth(stubble_uv))));
         c = mix(c, mat.stubble.rgb, t1.b * mat.extra.y * (0.35 + 0.4 * dots));
         let hollow = in.color.a;
         albedo = c * mix(0.8, 1.06, hollow);
@@ -314,6 +317,6 @@ fn fs_body(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     specular = mix(specular, 1.0, metal);
     var out = shade_ao(in, front, albedo, in.normal, roughness, specular, 3u, ao);
     // Hair's dither needs the resolve's full history; the rest of the rider is marked for its tighter clamp.
-    out.motion.w = select(RIDER_MOTION, out.motion.w, mode == 3u);
+    out.motion.w = select(rider_mark(in.world, out.motion.w), out.motion.w, mode == 3u);
     return out;
 }
