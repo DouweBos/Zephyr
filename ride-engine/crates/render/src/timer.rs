@@ -47,7 +47,8 @@ impl GpuTimer {
 
     /// Timestamps for a span of several passes: `start` on its first pass, `!start` on its last.
     pub fn span(&self, label: &'static str, start: bool, end: bool) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
-        if self.next.get() + 2 > CAPACITY {
+        // A pass in the middle of a span writes nothing.
+        if self.next.get() + 2 > CAPACITY || !(start || end) {
             return None;
         }
         let (mut b, mut e) = (None, None);

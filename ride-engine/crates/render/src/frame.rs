@@ -39,8 +39,8 @@ impl Renderer {
         let mut cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun);
         let refresh_far = cut || self.frame % 2 == 0 || self.far_cascade.is_none();
         match self.far_cascade {
-            Some(m) if !refresh_far => cascades[1] = m,
-            _ => self.far_cascade = Some(cascades[1]),
+            Some(m) if !refresh_far => cascades[shadow::FAR] = m,
+            _ => self.far_cascade = Some(cascades[shadow::FAR]),
         }
         let rider_lights = lights::gather(scene, eye, look.weather.x);
         let globals = Globals {
@@ -57,6 +57,7 @@ impl Renderer {
             sky_horizon: look.sky_horizon.extend(look.reflection).to_array(),
             haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
             shadow: [shadow::SPLITS[0], shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
+            shadow_far: [shadow::SPLITS[shadow::FAR], 0.0, 0.0, 0.0],
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
             view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
             sky_sunward: look.sky_sunward.extend(look.sun_bearing).to_array(),
@@ -122,7 +123,7 @@ impl Renderer {
         }
         ground_draws.sort_by_key(|d| d.mesh.material);
         for (i, light) in cascades.iter().enumerate() {
-            let far = i == 1;
+            let far = i == shadow::FAR;
             if far && !refresh_far {
                 continue;
             }
@@ -135,7 +136,7 @@ impl Renderer {
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: self.timer.as_ref().and_then(|t| t.span("shadows", i == 0, i + 1 == shadow::CASCADES || !refresh_far)),
+                timestamp_writes: self.timer.as_ref().and_then(|t| t.span("shadows", i == 0, i == shadow::FAR || (!refresh_far && i + 1 == shadow::FAR))),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });

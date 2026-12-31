@@ -1,14 +1,16 @@
-//! The sun's shadow in two cascades, as Zephyr World casts it: a tight one over the nearest metres for the riders and
-//! the road just ahead, a wider one out to where shadows fade.
+//! The sun's shadow in three cascades: a tight one over the first fourteen metres so riders' and bikes' shadows stay crisp,
+//! one over the road just ahead (as Zephyr World cast its first), a wider one out to where shadows fade.
 
 use glam::{Mat4, Vec3, Vec4Swizzles};
 
 use crate::targets::DEPTH;
 
 pub const SIZE: u32 = 2048;
-pub const CASCADES: usize = 2;
+pub const CASCADES: usize = 3;
+/// The widest cascade, reused every other frame.
+pub const FAR: usize = CASCADES - 1;
 /// Where each cascade ends, in metres from the eye.
-pub const SPLITS: [f32; CASCADES] = [30.0, 150.0];
+pub const SPLITS: [f32; CASCADES] = [14.0, 40.0, 150.0];
 
 pub struct Shadows {
     #[allow(dead_code)]
@@ -92,7 +94,7 @@ pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3) -> [Mat4; CASC
         let centre_depth = (mid + (far * far - near * near) * tan_d * tan_d / (2.0 * (far - near)).max(1e-3)).min(far);
         let centre = eye + forward * centre_depth;
         // The far cascade is reused for a frame, so it reaches a couple of metres past its slice.
-        let margin = if i == 1 { 2.0 } else { 0.0 };
+        let margin = if i == FAR { 2.0 } else { 0.0 };
         let radius = ((far - centre_depth).powi(2) + (far * tan_d).powi(2)).sqrt().max(1.0) + margin;
         near = far;
         let up = if sun.y.abs() > 0.99 { Vec3::Z } else { Vec3::Y };

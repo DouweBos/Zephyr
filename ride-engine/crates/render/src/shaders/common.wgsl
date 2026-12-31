@@ -7,7 +7,7 @@ struct Globals {
     clip_from_world: mat4x4<f32>,  // unjittered, for motion
     prev_clip_from_world: mat4x4<f32>,
     world_from_clip: mat4x4<f32>,
-    shadow_from_world: array<mat4x4<f32>, 2>,
+    shadow_from_world: array<mat4x4<f32>, 3>,
     camera: vec4<f32>,             // xyz eye, w sea level
     sun: vec4<f32>,                // xyz toward the light, w its strength
     sun_color: vec4<f32>,          // rgb, w time in seconds
@@ -15,7 +15,7 @@ struct Globals {
     sky_zenith: vec4<f32>,
     sky_horizon: vec4<f32>,        // rgb, w the sky's reflection energy (Godot's ambient energy)
     haze: vec4<f32>,               // x density per metre, y height falloff, z wetness, w rain
-    shadow: vec4<f32>,             // x first split's reach, y last's, z texel size, w strength
+    shadow: vec4<f32>,             // x first split's reach, y second's, z texel size, w strength
     wind: vec4<f32>,               // xy downwind, z sway strength, w time in seconds
     view: vec4<f32>,               // xy render size, zw jitter in pixels
     sky_sunward: vec4<f32>,        // rgb the horizon toward the sun, w the sun's bearing (atan2 of its z, x)
@@ -27,6 +27,7 @@ struct Globals {
     lights: array<vec4<f32>, 24>,  // per rider: front light's position, its direction, rear lens (w its red)
     sky_ring: array<vec4<f32>, 8>, // the horizon every 45° from the sun's bearing, turning from +x toward +z
     sky_blur: array<vec4<f32>, 8>, // the ring blurred round, as a rough surface reflects it
+    shadow_far: vec4<f32>,         // x the last split's reach
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -137,14 +138,15 @@ fn stylized_ramp(ndl: f32) -> f32 {
     return mix(k[i], k[i + 1u], f - f32(i)) / 255.0;
 }
 
-// The sun's visibility at `world`: two cascades, filtered over a few taps.
+// The sun's visibility at `world`: three cascades, filtered over a few taps.
 fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     let distance = length(world - g.camera.xyz);
-    if (distance > g.shadow.y) {
+    let last = g.shadow_far.x;
+    if (distance > last) {
         return 1.0;
     }
-    let cascade = select(1, 0, distance < g.shadow.x);
-    let reach = select(g.shadow.y, g.shadow.x, cascade == 0);
+    let cascade = select(select(2, 1, distance < g.shadow.y), 0, distance < g.shadow.x);
+    let reach = select(select(last, g.shadow.y, cascade == 1), g.shadow.x, cascade == 0);
     // Pushed off the surface by a texel's footprint, more at grazing angles, so faces don't shadow themselves.
     let lift = reach / 1024.0 * (1.5 + 2.0 * (1.0 - abs(dot(normal, g.sun.xyz))));
     let p = g.shadow_from_world[cascade] * vec4<f32>(world + normal * lift, 1.0);
@@ -160,7 +162,7 @@ fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
             lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + vec2<f32>(f32(x), f32(y)) * texel, cascade, depth);
         }
     }
-    let fade = smoothstep(g.shadow.y * 0.85, g.shadow.y, distance);
+    let fade = smoothstep(last * 0.85, last, distance);
     // Cloud fades shadows (Godot's shadow opacity) rather than softening them.
     return mix(1.0, mix(lit / 9.0, 1.0, fade), g.shadow.w);
 }
