@@ -58,6 +58,34 @@ impl Painter<'_> {
         self.triangle(a, c, d);
     }
 
+    /// A line `width` wide centred on `path`, mitred at its bends so a curve leaves no gaps, painted where `on` says.
+    fn strip(&mut self, path: &[P], width: f64, on: impl Fn(f64) -> bool) {
+        let n = path.len();
+        if n < 2 {
+            return;
+        }
+        let normal = |k: usize| {
+            let (p, q) = (path[k.saturating_sub(1)], path[(k + 1).min(n - 1)]);
+            let l = (q.0 - p.0).hypot(q.1 - p.1).max(1e-9);
+            (-(q.1 - p.1) / l, (q.0 - p.0) / l)
+        };
+        let at = |k: usize, o: f64| {
+            let m = normal(k);
+            (path[k].0 + m.0 * o, path[k].1 + m.1 * o)
+        };
+        let mut run = 0.0;
+        for k in 0..n - 1 {
+            let l = (path[k + 1].0 - path[k].0).hypot(path[k + 1].1 - path[k].1);
+            let mid = run + l / 2.0;
+            run += l;
+            if l < 1e-6 || !on(mid) {
+                continue;
+            }
+            let h = width / 2.0;
+            self.quad(at(k, -h), at(k + 1, -h), at(k + 1, h), at(k, h));
+        }
+    }
+
     /// A line `width` wide along `path`, offset `offset` to its left, painted where `on` says.
     fn line(&mut self, path: &[P], offset: f64, width: f64, on: impl Fn(f64) -> bool) {
         let mut run = 0.0;
@@ -100,20 +128,34 @@ pub fn markings(b: &Built, rows: &[Row], ring: &[V3], tris: &[[usize; 3]], top: 
     let mut paint = Painter { ring, tris, centre, mesh };
     let main = main_path(b);
     if let Some((ia, ib, path)) = &main {
-        if let Some((centre_dash, edge, width)) = lines(rows[*ia].look).filter(|_| lines(rows[*ib].look).is_some()) {
+        if let Some((centre_dash, ..)) = lines(rows[*ia].look).filter(|_| lines(rows[*ib].look).is_some()) {
             if let Some((dash, gap)) = centre_dash {
                 paint.line(path, 0.0, 0.13, |s| (s - 1.0).rem_euclid(dash + gap) < dash);
             }
-            // The far edge line runs on where no arm leaves on that side.
-            let mid = path.len() / 2;
-            let t = (path[mid + 1].0 - path[mid - 1].0, path[mid + 1].1 - path[mid - 1].1);
-            let minors: Vec<f64> = b.arms.iter().filter(|a| a.minor).map(|a| t.0 * a.dir.1 - t.1 * a.dir.0).collect();
-            for side in [1.0, -1.0] {
-                if !minors.iter().any(|c| c * side > 0.0) {
-                    paint.line(path, side * edge, width, |_| true);
-                }
-            }
         }
+    }
+    // Edge lines follow every corner from one arm's edge line into the next's, so they split into each branch
+    // rather than stopping at the mouths; the far side of a tee is its two main arms' corner.
+    for c in &b.corners {
+        let (Some(la), Some(lb)) = (lines(rows[c.a].look), lines(rows[c.b].look)) else { continue };
+        let (inset_a, inset_b) = (b.arms[c.a].edge.0 - la.1, b.arms[c.b].edge.1 - lb.1);
+        if inset_a < 0.0 || inset_b < 0.0 {
+            continue;
+        }
+        let width = (la.2 + lb.2) / 2.0;
+        let dash = la.3.or(lb.3);
+        let total: f64 = c.path.windows(2).map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1)).sum::<f64>().max(1e-9);
+        let mut run = 0.0;
+        let inner: Vec<P> = (0..c.path.len())
+            .map(|k| {
+                if k > 0 {
+                    run += (c.path[k].0 - c.path[k - 1].0).hypot(c.path[k].1 - c.path[k - 1].1);
+                }
+                let inset = inset_a + (inset_b - inset_a) * run / total;
+                (c.path[k].0 - c.normals[k].0 * inset, c.path[k].1 - c.normals[k].1 * inset)
+            })
+            .collect();
+        paint.strip(&inner, width, |s| dash.map_or(true, |(on, off)| s.rem_euclid(on + off) < on));
     }
     let roundabout = is_roundabout(b);
     for a in b.arms.iter().filter(|a| a.minor || roundabout) {

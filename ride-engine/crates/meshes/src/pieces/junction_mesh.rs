@@ -211,19 +211,21 @@ fn corner_sweep(b: &Built, c: &Corner, rows: &[(Row, Vec<usize>)], hs: &[f64], m
 }
 
 /// The lines the shader paints along a look, for carrying them through a junction: (centre dash and gap, or none;
-/// edge line's offset; widths).
-pub fn lines(look: (RoadSurface, RoadClass)) -> Option<(Option<(f64, f64)>, f64, f64)> {
+/// edge line's offset; width; edge dash and gap, or none for a solid edge). As `road.wgsl` paints them.
+pub fn lines(look: (RoadSurface, RoadClass)) -> Option<(Option<(f64, f64)>, f64, f64, Option<(f64, f64)>)> {
     let (surface, class) = look;
     if !matches!(surface, RoadSurface::Asphalt | RoadSurface::Worn) {
         return None;
     }
     Some(match class {
-        RoadClass::Boulevard | RoadClass::Main => (Some((3.6, 5.4)), 2.92, 0.14),
-        RoadClass::Country => (Some((1.8, 4.2)), 3.0 - 0.225, 0.11),
-        RoadClass::Pass => (Some((4.05, 4.95)), 2.9 - 0.225, 0.11),
-        RoadClass::Coast => (Some((4.05, 4.95)), 3.3 - 0.225, 0.11),
-        RoadClass::Lane => (None, 2.1 - 0.225, 0.11),
-        RoadClass::Dyke | RoadClass::Polder => (None, 1.9 - 0.225, 0.11),
+        RoadClass::Boulevard | RoadClass::Main => (Some((3.6, 5.4)), 2.92, 0.14, None),
+        RoadClass::Country => (Some((1.8, 4.2)), 3.0 - 0.225, 0.11, None),
+        RoadClass::Pass => (Some((4.05, 4.95)), 2.9 - 0.225, 0.11, None),
+        RoadClass::Coast => (Some((4.05, 4.95)), 3.3 - 0.225, 0.11, None),
+        RoadClass::Lane => (None, 2.1 - 0.225, 0.11, None),
+        RoadClass::Polder => (None, 3.0 - 0.225, 0.11, Some((3.0, 3.0))),
+        // A dyke's red strips run to its edge, with no edge line.
+        RoadClass::Dyke => return None,
     })
 }
 
