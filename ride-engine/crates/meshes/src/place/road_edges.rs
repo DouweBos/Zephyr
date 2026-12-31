@@ -142,9 +142,12 @@ fn pass_edges(road: &Road, island: Option<&ClimbIsland>, key: TileKey, w: &World
             let drop = e.elevation - smax(map.height(near.0, near.1), map.height(far.0, far.1) + 3.0);
             let rise = map.height(near.0, near.1) - e.elevation;
             if drop > 2.5 {
-                // Stone up high and on the classic climbs, timber rails lower down in the woods.
+                // Stone up high and on the classic climbs, timber rails lower down in the woods; on the climbs below
+                // the high pass, steel guard rails in most stretches, as the Alps' and Provence's roads have.
                 let masonry = island.is_some() || e.elevation > 450.0;
-                if masonry || tick % 2 == 0 {
+                if island.is_some_and(|i| e.elevation - i.elevation_shift < GUARD_RAIL_BELOW_M) && guard_rail_stretch(road, metres, side) {
+                    put(K::Parapet, GUARD_RAIL, &e, hw + 0.55, side, 0.1, out);
+                } else if masonry || tick % 2 == 0 {
                     put(K::Parapet, if masonry { stone } else { 1 }, &e, hw + 0.55, side, 0.1, out);
                 }
             } else if rise > 3.0 && tick % 4 == if side > 0.0 { 0 } else { 2 } {
@@ -159,6 +162,16 @@ fn pass_edges(road: &Road, island: Option<&ClimbIsland>, key: TileKey, w: &World
             }
         }
     }
+}
+
+/// The parapet variant of a steel guard rail, and the real altitude above which the climbs keep stone.
+pub const GUARD_RAIL: usize = 5;
+pub const GUARD_RAIL_BELOW_M: f64 = 2200.0;
+
+/// Whether a drop's stretch (about 300 m, each side its own) has a guard rail rather than a stone parapet: three in four.
+fn guard_rail_stretch(road: &Road, metres: f64, side: f64) -> bool {
+    let block = ((metres / 300.0) as u64).wrapping_mul(0x9E37_79B9).wrapping_add(road.id as u64 * 31 + if side > 0.0 { 7 } else { 0 });
+    (block ^ (block >> 7)) % 4 != 0
 }
 
 fn coast_edges(road: &Road, key: TileKey, w: &World, out: &mut TileScenery) {

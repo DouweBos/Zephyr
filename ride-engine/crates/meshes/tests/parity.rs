@@ -255,6 +255,8 @@ fn without_sea_life(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
                 51..=54 => false,
                 // The road pieces' parts came with the pieces (spec `island-level.md`).
                 55..=58 => false,
+                // The climbs' chevron boards came with the art's thirteenth pass (spec `zephyr-world.md`).
+                12 if i.variant > 0 => false,
                 26 => !moored.iter().any(|m| (m.x - x).abs() < 0.01 && (m.y - y).abs() < 0.01),
                 40 => {
                     let f = i.transform.basis[2];

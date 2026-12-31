@@ -75,9 +75,21 @@ fn the_ventouxs_weather_station_stands_just_past_its_top() {
 }
 
 #[test]
+fn bends_have_chevrons_and_drops_guard_rails_below_the_high_pass() {
+    let placed = along(climb("alpe-dhuez").1, 0.0, 1.0, false);
+    let chevrons: Vec<_> = placed.iter().filter(|i| i.kind == K::HairpinSign && i.variant > 0).collect();
+    assert!(chevrons.len() > 60, "round the bends: {}", chevrons.len());
+    assert!(chevrons.iter().any(|i| i.variant == 1) && chevrons.iter().any(|i| i.variant == 2), "both ways");
+    let rails = placed.iter().filter(|i| i.kind == K::Parapet && i.variant == 5).count();
+    let stone = placed.iter().filter(|i| i.kind == K::Parapet && i.variant != 5).count();
+    assert!(rails > stone, "mostly guard rails on the drops: {rails} rails, {stone} stone");
+    assert!(stone > 0, "stone in the hairpins and some stretches");
+}
+
+#[test]
 fn the_alpes_hairpin_plates_carry_their_numbers() {
     let placed = along(climb("alpe-dhuez").1, 0.0, 1.0, false);
-    assert_eq!(placed.iter().filter(|i| i.kind == K::HairpinSign).count(), 21);
+    assert_eq!(placed.iter().filter(|i| i.kind == K::HairpinSign && i.variant == 0).count(), 21);
     // 21 down to 10 take two glyphs, 9 down to 1 one: 33 on the plates.
     assert!(placed.iter().filter(|i| i.kind == K::Digit).count() >= 33);
 }

@@ -263,6 +263,8 @@ pub fn part_paint(k: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "marram" => ([150, 160, 96, 255], Material::Plain),
         "tyre" => ([22, 22, 24, 255], Material::Plain),
         "carSilver" => ([140, 145, 152, 255], Material::Plain),
+        // Galvanised guard rails: a pale steel grey that reads against the asphalt and the grass.
+        "steel" => ([150, 156, 162, 255], Material::Plain),
         "needles" | "conifer" if k <= 3 => ([90, 128, 80, 255], Material::Foliage),
         _ => ([26, 43, 15, 255], Material::Foliage),
     }

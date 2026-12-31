@@ -145,10 +145,31 @@ pub fn climb_furniture(key: TileKey, w: &World, out: &mut TileScenery) {
             out.place(SceneryKind::HairpinSign, 0, face);
             place_glyphs(&number.to_string(), HAIRPIN_FACE, &face, out);
         }
+        chevrons(road, island, &in_tile, out);
     }
     snow_walls(key, w, out);
     summit_stations(key, w, out);
     crate::glaciers::glaciers(key, w, out);
+}
+
+/// A bend's turn, radians per metre, past which chevron boards stand on its outside: about a 40 m radius.
+pub const CHEVRON_TURN: f64 = 1.0 / 40.0;
+
+/// Chevron boards round the outside of every bend tighter than `CHEVRON_TURN`, every 9 m facing riders coming up,
+/// pointing the way it turns (variant 1 right, 2 left), clear of the numbered plates.
+fn chevrons(road: &Road, island: &ClimbIsland, in_tile: &dyn Fn(&RoadSample) -> bool, out: &mut TileScenery) {
+    let (s, hw) = (&road.samples, road.half_width);
+    let plates: Vec<usize> = island.numbered_hairpins(road).iter().map(|(b, _)| b.index.saturating_sub(3)).collect();
+    let step = (9.0 / SPACING).round().max(1.0) as usize;
+    for i in (step..s.len().saturating_sub(step)).step_by(step) {
+        let turn = crate::place::road_edges::bend_turn(road, i as f64 * SPACING);
+        if turn.abs() < CHEVRON_TURN || !in_tile(&s[i]) || plates.iter().any(|&p| (p as f64 - i as f64).abs() * SPACING < 10.0) {
+            continue;
+        }
+        let outside = turn.signum();
+        let face = facing_riders(s, i, outside * (hw + 1.2));
+        out.place(SceneryKind::HairpinSign, if turn > 0.0 { 2 } else { 1 }, face);
+    }
 }
 
 /// Old snow ploughed back into a wall on the uphill side of the Stelvio's road above 2550 m.

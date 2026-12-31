@@ -1,5 +1,5 @@
 # Road furniture and signs for make_scenery.py: kilometre stones, hairpin plates and the glyphs their numbers are set
-# in, segment boards and lines, the climbs' café terrace and pass sign, quays, parapets, barriers, snow poles, the
+# in, segment boards and lines, the climbs' café terrace and pass sign, quays, parapets, barriers, guard rails, chevron boards, snow poles, the
 # boardwalk's rail, dry-stone walls, the bridges' blocks, and the harbours' props and light. Signs face -x; road furniture runs along +x.
 import math
 
@@ -162,6 +162,31 @@ def parapet(kind):
     return m
 
 
+def guard_rail():
+    """3 m of galvanised W-beam on a post: a pressed face with two ridges catching the light, a dark spacer to the post."""
+    m = Model()
+    m.add("steel", cuboid((-1.45, 0.3, 0.14), (0.1, 0.9, 0.1)))
+    m.add("iron", cuboid((-1.45, 0.6, 0.06), (0.08, 0.2, 0.08)))
+    m.add("steel", cuboid((0, 0.6, 0), (3.02, 0.3, 0.03)))
+    for y in (0.52, 0.68):
+        m.add("steel", cuboid((0, y, -0.025), (3.02, 0.05, 0.04)))
+    return m
+
+
+def chevron_board(right):
+    """A bend's chevron board on a post, white with two red chevrons pointing the way the road turns; faces -x."""
+    m = Model()
+    m.add("iron", tube((0.04, -0.3, 0), (0.04, 1.4, 0), 0.04, 6))
+    m.add("paint", cuboid((0, 1.05, 0), (0.04, 0.75, 0.6)))
+    side = 1 if right else -1
+    for dz in (-0.12, 0.12):
+        for up in (1, -1):
+            # Each chevron is two bars meeting at its point, toward the reader's right (+z) for a right-hand bend.
+            m.add("climbPaint", cuboid((0, 0, 0), (0.02, 0.36, 0.11)),
+                  at(turn(-up * side * 0.62, (1, 0, 0)), (-0.03, 1.05 + up * 0.12, dz * side - side * 0.02)))
+    return m
+
+
 def snow_pole():
     """2.6 m of post banded red and white so ploughs find the road's edge."""
     m = Model()
@@ -295,7 +320,9 @@ MODELS = (
     [("props", f"digit_{k}", f"digit-{k}", f"Sign digit {k}", lambda k=k: glyph(k), {"pivot": "free"}) for k in range(10)]
     + [("props", "digit_percent", "digit-10", "Sign percent", lambda: glyph(10), {"pivot": "free"}),
        ("props", "kilometre_stone", "kmMarker-0", "Kilometre stone", kilometre_stone),
-       ("props", "hairpin_plate", "hairpinSign-0", "Hairpin plate", hairpin_plate)]
+       ("props", "hairpin_plate", "hairpinSign-0", "Hairpin plate", hairpin_plate),
+       ("props", "chevron_right", "hairpinSign-1", "Chevron board, right-hand bend", lambda: chevron_board(True)),
+       ("props", "chevron_left", "hairpinSign-2", "Chevron board, left-hand bend", lambda: chevron_board(False))]
     + [("props", f"segment_board_{m}", f"segmentBoard-{k}", f"Segment board {m} m", lambda m=m: segment_board(m))
        for k, m in enumerate(BOARD_METRES)]
     + [("props", f"start_line_{n}", f"startLine-{k}", f"Start line, {n}", lambda s=s: line(s, False)) for k, (n, s) in enumerate(LINE_SPANS)]
@@ -306,6 +333,7 @@ MODELS = (
     + [("props", stem, f"parapet-{k}", name, lambda kind=kind: parapet(kind)) for k, (stem, kind, name) in enumerate([
         ("parapet_stone", "stone", "Stone parapet"), ("barrier_timber", "timber", "Timber barrier"), ("sea_wall", "sea", "Sea wall"),
         ("parapet_low_a", "low", "Low dry-stone parapet"), ("parapet_low_b", "low", "Low dry-stone parapet, grey")])]
+    + [("props", "guard_rail", "parapet-5", "Steel guard rail", guard_rail)]
     + [("props", "snow_pole", "snowPole-0", "Snow pole", snow_pole),
        ("props", "boardwalk_railing", "railing-0", "Boardwalk railing", railing),
        ("props", "stone_wall", "stoneWall-0", "Dry-stone wall", stone_wall, {"far": stone_wall_far}),
