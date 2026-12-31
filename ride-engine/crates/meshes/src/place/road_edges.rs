@@ -71,6 +71,26 @@ fn edges(road: &Road, step: f64, key: TileKey, w: &World) -> Vec<(f64, Edge)> {
         .collect()
 }
 
+/// A 3 m rail piece spanning from its edge point to the next one 3 m on, offset alike: stretched along a bend's
+/// outside, shortened inside and pitched with the grade, so neighbouring pieces meet end to end instead of stepping.
+fn span(road: &Road, kind: K, variant: usize, metres: f64, e: &Edge, offset: f64, side: f64, drop: f64, out: &mut TileScenery) {
+    let n = point(road, smin(metres + 3.0, road.length_m()));
+    let next = Edge { x: n.x, y: n.y, elevation: n.elevation, heading: n.heading, right: (sind(n.heading), -cosd(n.heading)) };
+    let (a, b) = (e.at(offset, side), next.at(offset, side));
+    let v = crate::simd::v3((b.0 - a.0) as f32, (next.elevation - e.elevation) as f32, -(b.1 - a.1) as f32);
+    let flat = crate::simd::v3(v.x, 0.0, v.z);
+    if crate::simd::length(flat) < 0.5 {
+        return put(kind, variant, e, offset, side, drop, out);
+    }
+    let along = crate::simd::normalize(flat);
+    let mut m = place(a.0, a.1, e.elevation - drop, 0.0, 1.0);
+    m.cols[0] = (v / 3.0).extend(0.0);
+    m.cols[1] = crate::simd::V4::new(0.0, 1.0, 0.0, 0.0);
+    m.cols[2] = crate::simd::V4::new(-along.z, 0.0, along.x, 0.0);
+    m.cols[3] = (crate::simd::v3(a.0 as f32, (e.elevation - drop) as f32, -a.1 as f32) + v * 0.5).extend(1.0);
+    out.place(kind, variant, m);
+}
+
 fn put(kind: K, variant: usize, e: &Edge, offset: f64, side: f64, drop: f64, out: &mut TileScenery) {
     let p = e.at(offset, side);
     out.place(kind, variant, place(p.0, p.1, e.elevation - drop, e.heading as f32, 1.0));
@@ -133,7 +153,7 @@ fn pass_edges(road: &Road, island: Option<&ClimbIsland>, key: TileKey, w: &World
         for side in [1.0, -1.0] {
             if metres > summit_wall || hairpin.is_some_and(|h| h.1 == side) {
                 let v = if metres > summit_wall { 4 } else { stone };
-                put(K::Parapet, v, &e, hw + 0.55, side, 0.1, out);
+                span(road, K::Parapet, v, metres, &e, hw + 0.55, side, 0.1, out);
                 continue;
             }
             // The ground is levelled to the road for 10–15 m; past that the mountainside falls away or rises.
@@ -144,11 +164,18 @@ fn pass_edges(road: &Road, island: Option<&ClimbIsland>, key: TileKey, w: &World
             if drop > 2.5 {
                 // Stone up high and on the classic climbs, timber rails lower down in the woods; on the climbs below
                 // the high pass, steel guard rails in most stretches, as the Alps' and Provence's roads have.
+                // Aeolia's own passes take steel below their stone, in place of the timber rails' stretches.
                 let masonry = island.is_some() || e.elevation > 450.0;
-                if island.is_some_and(|i| e.elevation - i.elevation_shift < GUARD_RAIL_BELOW_M) && guard_rail_stretch(road, metres, side) {
-                    put(K::Parapet, GUARD_RAIL, &e, hw + 0.55, side, 0.1, out);
-                } else if masonry || tick % 2 == 0 {
-                    put(K::Parapet, if masonry { stone } else { 1 }, &e, hw + 0.55, side, 0.1, out);
+                let steel = match island {
+                    Some(i) => e.elevation - i.elevation_shift < GUARD_RAIL_BELOW_M,
+                    None => !masonry,
+                };
+                if steel && guard_rail_stretch(road, metres, side) {
+                    span(road, K::Parapet, GUARD_RAIL, metres, &e, hw + 0.55, side, 0.1, out);
+                } else if masonry {
+                    span(road, K::Parapet, stone, metres, &e, hw + 0.55, side, 0.1, out);
+                } else if tick % 2 == 0 {
+                    put(K::Parapet, 1, &e, hw + 0.55, side, 0.1, out);
                 }
             } else if rise > 3.0 && tick % 4 == if side > 0.0 { 0 } else { 2 } {
                 // The cut above the road: rock breaking through the slope, its whole spread clear of the tarmac.
@@ -176,7 +203,7 @@ fn guard_rail_stretch(road: &Road, metres: f64, side: f64) -> bool {
 
 fn coast_edges(road: &Road, key: TileKey, w: &World, out: &mut TileScenery) {
     let hw = road.half_width;
-    for (_, e) in edges(road, 3.0, key, w) {
+    for (metres, e) in edges(road, 3.0, key, w) {
         // The sea side: the coast roads run a couple of hundred metres in from the shore.
         let (right, left) = (e.at(hw + 150.0, 1.0), e.at(hw + 150.0, -1.0));
         let low = (w.map.height(right.0, right.1), w.map.height(left.0, left.1));
@@ -184,7 +211,13 @@ fn coast_edges(road: &Road, key: TileKey, w: &World, out: &mut TileScenery) {
         if !(smin(low.0, low.1) < e.elevation - 3.0) {
             continue;
         }
-        put(K::Parapet, 2, &e, hw + 0.6, side, 0.1, out);
+        // A guard rail where the coast road runs high over the sea, its low wall nearer the water.
+        let high = smin(low.0, low.1) < e.elevation - 25.0;
+        if high && guard_rail_stretch(road, metres, side) {
+            span(road, K::Parapet, GUARD_RAIL, metres, &e, hw + 0.6, side, 0.1, out);
+        } else {
+            span(road, K::Parapet, 2, metres, &e, hw + 0.6, side, 0.1, out);
+        }
     }
 }
 
