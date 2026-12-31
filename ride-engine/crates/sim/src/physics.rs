@@ -1,8 +1,18 @@
 //! Watts to speed on a road (ZephyrKit `Ride/RidePhysics.swift`): rolling resistance, gravity, drag and drivetrain loss,
 //! with the rider's mass as inertia so speed builds and fades.
 
+use serde::Deserialize;
+
 use crate::route::Route;
 use crate::surface::RoadSurface;
+
+/// A Garage bike as the server hands it: drag area against the standard bike (m²) and its mass (spec/engine/equipment.md).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bike {
+    pub cda_delta: f64,
+    pub kg: f64,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RidePhysics {
@@ -24,12 +34,26 @@ impl RidePhysics {
         Self {
             rider_kg,
             bike_kg: 8.0,
-            cda: 0.32,
+            cda: Self::STANDARD_CDA,
             crr: 0.004,
             vibration: 0.0,
             drivetrain_efficiency: 0.975,
             air_density: 1.225,
         }
+    }
+
+    /// The standard bike's drag area on the hoods; everyone but you rides it.
+    pub const STANDARD_CDA: f64 = 0.32;
+
+    /// Riding `bike` in place of the standard one; a mass outside a road bike's few kilograms is ignored.
+    pub fn with_bike(mut self, bike: Bike) -> Self {
+        if bike.cda_delta.is_finite() && bike.cda_delta.abs() < 0.05 {
+            self.cda = Self::STANDARD_CDA + bike.cda_delta;
+        }
+        if bike.kg.is_finite() && (4.0..=15.0).contains(&bike.kg) {
+            self.bike_kg = bike.kg;
+        }
+        self
     }
 
     pub fn mass_kg(&self) -> f64 {

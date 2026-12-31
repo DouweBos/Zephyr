@@ -84,6 +84,9 @@ pub struct Setup {
     pub indoor: bool,
     #[serde(default)]
     pub restore: Option<Box<Checkpoint>>,
+    /// The Garage frame and wheels' drag and mass, as the server's shop gives them; the standard bike when absent.
+    #[serde(default)]
+    pub bike: Option<sim::physics::Bike>,
 }
 
 fn yes() -> bool {

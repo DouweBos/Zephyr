@@ -92,6 +92,9 @@ impl RideHost {
         let restore = setup.restore.clone();
         let mut session = RideSession::new(setup.ride_setup()?);
         session.indoor = setup.indoor;
+        if let Some(bike) = setup.bike {
+            session.equip(bike);
+        }
         let scenery = setup.scenery.clone();
         let world_ready = setup.world_ready;
         let mut host = Self {

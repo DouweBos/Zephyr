@@ -220,6 +220,11 @@ impl RideSession {
         }
     }
 
+    /// Rides `bike` from here on: your drag and mass only; the world's riders keep the standard bike.
+    pub fn equip(&mut self, bike: crate::physics::Bike) {
+        self.physics = self.physics.with_bike(bike);
+    }
+
     /// The unix second the ride began at: day `day` (from 2001-01-01 UTC) at `second_of_day`.
     pub fn world_unix(&self) -> i64 {
         978_307_200 + self.day * 86_400 + self.second_of_day.floor() as i64

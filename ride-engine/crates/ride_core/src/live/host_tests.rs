@@ -109,3 +109,13 @@ fn a_checkpoint_resumes_where_it_left_off() {
     assert_eq!(resumed.session.player.as_ref().map(|p| p.elapsed), checkpoint.player.as_ref().map(|p| p.elapsed));
     assert!(resumed.resumes);
 }
+
+#[test]
+fn a_garage_bike_from_the_setup_is_ridden() {
+    let setup = json!({ "route": flat_route(), "ftp": 250.0, "kg": 72.0, "thresholdHR": 170.0, "day": 9000,
+                        "bike": { "cdaDelta": -0.008, "kg": 8.4 } });
+    let host = RideHost::new(serde_json::from_value::<Setup>(setup).unwrap()).unwrap();
+    assert!((host.session.physics.cda - 0.312).abs() < 1e-9);
+    assert!((host.session.physics.bike_kg - 8.4).abs() < 1e-9);
+    assert!((self::host(false).session.physics.cda - 0.32).abs() < 1e-9, "no bike rides the standard one");
+}
