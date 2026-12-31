@@ -74,7 +74,53 @@ impl Cover {
             self.hedges(g, &mut out, origin, rng);
             self.rows(g, &mut out, origin, rng);
         }
+        self.vines(g, &mut out, origin);
         out
+    }
+
+    /// Vine rows over the vineyards, on the terrain's own rows (2.5 m apart on the 1.25 m offset, across the fall
+    /// line as its paint lays them): canopy segments on their stocks, a post every 5 m standing over the leaves and a
+    /// wire along the top, kept off the road and its verge.
+    fn vines(&self, g: &Ground, out: &mut Placed, origin: Vec2) {
+        let step = props::VINE_STEP;
+        let first = (origin / step).floor().as_ivec2();
+        let last = ((origin + Vec2::splat(BIG_CHUNK)) / step).floor().as_ivec2();
+        let inside = |p: Vec2| p.x >= origin.x && p.y >= origin.y && p.x < origin.x + BIG_CHUNK && p.y < origin.y + BIG_CHUNK;
+        for across in [false, true] {
+            for kz in first.y..=last.y {
+                for kx in first.x..=last.x {
+                    let cell = Vec2::new(kx as f32, kz as f32) * step + Vec2::splat(step * 0.5);
+                    if !inside(cell) {
+                        continue;
+                    }
+                    let seg = if across { kz } else { kx };
+                    let (line, along) = (cell, cell);
+                    // Rows along x lie at z = 1.25 mod 2.5, rows along z at x = 1.25 mod 2.5.
+                    let (x, z) = if across { (line.x, along.y) } else { (along.x, line.y) };
+                    let Some(s) = g.sample(x, z) else { continue };
+                    if s.uv.y.abs() > 0.05 || s.normal.y < 0.86 || g.region_at(x, z)[3] < 0.6 {
+                        continue;
+                    }
+                    if (s.normal.z.abs() >= s.normal.x.abs()) == across || s.uv.x % 100.0 < 10.5 || s.uv.x >= 100.0 {
+                        continue;
+                    }
+                    if g.on_road(x, z, 2.2, false) || g.lakeshore_at(x, z) > 0.3 {
+                        continue;
+                    }
+                    let yaw = if across { std::f32::consts::FRAC_PI_2 } else { 0.0 };
+                    let id = props::VINES + (hash(Vec2::new(x * 0.37, z * 0.53)) * 2.0) as u16 % 2;
+                    let at = Vec3::new(x, s.height - 0.05, z);
+                    out.push((MeshId::Own(id), place(yaw, Vec3::ONE, at)));
+                    let dir = if across { Vec2::Y } else { Vec2::X };
+                    let half = dir * props::VINE_STEP * 0.5;
+                    let (a, b) = (Vec2::new(x, z) - half, Vec2::new(x, z) + half);
+                    if seg.rem_euclid(2) == 0 {
+                        out.push((MeshId::Own(props::VINE_POST), place(0.0, Vec3::ONE, Vec3::new(a.x, s.height + 0.85, a.y))));
+                    }
+                    out.push((MeshId::Own(props::WIRE), wire(Vec3::new(a.x, s.height + 1.68, a.y), Vec3::new(b.x, s.height + 1.68, b.y))));
+                }
+            }
+        }
     }
 
     /// Hedgerows along the road in runs, found from a 4 m grid of the ground's road distance so only the band is

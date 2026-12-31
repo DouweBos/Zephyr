@@ -122,6 +122,11 @@ pub const BAR: u16 = 18;
 pub const TROUGH_BOX: u16 = 19;
 pub const TROUGH_WATER: u16 = 20;
 pub const THISTLE: u16 = 21;
+/// Vine rows: two shapes of a canopy segment, then the vineyard's taller post.
+pub const VINES: u16 = 22;
+pub const VINE_POST: u16 = 24;
+/// A vine row's canopy segment, metres along it; posts stand every other segment.
+pub const VINE_STEP: f32 = 2.5;
 
 /// A mesh being built, in Zephyr's own arrays, with a shade per vertex (a card's depth into its crown).
 #[derive(Default)]
@@ -340,6 +345,57 @@ fn hedge(rng: &mut Rng) -> (Builder, Builder) {
     (b, core)
 }
 
+/// A vine row's canopy segment, VINE_STEP long along x: a trained hedge of leaf masses from the cordon up to about
+/// 1.55 m, thin as the trellis holds it, over a darker core and the stocks' gnarled trunks below.
+fn vine_row(rng: &mut Rng) -> (Builder, Builder, Builder) {
+    let mut b = Builder::default();
+    let reach = VINE_STEP * 0.5 + 0.2;
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    for side in [-1.0f32, 1.0] {
+        for i in 0..7 {
+            for j in 0..3 {
+                let x = lerp(-reach, reach, (i as f32 + rng.range(0.15, 0.85)) / 7.0);
+                let y = lerp(0.6, 1.3, (j as f32 + rng.range(0.2, 0.8)) / 3.0);
+                let depth = rng.range(0.7, 1.0);
+                let facing = Vec3::new(rng.range(-0.45, 0.45), rng.range(-0.1, 0.35), side).normalize();
+                let size = rng.range(0.5, 0.72);
+                let (h, own) = (rng.below(2) as u32, rng.f());
+                b.card(Vec3::new(x, y - size * 0.35, side * 0.2 * depth), facing, Vec3::Y, (size, size), h, crown_shade(depth, own, 0.6));
+            }
+        }
+        // Shoots topping the trellis unevenly, so the row's crest is ragged.
+        for i in 0..5 {
+            let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 5.0);
+            let facing = Vec3::new(rng.range(-0.3, 0.3), 0.6, side * 0.8).normalize();
+            let size = rng.range(0.45, 0.62);
+            let (h, own) = (rng.below(2) as u32, rng.f());
+            b.card(Vec3::new(x, rng.range(1.42, 1.62) - size * 0.7, side * 0.12), facing, Vec3::Y, (size, size), h, crown_shade(1.0, own, 0.6));
+        }
+    }
+    let box_normal = |p: Vec3| {
+        let q = (p - Vec3::Y * 1.0) / Vec3::new(1.0, 0.55, 0.25);
+        Vec3::new(0.0, q.y * q.y * q.y + 1e-3, q.z * q.z * q.z).normalize()
+    };
+    b.bend(0.8, box_normal);
+    // A thin dark core well inside the leaves, so no light shows through the canopy.
+    let mut core = Builder::default();
+    core.cuboid(Vec3::new(VINE_STEP + 0.05, 0.5, 0.14));
+    for p in &mut core.0.positions {
+        p[1] += 1.0;
+    }
+    core.bend(0.6, box_normal);
+    let mut trunks = Builder::default();
+    for k in 0..2 {
+        let start = trunks.0.positions.len();
+        trunks.cylinder(0.035, 0.05, 0.68, 5, false);
+        let x = -VINE_STEP * 0.25 + k as f32 * VINE_STEP * 0.5 + rng.range(-0.15, 0.15);
+        for p in &mut trunks.0.positions[start..] {
+            *p = [p[0] + x + p[1] * 0.12, p[1] + 0.34, p[2]];
+        }
+    }
+    (b, core, trunks)
+}
+
 /// A pollard willow: a stout trunk swelling into a knuckle, crowned by a round, dense head of shoots that sits right
 /// on it, with a dark core inside the cards so the head reads as one mass from any side.
 fn pollard(rng: &mut Rng) -> (Builder, Builder, Builder) {
@@ -454,6 +510,15 @@ impl Props {
         meshes.push(one(&|b| b.cuboid(Vec3::new(0.7, 0.55, 2.4)), Vec3::new(0.55, 0.56, 0.55), Material::Plain));
         meshes.push(one(&|b| b.cuboid(Vec3::new(0.62, 0.01, 2.32)), Vec3::new(0.03, 0.04, 0.04), Material::Plain));
         meshes.push(thistle(device));
+        let mut rng = Rng::new(41);
+        for _ in 0..2 {
+            let (cards, core, trunks) = vine_row(&mut rng);
+            let tint = Vec3::new(0.74, 0.9, 0.5);
+            let stock = trunks.gpu(device, Vec3::new(0.3, 0.24, 0.18), Material::Plain);
+            meshes.push([leaves(cards, tint), core.gpu(device, leaf_srgb(tint) * 0.5, Material::Plain), stock].into_iter().flatten().collect());
+        }
+        // Weathered chestnut posts standing a little over the canopy, so the rows' rhythm reads from the road.
+        meshes.push(one(&|b| b.cylinder(0.04, 0.05, 1.9, 6, true), Vec3::new(0.5, 0.44, 0.36), Material::Plain));
         Self { meshes }
     }
 
