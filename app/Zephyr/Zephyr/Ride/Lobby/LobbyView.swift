@@ -73,6 +73,7 @@ struct LobbyView: View {
                 Spacer()
                 LobbyLiveLine(state: app.worldLobby.state)
             }
+            LobbyChallenges()
             LobbyModeTiles(model: model)
             switch model.mode {
             case .pacer: LobbyPacers(model: model)
@@ -86,6 +87,7 @@ struct LobbyView: View {
 #Preview("Zephyr Ride lobby") {
     let app = AppSession.preview()
     app.worldLobby.show(.loaded(.preview))
+    app.worldChallenges.show(.loaded(.preview))
     return NavigationStack { LobbyView() }
         .environment(app)
         .frame(width: 1_280, height: 860)

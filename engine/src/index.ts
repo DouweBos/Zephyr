@@ -98,3 +98,5 @@ export * from "./world/people";
 export * from "./world/lobby";
 export * from "./world/routes";
 export * from "./world/field";
+export * from "./world/challenges";
+export * from "./world/challengeProgress";

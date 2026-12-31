@@ -45,7 +45,8 @@ describe("Zephyr Ride on the web", () => {
     at("/app/ride");
     render(<RideRoutes />);
     expect(await screen.findByRole("link", { name: /^Ride Polder Ring/ })).toBeTruthy();
-    expect(calls.map((c) => c.path)).toEqual(["/api/world/routes"]);
+    // The week's challenges come from the server too.
+    expect(calls.map((c) => c.path).sort()).toEqual(["/api/challenges", "/api/world/routes"]);
   });
 
   it("offers today's workout from Today and opens the ride list with it", () => {

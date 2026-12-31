@@ -629,4 +629,5 @@ export const KudosRequest = z.object({ to: z.number().int() });
 export const KudosAnswer = z.object({ back: z.object({ id: z.number().int(), inSeconds: z.number().int() }).nullable() });
 export type KudosAnswer = z.infer<typeof KudosAnswer>;
 
+export * from "./challenges";
 export type * from "./views";

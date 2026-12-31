@@ -1,5 +1,6 @@
 import { authenticate } from "./auth";
 import { getCatalog } from "./catalog";
+import { getChallenges, getWorldChallenges, postChallengeJoin } from "./challenges";
 import type { Ctx, WaitUntil } from "./context";
 import type { Env } from "./env";
 import { getFit, putFit } from "./fit";
@@ -68,6 +69,10 @@ export const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/api\/world\/events$/, handler: getWorldEvents, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/events$/, handler: getEvents, auth: true },
   { method: "POST", pattern: /^\/api\/events\/([^/]+)\/signup$/, handler: postEventSignup, auth: true },
+  // Community challenges: the week's three for everyone, each rider's progress and joining.
+  { method: "GET", pattern: /^\/api\/world\/challenges$/, handler: getWorldChallenges, auth: false, ipLimit: PUBLIC },
+  { method: "GET", pattern: /^\/api\/challenges$/, handler: getChallenges, auth: true },
+  { method: "POST", pattern: /^\/api\/challenges\/([^/]+)\/join$/, handler: postChallengeJoin, auth: true },
   // The planning model on the engine (spec/composites/backend.md).
   { method: "GET", pattern: /^\/api\/sample-plans$/, handler: getSamplePlans, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/profile$/, handler: getProfile, auth: true },

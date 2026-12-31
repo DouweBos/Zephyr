@@ -1,5 +1,5 @@
 // Zephyr Ride's route list (`/ride`): the three ways to start — a pacer's group, a route ridden free, or a workout
-// (the one a link carried, or one picked from the library) — with the styles and a card per route.
+// (the one a link carried, or one picked from the library) — with the week's challenges, the styles and a card per route.
 import { useEffect, useState } from "react";
 import { Bluetooth, BluetoothOff, Dumbbell, Mountain, Play, Users } from "lucide-react";
 import { km, minutes } from "../lib/format";
@@ -10,6 +10,7 @@ import { WorkoutProfile } from "../ui/WorkoutProfile";
 import { routeById, STYLES, useWorldRoutes, WORKOUT_ROUTE, type RouteStyle } from "./catalog";
 import { useRider, useRideWorkout, workoutQuery } from "./context";
 import { pacerRouteName, pacerZone, usePacers } from "./pacers";
+import { RideChallenges } from "./RideChallenges";
 import { RouteProfile } from "./RouteProfile";
 
 export const hasWebBluetooth = () => typeof navigator !== "undefined" && "bluetooth" in navigator;
@@ -33,6 +34,7 @@ export function RideRoutes() {
   return (
     <Page title="Zephyr Ride" subtitle="Ride Aeolia in your browser">
       {loading ? <Skeleton height={180} /> : null}
+      <RideChallenges carry={carry} />
       {workout ? (
         <section className="card stack" aria-label="Start a workout">
           <div className="row spread wrap">

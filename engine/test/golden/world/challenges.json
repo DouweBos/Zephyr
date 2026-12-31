@@ -1,0 +1,166 @@
+[
+ {
+  "at": 1781510400,
+  "challenges": [
+   {
+    "id": "distance-w2945",
+    "kind": "distance",
+    "title": "200 km this week",
+    "detail": "Ride 200 km by Sunday night.",
+    "target": 200,
+    "unit": "km",
+    "starts": "2026-06-15T00:00:00Z",
+    "ends": "2026-06-22T00:00:00Z",
+    "participants": 465
+   },
+   {
+    "id": "route-w2945",
+    "kind": "route",
+    "title": "Chapel Circuit",
+    "detail": "Route of the Week: ride a full lap of Chapel Circuit.",
+    "target": 1,
+    "unit": "laps",
+    "routeID": "chapel-circuit",
+    "starts": "2026-06-15T00:00:00Z",
+    "ends": "2026-06-22T00:00:00Z",
+    "participants": 306
+   },
+   {
+    "id": "climb-w2945",
+    "kind": "climb",
+    "title": "Beacon Hill",
+    "detail": "Climb of the Week: ride Beacon Hill to the top.",
+    "target": 1,
+    "unit": "ascents",
+    "routeID": "beacon-loop",
+    "segmentID": "beacon-hill",
+    "starts": "2026-06-15T00:00:00Z",
+    "ends": "2026-06-22T00:00:00Z",
+    "participants": 217
+   }
+  ]
+ },
+ {
+  "at": 1782086399,
+  "challenges": [
+   {
+    "id": "distance-w2945",
+    "kind": "distance",
+    "title": "200 km this week",
+    "detail": "Ride 200 km by Sunday night.",
+    "target": 200,
+    "unit": "km",
+    "starts": "2026-06-15T00:00:00Z",
+    "ends": "2026-06-22T00:00:00Z",
+    "participants": 1027
+   },
+   {
+    "id": "route-w2945",
+    "kind": "route",
+    "title": "Chapel Circuit",
+    "detail": "Route of the Week: ride a full lap of Chapel Circuit.",
+    "target": 1,
+    "unit": "laps",
+    "routeID": "chapel-circuit",
+    "starts": "2026-06-15T00:00:00Z",
+    "ends": "2026-06-22T00:00:00Z",
+    "participants": 675
+   },
+   {
+    "id": "climb-w2945",
+    "kind": "climb",
+    "title": "Beacon Hill",
+    "detail": "Climb of the Week: ride Beacon Hill to the top.",
+    "target": 1,
+    "unit": "ascents",
+    "routeID": "beacon-loop",
+    "segmentID": "beacon-hill",
+    "starts": "2026-06-15T00:00:00Z",
+    "ends": "2026-06-22T00:00:00Z",
+    "participants": 480
+   }
+  ]
+ },
+ {
+  "at": 1798722000,
+  "challenges": [
+   {
+    "id": "year-end-2026",
+    "kind": "distance",
+    "title": "Year's End 500",
+    "detail": "Ride 500 km between 24 and 31 December.",
+    "target": 500,
+    "unit": "km",
+    "starts": "2026-12-24T00:00:00Z",
+    "ends": "2027-01-01T00:00:00Z",
+    "participants": 1159
+   },
+   {
+    "id": "route-w2973",
+    "kind": "route",
+    "title": "Col du Vent",
+    "detail": "Route of the Week: ride a full lap of Col du Vent.",
+    "target": 1,
+    "unit": "laps",
+    "routeID": "col-du-vent",
+    "starts": "2026-12-28T00:00:00Z",
+    "ends": "2027-01-04T00:00:00Z",
+    "participants": 549
+   },
+   {
+    "id": "climb-w2973",
+    "kind": "climb",
+    "title": "Koppenberg",
+    "detail": "Climb of the Week: ride Koppenberg to the top.",
+    "target": 1,
+    "unit": "ascents",
+    "routeID": "koppenberg",
+    "segmentID": "koppenberg",
+    "starts": "2026-12-28T00:00:00Z",
+    "ends": "2027-01-04T00:00:00Z",
+    "participants": 419
+   }
+  ]
+ },
+ {
+  "at": 1798761600,
+  "challenges": [
+   {
+    "id": "distance-w2973",
+    "kind": "distance",
+    "title": "250 km this week",
+    "detail": "Ride 250 km by Sunday night.",
+    "target": 250,
+    "unit": "km",
+    "starts": "2026-12-28T00:00:00Z",
+    "ends": "2027-01-04T00:00:00Z",
+    "participants": 916
+   },
+   {
+    "id": "route-w2973",
+    "kind": "route",
+    "title": "Col du Vent",
+    "detail": "Route of the Week: ride a full lap of Col du Vent.",
+    "target": 1,
+    "unit": "laps",
+    "routeID": "col-du-vent",
+    "starts": "2026-12-28T00:00:00Z",
+    "ends": "2027-01-04T00:00:00Z",
+    "participants": 571
+   },
+   {
+    "id": "climb-w2973",
+    "kind": "climb",
+    "title": "Koppenberg",
+    "detail": "Climb of the Week: ride Koppenberg to the top.",
+    "target": 1,
+    "unit": "ascents",
+    "routeID": "koppenberg",
+    "segmentID": "koppenberg",
+    "starts": "2026-12-28T00:00:00Z",
+    "ends": "2027-01-04T00:00:00Z",
+    "participants": 435
+   }
+  ]
+ }
+]

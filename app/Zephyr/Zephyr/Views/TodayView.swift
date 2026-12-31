@@ -46,6 +46,9 @@ struct TodayView: View {
                     }
                     todaySection
                     TodayEventsCard()
+                    #if os(iOS)
+                    TodayChallengesCard()
+                    #endif
                     weatherSection
                     BlockProgressCard(week: training.currentWeek, activities: training.activities, trend: training.fitnessTrend,
                                       milestone: training.nextMilestone)

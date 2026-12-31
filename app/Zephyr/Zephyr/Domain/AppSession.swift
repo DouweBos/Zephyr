@@ -85,6 +85,8 @@ final class AppSession {
     private(set) var lastRideUpload = RideUploadState.sending
     /// Who rides on Aeolia now, for Zephyr Ride's lobby.
     let worldLobby = WorldLobbyStore()
+    /// The week's community challenges, for the lobby and the iPhone's Today.
+    let worldChallenges = WorldChallengesStore()
     /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.
     let rideRemoteHost = RideRemoteHost()
     let rideRemoteClient = RideRemoteClient()
