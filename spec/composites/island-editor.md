@@ -32,7 +32,7 @@ The same table (`island::commands::all()`) drives the CLI's `help` and MCP's `to
 | Land cover | paint-region, set-region, remove-region, move-region-point, insert-region-point, remove-region-point |
 | Towns | set-town, remove-town, set-centre (the paved centre) |
 | Landmarks | add-landmark, move-landmark, remove-landmark: at a point, moored, or beside a road a share of the way along it |
-| Bridges | set-bridge: a climb island's bridgehead junction, foot, heading, build and name |
+| Hub and decks | set-hub: Summit Isle's plaza junction and the climbs its gates lead to, in order; add-road and set-road take `deck` (viaduct, cableStayed, girder, causeway or null) for a road carried on its bridge across the sea; remove-bridge drops a climb's old bridge, set-bridge re-anchors one (observed) |
 | Coast | move-coast-point, insert-coast-point, remove-coast-point (it keeps eight), set-coast-point (beach, cliff with its height, dyke, dune or flat): the land grows or shrinks with it (observed) |
 | Flats and lakes | add-flat (ground eased to a level round a point, for a town or harbour), remove-flat, add-lake (still water at a level in a polygon), remove-lake (observed) |
 | Islets | add-islet (a name and a ring of coast points of its own, each beach, cliff with its height, dyke, dune or flat), remove-islet; `list islets`. The land is the union of the coast and every islet, so an islet laid over the shore joins the island, as a causeway's strip does (observed) |
@@ -47,7 +47,7 @@ Positions are kilometres (x east, y north from the island's centre), heights, wi
 
 ### What the model needed
 
-- The climb islands' bridges moved from Swift into the design (`bridges`: island, bridgehead, kind, name, foot, heading, foot elevation), so they can be re-anchored (decision 108 needs it).
+- The climb islands' bridges moved from Swift into the design (`bridges`: island, bridgehead, kind, name, foot, heading, foot elevation), so they can be re-anchored (decision 108 needs it). Since 2026-12-31 the climbs are moored and reached through Summit Isle's gates, so `bridges` is empty; the design has a `hub` and roads may be decks (observed).
 - Regions carry a `weight`, their say where they overlap (1 unless set); painted land cover takes 4, so the paint rules where it's laid rather than blending half and half with the region under it.
 - `ZEPHYR_AEOLIA_DESIGN=<file>` makes the world read another design, so an edited copy can be rendered by the world's own snapshot tests without touching the shipped file.
 

@@ -1,6 +1,6 @@
 # Classic climbs
 
-How the four climb islands off Aeolia dress their real roads so each reads as the climb it is: Bédoin's plane trees and the Ventoux's white summit, the Alpe's numbered hairpins and its ski town, the Stelvio's snow walls and pass hotels, the Koppenberg's cobbled lane between the fields, with the summit arches and kilometre boards every classic climb carries. The roads, ground and heights are [Aeolia's design](aeolia-world-design.md) and [Ride simulation](../engine/ride-simulation.md)'s; this spec is what stands on them.
+How the classic climbs, each an island of its own loaded on demand and reached through its portal gate on Summit Isle, dress their real roads so each reads as the climb it is: Bédoin's plane trees and the Ventoux's white summit, the Alpe's numbered hairpins and its ski town, the Stelvio's snow walls and pass hotels, the Koppenberg's cobbled lane between the fields, with the summit arches and kilometre boards every classic climb carries. The roads, ground and heights are [Aeolia's design](aeolia-world-design.md) and [Ride simulation](../engine/ride-simulation.md)'s; this spec is what stands on them.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -24,6 +24,10 @@ Status: observed
 7. **Koppenberg:** a narrow kerbless lane (`RoadClass.lane`) between hedges and fields; its cobbles as before; both verges of its steepest 180 m packed with fans, knots every 30 m, heard as the hairpin crowds are.
 8. **Imported routes** are dressed the same way from their own map ([Imported routes](imported-routes.md)): woods, fields, rock and water from OpenFreeMap's land cover, houses wherever it has a village (chalets when the road goes above 1,000 m, plastered and stone houses lower down), and arches and kilometre boards on the climbs their gradient finds; none of the one-offs above. (observed)
 9. **The HUD** reads the kilometre boards: on a climb kilometre, the profile's line says "5 km to the top, this km 9%".
+10. **Each climb an island of its own** (confirmed by Douwe, 2026-12-31): never part of Aeolia's geography, built from its climb file the way imported routes get their island (`climb_island::moored`), moored in open sea north of Aeolia, west to east in the hub's order and 5 km apart, real north up and at its real heights (observed). No bridge reaches it: behind the foot the ground falls away to a shore. Its tiles, near and far, are streamed only round a rider on it or nearing its gate, so from Aeolia none shows (observed).
+11. **Portal gates** (an original design, never Zwift's; confirmed by Douwe, 2026-12-31): one per climb round Summit Isle's Gate Plaza ([Aeolia's design](aeolia-world-design.md)), one at each climb's foot that riders come out of, and a return gate 40 m past each summit arch. A gate is a dressed-stone gateway over the road: two pillars about 9 m tall either side of the paving, a stone lintel and a cornice across them, a lamp on each pillar facing the road and a flag on each pillar's top (observed).
+12. **Riding through** (confirmed by Douwe, 2026-12-31): through a gate on the plaza you come out of the gate at that climb's foot, riding on; through the return gate at the top you come out of the climb's own gate on the plaza, facing the plaza, so a route carries on in Aeolia. The engine cuts cleanly, with no frame hitch: the far gate's island is built while the rider rides the last 600 m to the near one, the camera cuts rather than swinging across, and the ride goes on at the same speed (observed). Group riders, pacers and world riders on the route go through with you, each as they reach the gate. Distance, time, the FIT file and segments run on across a gate: the gate's 10 m are ridden road, level, so there is no jump in speed or distance and the trainer feels no step (the 10 m and level observed).
+13. **The hub's climb list is the server's** (`GET /api/world/climbs`, [Zephyr backend](backend.md); confirmed by Douwe, 2026-12-31): which climbs Summit Isle's gates lead to and in what order, the same for everyone, written from the design's `hub` with the baked level; the engine seeds the same list from the level for offline. A new climb ships as data, its climb file and its line in the list, plus its island, with no app change.
 
 ## States
 
@@ -35,7 +39,11 @@ Status: observed
 | On a climb kilometre | "5 km to the top, this km 9%"; the next board ahead reads the same |
 | Ventoux above Chalet Reynard | White scree, no trees, wind rising |
 | Stelvio above 2,300 m | Tundra, then the ploughed snow wall, snow on the north slopes and in hollows, a glacier ahead from the top hairpins |
-| Far away (bridges, other islands) | Villages as painted blocks, the weather station in its place |
+| Far away on the same island | Villages as painted blocks, the weather station in its place |
+| Riding the last 600 m to a gate | The far gate's island builds round it, unseen (observed) |
+| Through a gate on the plaza | Cut to the climb's foot, coming out of its gate, riding on (observed) |
+| Through the return gate past the top | Cut to the climb's gate on Summit Isle, facing the plaza (observed) |
+| On Aeolia or Summit Isle | No climb island in sight (observed) |
 
 ## Rules
 
@@ -58,6 +66,11 @@ Status: observed
 - [Mac] Given the Koppenberg, when its road is laid, then it's a lane and the mountain climbs two-lane passes. test `LandmarkTests.swift#theKoppenbergIsAKerblessLaneAndThePassesTwoLaneRoads`
 - [Mac] Given the Koppenberg's steepest 180 m, when life is placed, then six knots of fans pack both verges and play as crowds. test `LifeTests.swift#theKoppenbergsSteepestCobblesArePackedWithFans`
 - [Mac] Given the Ventoux, when the rider climbs past Chalet Reynard, then the wind rises to 11 m/s more at the top, and nowhere else. test `LandmarkTests.swift#theWindRisesAboveChaletReynardOnTheVentouxOnly`
+- [Mac] Given the bundled climbs, when the world is built, then each is an island of its own moored clear of Aeolia, Summit Isle and every other island, no road joining it to them. no coverage: lands with the world step
+- [Mac] Given Summit Isle, when its plaza is built, then there is one gate per climb of the hub's list, in its order, its lane leading from the plaza to that climb's foot through a portal, and a return portal from 40 m past the top back to the gate. no coverage: lands with the world step
+- [Mac] Given a route through a gate, when it's ridden, then distance runs on by the gate's 10 m, level, the rider coming out at the far gate on the far half, and the grade either side reads its own road. no coverage: lands with the world step
+- [Mac] Given a classic climb's route, when it's built, then it starts at the climb's foot, goes up through the return gate, round its lane on Summit Isle's plaza and back through its gate to the foot. no coverage: lands with the world step
+- [Mac] Given a ride nearing a gate, when the rider is 600 m off, then the tiles round the far gate are wanted, and once through, the camera has cut and the tiles behind go. no coverage: lands with the engine step
 - [Mac] Given SIM or ERG, when the summit wind rises, then resistance doesn't change: the wind is seen and heard only (the trainer is never sent wind), SIM still following the gradient and ERG the workout. no coverage: the trainer has no wind path (observed)
 - [Mac] Given Zephyr World, when it draws the climbs, then Bédoin's stone houses are photographed stone (`old_stone_wall`), the brick farms brick, roofs tiled, the parapets and summit walls unbroken runs of hand-laid stone (each 3 m block a touch longer than the spacing so bends leave no gap; irregular stones of every size and shade from the rock photograph in deep dark joints, never repeating, under a capping of short flat stones; weathered on the Tour climbs, pale limestone on the Ventoux's top, grey granite on the Stelvio), the snow walls' cut faces layered snow with thin dirty partings, grit low down and wet with meltwater at the foot, their crests and the snowfields blue-white snow, the Alps' tundra grey scree patches with a few short browned tufts and stones (no clumps or shrubs), the seracs its own faceted ice blocks in place of the app's leaning cylinders (four or six tilted blocks to a serac in a rough grid split by crevasses, sunk a fifth of their height into the glacier, each side two rows of flat facets with a jagged outline and a slanted broken top under a domed snow cap that overhangs its brink as a cornice, fallen ice half buried round the foot), weathered blue-grey ice, bluer where freshly broken facet by facet and deep blue down the crevasses and at the foot, layered clear blue, bubbly white and grey-brown dusty bands that tilt with the block, dark blue fracture lines, fractured relief and meltwater runnels, little light through the ice, the Stelvio's snowfields worked by the wind (drift ridges with sharp crests and lee hollows across the slope, sastrugi grooved along the wind close to the road, patches of glazed grey-blue crust, rock breaking through where the snow lies thin on steeper ground, its albedo kept below white so none of it clips flat in the sun), the Ventoux's top pale limestone scree, and steep faces textured from the side by the face's own normal with no stripes down them. no coverage: checked by hand with `WorldLinkTests.swift#chosenRecordings` stills (observed)
 
@@ -66,6 +79,7 @@ Status: observed
 - Signs, arches, the weather station and the pass sign are original designs; no real sign faces or brands.
 - The summit wind is scenery: weather's wind already never reaches the trainer.
 - Key buildings and props (the chapel, chalets and weather station first) move to modelled glTF assets kept in the repository and engine-neutral, so they carry over should Zephyr build its own engine. (confirmed by Douwe, 2026-12-29)
+- The climbs no longer hang off Aeolia by a bridge each: one hub island off the coast from downtown, reached by one bridge, has a portal gate per climb on a plaza, an original design; each climb is its own island loaded on demand as imported routes are, its dressing kept; past the summit arch a return portal takes you back to the hub so a route carries on in Aeolia; the server owns the hub's climb list (`GET /api/world/climbs`), seeded the same in the engine offline, so a new climb ships as data plus its island with no app change; the portal is the engine's, a clean cut with no frame hitch, group riders and pacers going through with you, distance, FIT and segments continuous. (confirmed by Douwe, 2026-12-31)
 
 ## Interactions
 
@@ -106,3 +120,4 @@ None.
 - Mac: `ride-engine/crates/render/src/mesh.rs`
 - Mac: `ride-engine/crates/render/src/shaders/paint.wgsl`
 - Mac: `ride-engine/crates/render/src/shaders/terrain.wgsl`
+- Mac: `ride-engine/crates/world/src/climb_island.rs`

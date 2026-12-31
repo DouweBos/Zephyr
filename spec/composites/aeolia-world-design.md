@@ -1,6 +1,6 @@
 # Aeolia world design
 
-The design of Aeolia, Zephyr Ride's island: its regions, landmarks, signature climbs, roads and routes, and the climb islands reached by bridges off its coast. Zwift's Watopia sets the bar: distinct regions you can recognise, climbs with their own character, routes of every length and style, and places you remember. This spec is where the world is planned. [Ride simulation](../engine/ride-simulation.md) holds the generation rules and their numbers, and the two renderers draw what it describes.
+The design of Aeolia, Zephyr Ride's island: its regions, landmarks, signature climbs, roads and routes, and Summit Isle, the hub off its coast whose gates lead to the classic climbs' islands. Zwift's Watopia sets the bar: distinct regions you can recognise, climbs with their own character, routes of every length and style, and places you remember. This spec is where the world is planned. [Ride simulation](../engine/ride-simulation.md) holds the generation rules and their numbers, and the two renderers draw what it describes.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -13,7 +13,7 @@ Status: observed
 
 ### Size
 
-- Aeolia is about 34 by 19 km of land (grown from 22 by 19 km by decision 108, its west reshaped round bays, a headland and islets) inside a 38.5 by 25 km sea, with about 307 km of road on 59 roads between 33 junctions, three times Watopia's road (about 100 km). Climb islands off the coast add their own (see Climb islands and bridges). (observed)
+- Aeolia is about 34 by 19 km of land (grown from 22 by 19 km by decision 108, its west reshaped round bays, a headland and islets) inside a 38.5 by 25 km sea, with about 307 km of road on 59 roads between 33 junctions, three times Watopia's road (about 100 km). The climb islands, moored out of sight and reached through Summit Isle's gates, add their own (see Summit Isle and the climb gates). (observed)
 - **Grown west (observed):** the island grew beyond the old sea dyke, where the coast ran at x = -11 km, out to Gull Head at x = -23.75 km. The west is country of its own kinds round an indented coast, as Watopia's regions are each a place, rather than one reclaimed slab: Newland Polder is its one flat piece, deliberately, beside the old polders; the Old Isle's moraine hills fill its middle; the Cove, Gull Head, Seal Bay, the High Dunes and North Hook make its coast, with islets off it. The old Long Dyke and South Dyke stand inland now, raised roads between the old polder and the new.
 - **The west's rules (observed):** only Newland Polder's sea dyke runs straight along the west's coast, the rest turning through bays and headlands; polder is about a third of its land at most; its longer routes start from the old island's junctions, so they link with it; landmarks stand at its junctions and headlands (mills on the polder corners, the church at Isleby, a chapel on Tern Isle, a light and a battery on Gull Head); roads off the polder curve with the land.
 
@@ -27,7 +27,7 @@ The island is written down as a design, `aeolia.json`, and the ground is built t
 - **Ridges:** crest lines with heights (the Vent ridge with the col's notch, Mont Vent, the Ridgeway, the old land edge above the polders, knolls for Beacon Hill, Chapel Hill and Fort Hill).
 - **Water:** the River Aeol from the massif through the Stillmere lake to Havenmouth's harbour, brooks through the Downs, a creek through the saltmarsh and four polder canals, each with its water level and width; rivers carve their valleys. The Stillmere's shore rises gently from the water, steepening away from it, and between Lakeside Road and the lake lies open grazing, short green grass with a lone tree here and there, so the lake shows from the road. Ditches of still water run round every polder parcel, every 70 m east and 210 m north, near the road in both renderers and painted on the ground beyond.
 - **Flats** that level the ground for towns and harbours.
-- **Bridges** to the climb islands: each one's bridgehead junction, the island's foot and heading, its build and name.
+- **The hub** (`hub`, observed): Summit Isle's plaza junction and the climbs its gates lead to, in order. A road can be a **deck** (`deck`: viaduct, cableStayed, girder or causeway), carried on its bridge across the sea at an even grade between its ends, as the Summit Bridge is. The design has no climb bridges any more (`bridges` stays empty).
 - **Junctions, roads, towns and landmarks.** Each road is a list of corners with their bend radii (or a coast or river to follow at an offset), how it climbs (following the ground under a grade cap, or an even grade between pinned heights for pass roads), its width, its named sectors and how far its cuttings and banks reach.
 
 The ground then fits the roads: a road in a cutting or on a bank pulls the ground round it to its own height, easing out over tens of metres (wider round hairpins, so the slope between legs runs smoothly), grassy banks rise beside stretches of open road past its level shoulder (Look), and polder roads run beside water-filled ditches along other stretches, and a road that crosses a river or canal gets a bridge with clearance over the water. The same design gives the same island every time.
@@ -40,13 +40,13 @@ West to east:
 
 1. **The Polders** (west, High Polder at 4 m and Low Polder at 2.5 m behind the dykes): flat parcels between canals, brick villages (Windmill Corner, Polder Cross, North Dyke), the Long Dyke and South Dyke on the sea wall, Dyke Gate and the Sea Sluice where the polder drains. Roads run dead straight with square corners, on dyke tops and beside canals. Landmarks: the Seven Mills in a row along the Mill Canal, and lone mills at Polder Cross, the Sea Sluice and Windmill Corner, all Dutch smock mills (stellingmolens) with a brick base, a railed stage, a thatched octagonal smock, a boat-shaped cap and latticed sails.
 2. **The Dunes** (north-west coast): a belt of low rolling dunes behind the beach, the Dune Road along it to North Bay.
-3. **The Saltmarsh and Saltpans** (south-west, at sea level): tidal flats and marsh round the Salt Creek, crossed by the Marsh Boardwalk on Saltmarsh Lane. The causeway to the Koppenberg island leaves from the Saltpans.
-4. **Havenmouth** (south): the harbour town at the River Aeol's mouth, its quay, boats, the Promenade (the Havenmouth Sprint), Fort Street climbing cobbled to the fort on Fort Hill, and the Ramparts round the back.
+3. **The Saltmarsh and Saltpans** (south-west, at sea level): tidal flats and marsh round the Salt Creek, crossed by the Marsh Boardwalk on Saltmarsh Lane.
+4. **Havenmouth** (south): the harbour town at the River Aeol's mouth, its quay, boats, the Promenade (the Havenmouth Sprint), Fort Street climbing cobbled to the fort on Fort Hill, and the Ramparts round the back; from the quay the Summit Bridge runs out to Summit Isle (observed).
 5. **The Downs** (centre-west): rolling fields with hedgerows and the Hawthorn and Salt brooks in their valleys; Hawthorn Green; the Cobbler's Wall up the old land edge from the polder; the Old Salt Road's pavé.
 6. **The Vale and Market Square** (centre): the River Aeol's valley from the Stillmere lake down past Market Square, the island's old town with its belfry and market hall, to Havenmouth; Vale Road's Harbour Setts.
 7. **The Ridgeway and Beacon Hill** (north-centre): an open heath ridge with its strade and the Beacon Track, rising to the beacon on Beacon Hill (205 m); Mere End by the lake.
 8. **The Vineyards** (south-east hills): vine rows on south-facing slopes, Vintner's Cross, the Chapel Wall up to the chapel on Chapel Hill (153 m), and the Corniche and Cliff Road above the sea to Lighthouse Point.
-9. **Pinewood** (east): a wooded plateau at 150–250 m with gravel tracks; East Cross; the East Coast Road climbing the Vent Shoulder's flank to its top (330 m), where the Vent Viaduct leaves for the Ventoux.
+9. **Pinewood** (east): a wooded plateau at 150–250 m with gravel tracks; East Cross; the East Coast Road climbing the Vent Shoulder's flank to its top (330 m).
 10. **The Vent Massif** (north-east, Mont Vent at 1,390 m): alpine meadow, then rock and snow, crossed by the Col du Vent (916 m) from three sides, the refuge at the col, cliffs to the sea.
 11. **Newland Polder** (south-west, at 1 m behind its dykes; observed): the west's one reclaimed piece, kept flat and fast on purpose, a Watopia-style sprint loop: Newland Road and Westgate Road, a 7 km boulevard straight from the Sea Sluice through Newland to Westgate with the Westgate Sprint, the West Dyke, Hook Dyke and Sea Dyke along its sea walls, Hook Road through its middle, and the Sluice Dyke and Marsh Dyke home to the Sea Sluice and the Saltpans. Newland, a brick village with its mill, Westgate on the west dyke above the Cove, the hamlets of South Cross, Hook Sluice (where the causeway leaves for the Koppenberg) and Marsh Gate, a mill at each corner.
 12. **The Cove and West Hook** (south-west, at sea level; observed): a bay two kilometres deep behind Cove Point, Cove Rock in its mouth, a reed marsh at its head and low meadows round it; West Hook, a fishing harbour with its boats on the cove's north shore; the Cove Road along the beach (the Cove Sprint) and Harbour Lane up to Westgate.
@@ -97,26 +97,31 @@ Each region grows its own scenery in its own pattern, near the road (the 256 m t
 - **Bridges** where every road crosses the river, brooks, creek and canals, with clearance over the water: a stone deck 1.2 m wider than the road, stone parapets a metre high, abutments at each end and piers in the water about every 12 m on spans over 26 m.
 - **The col's gallery:** near the top of the south side, the longest stretch (80–220 m) above 560 m cut into rising ground, clear of the hairpins, is roofed against snow and rock: a concrete roof 5.2 m clear, a wall on the uphill side, pillars every 6 m along the drop and a stone portal at each end; the open road's poles and parapets stop for it. A tunnel through the heightfield ground isn't possible, so the gallery stands in for one.
 
-### Climb islands and bridges
+### Summit Isle and the climb gates
 
-Classic climbs are built as islands of their own in the sea off Aeolia, one continuous world: ride off a coastal junction, across a bridge that's a landmark in its own right, and onto the climb's island. Each island needs sea room for a terrain corridor of about 4–10 km. Four bridgeheads are reserved round the coast. Their ids and positions move only when the island grows past them (the Koppenberg's went from the Saltpans to Hook Sluice with the New Polder), though the terrain round them may change their height, so read heights from the map:
+The classic climbs used to hang off Aeolia's coast by a bridge each (the Vent Viaduct, the Oisans Bridge, the North Bay Bridge and the Hook Causeway), which didn't scale as climbs are added. Now (confirmed by Douwe, 2026-12-31):
 
-| Bridgehead | Direction | Bridge | Island |
-| ---------- | --------- | ------ | ------ |
-| Vent Shoulder (id `east-bay`, on the cliffs at 330 m) | north-east | the Vent Viaduct, a high stone viaduct off the cliffs, about 7 km | Mont Ventoux from Bédoin: 21.7 km at 7.5%, real heights |
-| East Cross (about 210 m) | east | the Oisans Bridge, cable-stayed, about 7.4 km | Alpe d'Huez: 13.5 km at 8.3% through 21 hairpins |
-| North Bay (harbour, sea level) | north | the North Bay Bridge from the harbour mouth, about 6.4 km | Passo dello Stelvio from Prato: 25.1 km at 7.4% through 48 hairpins |
-| Hook Sluice (id `hook-sluice`, at Newland Polder's south-west corner; re-anchored from the Saltpans as the island grew, observed) | south-west | the Hook Causeway across the shallows, about 5.9 km | the Koppenberg: Flemish lanes, then 500 m of cobbles at 12.6% |
+- **Summit Isle**, one hub island off the coast from downtown, reached by one bridge (confirmed by Douwe, 2026-12-31). Market Square, the market town, lies inland at the island's middle, so the hub lies off its harbour: off the south coast below Havenmouth, at the foot of the Vale 6 km down Vale Road, about 1 km across, low and green; the **Summit Bridge**, a cable-stayed deck about 1.7 km long, runs out to it from Havenmouth Quay; **Plaza Way** leads from the bridge to the **Gate Plaza** at the isle's middle, with a lane out to each climb's gate round it, the lanes spread evenly away from Plaza Way (observed).
+- **A portal gate per climb** on the plaza, an original design ([Classic climbs](climb-islands.md)): ride through and you come out at that climb's foot; at the top, past the summit arch, a return gate brings you back out of the climb's gate on the plaza, so a route carries on in Aeolia (confirmed by Douwe, 2026-12-31).
+- **Each climb its own island, loaded on demand**, built from its climb file as imported routes' islands are and kept out of Aeolia's geography (confirmed by Douwe, 2026-12-31): moored in open sea north of Aeolia, west to east in the hub's order, 5 km apart, real north up and at real heights, its tiles streamed only round a rider there (observed).
+- **The hub's climb list is the server's** (`GET /api/world/climbs`): the same for everyone, written from the design's `hub` with the baked level and seeded the same in the engine for offline; a new climb ships as data (its climb file and its line in the list) plus its island, with no app change (confirmed by Douwe, 2026-12-31).
 
-Each island is the climb's real road and ground from OpenStreetMap and the Copernicus DEM, turned to set off away from Aeolia, fading to the seabed about 2 km from the road ([Ride simulation](../engine/ride-simulation.md), Climb islands).
+| Gate | Island |
+| ---- | ------ |
+| Mont Ventoux | Mont Ventoux from Bédoin: 21.7 km at 7.5% |
+| Alpe d'Huez | Alpe d'Huez from Le Bourg-d'Oisans: 13.5 km at 8.3% through 21 hairpins |
+| Passo dello Stelvio | Passo dello Stelvio from Prato: 25.1 km at 7.4% through 48 hairpins |
+| Koppenberg | the Koppenberg from Melden: Flemish lanes, then 500 m of cobbles at 12.6% |
 
-Imported GPX routes become islands of their own, built on the device from OpenFreeMap and terrain tiles, moored in the sea 5 km south of Aeolia and the classic climbs, west to east, real north up and with no bridge: a ride starts on the route ([Imported routes](imported-routes.md), [Route import](../engine/route-import.md)). (observed) The route builder (tap points on a map, following the roads) and Strava's starred segments on real roads are the next phases.
+Each island is the climb's real road and ground from OpenStreetMap and the Copernicus DEM, fading to the seabed about 2 km from the road and behind its foot ([Ride simulation](../engine/ride-simulation.md), Climb islands).
+
+Imported GPX routes become islands of their own, built on the device from OpenFreeMap and terrain tiles, moored in the sea 5 km south of Aeolia, west to east, real north up and with no bridge: a ride starts on the route ([Imported routes](imported-routes.md), [Route import](../engine/route-import.md)). (observed) The route builder (tap points on a map, following the roads) and Strava's starred segments on real roads are the next phases.
 
 The island ground, the sea between, the minimap and the route picker must all reach beyond Aeolia's coast. The streamed tiles and the snapshot map's extent grow to take in the islands.
 
 ### Routes
 
-33 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
+34 routes, each with a reason to ride it, built from the junctions in order (see States for the portfolio); a route can pass through Summit Isle's gates, riding on at the far gate. Each classic climb is a route too: from its foot up through the return gate, round its lane on the plaza and back through its gate to the foot, so laps are hill repeats (observed). Styles stay Flats, Coast, Hills and Alpine; surfaces show on every card.
 
 ### Look
 
@@ -215,6 +220,7 @@ Status: observed
 | Island Tour | Alpine | about 74 km | the west coast, the col from the north, down the east side and home by the cliffs |
 | Grand Tour | Hills | about 84 km | west and back under 90 km: the Marsh Dyke, the sea dykes, the Cove, the Gull Head climb, the dunes, the Old Isle's cliff tops, Beacon Hill, the Ridgeway's strade and the Chapel Wall (observed) |
 | Tour of Aeolia | Alpine | about 93 km | every region in one ride, the epic |
+| Market to the Alpe | Alpine | about 33 km | down the Vale from Market Square, over the Summit Bridge and through the Alpe's gate, up the 21 hairpins and back through the return gate, home by Fort Street (observed) |
 
 ### Build status
 
@@ -232,7 +238,8 @@ Status: observed
 | Ground cover by region in the renderers (vine rows, hedgerow fields, marsh, dunes, heath) | placed: vine rows, hedged fields, reed beds, pools and marsh grass, marram, heather and gorse, scree; the ground painted by region in Zephyr World |
 | Dutch smock mills: brick base, railed stage, thatched octagonal smock, boat cap, latticed sails (two clothed), tail pole and winch | built (`asset-windmill`) |
 | Human-scale, varied town buildings and a harbour quay | built: ten narrow town house fronts (stepped, neck, pitched and corniced gables; plaster, brick or stone; shopfronts with awnings, balconies, café tables), street limes, the Promenade and Fort Street terraced, the harbours' basins dug 3.5 m deep to within a 9 m quay of their streets (the Promenade, North Bay), so the terraces front the water across a paved stone quay with bollards and ladders; quays on the low old shore beyond, none at a cliff's foot |
-| Climb islands and bridges | built: ground, two-lane roads, bridges with piers, pylons and parapets, routes, island scenery, the Koppenberg a kerbless lane between hedges; each climb dressed as itself ([Classic climbs](climb-islands.md)) |
+| Climb islands | built: ground, two-lane roads, routes, island scenery, the Koppenberg a kerbless lane between hedges; each climb dressed as itself ([Classic climbs](climb-islands.md)); moored out of sight, reached through Summit Isle's gates (observed) |
+| Summit Isle, the Summit Bridge and the gates | built (observed) |
 | A tunnel under the col's ridge | built as an avalanche gallery on the south side |
 | The island editor: edit model, CLI and MCP server | built ([Island editor](island-editor.md)) |
 
@@ -276,11 +283,13 @@ Status: observed
 - [Mac] Given each region, when the land cover goes to Zephyr World, then the Vineyards, dunes, heath and the marsh round the boardwalk carry their own weight and the Downs stay grass. test `regions.rs#each_region_paints_its_ground`, test `regions.rs#it_goes_over_the_link_whole`
 - [Mac] [iPhone] Given the polder's fields, when their near tiles are built, then their ditches hold water on the parcel lines, just over the ground, and none lies off the polder. test `ground.rs#the_ditches_hold_water`
 - [Mac] [iPhone] Given Aeolia's roads, when their crossings and the col are built, then every crossing has a stone deck with parapets and the col's south side runs through a roofed gallery with pillars along its drop. test `road_edges.rs#every_crossing_has_a_bridge`, test `road_edges.rs#a_gallery_roofs_the_col_road`
+- [Mac] Given Summit Isle, when the design is validated, then it's an islet joined to Aeolia only by the Summit Bridge's deck, and its Gate Plaza is a junction with a gate lane for each climb of the hub's list. no coverage: lands with the world step
 - [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
 
 ### Decided
 
-- The island may grow past 22 by 19 km of land; the bridges to the climb islands are re-anchored and lengthened to suit. (confirmed by Douwe, 2026-12-29)
+- The island may grow past 22 by 19 km of land; the bridges to the climb islands are re-anchored and lengthened to suit. (confirmed by Douwe, 2026-12-29; the bridges gave way to Summit Isle on 2026-12-31)
+- The classic climbs hang off one hub island off the coast from downtown, reached by one bridge, with a portal gate per climb on its plaza; each climb is its own island loaded on demand; a return portal past each summit arch leads back to the hub; the server owns the hub's climb list. (confirmed by Douwe, 2026-12-31)
 - Walls stay at 14% at most. (confirmed by Douwe, 2026-12-29)
 - The design is edited in an island editor that agents can drive too, every edit a CLI command and an MCP tool ([Island editor](island-editor.md)). (confirmed by Douwe, 2026-12-29)
 
