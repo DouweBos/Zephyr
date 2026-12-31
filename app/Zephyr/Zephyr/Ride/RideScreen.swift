@@ -1,7 +1,7 @@
 // Ride/RideScreen.swift
 // Zephyr
 //
-// Riding Zephyr Ride: the world fills the window, the numbers float over it in glass, keys and the iPhone drive it.
+// Riding Zephyr Ride: the world fills the window, the HUD floats over it in light frost, keys and the iPhone drive it.
 
 import SwiftUI
 import ZephyrKit
@@ -150,21 +150,8 @@ struct RideScreen: View {
         return .handled
     }
 
-    /// The virtual gear under the speed, while it sets the trainer.
-    private var gearItem: [RideNumbers.Item] {
-        ride.shownGear.map { [.init(label: "Gear", value: "\($0)", unit: "/ \(VirtualGears.count)")] } ?? []
-    }
-
-    @ViewBuilder private var overlay: some View {
-        switch layout {
-        case .simple:
-            SimpleRideOverlay(ride: ride) { controls }
-                .padding(Theme.Spacing.lg)
-                .rideAnnouncements(ride)
-                .rideEventOverlays(ride)
-        case .advanced:
-            advancedOverlay
-        }
+    private var overlay: some View {
+        RideWorldHUD(ride: ride, layout: layout) { controls }
     }
 
     @ViewBuilder private var controls: some View {
@@ -172,77 +159,6 @@ struct RideScreen: View {
             RideControls(ride: ride, showsWorkouts: $showsWorkouts, isFullScreen: isFullScreen)
                 .transition(.opacity)
         }
-    }
-
-    private var advancedOverlay: some View {
-        VStack(spacing: Theme.Spacing.md) {
-            HStack(alignment: .top) {
-                RideNumbers(items: [
-                    .init(label: "Power", value: ride.displayPower.map { "\($0)" } ?? "–", unit: "W"),
-                    .init(label: "Heart rate", value: ride.metrics.heartRate.map { "\(Int($0))" } ?? "–", unit: "bpm"),
-                    .init(label: "Cadence", value: ride.metrics.cadence.map { "\(Int($0))" } ?? "–", unit: "rpm"),
-                    .init(label: "Speed", value: String(format: "%.1f", ride.speed * 3.6), unit: "km/h")
-                ] + gearItem)
-                Spacer()
-                // The group beside the numbers, so the road ahead stays clear.
-                if !ride.standings.isEmpty {
-                    RiderListCard(standings: ride.standings, draft: ride.draft, draftWatts: ride.draftWatts, pacerGroup: ride.pacerGroup,
-                                  ridingOnAeolia: ride.ridingOnAeolia)
-                }
-                RideNumbers(items: [
-                    .init(label: "Distance", value: String(format: "%.1f", ride.ridden / 1000), unit: "km"),
-                    .init(label: "Climbed", value: "\(Int(ride.climbed))", unit: "m"),
-                    .init(label: "Time", value: Format.clock(ride.recorder.seconds), unit: ""),
-                    .init(label: "Grade", value: String(format: "%.1f", ride.grade * 100), unit: "%")
-                ])
-            }
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                    RideGraphPanel(streams: ride.streamsSoFar)
-                    SurfaceAnnouncer { ride.stretch }
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
-                    RideEventSide(ride: ride)
-                    RideSegmentCards(ride: ride)
-                    RideMinimapCard(ride: ride)
-                }
-            }
-            Spacer()
-            if let junction = ride.junctionAhead {
-                JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
-            }
-            RideWorkoutSection(ride: ride)
-            RideProfileCard(ride: ride)
-            controls
-        }
-        .padding(Theme.Spacing.lg)
-        .rideAnnouncements(ride)
-        .rideEventOverlays(ride)
-    }
-}
-
-/// A column of live numbers in glass.
-struct RideNumbers: View {
-    struct Item { let label: String, value: String, unit: String }
-    let items: [Item]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            ForEach(items, id: \.label) { item in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(item.label.uppercased()).font(.sectionLabel).foregroundStyle(Theme.textSecondary)
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(item.value).font(.metric).foregroundStyle(Theme.textPrimary)
-                        Text(item.unit).font(.caption).foregroundStyle(Theme.textSecondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .padding(Theme.Spacing.md)
-        .frame(minWidth: 130, alignment: .leading)
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
     }
 }
 

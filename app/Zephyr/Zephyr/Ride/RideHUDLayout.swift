@@ -2,7 +2,7 @@
 // Zephyr
 //
 // The ride's two HUD layouts: Simple, the big numbers and the ride's averages with nothing to set up, and Advanced,
-// every panel with a graph of the whole ride's power and heart rate. Over the world and in the flat ride view alike.
+// every panel, with a graph of the whole ride's power and heart rate. Over the world and in the flat ride view alike.
 
 import SwiftUI
 import ZephyrKit
@@ -142,28 +142,6 @@ struct RideGraphPanel: View {
         .padding(Theme.Spacing.md)
         .frame(width: width)
         .rideSurface()
-    }
-}
-
-/// Simple over the world: the numbers top left, the event's card, then the workout and the junction, the controls.
-struct SimpleRideOverlay<Controls: View>: View {
-    let ride: ZephyrRideSession
-    @ViewBuilder let controls: Controls
-
-    var body: some View {
-        VStack(spacing: Theme.Spacing.md) {
-            HStack(alignment: .top) {
-                SimpleRideNumbers(ride: ride).frame(maxWidth: 760, alignment: .leading)
-                Spacer()
-                RideEventSide(ride: ride)
-            }
-            Spacer()
-            if let junction = ride.junctionAhead {
-                JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
-            }
-            RideWorkoutSection(ride: ride)
-            controls
-        }
     }
 }
 
