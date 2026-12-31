@@ -30,6 +30,21 @@ describe("ride uploads to Strava", () => {
     expect(seen[0].body).toContain('filename="zephyr-ride-1.fit"');
   });
 
+  it("names the upload with the title the rider saved the ride under", async () => {
+    const svc = makeService();
+    await connect(svc, "strava");
+    const token = svc.token();
+    const activity = { id: "zephyr-ride-1", source: "zephyr", name: "Polder Loop on Aeolia", sport: "virtualRide", startDate: "2026-12-30T09:00:00Z", durationSec: 3600, laps: [], visibility: "private" };
+    mockFetch({});
+    expect((await svc.call("PUT", "/api/activities/zephyr-ride-1", { token, body: { activity } })).status).toBe(200);
+    const { seen } = mockFetch({ [`POST ${STRAVA}`]: jsonReply({ id_str: "9001" }, 201) });
+    await svc.call("PUT", "/api/fit/zephyr-ride-1", { token, raw: fit });
+    expect(seen[0].body).toContain('name="name"');
+    expect(seen[0].body).toContain("Polder Loop on Aeolia");
+    const stored = await svc.call("GET", "/api/activities/zephyr-ride-1", { token });
+    expect(stored.json.activity?.visibility ?? stored.json.visibility).toBe("private");
+  });
+
   it("passes over a token without write access for good, and retries an outage", async () => {
     const svc = makeService();
     await connect(svc, "strava");

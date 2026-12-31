@@ -213,6 +213,15 @@ function uploadedKey(provider: string, userId: string, activityId: string): stri
 }
 
 /** One provider's try at one ride: "sent", "rejected" (refused for good), "already" or "failed" (worth a retry). */
+/** The title the rider saved the ride under, if it's stored yet. */
+async function savedName(ctx: Ctx, activityId: string): Promise<string | undefined> {
+  const row = await ctx.env.DB.prepare("SELECT summary FROM activities WHERE user_id = ? AND id = ? AND summary IS NOT NULL")
+    .bind(ctx.userId, activityId)
+    .first<{ summary: string }>();
+  const name = row ? (JSON.parse(row.summary) as { name?: unknown }).name : undefined;
+  return typeof name === "string" && name ? name : undefined;
+}
+
 async function uploadTo(ctx: Ctx, p: Provider, activityId: string, fit: ArrayBuffer, format: RideFileFormat = "fit"): Promise<string | null> {
   if (!p.uploadRide) return null;
   if (await ctx.env.KV.get(uploadedKey(p.id, ctx.userId, activityId))) return "already";
@@ -225,7 +234,7 @@ async function uploadTo(ctx: Ctx, p: Provider, activityId: string, fit: ArrayBuf
   }
   if (!token) return null;
   try {
-    const { permanent } = await p.uploadRide(ctx.env, token, activityId, fit, format);
+    const { permanent } = await p.uploadRide(ctx.env, token, activityId, fit, format, await savedName(ctx, activityId));
     if (permanent) console.warn(`${p.id} refused ride ${activityId}`);
     await ctx.env.KV.put(uploadedKey(p.id, ctx.userId, activityId), permanent ? "rejected" : "sent", { expirationTtl: UPLOADED_TTL_S });
     return permanent ? "rejected" : "sent";

@@ -222,10 +222,10 @@ export const intervals: Provider = {
   },
 
   /** intervals.icu dedupes by file hash (200 for a duplicate), so a retried upload never doubles a ride. */
-  async uploadRide(_env, token, activityId, file, format = "fit") {
+  async uploadRide(_env, token, activityId, file, format = "fit", name) {
     const form = new FormData();
     form.append("file", new Blob([file], { type: "application/octet-stream" }), `${activityId}.${format}`);
-    const q = new URLSearchParams({ external_id: `${EXTERNAL_PREFIX}${activityId}`, device_name: "Zephyr" });
+    const q = new URLSearchParams({ external_id: `${EXTERNAL_PREFIX}${activityId}`, device_name: "Zephyr", ...(name ? { name } : {}) });
     const res = await fetch(`${ATHLETE}/activities?${q}`, {
       method: "POST",
       headers: { authorization: `Bearer ${token.accessToken}`, accept: "application/json" },

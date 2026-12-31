@@ -46,7 +46,8 @@ export interface Provider {
   /** Makes Zephyr's planned workouts in `window` exactly `workouts`, leaving the rider's own entries alone. */
   syncCalendar?(env: Env, token: TokenSet, window: CalendarWindow, workouts: PlannedWorkout[]): Promise<{ results: WorkoutResult[]; removed: number }>;
   /** Sends a finished ride's file (a FIT, or a GPX or TCX imported); `permanent` when the provider refused it for good, so it isn't retried. */
-  uploadRide?(env: Env, token: TokenSet, activityId: string, file: ArrayBuffer, format?: RideFileFormat): Promise<{ externalId: string | null; permanent: boolean }>;
+  /** `name`: the ride's title as the rider saved it, where the provider takes one. */
+  uploadRide?(env: Env, token: TokenSet, activityId: string, file: ArrayBuffer, format?: RideFileFormat, name?: string): Promise<{ externalId: string | null; permanent: boolean }>;
 }
 
 /** The ride files providers take as uploads. */
