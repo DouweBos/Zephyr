@@ -119,18 +119,41 @@ def market_hall():
     return m
 
 
-def sprint_banner(span):
-    """Posts in the verges either side of a `span` half-width road, a green banner across; along x, across z."""
+def sprint_banner(span, far=False):
+    """A sprint's bold arch over a `span` half-width road: one thick rounded green tube from verge to verge, white bands
+    at its feet and shoulders, and a chequered board under its crown each face. Along x (the way it's ridden)."""
     m = Model()
-    post = span + 1.3
+    post, height, bend, r = span + 1.4, 6.6, 1.8, 0.5
+    path = [v3(0, -0.3, -post), v3(0, height - bend, -post)]
+    for k in range(1, 8):
+        a = k / 8 * math.pi / 2
+        path.append(v3(0, height - bend + math.sin(a) * bend, -post + bend - math.cos(a) * bend))
+    path += [v3(0, height, -post + bend), v3(0, height, post - bend)]
+    for k in range(1, 8):
+        a = k / 8 * math.pi / 2
+        path.append(v3(0, height - bend + math.cos(a) * bend, post - bend + math.sin(a) * bend))
+    path += [v3(0, height - bend, post), v3(0, -0.3, post)]
+    sides = 6 if far else 14
+    m.add("sprintPaint", loft(path[::2] + [path[-1]] if far else path, [(r, r * 0.8)] * len(path), sides))
     for side in (-1, 1):
-        m.add("iron", tube((0, -0.3, side * post), (0, 6.4, side * post), 0.16, 8))
-        m.add("rock", cuboid((0, -0.1, side * post), (0.7, 0.5, 0.7)))
-    m.add("iron", cuboid((0, 6.2, 0), (0.2, 0.2, post * 2 + 0.3)))
-    board, mid = (0.06, 1.2, post * 2 - 0.6), v3(0, 5.4, 0)
-    m.add("sprintPaint", cuboid(mid, board))
-    for dy in (-0.5, 0.5):
-        m.add("paint", cuboid(mid + v3(0, dy, 0), (0.08, 0.12, board[2])))
+        z = side * post
+        m.add("rock", cuboid((0, -0.05, z), (1.5, 0.4, 1.5)))
+        if far:
+            continue
+        for y in (0.9, 1.4, height - bend - 0.3):
+            m.add("paint", loft([v3(0, y, z), v3(0, y + 0.22, z)], [r + 0.03, r + 0.03], 14))
+    # The chequered board hangs under the crown, a white ground with two rows of dark squares.
+    bw, bh, mid = post * 2 - 2 * bend, 1.0, v3(0, height - r - 0.55, 0)
+    m.add("paint", cuboid(mid, (0.12, bh, bw)))
+    if far:
+        return m
+    cells = int(bw / 0.5)
+    for face in (-1, 1):
+        for row in range(2):
+            for c in range(cells):
+                if (c + row) % 2 == 0:
+                    z = (c + 0.5) * bw / cells - bw / 2
+                    m.add("iron", cuboid(mid + v3(face * 0.07, (row - 0.5) * 0.5, z), (0.02, 0.5, bw / cells)))
     return m
 
 
@@ -259,8 +282,10 @@ MODELS = [
     ("buildings", "fort", "fort-0", "Fort", fort, {"far": fort_far}),
     ("buildings", "refuge", "refuge-0", "Col refuge", refuge),
     ("buildings", "market_hall", "marketHall-0", "Market hall", market_hall),
-    ("props", "sprint_banner_road", "sprintBanner-0", "Sprint banner over a road", lambda: sprint_banner(4.6)),
-    ("props", "sprint_banner_lane", "sprintBanner-1", "Sprint banner over a lane", lambda: sprint_banner(3.0)),
+    ("props", "sprint_banner_road", "sprintBanner-0", "Sprint arch over a road", lambda: sprint_banner(4.6),
+     {"far": lambda: sprint_banner(4.6, True)}),
+    ("props", "sprint_banner_lane", "sprintBanner-1", "Sprint arch over a lane", lambda: sprint_banner(3.0),
+     {"far": lambda: sprint_banner(3.0, True)}),
     ("props", "climb_arch_road", "climbBanner-0", "Summit arch over a road", lambda: climb_arch(4.6)),
     ("props", "climb_arch_lane", "climbBanner-1", "Summit arch over a lane", lambda: climb_arch(3.0)),
     ("props", "fishing_boat", "boat-0", "Fishing boat", fishing_boat, {"afloat": True}),
