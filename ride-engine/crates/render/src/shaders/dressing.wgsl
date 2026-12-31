@@ -266,9 +266,21 @@ fn kit(rest_color: vec3<f32>) -> vec3<f32> {
     } else if (design == 4) {
         c = mix(c, accent, b[5] * (1.0 - sleeve));
         c = mix(c, third, b[6] * (1.0 - sleeve));
-    } else {
+    } else if (design == 5) {
         c = mix(c, accent, max(b[7], sleeve));
         c = mix(c, third, b[8] * (1.0 - sleeve));
+    } else if (design == 6) {
+        // Hoops: three accent bands round chest and back, each between third-colour pinstripes.
+        let torso = 1.0 - sleeve;
+        for (var k = 0; k < 3; k++) {
+            let z = p.z - (1.12 + 0.12 * f32(k));
+            c = mix(c, accent, band(z, 0.032) * torso);
+            c = mix(c, third, (band(z - 0.047, 0.005) + band(z + 0.047, 0.005)) * torso);
+        }
+    } else {
+        // Split: one side base, the other accent, the sleeves following their side, a thin seam down the middle.
+        c = mix(c, accent, over(p.x));
+        c = mix(c, third, band(p.x, 0.006) * (1.0 - sleeve));
     }
     c = mix(c, mat.shorts.rgb, 1.0 - hem);
     c = mix(c, select(third, accent, design == 2), cuff);
