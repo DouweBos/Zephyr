@@ -138,7 +138,7 @@ fn stylized_ramp(ndl: f32) -> f32 {
     return mix(k[i], k[i + 1u], f - f32(i)) / 255.0;
 }
 
-// One cascade's light at `world`, `reach` its split, over 3x3 taps or, not `wide`, 2x2; 1 outside it.
+// One cascade's light at `world`, `reach` its split, over 3x3 taps or, not `wide`, the sampler's own 2x2; 1 outside it.
 fn cascade_lit(world: vec3<f32>, normal: vec3<f32>, cascade: i32, reach: f32, wide: bool) -> f32 {
     // Pushed off the surface by a texel's footprint, more at grazing angles, so faces don't shadow themselves.
     let lift = reach / 1024.0 * (1.5 + 2.0 * (1.0 - abs(dot(normal, g.sun.xyz))));
@@ -148,43 +148,39 @@ fn cascade_lit(world: vec3<f32>, normal: vec3<f32>, cascade: i32, reach: f32, wi
     if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
         return 1.0;
     }
+    if (!wide) {
+        return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, cascade, depth);
+    }
     let texel = g.shadow.z;
     var lit = 0.0;
-    if (wide) {
-        for (var y = -1; y <= 1; y++) {
-            for (var x = -1; x <= 1; x++) {
-                lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + vec2<f32>(f32(x), f32(y)) * texel, cascade, depth);
-            }
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + vec2<f32>(f32(x), f32(y)) * texel, cascade, depth);
         }
-        return lit / 9.0;
     }
-    for (var k = 0; k < 4; k++) {
-        let o = vec2<f32>(f32(k & 1), f32(k >> 1u)) - 0.5;
-        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + o * texel, cascade, depth);
-    }
-    return lit / 4.0;
+    return lit / 9.0;
 }
 
-// The sun's visibility at `world`: the riders' own tight cascade over the nearest metres, on top of the two the whole
-// scene casts in.
+// The sun's visibility at `world` from the scene's two cascades.
 fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     let distance = length(world - g.camera.xyz);
     let last = g.shadow_far.x;
     if (distance > last) {
         return 1.0;
     }
-    var lit: f32;
-    if (distance < g.shadow.y) {
-        lit = cascade_lit(world, normal, 1, g.shadow.y, true);
-        if (distance < g.shadow.x) {
-            lit = min(lit, cascade_lit(world, normal, 0, g.shadow.x, false));
-        }
-    } else {
-        lit = cascade_lit(world, normal, 2, last, true);
-    }
+    let near = distance < g.shadow.y;
+    let lit = cascade_lit(world, normal, select(2, 1, near), select(last, g.shadow.y, near), true);
     let fade = smoothstep(last * 0.85, last, distance);
     // Cloud fades shadows (Godot's shadow opacity) rather than softening them.
     return mix(1.0, mix(lit, 1.0, fade), g.shadow.w);
+}
+
+// The riders' own tight cascade over the nearest metres, laid over the scene's by the lit surfaces (not the grass).
+fn rider_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    if (length(world - g.camera.xyz) > g.shadow.x) {
+        return 1.0;
+    }
+    return mix(1.0, cascade_lit(world, normal, 0, g.shadow.x, false), g.shadow.w);
 }
 
 struct Light {
@@ -197,7 +193,7 @@ struct Light {
 fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> Light {
     let l = g.sun.xyz;
     let ndl = dot(n, l);
-    var shadow = sun_shadow(world, n);
+    var shadow = min(sun_shadow(world, n), rider_shadow(world, n));
     let attenuation = shadow;
     var sun = g.sun_color.rgb * g.sun.w;
     // A low warm sun on brick and tile compounds into oxblood: reds take it whiter, and no dimmer.
