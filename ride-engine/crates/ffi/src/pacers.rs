@@ -32,6 +32,19 @@ pub extern "C" fn ride_engine_pacers(ftp: f64, kg: f64, steady_target_wkg: f64) 
     })
 }
 
+/// Builds the world riders' routes from the loaded design unless they're in, so a ride with no world drawn (the flat
+/// view) starts with them too, a pacer's group included. Blocks while it builds; 0 with no design loaded. Any thread.
+#[unsafe(no_mangle)]
+pub extern "C" fn ride_engine_prepare_world_riders() -> i32 {
+    match crate::routes::world() {
+        Ok(w) => {
+            ride_core::world_riders::routes(&w);
+            1
+        }
+        Err(_) => 0,
+    }
+}
+
 /// How many riders the worlds draw besides you: dress riders 1 to this; the last six are the pacers'.
 #[unsafe(no_mangle)]
 pub extern "C" fn ride_engine_drawn_riders() -> u32 {

@@ -32,7 +32,7 @@ fn fail(message: String) -> *const c_char {
     std::ptr::null()
 }
 
-fn world() -> Result<Arc<World>, String> {
+pub(crate) fn world() -> Result<Arc<World>, String> {
     let source = SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or("no design loaded")?;
     source.world()
 }

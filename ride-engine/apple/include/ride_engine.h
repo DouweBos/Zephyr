@@ -250,6 +250,9 @@ const char *ride_trainer_take_changes(RideTrainer *trainer);
 const char *ride_engine_pacers(double ftp, double kg, double steady_target_wkg);
 /// How many riders the worlds draw besides you: dress riders 1 to this; the last six are the pacers'.
 uint32_t ride_engine_drawn_riders(void);
+/// Builds the world riders' routes from the loaded design unless they're in, so a ride with no world drawn starts
+/// with them (and a pacer's group) too. Blocks while it builds; 0 with no design loaded. Any thread.
+int32_t ride_engine_prepare_world_riders(void);
 
 // MARK: The ride's other devices: the smart fan, a KICKR Headwind, a Zwift Click or Play, shifter buttons.
 
