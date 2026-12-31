@@ -30,6 +30,13 @@ pub struct StreetPoint {
     pub heading: f64,
 }
 
+/// A point on a road's centre line as the road mesh draws it (`junction::curve`, Catmull-Rom through the samples), so
+/// what lines its edge follows the drawn edge round a hairpin rather than cutting the samples' chords.
+pub fn drawn_point(road: &Road, metres: f64) -> StreetPoint {
+    let c = crate::pieces::junction::curve(road, metres);
+    StreetPoint { x: c.x, y: c.y, elevation: c.elevation_m, heading: c.dy.atan2(c.dx) }
+}
+
 pub fn point(road: &Road, metres: f64) -> StreetPoint {
     let i = 0i64.max((road.samples.len() as i64 - 2).min((metres / SPACING) as i64)) as usize;
     let t = metres / SPACING - i as f64;

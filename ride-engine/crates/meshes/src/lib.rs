@@ -142,6 +142,17 @@ impl World {
         world::road_curve::PavedRoads::drawn(&roads, outlines)
     }
 
+    /// Every road's carriageway as drawn, with the junction pieces' (`paved` for the whole world): what keeps the
+    /// generator's models off the road (`place::clearance`).
+    pub fn tarmac(&self) -> Arc<world::road_curve::PavedRoads> {
+        self.memo("tarmac", |w| {
+            let trims = pieces::trims(w);
+            let roads: Vec<_> = w.map.roads.iter().enumerate().map(|(r, road)| (road, trims[r].0, road.length_m() - trims[r].1)).collect();
+            let outlines = pieces::built(w).iter().map(|b| b.outline.clone()).collect();
+            world::road_curve::PavedRoads::drawn(&roads, outlines)
+        })
+    }
+
     /// Drops every memo, so what reads the level's files (the junctions' named pieces) is worked out again.
     pub fn forget_memos(&self) {
         self.memo.lock().unwrap().clear();

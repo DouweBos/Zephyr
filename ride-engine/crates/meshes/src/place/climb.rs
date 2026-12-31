@@ -1,7 +1,7 @@
 //! The classic climbs' islands: planting by land cover, hairpin signs, the Stelvio's snow wall and summit marks (app
 //! `ClimbScenery.swift`).
 
-use crate::num::{cosd, sind, stride_to};
+use crate::num::{cosd, sind};
 use crate::place::climb_signs::{place_glyphs, HAIRPIN_FACE, KILOMETRE_GRADE, KILOMETRE_KM};
 use crate::clutter::Ground;
 use crate::place::common::{place, Choice};
@@ -180,7 +180,14 @@ pub fn snow_walls(key: TileKey, w: &World, out: &mut TileScenery) {
     }
     let Some(road) = climb_road(w, island) else { return };
     let hw = road.half_width;
-    for metres in stride_to(0.0, road.length_m() - 60.0, 3.2) {
+    let mut next_m = 0.0;
+    while next_m < road.length_m() - 60.0 {
+        let metres = next_m;
+        // 3.2 m runs along the bank, not the centre line: shorter steps round a bend so its outside stays joined.
+        let turn = (crate::place::common::drawn_point(road, metres + 3.2).heading - crate::place::common::drawn_point(road, metres).heading + PI as f64)
+            .rem_euclid(std::f64::consts::TAU)
+            - PI as f64;
+        next_m += 3.2 * 3.2 / (3.2 + (hw + 1.25) * turn.abs());
         let i = (metres / SPACING) as usize;
         let s = road.samples[i];
         let altitude = s.elevation_m - island.elevation_shift;
@@ -191,19 +198,21 @@ pub fn snow_walls(key: TileKey, w: &World, out: &mut TileScenery) {
             continue;
         }
         let next = road.samples[(road.samples.len() - 1).min(i + 1)];
-        let heading = (next.y - s.y).atan2(next.x - s.x);
+        // On the drawn curve, just past the paved shoulder, so the wall follows the road's edge round each bend.
+        let p = crate::place::common::drawn_point(road, metres);
+        let heading = p.heading;
         let right = (sind(heading), -cosd(heading));
-        let ground = |side: f64| w.map.height(s.x + right.0 * (hw + 8.0) * side, s.y + right.1 * (hw + 8.0) * side);
+        let out_m = hw + road.shoulder_at(metres) + 0.15;
+        let ground = |side: f64| w.map.height(p.x + right.0 * (hw + 8.0) * side, p.y + right.1 * (hw + 8.0) * side);
         let side = if ground(1.0) > ground(-1.0) { 1.0 } else { -1.0 };
         if ground(side) <= s.elevation_m + 0.5 {
             continue;
         }
-        let t = metres / SPACING - i as f64;
-        let x = s.x + (next.x - s.x) * t + right.0 * (hw + 1.0) * side;
-        let y = s.y + (next.y - s.y) * t + right.1 * (hw + 1.0) * side;
+        let x = p.x + right.0 * out_m * side;
+        let y = p.y + right.1 * out_m * side;
         let height = 1.3
             + 0.9 * smoothstep(2550.0, 2750.0, altitude) * (0.8 + 0.2 * world::noise::fbm(metres / 150.0, 1.5, 2, 0x5C));
-        let base = s.elevation_m + (next.elevation_m - s.elevation_m) * t - 0.1;
+        let base = p.elevation - 0.1;
         let mut transform = place(x, y, base, heading as f32 + if side < 0.0 { PI } else { 0.0 }, 1.0);
         transform.cols[1] *= height as f32;
         // Sheared up the road's grade, so its runs climb with the road rather than stepping.

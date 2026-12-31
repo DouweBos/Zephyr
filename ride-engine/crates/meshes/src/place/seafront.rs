@@ -2,7 +2,7 @@
 //! the water, and on the beaches near a harbour a lifeguard tower, umbrellas in clusters, rows of painted huts and,
 //! by the first harbour's beach, a ferris wheel on the skyline.
 
-use super::common::point;
+use super::common::drawn_point;
 use super::sea::hash;
 use super::town::settlements;
 use super::town_plan::Plan;
@@ -45,10 +45,12 @@ fn wet(w: &World, x: f64, y: f64) -> bool {
     w.map.terrain(x, y) < SEA_LEVEL - 0.5
 }
 
-/// A clear spot for a street's furniture: dry, beside this road only, off the buildings, junctions and landmarks.
-fn kerbside(w: &World, plan: &Plan, road: usize, x: f64, y: f64, min_m: f64) -> bool {
+/// A clear spot for a street's furniture: dry, beside this road only and level with it (a lamp's arm down a bank
+/// would hang at the rider's head), off the buildings, junctions and landmarks.
+fn kerbside(w: &World, plan: &Plan, road: usize, x: f64, y: f64, min_m: f64, level: f64) -> bool {
     let map = &w.map;
     dry(w, x, y)
+        && map.height(x, y) > level - 0.5
         && map.nearest_road(x, y).is_some_and(|r| r.road == road && r.distance_m > min_m)
         && !plan.occupied(x, y, 1.5)
         && !w.near_landmark(x, y)
@@ -62,14 +64,15 @@ fn promenades(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) 
         let mut metres = PALM_STEP_M / 2.0;
         let mut k = 0i64;
         while metres < length - 1.0 {
-            let p = point(road, metres);
+            let p = drawn_point(road, metres);
             k += 1;
             let at = metres;
             metres += PALM_STEP_M / 2.0;
             if !harbours.iter().any(|t| (t.x - p.x).hypot(t.y - p.y) < t.core_m + 220.0) {
                 continue;
             }
-            let hw = road.half_width_at(at);
+            // Measured from the paving's edge, a paved shoulder's included.
+            let hw = road.half_width_at(at) + road.shoulder_at(at);
             let right = (p.heading.sin(), -p.heading.cos());
             for side in [1.0, -1.0] {
                 let out = |o: f64| (p.x + right.0 * o * side, p.y + right.1 * o * side);
@@ -82,7 +85,7 @@ fn promenades(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) 
                     // Palms and lamps by turns down the water's side.
                     let (offset, kind, variant) = if k % 2 == 0 { (hw + 2.4, K::HarbourProp, PALM) } else { (hw + 1.2, K::LampPost, 0) };
                     let (x, y) = out(offset);
-                    if kerbside(w, plan, road.id, x, y, hw + 0.6) {
+                    if kerbside(w, plan, road.id, x, y, hw + 0.6, p.elevation) {
                         let pick = hash(&[(x * 10.0) as i64, (y * 10.0) as i64, 61]);
                         let (yaw, scale) = if kind == K::LampPost { (turn, 1.0) } else { ((pick * 6.283) as f32, 0.9 + 0.3 * pick as f32) };
                         plan.lot(kind, variant, x, y, map.height(x, y) - 0.05, yaw, scale);
@@ -94,7 +97,7 @@ fn promenades(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) 
                         wet(w, q.0, q.1)
                     });
                     let (x, y) = out(hw + 1.2);
-                    if facing_sea && kerbside(w, plan, road.id, x, y, hw + 0.6) {
+                    if facing_sea && kerbside(w, plan, road.id, x, y, hw + 0.6, p.elevation) {
                         plan.lot(K::LampPost, 0, x, y, map.height(x, y) - 0.05, turn, 1.0);
                     }
                 }

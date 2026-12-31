@@ -110,7 +110,10 @@ pub fn cable_stays(s: &[RoadSample], key: TileKey, w: &World, out: &mut TileScen
         let deck = v3(s[t].x as f32, s[t].elevation_m as f32, (-s[t].y) as f32);
         let height: f32 = 110.0;
         for side in [-1.0f32, 1.0] {
-            let foot = deck + right * side * (hw + 2.0) - v3(0.0, deck.y + 30.0, 0.0);
+            // Each leg passes `KNEE_M` out at deck level, so its inner face (it hangs 3.2 m inboard) clears the shoulder.
+            const KNEE_M: f32 = 5.0;
+            let splay = (hw + KNEE_M - 1.2) * (deck.y + 30.0) / height;
+            let foot = deck + right * side * (hw + KNEE_M + splay) - v3(0.0, deck.y + 30.0, 0.0);
             let head = deck + right * side * 1.2 + v3(0.0, height, 0.0);
             if in_tile(foot, key) || in_tile(head, key) {
                 out.place(SceneryKind::Pylon, 0, beam(foot, head, 3.2, 3.2));

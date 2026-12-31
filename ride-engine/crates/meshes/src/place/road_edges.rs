@@ -4,7 +4,7 @@
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::nonminimal_bool)]
 
 use crate::num::{cosd, sind, stride_through, stride_to};
-use crate::place::common::{place, point};
+use crate::place::common::{drawn_point, place, point};
 use crate::place::scenery::{rock_spread_m, CLUMP_MARGIN_M, ROCKS, SHRUBS, SHRUB_CANOPY_M};
 use crate::scenery::{SceneryKind as K, TileScenery};
 use crate::tiles::TileKey;
@@ -59,7 +59,7 @@ fn edges(road: &Road, step: f64, key: TileKey, w: &World) -> Vec<(f64, Edge)> {
     let end = smin(road.length_m() - 30.0, (last + 1) as f64 * SPACING);
     stride_to(start, end, step)
         .filter_map(|metres| {
-            let p = point(road, metres);
+            let p = drawn_point(road, metres);
             let keep = crate::place::scenery::in_tile(key, p.x, p.y)
                 && !road.is_bridge(metres)
                 && crate::road_profile::drawn_class(road, metres) == road.road_class
@@ -74,7 +74,7 @@ fn edges(road: &Road, step: f64, key: TileKey, w: &World) -> Vec<(f64, Edge)> {
 /// A 3 m rail piece spanning from its edge point to the next one 3 m on, offset alike: stretched along a bend's
 /// outside, shortened inside and pitched with the grade, so neighbouring pieces meet end to end instead of stepping.
 fn span(road: &Road, kind: K, variant: usize, metres: f64, e: &Edge, offset: f64, side: f64, drop: f64, out: &mut TileScenery) {
-    let n = point(road, smin(metres + 3.0, road.length_m()));
+    let n = drawn_point(road, smin(metres + 3.0, road.length_m()));
     let next = Edge { x: n.x, y: n.y, elevation: n.elevation, heading: n.heading, right: (sind(n.heading), -cosd(n.heading)) };
     let (a, b) = (e.at(offset, side), next.at(offset, side));
     let v = crate::simd::v3((b.0 - a.0) as f32, (next.elevation - e.elevation) as f32, -(b.1 - a.1) as f32);

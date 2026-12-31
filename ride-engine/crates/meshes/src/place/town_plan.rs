@@ -5,7 +5,7 @@
 // `!(a < b)` mirrors the generator's guards, which a NaN fails.
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::nonminimal_bool)]
 
-use crate::place::common::point;
+use crate::place::common::drawn_point;
 use crate::place::region::{cell_hash, unit};
 use crate::place::scenery::{in_tile, on_the_shore, slope_at, BROADLEAF};
 use crate::place::town::{settlements, Settlement, FIRST_TOWN_HOUSE, HOUSE_STYLES, TOWN_HOUSE_DEPTH, TOWN_HOUSE_STYLES, WAREHOUSE};
@@ -137,6 +137,9 @@ pub fn place(key: TileKey, w: &World, out: &mut TileScenery) {
     }
 }
 
+/// How far a shop's awning reaches out past its front wall, metres (`town_cornice_shop`, `town_stepped_shop`).
+const AWNING_M: f64 = 1.6;
+
 /// A street's frame at `metres` along it: the point, the way to its right and the heading.
 pub(super) struct Frame {
     x: f64,
@@ -147,7 +150,7 @@ pub(super) struct Frame {
 }
 
 pub(super) fn frame(road: &Road, metres: f64) -> Frame {
-    let p = point(road, metres);
+    let p = drawn_point(road, metres);
     Frame { x: p.x, y: p.y, right: (crate::num::sind(p.heading), -crate::num::cosd(p.heading)), heading: p.heading, elevation: p.elevation }
 }
 
@@ -314,7 +317,9 @@ fn terrace(s: &mut Side, w: &World, plan: &mut Plan) {
         if lane && variant >= FIRST_TOWN_HOUSE && TOWN_HOUSE_STYLES[variant - FIRST_TOWN_HOUSE].1 {
             variant = FIRST_TOWN_HOUSE;
         }
-        let offset = hw + if kind == TownKind::Hamlet { 7.0 } else if lane { 1.4 } else { 2.9 } + depth / 2.0;
+        // Fronts stand back from the paving's edge, a paved shoulder's included.
+        let edge = hw + road.shoulder_at(at);
+        let offset = edge + if kind == TownKind::Hamlet { 7.0 } else if lane { 1.8 } else { 2.9 } + depth / 2.0;
         let (x, y) = f.at(offset, side);
         if !(f.elevation > 1.5)
             || (s.outside_cores && crate::place::town::in_town_core(w, f.x, f.y))
@@ -332,6 +337,11 @@ fn terrace(s: &mut Side, w: &World, plan: &mut Plan) {
         {
             continue;
         }
+        // Its front, awning and all, off any road's carriageway, a junction's or another street's at a corner too.
+        let front = [-0.5, 0.0, 0.5].map(|t| frame(road, at + t * frontage).at(offset - depth / 2.0 - AWNING_M, side));
+        if front.iter().any(|c| !(w.tarmac().beyond(c.0, c.1) > 0.05)) {
+            continue;
+        }
         let fp = Footprint { x, y, front: f.facing(side), half_depth: depth / 2.0, half_front: frontage / 2.0 };
         if !plan.clear(&fp, 0.0) {
             continue;
@@ -340,7 +350,7 @@ fn terrace(s: &mut Side, w: &World, plan: &mut Plan) {
         plan.lot(K::House, variant, x, y, map.height(x, y) - 0.3, f.turn(side), 1.0);
         row.push((at - frontage / 2.0, at + frontage / 2.0, offset + depth / 2.0));
         if !lane && k % 3 == 0 && kind != TownKind::Hamlet {
-            street_tree(road, metres - 0.02, side, hw + 1.6, w, plan);
+            street_tree(road, metres - 0.02, side, edge + 1.6, w, plan);
         }
     }
     s.rows.push(row);
@@ -348,7 +358,7 @@ fn terrace(s: &mut Side, w: &World, plan: &mut Plan) {
     for &c in &s.streets {
         let f = frame(road, c);
         let hw = road.half_width_at(c);
-        let (x, y) = f.at(hw + if hw < 4.0 { 1.1 } else { 2.55 }, side);
+        let (x, y) = f.at(hw + road.shoulder_at(c) + if hw < 4.0 { 1.1 } else { 2.55 }, side);
         if s.town.is_some_and(|t| (t.x - x).hypot(t.y - y) < t.core_m) && map.junctions.iter().all(|j| (j.x - x).hypot(j.y - y) > 26.0) {
             plan.lot(K::LampPost, 0, x, y, f.elevation, f.heading as f32 + side as f32 * PI / 2.0, 1.0);
         }

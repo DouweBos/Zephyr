@@ -2,9 +2,32 @@ use crate::common::*;
 use serde_json::Value;
 use world::life::LifeSpot;
 use world::towns::Town;
+use world::landmarks::LandmarkKind;
 use world::{landmarks, life, life_animals};
 
 const M: f64 = 0.0;
+
+/// Boards, arches and lines moved on purpose since the Swift goldens: onto the drawn curve, past a paved shoulder and,
+/// for an arch, off a junction at its road's end (spec `zephyr-world.md`, roads kept clear).
+const ROADSIDE: [LandmarkKind; 6] = [
+    LandmarkKind::KilometreBoard,
+    LandmarkKind::SegmentBoard,
+    LandmarkKind::SprintBanner,
+    LandmarkKind::ClimbBanner,
+    LandmarkKind::StartLine,
+    LandmarkKind::FinishLine,
+];
+// An arch moves up to 20 m along; its flags swing round with it, out to 10 m beside it.
+const ROADSIDE_M: f64 = 25.0;
+// The curve's tangent, not the chord's: a hairpin turns a radian between two samples.
+const ROADSIDE_TURN: f64 = 1.1;
+const ROADSIDE_SPAN_M: f64 = 1.11;
+
+/// `ours` within half a turn of `theirs`, so a heading either side of ±π compares as the same way.
+fn wrapped(ours: f64, theirs: f64) -> f64 {
+    let tau = std::f64::consts::TAU;
+    if (ours - theirs).abs() <= tau / 2.0 { ours } else { theirs + (ours - theirs + tau / 2.0).rem_euclid(tau) - tau / 2.0 }
+}
 
 fn spots(d: &mut Diffs, what: &str, ours: &[LifeSpot], theirs: &Value) {
     let theirs = theirs.as_array().unwrap();
@@ -12,9 +35,11 @@ fn spots(d: &mut Diffs, what: &str, ours: &[LifeSpot], theirs: &Value) {
     for (k, (s, t)) in ours.iter().zip(theirs).enumerate() {
         let at = || format!("{what} {k}");
         d.eq(&format!("{what} kind"), s.kind.name(), t["kind"].as_str().unwrap(), at);
-        d.num(&format!("{what} x"), M, s.x, f(&t["x"]), at);
-        d.num(&format!("{what} y"), M, s.y, f(&t["y"]), at);
-        d.num(&format!("{what} heading"), M, s.heading, f(&t["heading"]), at);
+        // The arches' flags follow their arches off the road's paving (see ROADSIDE).
+        let (name, tol, turn) = if s.kind.name() == "flag" { (format!("{what} flag"), ROADSIDE_M, ROADSIDE_TURN) } else { (what.to_string(), M, M) };
+        d.num(&format!("{name} x"), tol, s.x, f(&t["x"]), at);
+        d.num(&format!("{name} y"), tol, s.y, f(&t["y"]), at);
+        d.num(&format!("{name} heading"), turn, wrapped(s.heading, f(&t["heading"])), f(&t["heading"]), at);
         d.eq(&format!("{what} variant"), s.variant, t["variant"].as_i64().unwrap(), at);
         d.eq(&format!("{what} pose"), s.pose as i64, t["pose"].as_i64().unwrap(), at);
         d.num(&format!("{what} span"), M, s.span_m, f(&t["spanM"]), at);
@@ -52,10 +77,15 @@ fn segments_towns_landmarks() {
         let at = || format!("landmark {k} {}", l.name);
         d.eq("landmark kind", l.kind.name(), t["kind"].as_str().unwrap(), at);
         d.eq("landmark name", l.name.as_str(), t["name"].as_str().unwrap(), at);
-        d.num("landmark x", M, l.x, f(&t["x"]), at);
-        d.num("landmark y", M, l.y, f(&t["y"]), at);
-        d.num("landmark heading", M, l.heading, f(&t["heading"]), at);
-        d.num("landmark span", M, l.span_m, f(&t["spanM"]), at);
+        let (name, tol, turn, span) = if ROADSIDE.contains(&l.kind) {
+            ("roadside landmark", ROADSIDE_M, ROADSIDE_TURN, ROADSIDE_SPAN_M)
+        } else {
+            ("landmark", M, M, M)
+        };
+        d.num(&format!("{name} x"), tol, l.x, f(&t["x"]), at);
+        d.num(&format!("{name} y"), tol, l.y, f(&t["y"]), at);
+        d.num(&format!("{name} heading"), turn, wrapped(l.heading, f(&t["heading"])), f(&t["heading"]), at);
+        d.num(&format!("{name} span"), span, l.span_m, f(&t["spanM"]), at);
         d.eq("landmark metres to go", l.metres_to_go, t["metresToGo"].as_i64().unwrap(), at);
         d.num("landmark grade", M, l.grade, f(&t["grade"]), at);
     }

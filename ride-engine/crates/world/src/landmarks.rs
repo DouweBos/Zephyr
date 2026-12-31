@@ -1,6 +1,7 @@
 //! Buildings and banners you steer by, placed by the design and along the segments (ZephyrKit `Landmarks`).
 
 use crate::road::Road;
+use crate::road_curve;
 use crate::route::SPACING;
 use crate::segments::{Segment, SegmentKind};
 use crate::world_map::WorldMap;
@@ -111,7 +112,7 @@ pub fn marks(segment: &Segment, map: &WorldMap) -> Vec<Landmark> {
         .iter()
         .map(|km| {
             let at = if fwd { segment.start_m + km.start_m } else { segment.start_m - km.start_m };
-            let mut board = mark(LandmarkKind::KilometreBoard, &format!("{}, {} km to the top", segment.name, km.km_to_go), road, at, fwd, road.half_width_at(at) + BOARD_VERGE_M);
+            let mut board = mark(LandmarkKind::KilometreBoard, &format!("{}, {} km to the top", segment.name, km.km_to_go), road, at, fwd, board_side(road, at));
             board.metres_to_go = km.km_to_go * 1000;
             board.grade = km.grade;
             board
@@ -124,7 +125,7 @@ pub fn marks(segment: &Segment, map: &WorldMap) -> Vec<Landmark> {
             continue;
         }
         let at = toward(metres as f64);
-        let mut board = mark(LandmarkKind::SegmentBoard, &format!("{}, {} m to go", segment.name, metres), road, at, fwd, road.half_width_at(at) + BOARD_VERGE_M);
+        let mut board = mark(LandmarkKind::SegmentBoard, &format!("{}, {} m to go", segment.name, metres), road, at, fwd, board_side(road, at));
         board.metres_to_go = metres;
         out.push(board);
     }
@@ -141,7 +142,9 @@ pub fn marks(segment: &Segment, map: &WorldMap) -> Vec<Landmark> {
         (segment.end_m, format!("{} finish", segment.name), LandmarkKind::FinishLine),
     ] {
         if let Some(arch) = arch {
-            out.push(mark(arch, &name, road, metres, fwd, 0.0));
+            // Off the junction a segment may start or end in, so its legs stand beside the road, not on the junction.
+            let at = if road.length_m() > 4.0 * ARCH_END_M { metres.clamp(ARCH_END_M, road.length_m() - ARCH_END_M) } else { metres };
+            out.push(mark(arch, &name, road, at, fwd, 0.0));
         }
         let mut paint = mark(line, &format!("{name} line"), road, metres, fwd, 0.0);
         let inward = if (line == LandmarkKind::StartLine) == fwd { 3.0 } else { -3.0 };
@@ -151,17 +154,31 @@ pub fn marks(segment: &Segment, map: &WorldMap) -> Vec<Landmark> {
     out
 }
 
-/// On a road at `metres` from its `from` end, facing the way the segment is ridden, `side` metres to its right.
+/// How far an arch stands from its road's ends, metres.
+const ARCH_END_M: f64 = 20.0;
+
+/// How far right of the centre line a board stands: past the carriageway and its paved shoulder.
+fn board_side(road: &Road, at: f64) -> f64 {
+    road.half_width_at(at) + road.shoulder_at(at) + BOARD_VERGE_M
+}
+
+/// On a road at `metres` from its `from` end, facing the way the segment is ridden, `side` metres to its right: on
+/// the curve the road is drawn along, so nothing set beside it cuts into a bend. An arch's span is the road's paved
+/// half width, shoulder and all, so its legs stand clear of it.
 pub fn mark(kind: LandmarkKind, name: &str, road: &Road, metres: f64, forward: bool, side: f64) -> Landmark {
     let i = ((road.samples.len() as i64 - 2).min(((metres / SPACING) as i64).max(0))) as usize;
-    let t = metres / SPACING - i as f64;
-    let (a, b) = (road.samples[i], road.samples[i + 1]);
-    let heading = (b.y - a.y).atan2(b.x - a.x) + if forward { 0.0 } else { PI };
-    let x = a.x + (b.x - a.x) * t + heading.sin() * side;
-    let y = a.y + (b.y - a.y) * t - heading.cos() * side;
+    let t = (metres / SPACING - i as f64).clamp(0.0, 1.0);
+    let s = &road.samples;
+    let (here, next, back) = (road_curve::point(s, i, t), road_curve::point(s, i, t + 0.02), road_curve::point(s, i, t - 0.02));
+    let heading = (next.y - back.y).atan2(next.x - back.x) + if forward { 0.0 } else { PI };
+    let x = here.x + heading.sin() * side;
+    let y = here.y - heading.cos() * side;
     let mut m = landmark(kind, name, x, y, heading);
     if kind.spans_road() {
         m.span_m = road.half_width_at(metres);
+    }
+    if matches!(kind, LandmarkKind::SprintBanner | LandmarkKind::ClimbBanner) {
+        m.span_m += road.shoulder_at(metres);
     }
     m
 }

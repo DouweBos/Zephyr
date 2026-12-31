@@ -134,6 +134,17 @@ impl Road {
             .or(if metres >= self.length_m() { self.surfaces.last() } else { None })
     }
 
+    /// The paved shoulder past the carriageway at `metres`, as the road mesh draws a pass's, coast road's or main
+    /// road's (render `ground::terrain::edge`); a town street's footpath isn't one.
+    pub fn shoulder_at(&self, metres: f64) -> f64 {
+        use crate::surface::RoadSurface as S;
+        match (self.road_class, self.surface_at(metres)) {
+            (_, S::Gravel | S::Boardwalk | S::Bricks | S::Cobbles) => 0.0,
+            (RoadClass::Pass | RoadClass::Coast | RoadClass::Main, _) => 1.1,
+            _ => 0.0,
+        }
+    }
+
     pub fn half_width_at(&self, metres: f64) -> f64 {
         self.stretch(metres).map(|s| s.half_width).unwrap_or(self.half_width)
     }

@@ -8,6 +8,7 @@ pub mod bake;
 mod canvas;
 pub mod cli;
 mod command_table;
+pub mod clearance;
 pub mod commands;
 pub mod edit;
 mod edit_args;

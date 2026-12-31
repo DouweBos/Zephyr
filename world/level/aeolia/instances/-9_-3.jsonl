@@ -485,7 +485,7 @@
 {"model":"segmentBoard","variant":3,"at":[-8304.6,-2158.8901,2.961361],"yaw":-1.5707964,"levels":[2],"n":1}
 {"model":"sprintBanner","variant":1,"at":[-8300.0,-2258.8726,3.2686763],"yaw":-1.5707964,"levels":[2],"n":2}
 {"model":"finishLine","variant":1,"at":[-8300.0,-2258.8726,3.2686763],"yaw":-1.5707964,"levels":[2],"n":3}
-{"model":"segmentBoard","variant":2,"at":[-8304.6,-2058.9077,2.9662042],"yaw":-1.5707964,"levels":[3],"n":211}
-{"model":"segmentBoard","variant":3,"at":[-8304.6,-2158.8901,2.961361],"yaw":-1.5707964,"levels":[3],"n":212}
-{"model":"sprintBanner","variant":1,"at":[-8300.0,-2258.8726,3.2686763],"yaw":-1.5707964,"levels":[3],"n":215}
-{"model":"finishLine","variant":1,"at":[-8300.0,-2258.8726,3.2686763],"yaw":-1.5707964,"levels":[3],"n":216}
+{"model":"segmentBoard","variant":2,"at":[-8304.6,-2058.9077,2.9662042],"yaw":-1.5707964,"levels":[3],"n":210}
+{"model":"segmentBoard","variant":3,"at":[-8304.6,-2158.8901,2.961361],"yaw":-1.5707964,"levels":[3],"n":211}
+{"model":"sprintBanner","variant":1,"at":[-8300.0,-2258.8726,3.2686763],"yaw":-1.5707964,"levels":[3],"n":214}
+{"model":"finishLine","variant":1,"at":[-8300.0,-2258.8726,3.2686763],"yaw":-1.5707964,"levels":[3],"n":215}

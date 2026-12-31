@@ -3,6 +3,7 @@
 
 pub mod aeolia_bridges;
 pub mod bridges;
+pub mod clearance;
 pub mod climb;
 pub mod climb_signs;
 pub mod climb_villages;

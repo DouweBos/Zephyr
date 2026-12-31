@@ -103,6 +103,7 @@ pub fn clutter(key: TileKey, w: &World, ground: &dyn crate::clutter::Ground, out
         crate::place::region::regions(key, w, ground, crate::place::region::Want::Clutter, out);
         crate::place::climb::island_planting(key, w, ground, out);
         keep_clumps_off_roads(w, out, from);
+        crate::place::clearance::keep_off_roads(w, out, from);
     }
 }
 
@@ -154,6 +155,7 @@ pub fn placed(key: TileKey, w: &World) -> TileScenery {
     crate::place::bridges::bridges(key, w, &mut out);
     crate::place::aeolia_bridges::aeolia_bridges(key, w, &mut out);
     keep_clumps_off_roads(w, &mut out, 0);
+    crate::place::clearance::keep_off_roads(w, &mut out, 0);
     out
 }
 
@@ -339,7 +341,7 @@ pub fn street_furniture(key: TileKey, w: &World, out: &mut TileScenery) {
         let s = &road.samples;
         let mut i = 1usize;
         while i + 1 < s.len() {
-            let (a, b) = (s[i], s[i + 1]);
+            let a = s[i];
             let here = i;
             i += 3;
             if !(in_tile(key, a.x, a.y) && a.elevation_m > 1.5)
@@ -350,13 +352,16 @@ pub fn street_furniture(key: TileKey, w: &World, out: &mut TileScenery) {
             {
                 continue;
             }
-            let heading = (b.y - a.y).atan2(b.x - a.x) as f32;
+            // On the drawn curve, out from the paving's edge (a paved shoulder's included), so nothing cuts a bend.
+            let p = crate::place::common::drawn_point(road, here as f64 * SPACING);
+            let heading = p.heading as f32;
             // Lanes have no footpath: the posts and walls stand closer in.
-            let hw = road.half_width_at(here as f64 * SPACING) as f32;
-            let lane = hw < 4.0;
+            let half = road.half_width_at(here as f64 * SPACING);
+            let lane = half < 4.0;
+            let hw = (half + road.shoulder_at(here as f64 * SPACING)) as f32;
             let side: f32 = if (here / 3) % 2 == 0 { 1.0 } else { -1.0 };
             let right = v3(sinf(heading), 0.0, cosf(heading)) * side;
-            let base = v3(a.x as f32, a.elevation_m as f32, -a.y as f32);
+            let base = v3(p.x as f32, p.elevation as f32, -p.y as f32);
             let turn = heading + side * PI / 2.0;
             out.place(K::LampPost, 0, standing(turn, base + right * (hw + if lane { 1.1 } else { 2.55 })));
             if crate::place::town::in_town_core(w, a.x, a.y) {
@@ -367,22 +372,23 @@ pub fn street_furniture(key: TileKey, w: &World, out: &mut TileScenery) {
     }
 }
 
+/// How far short of a boardwalk's ends its rails stop, metres.
+const BOARDWALK_END_M: f64 = 5.0;
+
 /// Posts and rails down both sides of the boardwalk, a 5 m bay at a time.
 pub fn boardwalk_rails(key: TileKey, w: &World, out: &mut TileScenery) {
     for road in &w.map.roads {
         for stretch in road.surfaces.iter().filter(|s| s.surface == RoadSurface::Boardwalk) {
-            for metres in crate::num::stride_to(stretch.start_m + 2.5, stretch.end_m - 2.5, 5.0) {
-                let i = (road.samples.len() as i64 - 2).min((metres / SPACING) as i64) as usize;
-                let t = metres / SPACING - i as f64;
-                let (a, b) = (road.samples[i], road.samples[i + 1]);
-                let x = a.x + (b.x - a.x) * t;
-                let y = a.y + (b.y - a.y) * t;
-                if !in_tile(key, x, y) {
+            // Short of the deck's ends, where the road widens back out to its asphalt.
+            for metres in crate::num::stride_to(stretch.start_m + 2.5 + BOARDWALK_END_M, stretch.end_m - 2.5 - BOARDWALK_END_M, 5.0) {
+                // On the curve the deck is drawn along, so its rails run along the deck's edge round a bend.
+                let p = crate::place::common::drawn_point(road, metres);
+                if !in_tile(key, p.x, p.y) {
                     continue;
                 }
-                let heading = (b.y - a.y).atan2(b.x - a.x) as f32;
+                let heading = p.heading as f32;
                 let right = v3(sinf(heading), 0.0, cosf(heading)) * BOARDWALK_EDGE as f32;
-                let base = v3(x as f32, (a.elevation_m + (b.elevation_m - a.elevation_m) * t) as f32, -y as f32);
+                let base = v3(p.x as f32, p.elevation as f32, -p.y as f32);
                 for side in [1.0f32, -1.0] {
                     out.place(K::Railing, 0, standing(heading, base + right * side));
                 }
@@ -457,6 +463,9 @@ fn headland_rocks(mark: &Landmark, w: &World, out: &mut TileScenery) {
     }
 }
 
+/// The widest paving a lane arch spans with its legs clear, metres from the centre line.
+pub const LANE_ARCH_M: f64 = 3.5;
+
 /// Banners and lines by the road's width; boards by the distance they read.
 pub fn landmark_variant(mark: &Landmark) -> usize {
     match mark.kind {
@@ -471,6 +480,7 @@ pub fn landmark_variant(mark: &Landmark) -> usize {
             }
             best
         }
-        _ => usize::from(mark.span_m > 0.0 && mark.span_m < 4.0),
+        // The lane arches' legs stand from 3.6 m out: wider paving, the shoulder's included, takes the road arch.
+        _ => usize::from(mark.span_m > 0.0 && mark.span_m < LANE_ARCH_M),
     }
 }
