@@ -631,3 +631,4 @@ export type KudosAnswer = z.infer<typeof KudosAnswer>;
 
 export * from "./challenges";
 export type * from "./views";
+export type * from "./rideReport";

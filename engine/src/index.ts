@@ -40,6 +40,7 @@ export * from "./metrics/rpeCalibration";
 export * from "./metrics/activitySeries";
 export * from "./metrics/riderProfile";
 export * from "./metrics/summary";
+export * from "./metrics/rideReport";
 export * from "./delivery/plannedWorkout";
 export * from "./delivery/calendarEvents";
 export * from "./library/compliance";

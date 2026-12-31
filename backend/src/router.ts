@@ -41,6 +41,7 @@ import {
   putStrength,
 } from "./planning/routes";
 import { getAchievements, getProgress, getSamplePlans, getToday } from "./planning/views";
+import { postRideReport } from "./planning/rideReport";
 import { deleteWorkout, getWorkout, importWorkoutFile, listWorkouts, previewDraft, previewSwap, putWorkout } from "./planning/workouts";
 
 export type Handler = (ctx: Ctx) => Promise<Response>;
@@ -98,6 +99,7 @@ export const ROUTES: Route[] = [
   { method: "PUT", pattern: /^\/api\/activities\/([^/]+)$/, handler: putActivity, auth: true },
   { method: "PATCH", pattern: /^\/api\/activities\/([^/]+)$/, handler: rateActivity, auth: true },
   { method: "DELETE", pattern: /^\/api\/activities\/([^/]+)$/, handler: deleteActivity, auth: true },
+  { method: "POST", pattern: /^\/api\/ride-report$/, handler: postRideReport, auth: true },
   { method: "PUT", pattern: /^\/api\/strength\/([^/]+)$/, handler: putStrength, auth: true },
   { method: "POST", pattern: /^\/api\/workouts\/import$/, handler: importWorkoutFile, auth: true },
   { method: "POST", pattern: /^\/api\/workouts\/preview$/, handler: previewDraft, auth: true },

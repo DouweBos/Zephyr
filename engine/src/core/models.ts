@@ -400,6 +400,10 @@ export interface Activity {
   powerSource?: string;
   devices?: unknown[];
   sessionRPE?: number;
+  /** Who sees the ride, as the rider saved it (Zephyr Ride's save step); unset is public. */
+  visibility?: "public" | "private";
+  /** The gallery stills the rider kept, as their moments; the pictures stay on the device. */
+  stills?: unknown[];
   /** The GPS track thinned to a few hundred [lat, lon] points, kept by the backend for maps in place of `latlng`. */
   track?: number[][];
 }

@@ -110,6 +110,10 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var devices: [RideDevice]?
   /// The rider's effort rating for a ride (1–10, session RPE); calibrates their RPE-to-TSS mapping.
   public var sessionRPE: Double?
+  /// Who sees the ride, as Zephyr Ride's save step set it; nil is public.
+  public var visibility: ActivityVisibility?
+  /// The gallery stills the rider kept, as their moments; the pictures stay on the device.
+  public var stills: [RideMoment]?
 
   public init(
     id: String, source: ActivitySourceKind, externalId: String? = nil, name: String, sport: Sport, startDate: Date,
@@ -154,7 +158,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
     case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, routeStartM, workoutID, eventResult, gearChanges
-    case powerSource, sessionRPE, devices
+    case powerSource, sessionRPE, devices, visibility, stills
   }
 
   public init(from decoder: Decoder) throws {
@@ -192,6 +196,8 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     powerSource = try c.decodeIfPresent(PowerSource.self, forKey: .powerSource)
     devices = try c.decodeIfPresent([RideDevice].self, forKey: .devices)
     sessionRPE = try c.decodeIfPresent(Double.self, forKey: .sessionRPE)
+    visibility = try c.decodeIfPresent(ActivityVisibility.self, forKey: .visibility)
+    stills = try c.decodeIfPresent([RideMoment].self, forKey: .stills)
   }
 
   public var endDate: Date { startDate.addingTimeInterval(TimeInterval(durationSec)) }
@@ -263,4 +269,11 @@ public enum ISO8601 {
     guard parts.count == 3 else { return nil }
     return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
   }
+}
+
+/// Who sees a saved ride: the rider alone, or the world's riders as well.
+public enum ActivityVisibility: String, Codable, Hashable, Sendable, CaseIterable {
+  case `public`, `private`
+
+  public var title: String { self == .public ? "Public" : "Private" }
 }
