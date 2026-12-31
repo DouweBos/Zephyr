@@ -73,6 +73,15 @@ impl TreeModels {
         if list.is_empty() {
             return None;
         }
+        // On the dunes the woods are pines and the odd birch (as `Dressing::take_trees` swaps the placed ones).
+        if self.own && habitat.dune && kind < 2 {
+            let stem = if kind == 0 && rng.f() < 0.25 { "birch_0" } else { "pine_0" };
+            if let Some(model) = crate::dressing::trees::by_file(stem) {
+                if let Some(s) = self.species.get(&model) {
+                    return Some((MeshId::App(model.0, model.1), s.1 * 0.85));
+                }
+            }
+        }
         let at = if self.own {
             let species: Vec<usize> = list.iter().map(|k| self.species[k].0).collect();
             crate::dressing::trees::pick(&species, habitat, rng.f())

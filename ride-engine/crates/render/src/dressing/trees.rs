@@ -83,12 +83,14 @@ pub fn placed_height(kind: u8, variant: u8) -> f32 {
 pub struct Habitat {
     pub wet: f32,
     pub heath: f32,
+    /// On the dunes, whose woods are pines (`TreeModels::tree`).
+    pub dune: bool,
 }
 
 impl Habitat {
     pub fn at(ground: &crate::ground::Ground, x: f32, z: f32) -> Habitat {
         let region = ground.region_at(x, z);
-        Habitat { wet: ground.lakeshore_at(x, z).max(region[1]).clamp(0.0, 1.0), heath: region[2].clamp(0.0, 1.0) }
+        Habitat { wet: ground.lakeshore_at(x, z).max(region[1]).clamp(0.0, 1.0), heath: region[2].clamp(0.0, 1.0), dune: region[0] > 0.4 }
     }
 
     fn weight(&self, s: &Species) -> f32 {

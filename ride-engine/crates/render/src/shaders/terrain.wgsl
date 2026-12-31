@@ -147,7 +147,12 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let vines = smoothstep(0.3, 0.7, lc.a);
     let region = max(max(dunes, marsh), max(heath, vines));
     if (region > 0.0) {
-        let dune = mix(SAND * (0.96 + 0.06 * noise(p * 0.07)), MARRAM, smoothstep(0.45, 0.7, mid + fine * 0.1 * fade(px, 0.9)) * 0.75);
+        // Dunes: sand heaped into ridges (lit crests, cooler hollows), marram in grey-green masses a few metres
+        // across with blowouts of bare sand between, so the coast reads from the road and from above.
+        let ridge = fbm(vec2<f32>(p.x * 0.018 + p.y * 0.006, p.y * 0.022) + 4.4);
+        var dune = SAND * (0.74 + 0.06 * noise(p * 0.07)) * mix(0.8, 1.06, smoothstep(0.3, 0.75, ridge));
+        let grass_mass = smoothstep(0.4, 0.52, fbm(p * 0.075 + 1.9) * 0.7 + ridge * 0.3 + (fine - 0.5) * 0.08 * fade(px, 0.9));
+        dune = mix(dune, MARRAM * vec3<f32>(0.62, 0.74, 0.8) * (0.85 + 0.25 * noise(p * 0.3 + 2.0)), grass_mass * 0.9);
         let fen = mix(PEAT, REED, smoothstep(0.35, 0.7, fbm(p * 0.02))) * (0.94 + 0.1 * noise(p * 0.1));
         var moor = mix(HEATHER, LING_FLOWER, smoothstep(0.5, 0.8, fbm(p * 0.05 + 7.0)) * 0.6);
         moor = mix(moor, BRACKEN, smoothstep(0.45, 0.72, fbm(p * 0.03 + 2.0)));
@@ -283,7 +288,7 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let beyond = max(roadside - 8.0, 0.0);
     let ragged = noise(p * 0.17) * 0.65 + noise(p * 0.7 + 2.0) * 0.35;
     let kept = (1.0 - smoothstep(0.0, 1.0, beyond / 13.0 + (ragged - 0.5) * 1.3 * min(beyond / 3.0, 1.0)))
-        * (1.0 - beach) * (1.0 - rockiness) * (1.0 - snow_cover);
+        * (1.0 - beach) * (1.0 - rockiness) * (1.0 - snow_cover) * (1.0 - dunes * 0.65);
     color = mix(color, VERGE_GREEN, kept);
     // Painted turf wherever it's green, brushwork elsewhere; flowers by land.
     let green = smoothstep(0.02, 0.16, (color.g - max(color.r, color.b)) / max(color.g, 1e-4));

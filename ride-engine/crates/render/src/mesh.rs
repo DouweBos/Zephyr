@@ -254,6 +254,8 @@ pub fn part_paint(k: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "iron" => ([51, 56, 56, 255], Material::Plain),
         // Zephyr World swaps the app's trees for its own models; until those draw here, their leaves stay leafy.
         "leaves" => ([168, 204, 102, 255], Material::Foliage),
+        // Dune and marsh grass: a grey, straw-tipped green that sits on the sand rather than a black spike.
+        "marram" => ([150, 160, 96, 255], Material::Plain),
         "needles" | "conifer" if k <= 3 => ([90, 128, 80, 255], Material::Foliage),
         _ => ([26, 43, 15, 255], Material::Foliage),
     }

@@ -138,6 +138,23 @@ impl Dressing {
             let m = Mat4::from_cols_array_2d(&i.transform.to_cols());
             let o = m.w_axis;
             let pinned = i.variant >= trees::PINNED;
+            // The dunes grow pines and the odd birch, not the meadows' oaks and limes; half the trees there stay open sand.
+            let dune = !pinned && matches!(i.kind, 0 | 2) && ground.region_at(o.x, o.z)[0] > 0.4;
+            if dune {
+                if trees::roll(o.x, o.z, 5.0) < 0.5 {
+                    return false;
+                }
+                let birch = i.kind == 0 && trees::roll(o.x, o.z, 6.0) < 0.25;
+                let pick = trees::by_file(if birch { "birch_0" } else { "pine_0" }).and_then(|(k, v)| self.trees.get(&k).map(|t| (k, v as usize, t)));
+                if let Some((k, v, list)) = pick {
+                    let tree = &list[v % list.len()];
+                    let placed = trees::jitter(m * Mat4::from_scale(Vec3::splat(tree.scale(i.variant) * 0.85)), k);
+                    let entry = by_model.entry((k, v % list.len())).or_default();
+                    entry.1 = entry.1.max(tree.height * placed.y_axis.length());
+                    entry.0.push(placed);
+                    return false;
+                }
+            }
             let model = if pinned {
                 (i.variant - trees::PINNED) as usize % models.len()
             } else {

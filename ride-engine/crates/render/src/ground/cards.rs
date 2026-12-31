@@ -111,13 +111,20 @@ impl Cover {
             }
             // Sand, peat, heather and tilled soil show through: their grass is sparse, tall and straw-coloured.
             let region = g.region_at(x, z);
-            let bare = region[0].max(region[2]).max(region[3]) * if strip { 0.2 } else { 0.75 };
+            // The dunes' marram grows in masses a few metres across with open sand between, not as scattered tufts.
+            let marram = region[0] > 0.4 && !strip;
+            let mass = if marram { self.patches.get(x * 2.6 + 300.0, z * 2.6) + 0.25 * self.detail.get(x, z) } else { 0.0 };
+            let bare = if marram { if mass > 0.02 { 0.0 } else { 0.97 } } else { region[0].max(region[2]).max(region[3]) * if strip { 0.2 } else { 0.75 } };
             if rng.f() < bare {
                 continue;
             }
             if region[0].max(region[1]) > 0.4 && !strip {
                 row = TALL;
                 dryness = (dryness + 0.35).clamp(0.0, 1.0);
+            }
+            if marram {
+                size = rng.range(1.2, 1.9) * lerp(0.75, 1.0, (mass * 3.0).clamp(0.0, 1.0));
+                dryness = rng.range(0.45, 0.8);
             }
             // The open lakeshore is grazed short, so the water shows over it from the road.
             let shore = g.lakeshore_at(x, z);
@@ -154,7 +161,7 @@ impl Cover {
             let tone = self.tone(g, x, z, &s, strip, dryness, lush, crop);
             let flowers = region_index(g, x, z, &s);
             // Pastures grow a closer sward: a second tuft beside each.
-            for k in 0..if lush > 0.0 { 2 } else { 1 } {
+            for k in 0..if lush > 0.0 || marram { 2 } else { 1 } {
                 let jitter = Vec2::new(rng.range(-0.4, 0.4), rng.range(-0.4, 0.4)) * k as f32;
                 let (yaw, tall, phase) = (rng.f() * std::f32::consts::TAU, rng.range(0.8, 1.2), rng.f());
                 out[row].push(Tuft {

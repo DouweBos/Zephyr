@@ -93,6 +93,23 @@ def tussock(blades, height, spread):
     return m
 
 
+def marram(blades=44, height=0.85, spread=0.75):
+    """A dune or marsh grass tussock: a dense fountain of leaves arching out from a tight foot, the outer ones bowed
+    over toward the sand, so it reads as one soft mass rather than a few spikes."""
+    m = Model()
+    for b in range(blades):
+        a = b * 2.39996
+        out = (b + 0.5) / blades
+        r = spread * (0.35 + 0.65 * out) * (0.85 + 0.3 * ((b * 7) % 5) / 4)
+        h = height * (1.0 - 0.45 * out) * (0.8 + 0.2 * ((b * 3) % 4) / 3)
+        d = v3(math.cos(a), 0, math.sin(a))
+        foot = d * (0.08 * out) + v3(0, -0.08, 0)
+        mid = d * (r * 0.45) + v3(0, h * 0.85, 0)
+        tip = d * r + v3(0, h * (0.95 - 0.55 * out), 0)
+        m.add("marram", loft([foot, mid, tip], [(0.03, 0.012), (0.022, 0.01), (0.004, 0.004)], 3))
+    return m
+
+
 def pool(radius):
     """Still water lying in the marsh: a dark mirror the sky shows in."""
     m = Model()
@@ -141,7 +158,7 @@ MODELS = (
     + [("nature", "vineyard", "vineBlock-0", "Vineyard rows", vine_block,
         {"mid": lambda: vine_block(density=4.0, canes=False), "far": vine_rows}),
        ("nature", "reeds", "tussock-0", "Reed clump", lambda: tussock(26, 2.1, 1.1)),
-       ("nature", "tussock", "tussock-1", "Tussock", lambda: tussock(10, 0.8, 0.6))]
+       ("nature", "tussock", "tussock-1", "Tussock", marram, {"mid": lambda: marram(24), "far": lambda: marram(9)})]
     + [("nature", f"pool_{n}", f"pool-{k}", f"Marsh pool, {n}", lambda r=r: pool(r)) for k, (n, r) in enumerate([("small", 3.0), ("medium", 4.5), ("large", 6.0)])]
     + [("nature", f"serac_{k}", f"serac-{k}", f"Serac {k + 1}", lambda a=a: serac(*a)) for k, a in enumerate([(0.15, 1.4), (-0.25, 1.0), (0.3, 0.7)])]
     + [("nature", "snow_wall", "snowBank-0", "Ploughed snow wall", snow_wall)]
