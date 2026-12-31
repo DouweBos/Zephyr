@@ -58,6 +58,7 @@ impl Renderer {
             haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
             shadow: [shadow::SPLITS[0], shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
             shadow_far: [shadow::SPLITS[shadow::FAR], 0.0, 0.0, 0.0],
+            sight: drone_sight(scene, eye),
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
             view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
             sky_sunward: look.sky_sunward.extend(look.sun_bearing).to_array(),
@@ -287,6 +288,18 @@ impl Renderer {
         self.current = 1 - self.current;
         self.frame += 1;
     }
+}
+
+/// The drone's line to what it frames (`common.wgsl`'s `sight_keep`): the point down its view nearest you, and whether
+/// the trees in that line dissolve; off for every other camera.
+fn drone_sight(scene: &Scene, eye: Vec3) -> [f32; 4] {
+    const DRONE: u8 = 3;
+    if scene.view != DRONE {
+        return [0.0; 4];
+    }
+    let forward = -scene.camera.transform.z_axis.xyz().normalize_or_zero();
+    let reach = (scene.focus - eye).dot(forward).clamp(5.0, 200.0);
+    (eye + forward * reach).extend(1.0).to_array()
 }
 
 /// The Halton (2, 3) sequence, centred on the pixel: the jitter the temporal resolve accumulates over.

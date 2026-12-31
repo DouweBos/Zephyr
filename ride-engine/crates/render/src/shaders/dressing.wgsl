@@ -115,6 +115,11 @@ fn vs_tree(v: VertexIn) -> TreeOut {
     return out;
 }
 
+// Dithered out of the drone's line to you, on a pattern of its own so it doesn't pair with the LOD crossfade's.
+fn sighted_out(in: TreeOut) -> bool {
+    return ign(in.clip.xy + vec2<f32>(17.0, 41.0), g.sun_color.w) >= sight_keep(in.world);
+}
+
 @fragment
 fn fs_leaves(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let eye_to = in.world - g.camera.xyz;
@@ -127,7 +132,7 @@ fn fs_leaves(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     var a = textureSampleBias(tex0, mat_sampler, in.uv, 0.75).a;
     let fn_ = cross(dpdx(in.world), dpdy(in.world)); let facing = abs(dot(fn_ * inverseSqrt(max(dot(fn_, fn_), 1e-20)), eye_to / max(dist, 1e-3)));
     let t = ign(in.clip.xy, g.sun_color.w);
-    if (t < in.lod.x || t >= in.lod.y || t > smoothstep(0.8, 2.4, dist)) {
+    if (t < in.lod.x || t >= in.lod.y || t > smoothstep(0.8, 2.4, dist) || sighted_out(in)) {
         discard;
     }
     var leafy = 0.5;
@@ -168,7 +173,7 @@ fn fs_leaves(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
 @fragment
 fn fs_bark(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let t = ign(in.clip.xy, g.sun_color.w);
-    if (t < in.lod.x || t >= in.lod.y) {
+    if (t < in.lod.x || t >= in.lod.y || sighted_out(in)) {
         discard;
     }
     // The bark photo's mean colour as soft noise (Stylized.soft), darker in the crown's shade.

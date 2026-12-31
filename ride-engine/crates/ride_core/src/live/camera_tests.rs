@@ -1,7 +1,7 @@
 //! The ride's cameras on Aeolia's own roads and hills (ported from the app's `RideCameraTests`): the chase framing,
 //! the rider's eye and its bob, roadside cameras leapfrogging, the drone's lap, and none under or behind a hill.
 
-use super::camera::{clear, right_of, CameraMode, CameraRig, Shot, Subject, UP};
+use super::camera::{clear, right_of, CameraMode, CameraRig, Shot, Subject, DRONE_HEIGHT, UP};
 use super::pose::placement;
 use glam::{Vec2, Vec3};
 use sim::route::Route;
@@ -161,7 +161,7 @@ fn the_drone_circles_high_over_the_road() {
     let mut rig = rig(CameraMode::Drone);
     let dt = 1.0 / 60.0;
     let start = shot(&mut rig, &hills, 6000.0, 8.0, dt).from;
-    assert!(start.y - road(&hills, 6000.0).y >= 26.0 - 0.5, "{}", start.y - road(&hills, 6000.0).y);
+    assert!(start.y - road(&hills, 6000.0).y >= DRONE_HEIGHT - 0.5, "{}", start.y - road(&hills, 6000.0).y);
     let mut later = start;
     for k in 1..=600 {
         later = shot(&mut rig, &hills, 6000.0 + k as f64 * 0.1, 8.0, dt).from;
@@ -170,6 +170,21 @@ fn the_drone_circles_high_over_the_road() {
     let b = flat(later - road(&hills, 6060.0)).normalize();
     let turned = a.dot(b).clamp(-1.0, 1.0).acos();
     assert!((turned - 2.0 * std::f32::consts::PI * 10.0 / 120.0).abs() < 0.05, "a twelfth of a lap in 10 s: {turned}");
+}
+
+/// Over the polder's poplars (up to about 21 m) and near enough that a bunch 15 m long fills a third of the frame.
+#[test]
+fn the_drone_frames_the_bunch_from_over_the_trees() {
+    let polder = route("polder-loop");
+    let mut rig = rig(CameraMode::Drone);
+    for k in 0..240 {
+        let d = 2000.0 + k as f64 * 0.5;
+        let s = shot(&mut rig, &polder, d, 8.0, 1.0 / 30.0);
+        let rider = road(&polder, d);
+        assert!(s.from.y - rider.y > 24.0, "under the crowns: {}", s.from.y - rider.y);
+        let across = 2.0 * s.from.distance(rider + UP) * (s.field_of_view.to_radians() / 2.0).tan() * 16.0 / 9.0;
+        assert!(15.0 / across > 0.33, "the bunch too small: {across} m across");
+    }
 }
 
 /// Up the hairpins and over the passes, every camera stays over the ground with no hillside between it and the rider.

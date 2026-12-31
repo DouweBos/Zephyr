@@ -28,6 +28,7 @@ struct Globals {
     sky_ring: array<vec4<f32>, 8>, // the horizon every 45° from the sun's bearing, turning from +x toward +z
     sky_blur: array<vec4<f32>, 8>, // the ring blurred round, as a rough surface reflects it
     shadow_far: vec4<f32>,         // x the last split's reach
+    sight: vec4<f32>,              // xyz what the drone frames, w 1 when the trees in its line dissolve
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -401,3 +402,15 @@ fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, rough
 
 // How much of a rider beside the camera shows: hidden inside 1.4 m, whole past 2.8 m (your own rider rides about
 // 4.9 m from the chase camera).
+// How much of a tree shows at `world` from the drone: gone within 4 m of its line to you, widening to 9 m round you so
+// the bunch shows too, whole 3 m further out.
+fn sight_keep(world: vec3<f32>) -> f32 {
+    if (g.sight.w <= 0.0) {
+        return 1.0;
+    }
+    let line = g.sight.xyz - g.camera.xyz;
+    let t = clamp(dot(world - g.camera.xyz, line) / max(dot(line, line), 1e-3), 0.0, 1.0);
+    let radius = mix(4.0, 9.0, t);
+    return smoothstep(radius, radius + 3.0, distance(world, g.camera.xyz + line * t));
+}
+

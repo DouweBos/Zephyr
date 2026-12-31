@@ -1,6 +1,7 @@
 //! Where each of the ride's cameras stands and looks (app `Ride/World/RideCameraRig.swift`): the chase, high and side
 //! views eased round the rider, the rider's eye bobbing with the stroke, roadside cameras the rider passes, and a drone
-//! circling high over the road. None goes under the ground or loses the rider behind a hillside.
+//! circling steeply over the trees, close enough for the bunch to fill the frame. None goes under the ground or loses the rider
+//! behind a hillside.
 
 use glam::Vec3;
 use sim::route::Route;
@@ -85,6 +86,9 @@ const CHASE_HEIGHT: f32 = 2.1;
 const CHASE_SIDE: f32 = 0.2;
 const CHASE_PITCH: f32 = 11.0 * std::f32::consts::PI / 180.0;
 const CHASE_FIELD_OF_VIEW: f32 = 46.0;
+/// The drone's height over the rider and its lens.
+pub const DRONE_HEIGHT: f32 = 34.0;
+pub const DRONE_FIELD_OF_VIEW: f32 = 34.0;
 /// It aims this far down the road, so it turns into a bend before the rider does.
 const CHASE_LOOK_AHEAD_M: f64 = 16.0;
 
@@ -192,10 +196,12 @@ impl CameraRig {
     }
 
     fn drone(&mut self, s: &Subject, dt: f32, ground: Ground) -> Shot {
-        const RADIUS: f32 = 34.0;
+        // Steep and well over the tallest trees (a poplar grows to about 21 m), on a long lens so the bunch still fills
+        // the frame; the renderer dissolves any crown left in the line to the rider (`drone_sight`).
+        const RADIUS: f32 = 12.0;
         const LAP_S: f32 = 120.0;
-        const HEIGHT: f32 = 26.0;
-        const CLEARANCE: f32 = 22.0;
+        const HEIGHT: f32 = DRONE_HEIGHT;
+        const CLEARANCE: f32 = 30.0;
         self.orbit += dt * 2.0 * std::f32::consts::PI / LAP_S;
         let rider = s.position + UP;
         let around = Vec3::new(self.orbit.cos(), 0.0, self.orbit.sin()) * RADIUS;
@@ -208,7 +214,7 @@ impl CameraRig {
         let eased = self.drone_lift.map_or(lift, |l| l + (lift - l) * ease(dt, 1.5));
         self.drone_lift = Some(eased);
         from.y = s.position.y + eased.max(ground(from.x, from.z) - s.position.y + CLEARANCE * 0.6);
-        Shot { from, look: rider, up: UP, field_of_view: 50.0 }
+        Shot { from, look: rider, up: UP, field_of_view: DRONE_FIELD_OF_VIEW }
     }
 }
 

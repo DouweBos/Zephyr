@@ -79,6 +79,8 @@ pub struct Scene {
     pub land_revision: u64,
     /// The first rider's position, for cameras that look at them.
     pub focus: Vec3,
+    /// The camera the last frame was seen through (RideCamera's order).
+    pub view: u8,
     /// Bumped whenever tiles or models change, so callers know a frame differs.
     pub revision: u64,
     /// Zephyr World's models dressing the scene in place of the app's (`set_assets`).
@@ -104,6 +106,7 @@ impl Default for Scene {
             atmosphere: None,
             version: zwl::VERSION,
             focus: Vec3::ZERO,
+            view: 0,
             land_cover: None,
             land_revision: 0,
             revision: 0,
@@ -290,6 +293,7 @@ impl Scene {
 
     fn frame(&mut self, queue: &wgpu::Queue, f: &zwl::Frame) {
         self.camera = Camera { transform: Mat4::from_cols_array_2d(&f.camera.to_cols()), field_of_view: f.field_of_view };
+        self.view = f.view;
         if let Some(piece) = f.riders.first().and_then(|r| r.pieces.first()) {
             self.focus = Vec3::from(piece.origin);
         }
