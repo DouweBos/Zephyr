@@ -33,7 +33,7 @@ const ALPINE_HIGH = vec3<f32>(0.1500, 0.1700, 0.0600);
 const SNOW_WHITE = vec3<f32>(0.8900, 0.9114, 0.9551);
 const DIRT = vec3<f32>(0.1873, 0.1193, 0.0593);
 const VERGE_GREEN = vec3<f32>(0.1065, 0.1960, 0.0220);
-const DITCH_WATER = vec3<f32>(0.0100, 0.0397, 0.0363);
+const DITCH_WATER = vec3<f32>(0.028, 0.055, 0.050);
 const PASTURE_GATE = vec2<f32>(5.0, 10.8);
 const PASTURE_TROUGH = vec2<f32>(52.0, 14.0);
 
