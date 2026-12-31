@@ -71,6 +71,6 @@ Disagreements and gaps: no source has been checked for the amateur hoods CdA the
 ## Implementations
 
 - `engine/src/progress/equipment.ts`, `engine/src/progress/snapshot.ts` (the shop in GET /api/achievements' Garage part)
-- `backend/src/garage.ts` (POST /api/garage/buy, the purchases, the ride's bike kept or dropped), `backend/migrations/0010_garage.sql`, `api/src/garage.ts`
+- `backend/src/garage.ts` (POST /api/garage/buy, the purchases, the ride's bike kept or dropped), `backend/migrations/0011_garage.sql`, `api/src/garage.ts`
 - `ride-engine/crates/sim/src/physics.rs`, `ride-engine/crates/sim/src/ride/mod.rs`, `ride-engine/crates/ride_core/src/live/host/setup.rs`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Progress/GarageShop.swift`
