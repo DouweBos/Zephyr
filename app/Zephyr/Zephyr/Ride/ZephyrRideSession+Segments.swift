@@ -1,10 +1,19 @@
 // Ride/ZephyrRideSession+Segments.swift
 // Zephyr
 //
-// Segments in a ride as the HUD shows them: the engine times you and the group; this compares an effort with your record.
+// Segments in a ride as the HUD shows them: the engine times you and the group and replays your best as a ghost from
+// the server's segment results (the app's cached copy offline); this compares an effort with your record.
 
 import Foundation
 import ZephyrKit
+
+/// The server's side of your segment results, as the app wires it to the ride.
+struct SegmentResultsLink {
+    var fetch: () async -> SegmentsAnswer?
+    /// The last answer, kept for offline rides.
+    var cached: () -> SegmentsAnswer?
+    var keep: (SegmentsAnswer) -> Void
+}
 
 extension ZephyrRideSession {
     /// Riding a workout's intervals: segments still time, but the HUD keeps them small.
@@ -16,11 +25,36 @@ extension ZephyrRideSession {
         return (earlier.map(\.seconds) + [history.personalRecord(on: segmentID)?.effort.seconds].compactMap { $0 }).min()
     }
 
-    /// Ahead (negative) or behind your record at this point of the pass under way.
+    /// Ahead (negative) or behind your best's ghost at this point of the pass under way, as the engine has it.
     func ghostDelta(_ live: SegmentTimer.Live) -> Double? {
-        let best = efforts.filter { $0.segmentID == live.segment.id }.min { $0.seconds < $1.seconds }
-        let record = history.personalRecord(on: live.segment.id)?.effort
-        let ghost = [best, record].compactMap { $0 }.min { $0.seconds < $1.seconds }
-        return ghost.flatMap { SegmentEffort.ghostDelta(elapsed: live.elapsed, fraction: live.fraction, splits: $0.splits) }
+        ghostGap
+    }
+
+    /// Hands the engine your segment results: the cached copy at once, then the server's when it answers.
+    func followSegmentResults(_ link: SegmentResultsLink) {
+        if let cached = link.cached() { serveSegmentResults(cached) }
+        Task { [weak self] in
+            guard let fresh = await link.fetch() else { return }
+            link.keep(fresh)
+            self?.serveSegmentResults(fresh)
+        }
+    }
+
+    func serveSegmentResults(_ answer: SegmentsAnswer) {
+        guard let data = try? JSONEncoder().encode(answer.segments), let segments = try? JSONSerialization.jsonObject(with: data) else { return }
+        command(["do": "segments", "segments": segments])
+    }
+}
+
+/// Your segment results kept in the rider's defaults, for a ride with no connection.
+enum SegmentResultsCache {
+    static let key = "ZephyrSegmentResults"
+
+    static func load(from defaults: UserDefaults) -> SegmentsAnswer? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(SegmentsAnswer.self, from: $0) }
+    }
+
+    static func save(_ answer: SegmentsAnswer, in defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(answer) { defaults.set(data, forKey: key) }
     }
 }

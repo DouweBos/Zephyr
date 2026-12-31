@@ -282,6 +282,11 @@ impl Renderer {
             weather: [look.rain, look.weather.y, self.frame as f32 / 60.0, look.wind.x * look.wind.w],
         };
         self.post.run(device, queue, &mut encoder, targets, reflection, self.current, uniform, view, self.timer.as_ref());
+        if let (Some(rider), Some(d), false) = (scene.shown_ghost(), &scene.dressing, self.skips("riders")) {
+            let ghost = self.ghost.get_or_insert_with(|| ghost::Ghost::new(device, &self.layout, &d.layouts, self.format));
+            let into = ghost::Into { world: &bind_group, view, scene_depth: &targets.depth.view, render: targets.render, output: size, eye };
+            ghost.draw(device, queue, &mut encoder, rider, into);
+        }
         if !scene.editor.lines.is_empty() {
             let overlay = self.overlay.get_or_insert_with(|| overlay::Overlay::new(device, self.format));
             overlay.draw(device, queue, &mut encoder, view, &scene.editor, clip_from_world);

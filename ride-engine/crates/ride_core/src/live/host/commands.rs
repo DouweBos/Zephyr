@@ -47,6 +47,8 @@ pub enum Command {
     SaveAsRidden,
     Post { announcement: Announcement },
     Moment { moment: Moment },
+    /// The server's segment results (or the app's cached copy): your bests, for the ghosts.
+    Segments { segments: Vec<super::segment_boards::ServedSegment> },
     /// A free ride's road grown ahead (or any route swapped in under the rider): ride_core's route JSON.
     Route { route: Value },
 }
@@ -105,6 +107,7 @@ impl RideHost {
                     self.request_still(moment);
                 }
             }
+            Command::Segments { segments } => self.boards.serve(segments),
             Command::Route { route } => {
                 let route = crate::route_json::route_from_json(&route.to_string())?;
                 self.session.route = route;

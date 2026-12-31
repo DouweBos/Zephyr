@@ -8,6 +8,9 @@ mod announcer;
 mod announcer_tests;
 mod checkpoint;
 pub mod commands;
+#[cfg(test)]
+mod ghost_rules;
+pub mod segment_boards;
 pub mod gallery;
 mod setup;
 mod status;
@@ -24,6 +27,7 @@ pub use announcer::{Announcement, Announcer};
 pub use checkpoint::Checkpoint;
 use gallery::{GalleryPlanner, Moment, MomentKind, Scenic};
 pub use setup::Setup;
+use segment_boards::{GhostSpot, SegmentBoards};
 
 /// Seconds a segment result stays up: shorter in a workout, so it never sits over the next interval.
 const RESULT_SECONDS: f64 = 8.0;
@@ -80,6 +84,8 @@ pub struct RideHost {
     watch_seconds: i64,
     at_finish: Option<Checkpoint>,
     live_segment_id: Option<String>,
+    /// The server's segment results: your bests, replayed as ghosts.
+    pub boards: SegmentBoards,
     events: Vec<Event>,
     /// The saved ride's activity, for its FIT file.
     pub activity: Option<sim::workout::RideActivity>,
@@ -124,6 +130,7 @@ impl RideHost {
             watch_seconds: 0,
             at_finish: None,
             live_segment_id: None,
+            boards: SegmentBoards::default(),
             events: vec![],
             activity: None,
             revision: 1,
@@ -140,6 +147,16 @@ impl RideHost {
 
     pub fn clock(&self) -> f64 {
         self.clock
+    }
+
+    /// Where your best's ghost rides in the pass under way, `since_tick` into the next tick and drawn a tick behind as
+    /// you are; None outside a segment, without a best, once it has finished, or while watching a race.
+    pub fn ghost_spot(&self, since_tick: f64) -> Option<GhostSpot> {
+        if self.is_watching() || self.session.phase != Phase::Riding {
+            return None;
+        }
+        let live = self.session.segments.live(self.session.distance)?;
+        self.boards.ghost(&live, (live.elapsed + since_tick - 1.0 / TICK_RATE).max(0.0))
     }
 
     fn changed(&mut self) {
@@ -264,6 +281,9 @@ impl RideHost {
         let interval = self.session.player.as_ref().and_then(|p| p.current_index());
         let second = self.session.tick(dt, self.clock);
         if self.session.segments.efforts.len() > efforts {
+            for effort in &self.session.segments.efforts[efforts..] {
+                self.boards.record(effort);
+            }
             self.segment_result = self.session.segments.efforts.last().cloned();
             self.result_shown_at = self.session.segments.time;
             self.events.push(Event::Cue("segmentFinish"));

@@ -142,6 +142,10 @@ impl Engine {
                 self.frame_scales.resize(k + 1, 1.0);
             }
             self.frame_scales[k] = kit.frame_scale;
+            // Your best's ghost wears your kit and rides your bike.
+            if k == 0 {
+                self.scene.dress_ghost(&self.device, kit.rider());
+            }
             self.scene.apply(&self.device, &self.queue, zwl::Message::Rider(kit.rider()));
         }
         Ok(())

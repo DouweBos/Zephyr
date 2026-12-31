@@ -68,6 +68,9 @@ pub struct Scene {
     pub levels: HashMap<(u8, u8), crate::dressing::modelled::Levels>,
     pub tiles: HashMap<zwl::TileKey, Tile>,
     pub riders: Vec<Option<Rider>>,
+    /// Your best's ghost through a segment: never one of `riders`, so it casts no shadow and is no one's draft.
+    pub ghost: Option<Rider>,
+    ghost_shown: bool,
     pub camera: Camera,
     pub sea_level: f32,
     pub sun: Vec3,
@@ -100,6 +103,8 @@ impl Default for Scene {
             levels: HashMap::new(),
             tiles: HashMap::new(),
             riders: Vec::new(),
+            ghost: None,
+            ghost_shown: false,
             camera: Camera::default(),
             sea_level: 0.0,
             sun: Vec3::new(0.4, 0.8, 0.3).normalize(),
@@ -260,6 +265,40 @@ impl Scene {
     }
 
     fn add_rider(&mut self, device: &wgpu::Device, r: zwl::Rider) {
+        let index = r.index as usize;
+        let rider = self.build_rider(device, r);
+        if self.riders.len() <= index {
+            self.riders.resize_with(index + 1, || None);
+        }
+        self.riders[index] = Some(rider);
+    }
+
+    /// Your best's ghost, dressed as `r` (your kit and bike) and drawn apart from the riders: see-through, unshadowed.
+    pub fn dress_ghost(&mut self, device: &wgpu::Device, r: zwl::Rider) {
+        self.ghost = Some(self.build_rider(device, r));
+        self.ghost_shown = false;
+    }
+
+    /// Poses the ghost for this frame, or hides it.
+    pub fn pose_ghost(&mut self, queue: &wgpu::Queue, placed: Option<&zwl::FrameRider>) {
+        self.ghost_shown = placed.is_some();
+        let (Some(rider), Some(placed)) = (&mut self.ghost, placed) else { return };
+        let mut at: Vec<Mat4> = placed.pieces.iter().map(|t| Mat4::from_cols_array_2d(&t.to_cols())).collect();
+        if let Some(body) = &mut rider.dressed {
+            body.pose(queue, &mut at, placed.standing.max(placed.sprint), placed.sprint, false);
+        }
+        for (piece, m) in rider.pieces.iter_mut().zip(&at) {
+            piece.place = *m;
+            queue.write_buffer(&piece.instance, 0, bytemuck::bytes_of(&Instance { model: m.to_cols_array_2d() }));
+        }
+    }
+
+    /// The ghost to draw this frame.
+    pub fn shown_ghost(&self) -> Option<&Rider> {
+        self.ghost.as_ref().filter(|_| self.ghost_shown)
+    }
+
+    fn build_rider(&mut self, device: &wgpu::Device, r: zwl::Rider) -> Rider {
         let dressed = self.dressing.as_mut().and_then(|d| d.dress(device, &r));
         let mut pieces: Vec<RiderPiece> = r
             .pieces
@@ -284,11 +323,7 @@ impl Scene {
             }
             body
         });
-        let index = r.index as usize;
-        if self.riders.len() <= index {
-            self.riders.resize_with(index + 1, || None);
-        }
-        self.riders[index] = Some(Rider { pieces, dressed });
+        Rider { pieces, dressed }
     }
 
     fn frame(&mut self, queue: &wgpu::Queue, f: &zwl::Frame) {

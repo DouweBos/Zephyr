@@ -7,6 +7,7 @@ mod ao;
 mod batch;
 mod draw;
 mod frame;
+mod ghost;
 mod setup;
 pub mod dressing;
 pub mod atmosphere;
@@ -217,6 +218,8 @@ pub struct Renderer {
     far_cascade: Option<Mat4>,
     /// The island editor's lines, made once a scene has any.
     overlay: Option<overlay::Overlay>,
+    /// Your best's ghost's pipelines, made once a dressed scene shows one.
+    ghost: Option<ghost::Ghost>,
 }
 
 impl Renderer {

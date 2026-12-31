@@ -29,6 +29,7 @@ import {
   type TrainingState,
   updateProfile,
 } from "@zephyr/engine";
+import { riderName, segmentBestWrites, withoutTraces } from "../segments";
 import type { Env } from "../env";
 import { loadPurchases } from "../garage";
 import { HttpError } from "../http";
@@ -255,9 +256,15 @@ async function addRides(
 ): Promise<ReplanAnswer> {
   const [rider, purchases] = await Promise.all([loadRider(env, userId, nowMs), loadPurchases(env, userId)]);
   const d = derive(rider);
-  const { activities, writes, removed, added } = merge(rider, incoming, await tombstones(env, userId), d.ftp, purchases);
-  if (writes.length === 0) return { changed: [], messages: [], plan: await planAt(env, userId, rider), added: 0 };
+  const merged = merge(rider, incoming, await tombstones(env, userId), d.ftp, purchases);
+  const { removed, added } = merged;
+  if (merged.writes.length === 0) return { changed: [], messages: [], plan: await planAt(env, userId, rider), added: 0 };
+  // The judged efforts' traces go to the rider's segment bests; the rides are stored without them.
+  const bests = segmentBestWrites(env, userId, riderName(rider.state.profile.name), merged.writes, nowMs);
+  const writes = merged.writes.map(withoutTraces);
+  const activities = merged.activities.map(withoutTraces);
   const extra = [
+    ...bests,
     ...removed.map((id) => tombstoneWrite(env, userId, id, nowMs)),
     ...writes.map((a) => activityWrite(env, userId, a, nowMs)),
     ...writes.map((a) => changeStatement(env, userId, "activity", a.id, nowMs)),

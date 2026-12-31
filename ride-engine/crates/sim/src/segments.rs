@@ -28,7 +28,13 @@ pub struct SegmentEffort {
     /// Seconds elapsed at each tenth of the way, 0 first and `seconds` last.
     pub splits: Vec<f64>,
     pub field: Vec<FieldTime>,
+    /// Your seconds elapsed at each hundredth of the way, for the ghost that replays it; empty for older efforts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trace: Vec<f64>,
 }
+
+/// Hundredths kept in an effort's trace, 0 included.
+pub const TRACE_POINTS: usize = 101;
 
 impl SegmentEffort {
     pub fn id(&self) -> String {
@@ -56,6 +62,19 @@ impl SegmentEffort {
         let i = (splits.len() - 2).min(f as usize);
         Some(elapsed - (splits[i] + (splits[i + 1] - splits[i]) * (f - i as f64)))
     }
+
+    /// The share of the way a ghost riding `trace` (seconds at even shares of the way) has come `elapsed` seconds in;
+    /// None before it starts or once it has finished.
+    pub fn trace_fraction(trace: &[f64], elapsed: f64) -> Option<f64> {
+        let last = *trace.last()?;
+        if trace.len() < 2 || elapsed < 0.0 || elapsed >= last {
+            return None;
+        }
+        let i = trace.partition_point(|&t| t <= elapsed).clamp(1, trace.len() - 1);
+        let (t0, t1) = (trace[i - 1], trace[i]);
+        let within = if t1 > t0 { (elapsed - t0) / (t1 - t0) } else { 0.0 };
+        Some(((i - 1) as f64 + within) / (trace.len() - 1) as f64)
+    }
 }
 
 /// A rider on the move: id (you are 0), name, metres along the route (laps included) and power.
@@ -71,6 +90,9 @@ pub struct TimedRider {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LivePass {
     pub segment: Segment,
+    /// Route metres (laps included) at its start line, and its length.
+    pub start_m: f64,
+    pub length_m: f64,
     pub elapsed: f64,
     pub metres_to_go: f64,
     pub fraction: f64,
@@ -84,6 +106,7 @@ struct Pass {
     end_m: f64,
     start_time: f64,
     splits: Vec<f64>,
+    trace: Vec<f64>,
     work: f64,
     erg: bool,
 }
@@ -135,6 +158,13 @@ impl SegmentTimer {
                     let split = at(pass.start_m + pass.splits.len() as f64 * tenth) - pass.start_time;
                     pass.splits.push(split);
                 }
+                if rider.id == 0 {
+                    let hundredth = (pass.end_m - pass.start_m) / (TRACE_POINTS - 1) as f64;
+                    while pass.trace.len() < TRACE_POINTS && pass.start_m + pass.trace.len() as f64 * hundredth <= to {
+                        let at_mark = at(pass.start_m + pass.trace.len() as f64 * hundredth) - pass.start_time;
+                        pass.trace.push(at_mark);
+                    }
+                }
                 pass.work += rider.power * dt;
                 pass.erg = pass.erg || (rider.id == 0 && erg);
             }
@@ -155,6 +185,7 @@ impl SegmentTimer {
                         end_m: line + segment.length_m(),
                         start_time: at(line),
                         splits: vec![0.0],
+                        trace: if rider.id == 0 { vec![0.0] } else { vec![] },
                         work: 0.0,
                         erg: rider.id == 0 && erg,
                     });
@@ -171,6 +202,8 @@ impl SegmentTimer {
         let length = pass.end_m - pass.start_m;
         Some(LivePass {
             segment: pass.segment.clone(),
+            start_m: pass.start_m,
+            length_m: length,
             elapsed: self.time - pass.start_time,
             metres_to_go: (pass.end_m - distance).max(0.0),
             fraction: if length > 0.0 { 1f64.min(0f64.max((distance - pass.start_m) / length)) } else { 0.0 },
@@ -184,6 +217,9 @@ impl SegmentTimer {
             splits.push(seconds);
         }
         splits[10] = seconds;
+        let mut trace = pass.trace.clone();
+        trace.resize(TRACE_POINTS, seconds);
+        trace[TRACE_POINTS - 1] = seconds;
         let key = pass.key();
         let effort = SegmentEffort {
             segment_id: pass.segment.id.clone(),
@@ -196,6 +232,7 @@ impl SegmentTimer {
             erg: pass.erg,
             splits,
             field: self.fields.get(&key).cloned().unwrap_or_default(),
+            trace,
         };
         self.effort_keys.insert(key, self.efforts.len());
         self.efforts.push(effort.clone());

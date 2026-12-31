@@ -159,7 +159,11 @@ fn group_rides_match_swift() {
         if only.as_ref().is_some_and(|o| *o != name) {
             continue;
         }
-        let got = strip_nulls(run(&input));
+        let mut got = strip_nulls(run(&input));
+        // Your trace (the ghost's, segment_rules.rs) postdates Swift's frozen goldens.
+        for effort in got["efforts"].as_array_mut().into_iter().flatten() {
+            effort.as_object_mut().map(|e| e.remove("trace"));
+        }
         let want = strip_nulls(output);
         // Snapshots first, so a divergence names the earliest second it shows in.
         for (i, (g, w)) in got["snapshots"].as_array().unwrap().iter().zip(want["snapshots"].as_array().unwrap()).enumerate() {

@@ -14,7 +14,7 @@ Status: observed
 - **Timing:** each tick, every rider's crossing of a start or finish line is timed between the tick's two positions, so a pass is timed to well under the 50 ms tick. Only whole passes count: a ride starting part-way along a segment doesn't time it; laps time it again. Each pass keeps its elapsed time at every tenth of the way, its average power, and whether ERG held a workout's target for any of it (convention: Zephyr).
 - **The field:** the group's riders are timed the same way; your effort carries everyone who rode the same pass in the same ride, fastest first, including riders who finish after you, and your place among them (convention: Zephyr).
 - **Judged on the server:** the efforts saved with a ride are the server's, timed from the uploaded ride's distance stream over the segments of the route it judged the ride to have ridden, each whole pass from its start line to its finish ([Progression](progression.md), Judged rides). The ride's live times are provisional; ERG marks carry over from the device, since only it knows (convention: Zephyr).
-- **Records:** efforts are saved on the ride's activity and sync with it. Your personal record on a segment is your fastest saved effort; ERG efforts count, marked as ERG, since their time still comes from your power over the road (convention: Zephyr, see Open questions). A live pass compares your elapsed time with your record's at the same share of the way ("ghost").
+- **Records:** efforts are saved on the ride's activity and sync with it. Your personal record on a segment is your fastest saved effort; ERG efforts count, marked as ERG, since their time still comes from your power over the road (convention: Zephyr, see Open questions). A live pass compares your elapsed time with your best's at the same share of the way ("ghost"), and a see-through rider replays that best beside you ([Segment ghost and live results](../composites/segment-ghost.md)): each of your passes keeps its elapsed time at every hundredth of the way (its trace), and the server keeps your best effort on each segment with its trace, timed from the uploaded ride's own distance stream (convention: Zephyr; confirmed by Douwe, 2026-12-31).
 - **Sprint workouts:** an easy workout (under 3 minutes of hard work) with all-out sprints is laid on the flat routes from the start that puts the most sprints at the start of a sprint segment, tried every 100 m; routes landing more sprints rank first ([Ride simulation](ride-simulation.md), Route workouts; convention: Zephyr).
 
 
@@ -28,7 +28,8 @@ Status: observed
 | --------- | ----- | ----- |
 | Sprint length | 200–400 m (about 300 m), flat (under 1.5% average) and straight | [E2]: where Zwift's cluster, and the library's 10–20 s sprints (150–300 m) finish at the line |
 | Climb | foot to top, at least 3% average | [E3], as `Route.climbs` |
-| Splits for the ghost | every tenth of the segment | convention: Zephyr |
+| Splits | every tenth of the segment | convention: Zephyr |
+| Trace for the ghost | every hundredth of the segment (101 times) | convention: Zephyr |
 | Sprint workout starts tried | every 100 m | convention: Zephyr |
 
 ## Rules
@@ -44,6 +45,8 @@ Status: observed
 - [Engine] Given an uploaded ride on a route, when the server times its segments, then each lap's whole pass counts from the ride's distance and a pass begun before the ride doesn't. test `judge.test.ts#counts each lap's pass`
 - [Engine] Given riders ahead and behind, when they finish the same pass, then your effort ranks you among them, a later finisher still joins, and an effort with ERG on is marked. test `segment_rules.rs#the_group_is_ranked_against_you_and_erg_is_flagged`
 - [Engine] Given your record's splits, when you're part-way along, then the ghost says how far ahead or behind you are. test `SegmentTests.swift#theGhostSaysHowFarAheadYouAre`
+- [Engine] Given a pass under way, when it's timed, then your effort keeps its elapsed time at every hundredth of the way for the ghost, 0 first and its time last. test `segment_rules.rs#your_effort_keeps_a_trace_by_the_hundredth`
+- [Engine] Given an uploaded ride, when the server times its segments, then each effort carries its trace at every hundredth, which the backend keeps with the rider's best. test `judge.test.ts#keeps the route when the heights follow it`
 - [Engine] Given saved rides, when the history is read, then your record is your fastest effort, from its ride, and efforts travel with the activity. test `SegmentTests.swift#personalRecordsComeFromSavedRides`
 - [Engine] Given a route and a place on it, when the next segment is asked for, then it's the first start line ahead, and round a loop past the last one the first comes round again. test `RideRemoteTests.swift#theNextSegmentComesRoundALoop` (observed)
 - [Engine] Given an easy workout with sprints, when routes are suggested, then the top route starts it where its sprints land on sprint segments. test `RouteSuggestionTests.swift#sprintSessionsPutTheirSprintsOnSprintSegments`
@@ -76,5 +79,6 @@ Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline (
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/Segments.swift`
 - `ride-engine/crates/sim/src/segments.rs`
 - `engine/src/ride/segments.ts` (the server's timing of an uploaded ride; segment geometry from `engine/catalog/world.json`)
+- `backend/src/segments.ts` (each rider's best per segment with its trace)
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/SegmentEffort.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RouteSuggestion.swift`

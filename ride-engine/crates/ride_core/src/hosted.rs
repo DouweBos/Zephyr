@@ -39,6 +39,10 @@ impl Engine {
         poser.set_camera(mode);
         let frame = poser.frame(&host.session, host.clock(), host.since_tick, watched, dt, &height);
         self.scene.apply(&self.device, &self.queue, zwl::Message::Frame(frame));
+        let scale = self.frame_scales.first().copied().unwrap_or(1.0);
+        let ghost = self.ghost.get_or_insert_with(|| crate::live::ghost::GhostPoser::new(scale));
+        let posed = ghost.frame(&host.session, host.ghost_spot(host.since_tick), scale, dt);
+        self.scene.pose_ghost(&self.queue, posed.as_ref());
         self.framed = true;
     }
 
@@ -70,6 +74,7 @@ impl Engine {
         let poser = self.poser();
         let frame = poser.still_frame(route, distance, camera, field_of_view);
         self.scene.apply(&self.device, &self.queue, zwl::Message::Frame(frame));
+        self.scene.pose_ghost(&self.queue, None);
         self.framed = true;
     }
 }

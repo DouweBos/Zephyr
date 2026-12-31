@@ -189,6 +189,8 @@ struct RideStatus: Decodable {
     var ridesTheRoad: Bool
     var lapCount: Int
     var liveSegment: Live?
+    /// Ahead (negative) or behind your best's ghost in the pass under way, in seconds.
+    var ghostGap: Double?
     var segmentResult: SegmentEffort?
     var efforts: [SegmentEffort]
     var announcement: Announcement?
@@ -226,7 +228,7 @@ struct RideStatus: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case phase, isPaused, penSeconds, standings, partner, pacerGroup, ridingOnAeolia, groupTimes, player, intervalAverage, workoutPart
-        case isRidingWorkout, isErg, feel, gear, shownGear, canShift, ridesTheRoad, lapCount, liveSegment, segmentResult
+        case isRidingWorkout, isErg, feel, gear, shownGear, canShift, ridesTheRoad, lapCount, liveSegment, ghostGap, segmentResult
         case efforts, announcement, racePosition, lineBanner, fence, catchUp, eventFinishedSec, eventResult, eventLeftSec
         case rivalIDs, rivalPicks, rivalDistances, riders, course, riderCount, packDistances, category
         case startDistance, canWatch, isWatching, watchedRiderID, watchStatus
@@ -256,6 +258,7 @@ struct RideStatus: Decodable {
         ridesTheRoad = try c.decode(Bool.self, forKey: .ridesTheRoad)
         lapCount = try c.decode(Int.self, forKey: .lapCount)
         liveSegment = try c.decodeIfPresent(Live.self, forKey: .liveSegment)
+        ghostGap = try c.decodeIfPresent(Double.self, forKey: .ghostGap)
         segmentResult = try c.decodeIfPresent(SegmentEffort.self, forKey: .segmentResult)
         efforts = try c.decode([SegmentEffort].self, forKey: .efforts)
         announcement = try c.decodeIfPresent(Announcement.self, forKey: .announcement)

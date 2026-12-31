@@ -8,7 +8,7 @@ const log = (level: string, text: string) => (globalThis as any).zephyrLog?.(lev
 installPolyfills(log);
 
 import initSqlJs from "sql.js/dist/sql-asm-memory-growth.js";
-import { type Activity, type AthleteProfile, bundledLibrary, defaultProfile, servedCatalog, extendPlan, type HourlyForecast, replan, restoreWeeks, type TrainingPlan, type TrainingWeek, updatePlan } from "@zephyr/engine";
+import { type Activity, aeolia, segmentAllOut, type AthleteProfile, bundledLibrary, segmentCourse, defaultProfile, servedCatalog, extendPlan, type HourlyForecast, replan, restoreWeeks, type TrainingPlan, type TrainingWeek, updatePlan } from "@zephyr/engine";
 import m1 from "../migrations/0001_init.sql";
 import m2 from "../migrations/0002_custom_workouts.sql";
 import m3 from "../migrations/0003_imported_routes.sql";
@@ -20,10 +20,12 @@ import m8 from "../migrations/0008_event_signups.sql";
 import m9 from "../migrations/0009_revision_plans.sql";
 import m10 from "../migrations/0010_challenge_signups.sql";
 import m11 from "../migrations/0011_garage.sql";
+import m12 from "../migrations/0012_segment_bests.sql";
 import type { Ctx } from "../src/context";
 import type { Env } from "../src/env";
 import { errorResponse, HttpError } from "../src/http";
-import { engineContext, fieldWrite, loadRider, PROFILE_KEYS, revisionWrites } from "../src/planning/state";
+import { derive, engineContext, fieldWrite, loadRider, PROFILE_KEYS, revisionWrites } from "../src/planning/state";
+import { riderName, segmentBestWrites } from "../src/segments";
 import { RiderLock } from "../src/riderLock";
 import { ROUTES } from "../src/router";
 import { sqlD1 } from "./d1";
@@ -31,7 +33,7 @@ import { connectMock, installMockProviders, MOCK_TOKEN_KEY, providerLog, waiting
 
 installMockProviders();
 
-const MIGRATIONS = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11];
+const MIGRATIONS = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12];
 
 const MOCK_PLACES = [
   { name: "Utrecht", region: "Utrecht", country: "Netherlands", latitude: 52.1, longitude: 5.1 },
@@ -168,6 +170,22 @@ async function seed(env: Env, given: SeedRider, nowMs: number) {
   // As the apps' store did on launch: extend to today and reconcile this week with what was ridden.
   await route(env, { method: "POST", path: "/api/plan/ops", userId: r.userId, now: nowMs,
     body: JSON.stringify({ opId: "fixture-refresh", baseRevision: 1, op: { kind: "replanFromRides" } }) });
+  await seedSegmentBests(env, r.userId, nowMs);
+}
+
+/** A best on every segment, as if the rider had ridden each all out a little under their FTP, so ghosts show in the mock. */
+async function seedSegmentBests(env: Env, userId: string, nowMs: number) {
+  const rider = await loadRider(env, userId, nowMs);
+  const ftp = derive(rider).ftp * 0.92;
+  const kg = rider.state.profile.weightKg;
+  const efforts = aeolia.segmentIDs.flatMap((id) => {
+    const course = segmentCourse(id);
+    if (!course) return [];
+    const { seconds, trace } = segmentAllOut(course, ftp, kg);
+    return [{ segmentID: id, seconds, trace, erg: false }];
+  });
+  const ride = { id: "fixture-segment-bests", startDate: new Date(nowMs - 14 * 86_400_000).toISOString(), segmentEfforts: efforts } as unknown as Activity;
+  await env.DB.batch(segmentBestWrites(env, userId, riderName(rider.state.profile.name), [ride], nowMs));
 }
 
 interface MockRequest {

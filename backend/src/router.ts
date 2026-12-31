@@ -23,6 +23,7 @@ import { importRideFile } from "./planning/rideImport";
 import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push";
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
 import { deleteRoute, getRoute, listRoutes, putRoute } from "./importedRoutes";
+import { getSegments } from "./segments";
 import { getEvents, getLobby, getWorldEvents, getWorldRoutes, postEventSignup, postKudos } from "./world";
 import {
   deleteActivity,
@@ -65,6 +66,8 @@ export const ROUTES: Route[] = [
   // Aeolia's lobby: who rides now, and thumbs-ups between riders (spec/engine/ride-simulation.md).
   { method: "GET", pattern: /^\/api\/world\/lobby$/, handler: getLobby, auth: false, ipLimit: PUBLIC },
   { method: "POST", pattern: /^\/api\/world\/kudos$/, handler: postKudos, auth: true },
+  // Your segment bests with their traces, for the ride's ghosts (spec/composites/segment-ghost.md).
+  { method: "GET", pattern: /^\/api\/world\/segments$/, handler: getSegments, auth: true },
   { method: "GET", pattern: /^\/api\/me$/, handler: me, auth: true },
   // Zephyr Ride's world as its server answers it: routes and the day's events for everyone, sign-ups per rider.
   { method: "GET", pattern: /^\/api\/world\/routes$/, handler: getWorldRoutes, auth: false, ipLimit: PUBLIC },

@@ -154,6 +154,12 @@ extension AppSession {
         if let api = training.api {
             ride.followLobby(WorldLobbyLink(lobby: { try? await api.worldLobby() },
                                             kudos: { id in try? await api.sendKudos(to: id) }))
+            if isSignedIn {
+                let defaults = preferences
+                ride.followSegmentResults(SegmentResultsLink(fetch: { try? await api.worldSegments() },
+                                                             cached: { SegmentResultsCache.load(from: defaults) },
+                                                             keep: { SegmentResultsCache.save($0, in: defaults) }))
+            }
         }
         let snapshot = LaunchOptions.levelUpIn.map(training.progression.ride.minutesShortOfNextLevel) ?? training.progression.ride
         ride.progressAnnouncer = RideProgressAnnouncer(snapshot: snapshot, routeID: ride.freeRide == nil ? ride.route.id : nil,

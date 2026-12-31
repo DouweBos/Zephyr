@@ -123,6 +123,7 @@ Close gaps continuously:
 - [Ride gallery](composites/ride-gallery.md)
 - [Flat ride view](composites/flat-ride-view.md)
 - [Ride companion](composites/ride-companion.md)
+- [Segment ghost and live results](composites/segment-ghost.md)
 - [Island life](composites/world-life.md)
 - [Garage](composites/garage.md)
 - [Achievements and levels](composites/achievements.md)

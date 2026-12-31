@@ -8,6 +8,8 @@ pub mod live;
 mod resolution;
 #[cfg(not(target_arch = "wasm32"))]
 mod still;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod ghost_render_tests;
 pub mod route_json;
 pub mod world_riders;
 #[cfg(not(target_arch = "wasm32"))]
@@ -55,6 +57,8 @@ pub struct Engine {
     pub frame_scales: Vec<f32>,
     /// Poses a ride the app's host runs (`pose`), in place of `ride`.
     pub poser: Option<live::pose::Poser>,
+    /// Poses your best's ghost through a segment, beside the riders.
+    pub ghost: Option<live::ghost::GhostPoser>,
     /// The world the engine builds itself round the camera, once `build_world` has started it.
     #[cfg(not(target_arch = "wasm32"))]
     pub world: Option<world_stream::WorldStream>,
@@ -113,7 +117,8 @@ impl Engine {
         };
         log::info!("ride engine on {:?} ({})", adapter.get_info().backend, adapter.get_info().name);
         let renderer = Renderer::new(&device, &queue, format);
-        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![], poser: None, #[cfg(not(target_arch = "wasm32"))] world: None, framed: false, still_view: render::View::default() })
+        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![], poser: None,
+            ghost: None, #[cfg(not(target_arch = "wasm32"))] world: None, framed: false, still_view: render::View::default() })
     }
 
 

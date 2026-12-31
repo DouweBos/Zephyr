@@ -75,6 +75,8 @@ final class ZephyrRideSession {
     @ObservationIgnored var suggestedThresholdHR: Int?
     let history: SegmentHistory
     var liveSegment: SegmentTimer.Live?
+    /// The engine's gap to your best's ghost in the pass under way: negative ahead.
+    var ghostGap: Double?
     var segmentResult: SegmentEffort?
     private(set) var efforts: [SegmentEffort] = []
     var feel: TrainerFeel
@@ -412,6 +414,7 @@ final class ZephyrRideSession {
                                   field: live.field)
             }
         }
+        ghostGap = s.ghostGap
         segmentResult = s.segmentResult
         efforts = s.efforts
         let said = s.announcement.flatMap { a in

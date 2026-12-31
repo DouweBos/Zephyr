@@ -74,3 +74,30 @@ fn the_group_is_ranked_against_you_and_erg_is_flagged() {
     assert_eq!(live.segment.id, sprint.segment.id);
     assert!(live.metres_to_go > 0.0);
 }
+
+#[test]
+fn your_effort_keeps_a_trace_by_the_hundredth() {
+    let route = common::golden_route("harbour-crit");
+    let sprint = sprint(&route);
+    let mut timer = SegmentTimer::new();
+    let mut d = sprint.start_m - 30.0;
+    let mut finished: Vec<SegmentEffort> = vec![];
+    // Slower over the first half than the second, so the trace bends where the speed changed.
+    while d < sprint.end_m + 10.0 {
+        let speed = if d < sprint.start_m + sprint.length_m() / 2.0 { 8.0 } else { 12.0 };
+        d += speed * 0.05;
+        finished.extend(timer.step(&route, &[rider(0, "You", d, 300.0), rider(1, "Mara", d - 5.0, 300.0)], 0.05, false));
+    }
+    let effort = finished.iter().find(|e| e.segment_id == sprint.segment.id).expect("an effort");
+    assert_eq!(effort.trace.len(), sim::segments::TRACE_POINTS);
+    assert_eq!(effort.trace[0], 0.0);
+    assert_eq!(*effort.trace.last().unwrap(), effort.seconds);
+    assert!(effort.trace.windows(2).all(|w| w[0] <= w[1]));
+    let half = sprint.length_m() / 2.0;
+    assert!((effort.trace[50] - half / 8.0).abs() < 0.1, "{}", effort.trace[50]);
+    // Read back, the trace puts the ghost at half way when half the first half's time is gone.
+    let f = SegmentEffort::trace_fraction(&effort.trace, half / 8.0 / 2.0).unwrap();
+    assert!((f - 0.25).abs() < 0.01, "{f}");
+    assert_eq!(SegmentEffort::trace_fraction(&effort.trace, effort.seconds + 0.1), None);
+    assert!(timer.efforts.iter().all(|e| e.segment_id != sprint.segment.id || !e.trace.is_empty()));
+}

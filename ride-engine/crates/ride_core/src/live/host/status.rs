@@ -128,6 +128,7 @@ impl RideHost {
             "lapCount": s.lap_marks.len() + 1,
             "lap": s.lap(),
             "liveSegment": live,
+            "ghostGap": s.live_segment.as_ref().and_then(|l| self.boards.gap(l)),
             "segmentResult": self.segment_result,
             "efforts": s.segments.efforts,
             "announcement": self.announcement,

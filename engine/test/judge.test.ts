@@ -159,6 +159,8 @@ describe("judged route and segments", () => {
     expect(efforts.map((e) => [e.segmentID, e.startSec, e.seconds])).toEqual([["hills-climb", 100, 100], ["hills-sprint", 400, 30]]);
     expect(efforts[0]!.avgPower).toBe(200);
     expect(efforts[0]!.splits).toEqual(Array.from({ length: 11 }, (_, k) => k * 10));
+    // The trace the ghost replays: the time at each hundredth of the way.
+    expect((efforts[0] as unknown as { trace: number[] }).trace).toEqual(Array.from({ length: 101 }, (_, k) => k));
   });
 
   it("counts each lap's pass, and not a segment begun before the ride started", () => {

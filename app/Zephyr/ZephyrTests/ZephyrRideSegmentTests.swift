@@ -57,6 +57,27 @@ struct ZephyrRideSegmentTests {
         try render("route-segments", RouteSegmentsCard(segments: crit.segments, history: history), CGSize(width: 760, height: 360))
     }
 
+    @Test func theGhostGapComesFromTheEngine() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "harbour-crit")))
+        app.zephyrRide?.worldLoading(.ready)
+        let ride = try #require(app.zephyrRide)
+        // A best no ride could match, so it stays the ghost whatever else the server answers.
+        let best = SegmentsAnswer.Best(seconds: 10, riddenAt: "2027-01-01T08:00:00Z", erg: false, trace: (0...100).map { Double($0) / 10 })
+        ride.serveSegmentResults(SegmentsAnswer(segments: [.init(segmentID: "havenmouth-sprint", best: best)]))
+        trainer.simulate(power: 300)
+        ride.start()
+        var gaps: [Double] = []
+        for _ in 1...1200 {
+            ride.tick(dt: 0.1)
+            if let live = ride.liveSegment, live.segment.id == "havenmouth-sprint", let gap = ride.ghostDelta(live) { gaps.append(gap) }
+        }
+        #expect(!gaps.isEmpty, "the live card has a gap to the ghost")
+        #expect(gaps.allSatisfy { $0 >= 0 } && (gaps.last ?? 0) > 5, "behind a ghost that rode it in 10 s")
+        #expect(ride.liveSegment == nil || ride.ghostGap == nil || ride.liveSegment?.segment.id != "havenmouth-sprint")
+    }
+
     /// Into build/snapshots/world/ for a look, dark as the ride is.
     private func render(_ name: String, _ view: some View, _ size: CGSize) throws {
         let host = NSHostingView(rootView: view.padding().background(Theme.World.sky).environment(\.colorScheme, .dark))

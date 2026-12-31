@@ -17,7 +17,12 @@ export interface JudgedEffort {
   /** Seconds elapsed at each tenth of the way, 0 first and `seconds` last. */
   splits: number[];
   field: unknown[];
+  /** Seconds elapsed at each hundredth of the way, for the ghost; the backend keeps it with the rider's best, not the ride. */
+  trace?: number[];
 }
+
+/** Hundredths in an effort's trace, 0 included. */
+export const TRACE_POINTS = 101;
 
 /** The ride's time when it had ridden `m` metres, read between its samples; undefined outside the ride. */
 export function timeAtDistance(time: readonly number[], distance: readonly number[], m: number): number | undefined {
@@ -65,7 +70,9 @@ export function judgeSegments(ride: RouteRide, streams: ActivityStreams, ergSegm
       const end = timeAtDistance(time, distance, to);
       if (start === undefined || end === undefined || !(end > start)) continue;
       const length = to - from;
-      const splits = Array.from({ length: 11 }, (_, k) => (timeAtDistance(time, distance, from + (length * k) / 10) ?? end) - start);
+      const at = (share: number) => (timeAtDistance(time, distance, from + length * share) ?? end) - start;
+      const splits = Array.from({ length: 11 }, (_, k) => at(k / 10));
+      const trace = Array.from({ length: TRACE_POINTS }, (_, k) => at(k / (TRACE_POINTS - 1)));
       const effort: JudgedEffort = {
         segmentID: segment.id,
         name: segment.name,
@@ -76,6 +83,7 @@ export function judgeSegments(ride: RouteRide, streams: ActivityStreams, ergSegm
         erg: ergSegments.has(segment.id),
         splits,
         field: [],
+        trace,
       };
       const watts = averagePower(streams, start, end);
       if (watts !== undefined) effort.avgPower = watts;

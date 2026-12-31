@@ -212,7 +212,7 @@ fn across(position: Vec3, here: &RoutePosition) -> f32 {
 }
 
 /// A rider posed on the road's drawn curve and tarmac, leaned and pedalling.
-fn rider(pose: RiderPose, motion: &Motion, shake: Vec3) -> zwl::FrameRider {
+pub(crate) fn rider(pose: RiderPose, motion: &Motion, shake: Vec3) -> zwl::FrameRider {
     let (position, target) = placement(pose);
     let root = look_at(position + shake, target + shake * 0.5) * Mat4::from_rotation_z(motion.lean.angle as f32);
     let pieces = motion.avatar.pieces(root).into_iter().map(transform).collect();

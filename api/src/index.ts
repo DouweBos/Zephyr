@@ -636,3 +636,4 @@ export * from "./challenges";
 export type * from "./views";
 export type * from "./rideReport";
 export * from "./garage";
+export * from "./segments";
