@@ -165,7 +165,7 @@ pub fn edge_of(surface: RoadSurface, class: RoadClass) -> f64 {
 /// A rank for picking a junction's main road: wider classes first, then tarmac over paving and gravel.
 pub fn rank(road: &Road, along: f64) -> f64 {
     let class = match road.road_class {
-        RoadClass::Boulevard => 6.0,
+        RoadClass::Boulevard | RoadClass::Main => 6.0,
         RoadClass::Coast | RoadClass::Pass => 5.0,
         RoadClass::Country | RoadClass::Polder => 4.0,
         RoadClass::Dyke => 3.0,

@@ -17,6 +17,8 @@ const LANE_KERBED: [Column; 8] =
     [(1.2, 0.02), (2.4, 0.04), (2.93, 0.02), (2.95, -0.1), (3.22, -0.1), (3.25, -0.07), (4.4, -0.07), (4.8, 0.3)];
 const NARROW_LANE: [Column; 8] = [(1.0, 0.0), (2.05, 0.0), (2.15, 0.03), (2.5, 0.08), (3.0, 0.16), (3.6, 0.24), (4.2, 0.3), (4.8, 0.34)];
 const NARROW_SETTS: [Column; 8] = [(1.0, 0.03), (2.05, 0.0), (2.15, 0.03), (2.5, 0.08), (3.0, 0.16), (3.6, 0.24), (4.2, 0.3), (4.8, 0.34)];
+/// A boulevard out of town: its lanes to the edge line, a grey paved shoulder out to 4.6 m, then the bevel.
+const MAIN: [Column; 8] = [(3.0, 0.0), (HW - 0.07, 0.0), (HW, 0.02), (HW + 0.25, 0.06), (HW + 0.7, 0.14), (HW + 1.2, 0.22), (HW + 1.7, 0.28), (HW + 2.3, 0.32)];
 const PASS: [Column; 8] = [(1.4, 0.0), (2.85, 0.0), (2.92, 0.02), (3.3, 0.06), (3.7, 0.12), (4.2, 0.2), (4.7, 0.26), (5.2, 0.3)];
 const COAST: [Column; 8] = [(1.6, 0.0), (3.25, 0.0), (3.32, 0.02), (3.7, 0.05), (4.1, 0.1), (4.6, 0.18), (5.1, 0.25), (5.6, 0.3)];
 /// A road on a dyke's crest, 5.8 m with a red strip along each edge, grass falling away either side.
@@ -46,12 +48,12 @@ pub fn left(surface: RoadSurface, class: RoadClass) -> &'static [Column; 8] {
         Boardwalk => &BOARDWALK,
         Asphalt | Worn => tarmac(class),
         Bricks => match class {
-            RoadClass::Boulevard => &PAVED,
+            RoadClass::Boulevard | RoadClass::Main => &PAVED,
             RoadClass::Country | RoadClass::Polder => &LANE_KERBED,
             _ => &NARROW_SETTS,
         },
         Cobbles => match class {
-            RoadClass::Boulevard => &COBBLED,
+            RoadClass::Boulevard | RoadClass::Main => &COBBLED,
             RoadClass::Country | RoadClass::Polder => &LANE_KERBED,
             _ => &NARROW_SETTS,
         },
@@ -66,6 +68,7 @@ fn tarmac(class: RoadClass) -> &'static [Column; 8] {
         RoadClass::Pass => &PASS,
         RoadClass::Coast => &COAST,
         RoadClass::Dyke => &DYKE,
+        RoadClass::Main => &MAIN,
     }
 }
 
@@ -75,12 +78,13 @@ pub fn across(surface: RoadSurface, class: RoadClass) -> Vec<Column> {
     l.iter().rev().map(|c| (-c.0, c.1)).chain([(0.0, 0.0)]).chain(right(surface, class).iter().copied()).collect()
 }
 
-/// The class a stretch is drawn as: a village's paving widens a narrower road to a kerbed street.
+/// The class a stretch is drawn as: a village's paving widens a narrower road to a kerbed street, and a boulevard out
+/// of town is a main road (`RoadClass::Main`).
 pub fn drawn_class(road: &Road, along: f64) -> RoadClass {
-    if road.road_class == RoadClass::Boulevard {
-        return road.road_class;
-    }
     let Some(stretch) = road.stretch(along) else { return road.road_class };
+    if road.road_class == RoadClass::Boulevard {
+        return if stretch.town { RoadClass::Boulevard } else { RoadClass::Main };
+    }
     let paving = stretch.surface == RoadSurface::Cobbles || stretch.surface == RoadSurface::Bricks;
     if paving && stretch.half_width >= RoadClass::Country.half_width() - 0.05 { RoadClass::Country } else { road.road_class }
 }

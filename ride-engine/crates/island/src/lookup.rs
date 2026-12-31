@@ -235,6 +235,13 @@ pub fn write_road(s: &RoadSettings, road: &mut Json, renaming: bool) -> R<()> {
     if let Some(v) = s.patched {
         road.put("patched", Json::bool(v));
     }
+    if let Some(t) = &s.town {
+        if t.is_empty() {
+            road.set("town", None);
+        } else {
+            road.put("town", Json::array(t.iter().map(|&(a, b)| Json::numbers(&[a, b])).collect()));
+        }
+    }
     Ok(())
 }
 

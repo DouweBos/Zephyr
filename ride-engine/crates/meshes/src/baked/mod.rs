@@ -544,6 +544,7 @@ pub fn roads_file(map: &world::WorldMap) -> level::RoadsFile {
                         surface: serde_json::to_value(s.surface).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default(),
                         name: s.name.clone(),
                         half_width: s.half_width,
+                        town: s.town,
                     })
                     .collect(),
                 bridges: r.bridges.iter().map(|&(a, b)| [a, b]).collect(),
@@ -576,6 +577,7 @@ pub fn roads_from(file: &level::RoadsFile) -> Result<Vec<world::road::Road>, Str
                             .map_err(|_| format!("road {}: no surface {}", r.id, s.surface))?,
                         name: s.name.clone(),
                         half_width: s.half_width,
+                        town: s.town,
                     })
                 })
                 .collect::<Result<_, String>>()?;

@@ -22,6 +22,9 @@ pub struct Surface {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub half_width: f64,
+    /// Through a town: a boulevard's red cycle lanes, kerbs and footpaths show only on these stretches.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub town: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

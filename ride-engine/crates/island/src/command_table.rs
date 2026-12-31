@@ -18,6 +18,7 @@ fn road_settings() -> Vec<Param> {
         p("reach", Number, "How far either side the ground is shaped to it, metres."),
         p("smoothing", Integer, "Samples (10 m) the ground under it is averaged over each way (20 if unset)."),
         p("patched", Boolean, "Rough patches, for quiet roads."),
+        p("town", Spans, "Shares of it from its start that run through a town, [[from, to], …] (0 to 1): a boulevard draws red cycle lanes, kerbs and footpaths there and is a main road with grey edge lines elsewhere; [] for none."),
     ]
 }
 

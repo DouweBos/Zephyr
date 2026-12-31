@@ -34,6 +34,7 @@ pub struct RoadSettings {
     pub reach: Option<f64>,
     pub smoothing: Option<f64>,
     pub patched: Option<bool>,
+    pub town: Option<Vec<(f64, f64)>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -151,6 +152,20 @@ impl Args<'_> {
         }
         self.node.get(key).and_then(|v| v.as_bool()).map(Some).ok_or_else(|| format!("{key} is true or false"))
     }
+    fn spans(&self, key: &str) -> R<Option<Vec<(f64, f64)>>> {
+        if !self.has(key) {
+            return Ok(None);
+        }
+        let bad = || format!("{key} is a list of [from, to] shares of the road, 0 to 1");
+        let list = self.node.get(key).and_then(|v| v.as_array()).ok_or_else(bad)?;
+        list.iter()
+            .map(|s| match s.numbers_of() {
+                Some(v) if v.len() == 2 && 0.0 <= v[0] && v[0] < v[1] && v[1] <= 1.0 => Ok((v[0], v[1])),
+                _ => Err(bad()),
+            })
+            .collect::<R<Vec<_>>>()
+            .map(Some)
+    }
     fn point(&self, key: &str) -> R<(f64, f64)> {
         match self.node.get(key).and_then(|v| v.numbers_of()) {
             Some(v) if v.len() == 2 => Ok((v[0], v[1])),
@@ -208,6 +223,7 @@ impl Args<'_> {
             reach: self.opt_number("reach")?,
             smoothing: self.opt_number("smoothing")?,
             patched: self.opt_bool("patched")?,
+            town: self.spans("town")?,
             ..Default::default()
         })
     }

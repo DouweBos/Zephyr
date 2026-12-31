@@ -80,6 +80,7 @@ impl Edit {
             put("reach", num(st.reach));
             put("smoothing", num(st.smoothing));
             put("patched", st.patched.map(Json::bool));
+            put("town", st.town.as_ref().map(|t| Json::array(t.iter().map(|&(a, b)| Json::numbers(&[a, b])).collect())));
         };
         let region = |put: &mut dyn FnMut(&str, Option<Json>), st: &RegionSettings| {
             put("name", str(&st.name));

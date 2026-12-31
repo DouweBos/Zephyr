@@ -178,6 +178,9 @@ pub struct RoadPlan {
     pub lift: f64,
     pub reach: Option<f64>,
     pub sectors: Vec<Sector>,
+    /// Shares of the road from `from` that run through a town: a boulevard draws its red cycle lanes, kerbs and
+    /// footpaths only there, and is a main road with grey edge lines and a shoulder elsewhere.
+    pub town: Vec<(f64, f64)>,
     pub patched: bool,
     pub follow: Option<Follow>,
 }

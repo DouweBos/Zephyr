@@ -28,7 +28,7 @@ The same table (`island::commands::all()`) drives the CLI's `help` and MCP's `to
 | Kind | Commands |
 | ---- | -------- |
 | Junctions | add-junction, move-junction, rename-junction, set-junction-elevation, remove-junction |
-| Roads | add-road, remove-road, set-road (class, radius, wiggle, grade, maxGrade, lift, reach, smoothing, patched, a new name, new ends), move-road-point, insert-road-point, remove-road-point, set-road-point (a corner's radius, a pinned height) |
+| Roads | add-road, remove-road, set-road (class, radius, wiggle, grade, maxGrade, lift, reach, smoothing, patched, town stretches, a new name, new ends), move-road-point, insert-road-point, remove-road-point, set-road-point (a corner's radius, a pinned height) |
 | Land cover | paint-region, set-region, remove-region, move-region-point, insert-region-point, remove-region-point |
 | Towns | set-town, remove-town, set-centre (the paved centre) |
 | Landmarks | add-landmark, move-landmark, remove-landmark: at a point, moored, or beside a road a share of the way along it |

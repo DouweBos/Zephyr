@@ -218,7 +218,7 @@ pub fn lines(look: (RoadSurface, RoadClass)) -> Option<(Option<(f64, f64)>, f64,
         return None;
     }
     Some(match class {
-        RoadClass::Boulevard => (Some((3.6, 5.4)), 2.92, 0.14),
+        RoadClass::Boulevard | RoadClass::Main => (Some((3.6, 5.4)), 2.92, 0.14),
         RoadClass::Country => (Some((1.8, 4.2)), 3.0 - 0.225, 0.11),
         RoadClass::Pass => (Some((4.05, 4.95)), 2.9 - 0.225, 0.11),
         RoadClass::Coast => (Some((4.05, 4.95)), 3.3 - 0.225, 0.11),

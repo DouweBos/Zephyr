@@ -22,7 +22,7 @@ pub fn kerbed(look: Look) -> bool {
     match surface {
         RoadSurface::Gravel | RoadSurface::Boardwalk => false,
         RoadSurface::Asphalt | RoadSurface::Worn => class == RoadClass::Boulevard,
-        RoadSurface::Bricks | RoadSurface::Cobbles => matches!(class, RoadClass::Boulevard | RoadClass::Country | RoadClass::Polder),
+        RoadSurface::Bricks | RoadSurface::Cobbles => matches!(class, RoadClass::Boulevard | RoadClass::Main | RoadClass::Country | RoadClass::Polder),
     }
 }
 
@@ -81,14 +81,22 @@ pub fn find(w: &World) -> Vec<ChangePiece> {
             let (m, kind) = at[k];
             let prev = if k > 0 { (m - at[k - 1].0) / 2.0 - 0.25 } else { f64::INFINITY };
             let next = if k + 1 < at.len() { (at[k + 1].0 - m) / 2.0 - 0.25 } else { f64::INFINITY };
-            let half = (length(kind) / 2.0).min(prev).min(next).min(m - lo).min(hi - m);
+            let bridge = kind == ChangeKind::BridgeApproach && road.bridges.iter().any(|b| b.0 == m || b.1 == m);
+            let onto_deck = road.is_bridge(m + 0.5);
+            // A bridge's approach runs twice its half on the land side only, so it keeps within that side's share.
+            let (before, after) = (prev.min(m - lo), next.min(hi - m));
+            let (before, after) = match (bridge, onto_deck) {
+                (true, true) => (before / 2.0, after),
+                (true, false) => (before, after / 2.0),
+                _ => (before, after),
+            };
+            let half = (length(kind) / 2.0).min(before).min(after);
             if half < 1.5 {
                 continue;
             }
-            let bridge = kind == ChangeKind::BridgeApproach && road.bridges.iter().any(|b| b.0 == m || b.1 == m);
             // A bridge's approach runs on the land side only, so the deck keeps its section end to end.
             let (start, end) = if bridge {
-                if road.is_bridge(m + 0.5) { (m - 2.0 * half, m) } else { (m, m + 2.0 * half) }
+                if onto_deck { (m - 2.0 * half, m) } else { (m, m + 2.0 * half) }
             } else {
                 (m - half, m + half)
             };

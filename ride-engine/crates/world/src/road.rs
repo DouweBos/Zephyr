@@ -16,6 +16,9 @@ pub enum RoadClass {
     Dyke,
     /// A country road with a two-way red fietspad on its right, beyond a grass verge.
     Polder,
+    /// How a boulevard draws out of town (`SurfaceStretch::town`): its width, grey edge lines and a paved shoulder,
+    /// no cycle lanes or kerbs. Never a design's class, so not in `ALL` or `NAMES`.
+    Main,
 }
 
 impl RoadClass {
@@ -32,12 +35,12 @@ impl RoadClass {
         Self::NAMES.iter().position(|n| *n == s).map(|i| Self::ALL[i])
     }
     pub fn name(self) -> &'static str {
-        Self::NAMES[self as usize]
+        if self == Self::Main { "main" } else { Self::NAMES[self as usize] }
     }
     /// Half the carriageway's width, metres.
     pub fn half_width(self) -> f64 {
         match self {
-            Self::Boulevard => ROAD_HALF_WIDTH,
+            Self::Boulevard | Self::Main => ROAD_HALF_WIDTH,
             Self::Country => 3.0,
             Self::Lane => 2.1,
             Self::Pass => 2.9,

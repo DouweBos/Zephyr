@@ -432,7 +432,8 @@
       "path": [[-10.0, 3.0, 28]],
       "radius": 28,
       "lift": 1.6,
-      "reach": 6
+      "reach": 6,
+      "town": [[0, 1]]
     },
     {
       "name": "Polder Lane", "class": "lane",
@@ -466,7 +467,8 @@
       "to": "havenmouth",
       "radius": 600,
       "patched": true,
-      "follow": {"coast": 240}
+      "follow": {"coast": 240},
+      "town": [[0, 0.03], [0.78, 1]]
     },
     {
       "name": "Old Salt Road", "class": "lane",
@@ -483,7 +485,8 @@
       "to": "havenmouth",
       "radius": 500,
       "sectors": [[0.8, 0.95, "cobbles", "Harbour Setts"]],
-      "follow": {"river": "River Aeol", "offset": 230}
+      "follow": {"river": "River Aeol", "offset": 230},
+      "town": [[0, 0.055], [0.955, 1]]
     },
     {
       "name": "Market Lane", "class": "lane",
@@ -536,7 +539,8 @@
       "to": "beacon",
       "path": [[-3.1, 1.4], [-2.7, 2.6], [-2.4, 3.6], [-1.2, 4.25], [0.3, 4.75]],
       "radius": 180,
-      "sectors": [[0.3, 0.52, "gravel", "Ridgeway Strade"], [0.66, 0.86, "gravel", "Beacon Track"]]
+      "sectors": [[0.3, 0.52, "gravel", "Ridgeway Strade"], [0.66, 0.86, "gravel", "Beacon Track"]],
+      "town": [[0, 0.025]]
     },
     {
       "name": "Beacon Road", "class": "lane",
@@ -564,7 +568,8 @@
       "from": "market",
       "to": "mere-end",
       "radius": 500,
-      "follow": {"river": "River Aeol", "offset": 190}
+      "follow": {"river": "River Aeol", "offset": 190},
+      "town": [[0, 0.095], [0.95, 1]]
     },
     {
       "name": "Lakeside Road", "class": "country",
@@ -579,7 +584,8 @@
       "from": "market",
       "to": "east-cross",
       "path": [[0.6, -2.6], [1.5, -2.15], [2.6, -2.0], [3.5, -1.4], [4.5, -1.5], [5.4, -1.0], [6.4, -1.3], [7.3, -1.05]],
-      "radius": 320
+      "radius": 320,
+      "town": [[0, 0.035]]
     },
     {
       "name": "Chapel Wall", "class": "lane",
@@ -689,7 +695,14 @@
       ],
       "radius": 200
     },
-    {"name": "The Promenade", "from": "havenmouth", "to": "quay", "path": [[0.42, -8.52, 40]], "radius": 40},
+    {
+      "name": "The Promenade",
+      "from": "havenmouth",
+      "to": "quay",
+      "path": [[0.42, -8.52, 40]],
+      "radius": 40,
+      "town": [[0, 1]]
+    },
     {
       "name": "Fort Street", "class": "country",
       "from": "quay",
@@ -714,7 +727,8 @@
       "path": [],
       "radius": 30,
       "lift": 0.8,
-      "reach": 6
+      "reach": 6,
+      "town": [[0, 1]]
     },
     {
       "name": "Westgate Road",
@@ -724,7 +738,8 @@
       "path": [],
       "radius": 30,
       "lift": 0.8,
-      "reach": 6
+      "reach": 6,
+      "town": [[0, 1]]
     },
     {
       "name": "West Dyke",

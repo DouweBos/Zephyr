@@ -103,6 +103,9 @@ pub struct SurfaceStretch {
     pub name: Option<String>,
     #[serde(default = "main_half_width")]
     pub half_width: f64,
+    /// Through a town: a boulevard's red cycle lanes, kerbs and footpaths show only on these stretches.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub town: bool,
 }
 
 fn main_half_width() -> f64 {
@@ -111,7 +114,7 @@ fn main_half_width() -> f64 {
 
 impl SurfaceStretch {
     pub fn new(start_m: f64, end_m: f64, surface: RoadSurface, name: Option<String>, half_width: f64) -> Self {
-        Self { start_m, end_m, surface, name, half_width }
+        Self { start_m, end_m, surface, name, half_width, town: false }
     }
     pub fn length_m(&self) -> f64 {
         self.end_m - self.start_m
@@ -130,13 +133,41 @@ pub const VILLAGE_HALF_WIDTH: f64 = 3.0;
 
 /// A road's surfaces from its `from` end, covering it end to end with no gaps.
 pub fn stretches(road: &Road, plan: &RoadPlan, centres: &Centres) -> Vec<SurfaceStretch> {
-    cover(&laid(road, plan, centres), road.length_m(), road.half_width)
+    let covered = cover(&laid(road, plan, centres), road.length_m(), road.half_width)
         .into_iter()
         .map(|s| {
             let hw = crate::swift::smin(s.half_width, s.surface.narrow_half_width().unwrap_or(f64::INFINITY));
             SurfaceStretch { half_width: hw, ..s }
         })
-        .collect()
+        .collect();
+    let length = road.length_m();
+    let town: Vec<(f64, f64)> = plan.town.iter().map(|&(a, b)| (a * length, b * length)).collect();
+    in_towns(covered, &town)
+}
+
+/// The stretches cut where a town begins and ends, those inside flagged `town`; an edge within `SNAP_M` of where the
+/// surface already changes (a village's paving) moves there, so the road changes once.
+pub fn in_towns(stretches: Vec<SurfaceStretch>, town: &[(f64, f64)]) -> Vec<SurfaceStretch> {
+    const SNAP_M: f64 = 50.0;
+    if town.is_empty() {
+        return stretches;
+    }
+    let edges: Vec<f64> = stretches.iter().skip(1).map(|s| s.start_m).collect();
+    let snap = |c: f64| edges.iter().copied().filter(|e| (e - c).abs() < SNAP_M).min_by(|a, b| (a - c).abs().total_cmp(&(b - c).abs())).unwrap_or(c);
+    let town: Vec<(f64, f64)> = town.iter().map(|&(a, b)| (snap(a), snap(b))).collect();
+    let town = &town[..];
+    let inside = |m: f64| town.iter().any(|&(a, b)| a <= m && m < b);
+    let mut out = vec![];
+    for s in stretches {
+        let mut cuts: Vec<f64> = town.iter().flat_map(|&(a, b)| [a, b]).filter(|&c| c > s.start_m + 0.01 && c < s.end_m - 0.01).collect();
+        cuts.sort_by(|a, b| a.total_cmp(b));
+        let mut from = s.start_m;
+        for to in cuts.into_iter().chain([s.end_m]) {
+            out.push(SurfaceStretch { start_m: from, end_m: to, town: inside((from + to) / 2.0), ..s.clone() });
+            from = to;
+        }
+    }
+    out
 }
 
 pub fn laid(road: &Road, plan: &RoadPlan, centres: &Centres) -> Vec<SurfaceStretch> {

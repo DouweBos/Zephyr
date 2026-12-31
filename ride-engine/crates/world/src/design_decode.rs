@@ -89,6 +89,16 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
             });
         }
     }
+    let mut town = vec![];
+    if let Some(rows) = opt(v, "town").and_then(Value::as_array) {
+        for row in rows {
+            let row = array(row, at)?;
+            if row.len() != 2 {
+                return Err(format!("{at}: a town stretch is [from, to]"));
+            }
+            town.push((num(&row[0], at)?, num(&row[1], at)?));
+        }
+    }
     let follow = match opt(v, "follow") {
         Some(f) => {
             object(f, at)?;
@@ -114,6 +124,7 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
         lift: opt_num(v, "lift", at)?.unwrap_or(0.0),
         reach: opt_num(v, "reach", at)?,
         sectors,
+        town,
         patched: opt(v, "patched").map(|b| b.as_bool().ok_or(format!("{at}: patched is true or false"))).transpose()?.unwrap_or(false),
         follow,
     })

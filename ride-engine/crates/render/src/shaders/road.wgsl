@@ -1,7 +1,7 @@
 // The road (road.gdshader): surfaces, classes, lines and verges as clean colour with soft low-frequency wear; setts,
 // bricks and planks drawn, joints fading before they could shimmer. UV.x metres across (signed) + 20 per surface (0
 // asphalt, 1 rough, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) + 160 per class (0 boulevard, 1 country, 2 lane, 3 pass,
-// 4 coast, 5 dyke, 6 polder); UV.y metres along.
+// 4 coast, 5 dyke, 6 polder, 7 main: a boulevard out of town); UV.y metres along.
 
 const ASPHALT = vec3<f32>(0.0780, 0.0800, 0.0860);
 const ASPHALT_PATCH = vec3<f32>(0.0600, 0.0615, 0.0660);
@@ -101,8 +101,9 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         along = -in.world.z;
     }
     let lane_road = cls != 0;
-    let hw = select(select(select(select(select(select(3.0, 2.9, cls == 5), 3.3, cls == 4), 2.9, cls == 3), 2.1, cls == 2), 3.0, cls == 1), 4.6, cls == 0);
-    let kerbed = !junction_patch && !painted && select((cls == 1 || cls == 6) && (kind == 2 || kind == 4), kind != 3 && kind != 5, cls == 0);
+    let main_road = cls == 7;
+    let hw = select(select(select(select(select(select(3.0, 2.9, cls == 5), 3.3, cls == 4), 2.9, cls == 3), 2.1, cls == 2), 3.0, cls == 1), 4.6, cls == 0 || main_road);
+    let kerbed = !junction_patch && !painted && select((cls == 1 || cls == 6 || main_road) && (kind == 2 || kind == 4), kind != 3 && kind != 5, cls == 0);
     let across = select(abs(x), 0.0, junction_patch);
     let rp = vec2<f32>(x, along);
     let dist = length(in.world - g.camera.xyz);
@@ -132,7 +133,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     var albedo = ASPHALT * (0.93 + rollers * 0.3 + age * 0.2 + stretch * 0.26 + mottle * 0.14 + fleck + grain * 0.14);
     // Tyres polish two paths down each lane; oil darkens a band down its middle.
     let narrow = cls == 2 || cls == 5;
-    let lane_w = select(select(hw, hw * 2.0, narrow), 2.84, cls == 0);
+    let lane_w = select(select(hw, hw * 2.0, narrow), 2.84, cls == 0 || main_road);
     let lane_x = select(abs(across - lane_w * 0.5), across, narrow);
     let tracks = smoothstep(0.55, 0.15, abs(lane_x - 0.8)) * (0.55 + 0.45 * noise(vec2<f32>(along * 0.1, x)));
     let drips = smoothstep(0.45, 0.05, lane_x) * (0.45 + 0.55 * smoothstep(0.3, 0.7, noise(vec2<f32>(along * 0.4, x * 3.0))));
@@ -201,13 +202,18 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         nmap = mix(flat_n, normalize(vec3<f32>(b.w, b.z, 6.0)) * 0.5 + 0.5, close);
         rough = 0.85 - 0.08 * tracks;
     } else if (paved && lane_road) {
-        let lined = select(0.0, 1.0, cls == 3 || cls == 4);
-        let centre = smoothstep(0.07, 0.055, across) * step(fract(along / select(9.0, 6.0, cls == 1)), select(0.45, 0.3, cls == 1))
+        let lined = select(0.0, 1.0, cls == 3 || cls == 4 || main_road);
+        let centre = smoothstep(0.07, 0.055, across) * step(fract(along / select(9.0, 6.0, cls == 1)), select(select(0.45, 0.4, main_road), 0.3, cls == 1))
             * select(lined * (0.85 + 0.15 * wear), 0.5 + 0.3 * wear, cls == 1);
         // A crisp edge line on every lined lane, 11 cm wide, a hand's width in from the edge; a polder road's dashed
         // (3 m on, 3 m off) as Dutch 60 km/h roads are marked; none beside a dyke's red strips.
         var edge_line = smoothstep(hw - 0.29, hw - 0.27, across) * smoothstep(hw - 0.16, hw - 0.18, across) * (0.9 + 0.1 * wear);
         edge_line *= select(select(1.0, step(fract(along / 6.0), 0.5), cls == 6), 0.0, cls == 5);
+        if (main_road) {
+            // Out of town a boulevard's lanes end at a crisp edge line where its cycle lanes were, a grey paved
+            // shoulder beyond it out to the edge.
+            edge_line = smoothstep(2.84, 2.86, across) * smoothstep(3.0, 2.98, across) * (0.9 + 0.1 * wear);
+        }
         if (cls == 5) {
             // A dyke's red cycle strips (fietsstroken) from 1.45 m out to the edge, split from the grey middle by a
             // short dashed line, 1 m on and 1 m off.
@@ -236,7 +242,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
             turf = turf_paint(in.world.xz, art_green(VERGE_GREEN), dist, 1.0, 0.0, vec4<f32>(0.86, 0.8, 0.3, 0.16), tex, ground);
         }
         var verge = turf.color;
-        if (cls >= 1 && cls <= 4) {
+        if ((cls >= 1 && cls <= 4) || main_road) {
             // Out of the polder and the towns the edge line has a gravel shoulder before the grass, narrower on a lane.
             let width = select(0.9, 0.35, cls == 2);
             let shoulder = smoothstep(hw + width, hw + width + 0.7, across + (noise(vec2<f32>(along * 0.5, x * 1.3)) - 0.5) * 0.7);

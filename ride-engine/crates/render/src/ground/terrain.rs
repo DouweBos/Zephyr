@@ -291,15 +291,15 @@ pub fn edge(packing: f32, u: f32) -> f32 {
     let across = x.abs();
     let class = ((surface + 0.5) / 8.0).floor() as i32;
     let kind = (surface.rem_euclid(8.0) + 0.5) as i32;
-    let hw = [4.6, 3.0, 2.1, 2.9, 3.3, 2.9, 3.0][class.clamp(0, 6) as usize];
+    let hw = [4.6, 3.0, 2.1, 2.9, 3.3, 2.9, 3.0, 4.6][class.clamp(0, 7) as usize];
     // Junction patches (6) and their paint (7) are hard all across.
-    if class == 0 || kind >= 5 || ((class == 1 || class == 6) && (kind == 2 || kind == 4)) {
+    if class == 0 || kind >= 5 || ((class == 1 || class == 6 || class == 7) && (kind == 2 || kind == 4)) {
         return -1.0;
     }
     if kind == 3 {
         return across - 2.4;
     }
-    let edge = across - hw - if class == 3 || class == 4 { 1.1 } else { 0.04 };
+    let edge = across - hw - if class == 3 || class == 4 || class == 7 { 1.1 } else { 0.04 };
     // A polder road's fietspad, 5.5 to 8 m to its right (RoadClass::POLDER_PATH_M), is hard too.
     if class == 6 && x > 0.0 { edge.min((5.5 - x).max(x - 8.0)) } else { edge }
 }
