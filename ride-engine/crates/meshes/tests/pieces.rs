@@ -180,3 +180,33 @@ fn riders_through_a_junction_stay_on_its_piece() {
     assert!(checked > 200, "only {checked} points through junctions");
     assert!(off.is_empty(), "{} of {checked} off the tarmac: {:?}", off.len(), &off[..off.len().min(10)]);
 }
+
+/// A mini roundabout's island is a painted ring round bare asphalt, not a disc of paint riders cross.
+#[test]
+fn a_mini_roundabouts_island_is_a_ring_round_asphalt() {
+    use meshes::pieces::markings::{ISLAND_BAND, ISLAND_M};
+    let w = world();
+    let mut checked = 0;
+    for b in built().iter().filter(|b| b.piece.kind == JunctionKind::MiniRoundabout) {
+        let mesh = tiles::roads(key0(b.centre.0, b.centre.1), w);
+        let paint = junction_mesh::paint_u();
+        let (mut in_middle, mut on_ring) = (0, 0);
+        for t in mesh.indices.chunks(3) {
+            if t.iter().any(|&i| (mesh.uvs[i as usize].x - paint).abs() > 1e-3) {
+                continue;
+            }
+            let pts: Vec<(f64, f64)> = t.iter().map(|&i| (mesh.positions[i as usize].x as f64 - b.centre.0, -mesh.positions[i as usize].z as f64 - b.centre.1)).collect();
+            let r = |p: (f64, f64)| p.0.hypot(p.1);
+            if pts.iter().any(|&p| r(p) < ISLAND_M - ISLAND_BAND - 0.05) {
+                in_middle += 1;
+            }
+            if pts.iter().all(|&p| (r(p) - (ISLAND_M - ISLAND_BAND / 2.0)).abs() <= ISLAND_BAND / 2.0 + 0.01) {
+                on_ring += 1;
+            }
+        }
+        assert_eq!(in_middle, 0, "{}: paint inside the island's ring", b.piece.junction);
+        assert!(on_ring >= 40, "{}: the island's ring has {on_ring} triangles", b.piece.junction);
+        checked += 1;
+    }
+    assert!(checked > 0);
+}

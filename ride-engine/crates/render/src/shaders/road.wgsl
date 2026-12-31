@@ -90,7 +90,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let surface = floor((in.uv.x + 10.0) / 20.0);
     let raw_kind = i32(gmod(surface, 8.0) + 0.5);
     // A junction piece's patch (6) carries its paving in the class slot and is laid out in island metres, no lines or
-    // kerbs; paint on it (7) is plain line colour.
+    // kerbs; paint on it (7) is line colour over the asphalt, laid out in island metres too (its uvs are constant).
     let junction_patch = raw_kind == 6;
     let painted = raw_kind == 7;
     var x = in.uv.x - 20.0 * surface;
@@ -100,6 +100,8 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     if (junction_patch) {
         kind = cls;
         cls = 1;
+    }
+    if (junction_patch || painted) {
         x = in.world.x;
         along = -in.world.z;
     }
@@ -107,7 +109,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let main_road = cls == 7;
     let hw = select(select(select(select(select(select(3.0, 2.9, cls == 5), 3.3, cls == 4), 2.9, cls == 3), 2.1, cls == 2), 3.0, cls == 1), 4.6, cls == 0 || main_road);
     let kerbed = !junction_patch && !painted && select((cls == 1 || cls == 6 || main_road) && (kind == 2 || kind == 4), kind != 3 && kind != 5, cls == 0);
-    let across = select(abs(x), 0.0, junction_patch);
+    let across = select(abs(x), 0.0, junction_patch || painted);
     let rp = vec2<f32>(x, along);
     let dist = length(in.world - g.camera.xyz);
     let close = 1.0 - smoothstep(8.0, 30.0, dist);
@@ -356,7 +358,9 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     }
 
     if (painted) {
-        albedo = LINE_COLOR * (0.88 + 0.12 * wear);
+        // Worn through in flecks where the aggregate shows, so the asphalt's grain reads under it.
+        let worn = 0.86 + 0.12 * wear - 0.3 * max(fleck, 0.0) - 0.08 * max(grain, 0.0);
+        albedo = mix(albedo, LINE_COLOR, clamp(worn, 0.0, 1.0));
         nmap = flat_n;
         rough = 0.6;
     }

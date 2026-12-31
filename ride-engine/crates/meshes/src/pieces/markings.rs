@@ -10,8 +10,10 @@ use crate::tiles::world;
 
 /// Give-way teeth: base, height and pitch across the lane, metres.
 const TOOTH: (f64, f64, f64) = (0.5, 0.6, 0.75);
-/// A mini roundabout's painted island, metres.
+/// A mini roundabout's painted island: its outer radius and the ring's width, metres, and the ring's segments.
 pub const ISLAND_M: f64 = 2.0;
+pub const ISLAND_BAND: f64 = 0.3;
+const ISLAND_SEGMENTS: usize = 28;
 
 type P = (f64, f64);
 
@@ -187,16 +189,14 @@ pub fn markings(b: &Built, rows: &[Row], ring: &[V3], tris: &[[usize; 3]], top: 
         }
     }
     if roundabout {
-        let c = (b.centre.0, b.centre.1);
-        let mid = paint.vertex(c, 0.06);
-        let rim: Vec<u32> = (0..20)
+        // The island is a painted ring round bare asphalt: riders cross a mini roundabout's middle, so it's no fill.
+        let (c, r) = ((b.centre.0, b.centre.1), ISLAND_M - ISLAND_BAND / 2.0);
+        let path: Vec<P> = (0..=ISLAND_SEGMENTS)
             .map(|k| {
-                let a = k as f64 / 20.0 * std::f64::consts::TAU;
-                paint.vertex((c.0 + ISLAND_M * a.cos(), c.1 + ISLAND_M * a.sin()), 0.0)
+                let a = k as f64 / ISLAND_SEGMENTS as f64 * std::f64::consts::TAU;
+                (c.0 + r * a.cos(), c.1 + r * a.sin())
             })
             .collect();
-        for k in 0..rim.len() {
-            paint.mesh.triangle(mid, rim[k], rim[(k + 1) % rim.len()]);
-        }
+        paint.strip(&path, ISLAND_BAND, |_| true);
     }
 }
