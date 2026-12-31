@@ -11,9 +11,10 @@ import ZephyrKit
 struct RideAnnouncementToast: View {
     let announcement: RideAnnouncement
     var thumbBack: (() -> Void)?
+    @Environment(\.floatsOverWorld) private var floats
 
     var body: some View {
-        GlassToast(symbol: announcement.symbol, message: announcement.message, tone: tone, action: thumbAction)
+        GlassToast(symbol: announcement.symbol, message: announcement.message, tone: tone, action: thumbAction, frosted: floats)
             .frame(maxWidth: 420)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.updatesFrequently)

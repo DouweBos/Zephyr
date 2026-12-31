@@ -1,12 +1,13 @@
 // DesignSystem/RideSurface.swift
 // Zephyr
 //
-// The ride's cards: glass while they float over the world, plain cards on the background in the flat ride view.
+// The ride's cards: light frosted HUD panels while they float over the world, plain cards on the background in the flat
+// ride view.
 
 import SwiftUI
 
 extension EnvironmentValues {
-    /// Whether ride cards float over a world (glass) or sit on the background (cards).
+    /// Whether ride cards float over a world (frosted panels) or sit on the background (cards).
     @Entry var floatsOverWorld = true
 }
 
@@ -16,7 +17,7 @@ private struct RideSurface<S: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
         if floats {
-            content.glass(in: shape)
+            content.hudPanel(in: shape)
         } else {
             content
                 .background(Theme.surface, in: shape)
@@ -26,7 +27,7 @@ private struct RideSurface<S: Shape>: ViewModifier {
 }
 
 extension View {
-    func rideSurface(in shape: some Shape = RoundedRectangle(cornerRadius: Theme.Radius.glass)) -> some View {
+    func rideSurface(in shape: some Shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)) -> some View {
         modifier(RideSurface(shape: shape))
     }
 }

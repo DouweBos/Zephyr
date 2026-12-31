@@ -1,7 +1,7 @@
 // Components/LevelUpMoment.swift
 // Zephyr
 //
-// A new level reached mid-ride, made a moment of: a glass card over the road with the level large, a ring of the
+// A new level reached mid-ride, made a moment of: a frosted card over the road with the level large, a ring of the
 // accent opening behind its badge, and what it unlocked in the Garage. It holds for eight seconds, then goes.
 
 import SwiftUI
@@ -48,7 +48,7 @@ struct LevelUpMoment: View {
         .padding(.horizontal, Theme.Spacing.xl)
         .padding(.vertical, Theme.Spacing.lg)
         .frame(minWidth: 280, maxWidth: 420)
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+        .rideSurface(in: RoundedRectangle(cornerRadius: Theme.Radius.glass, style: .continuous))
         .scaleEffect(shown || reduceMotion ? 1 : 0.9)
         .opacity(shown ? 1 : 0)
         .onAppear { withAnimation(.spring(duration: 0.6, bounce: 0.3)) { shown = true } }

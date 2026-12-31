@@ -46,6 +46,8 @@ struct GlassToast: View {
     var onDismiss: (() -> Void)?
     /// One quiet action beside the message.
     var action: Action?
+    /// The ride HUD's light frost instead of glass, over the world.
+    var frosted = false
 
     struct Action {
         let symbol: String
@@ -91,7 +93,19 @@ struct GlassToast: View {
         .padding(.trailing, Theme.Spacing.sm)
         .padding(.vertical, Theme.Spacing.md)
         .frame(maxWidth: 560)
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous))
+        .modifier(ToastSurface(frosted: frosted))
+    }
+
+    private struct ToastSurface: ViewModifier {
+        let frosted: Bool
+
+        func body(content: Content) -> some View {
+            if frosted {
+                content.hudPanel(in: RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous))
+            } else {
+                content.glass(in: RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous))
+            }
+        }
     }
 }
 
