@@ -185,8 +185,10 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         let e = min(min(cf.x - 0.9, 6.0 - cf.x), min(cf.y, 1.87 - cf.y)) + wander;
         let patched = step(0.6, hash(cell)) * smoothstep(-0.2 - px, 0.4 + px, e);
         albedo = mix(albedo, albedo * mix(0.9, 0.96, hash(cell + 2.0)), patched);
-        let crack = smoothstep(0.03, 0.0, abs(noise(rp * 1.3) - 0.5)) * step(across, 4.4) * fade(px, 6.0);
-        albedo *= 1.0 - 0.45 * crack;
+        // Tar in the cracks: broken into short runs, as an unbroken iso-line read as contour lines drawn on the road.
+        let runs = smoothstep(0.62, 0.7, noise(rp * 0.45 + 11.0)) * smoothstep(0.3, 0.45, noise(vec2<f32>(along * 0.7, x * 0.7) + 5.0));
+        let crack = smoothstep(0.02, 0.0, abs(noise(rp * 1.3) - 0.5)) * runs * step(across, 4.4) * fade(px, 6.0);
+        albedo *= 1.0 - 0.3 * crack;
         rough = 0.9;
     }
 
