@@ -30,9 +30,6 @@ struct RideWorldHUD<Controls: View>: View {
                 .padding(.top, roomy ? 0 : 132)
                 VStack(spacing: Theme.Spacing.md) {
                     Spacer()
-                    if let cards = ride.shownTurnCards {
-                        TurnCards(choice: cards) { ride.setTurn($0) }
-                    }
                     bottom
                 }
             }
@@ -77,12 +74,12 @@ struct RideWorldHUD<Controls: View>: View {
                 HStack(alignment: .bottom, spacing: Theme.Spacing.md) {
                     profile
                     Spacer(minLength: 0)
-                    controls
+                    centreBottom
                     Spacer(minLength: 0)
                     RideMinimapCard(ride: ride)
                 }
                 VStack(spacing: Theme.Spacing.md) {
-                    controls
+                    centreBottom
                     HStack(alignment: .bottom) {
                         profile
                         Spacer(minLength: Theme.Spacing.md)
@@ -91,6 +88,16 @@ struct RideWorldHUD<Controls: View>: View {
                 }
             }
         } else {
+            centreBottom
+        }
+    }
+
+    /// Turn cards sit at the bottom edge, between the profile and the map, so they never cover your rider.
+    private var centreBottom: some View {
+        VStack(spacing: Theme.Spacing.sm) {
+            if let cards = ride.shownTurnCards {
+                TurnCards(choice: cards) { ride.setTurn($0) }
+            }
             controls
         }
     }
