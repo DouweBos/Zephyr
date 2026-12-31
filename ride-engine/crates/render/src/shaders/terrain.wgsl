@@ -26,6 +26,9 @@ const VINE_SOIL = vec3<f32>(0.3931, 0.2234, 0.1005);
 const ALPINE = vec3<f32>(0.2530, 0.3801, 0.0684);
 const ROCK_GREY = vec3<f32>(0.3185, 0.3070, 0.2633);
 const LIMESTONE = vec3<f32>(0.3931, 0.3672, 0.3185);
+const GRANITE = vec3<f32>(0.0850, 0.0840, 0.0800);
+const SCREE = vec3<f32>(0.1800, 0.1780, 0.1700);
+const ALPINE_HIGH = vec3<f32>(0.1500, 0.1700, 0.0600);
 const SNOW_WHITE = vec3<f32>(0.8900, 0.9114, 0.9551);
 const DIRT = vec3<f32>(0.1873, 0.1193, 0.0593);
 const VERGE_GREEN = vec3<f32>(0.1065, 0.1960, 0.0220);
@@ -183,9 +186,18 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let alpine = clamp(alp + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0);
     if (alpine > 0.0) {
         var turf = ALPINE * (0.9 + 0.16 * noise(p * 0.06)) * (0.94 + 0.1 * clumps);
-        turf = mix(turf, vec3<f32>(luma(turf)) * vec3<f32>(1.02, 1.03, 0.9), tundra * 0.5);
+        // Above the tree line the pasture thins to an olive, browner sward.
+        turf = mix(turf, ALPINE_HIGH * (0.85 + 0.3 * noise(p * 0.05 + 4.0)), smoothstep(0.6, 0.98, island_alpine) * 0.7);
+        // Tundra: a dun, olive-brown short turf, darker than the pastures, so the high slopes don't pale to beige.
+        turf = mix(turf, vec3<f32>(0.115, 0.11, 0.06) * (0.8 + 0.4 * fbm(p * 0.04 + 1.3)), tundra * 0.85);
         color = mix(color, turf, alpine);
     }
+    // Scree fans below the crags above a climb island's tree line: grey stone run down the fall line.
+    let fall = normalize(wn.xz + vec2<f32>(1e-4, 0.0));
+    let downhill = vec2<f32>(dot(p, fall), dot(p, vec2<f32>(-fall.y, fall.x)));
+    let fan = fbm(vec2<f32>(downhill.x * 0.006, downhill.y * 0.03) + 5.3);
+    let alp_scree = select(0.0, smoothstep(0.75, 0.97, island_alpine) * smoothstep(0.1, 0.22, slope)
+        * smoothstep(0.5, 0.6, fan + (fine - 0.5) * 0.06), island) * (1.0 - forest);
     let scree = select(smoothstep(800.0, 880.0, in.world.y) * smoothstep(1300.0, 1220.0, in.world.y)
         * smoothstep(0.5, 0.62, fbm(vec2<f32>(p.x * 0.012, in.world.y * 0.03)) + fine * 0.08) * (1.0 - forest), 0.0, island);
     // Rock: a flat grey in soft bands along its strata, broken stone up close so limestone never reads as snow.
@@ -195,16 +207,33 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         + alp * smoothstep(0.15, 0.3, slope) + stony * (0.8 + 0.2 * smoothstep(0.3, 0.6, mid + fine * 0.4)), 0.0, 1.0);
     let sea_cliff = select(shore_px.g, 0.0, island);
     rockiness = max(rockiness, sea_cliff * smoothstep(0.07, 0.15, slope + (mid - 0.5) * 0.08 + (fine - 0.5) * 0.06));
+    // Above the tree line the slopes break into crags sooner.
+    rockiness = max(rockiness, select(0.0, smoothstep(0.75, 0.97, island_alpine) * smoothstep(0.26, 0.34, slope + (mid - 0.5) * 0.2), island));
     if (rockiness > 0.0) {
-        var rock = ROCK_GREY * (0.78 + 0.34 * fbm(vec2<f32>(in.world.y * 0.25, (in.world.x + in.world.z) * 0.02)));
+        let strata = fbm(vec2<f32>(in.world.y * 0.25, (in.world.x + in.world.z) * 0.02));
+        var rock = ROCK_GREY * (0.78 + 0.34 * strata);
         rock *= 0.86 + 0.24 * fbm(p * 0.0045 + 11.0);
         rock = mix(rock, LIMESTONE * (0.9 + 0.12 * fbm(p * 0.02)), smoothstep(0.88, 0.98, island_rock) * 0.85);
-        rock = mix(rock, ROCK_GREY * 1.25, tundra * 0.7);
+        // A climb island's crags: dark weathered granite in bands, lighter on the broken faces, so far peaks keep their
+        // contrast rather than reading as one pale wall.
+        let crag = GRANITE * (0.7 + 0.7 * strata) * (0.8 + 0.5 * smoothstep(0.3, 0.7, fbm(p * 0.03 + 2.0)));
+        // On the flatter ground it is scree and gravel with tufts of dun turf, not one bare slab.
+        let pebbles = noise(p * 1.9 + 8.1) * 0.6 + noise(p * 5.7) * 0.4 * fade(px, 5.7);
+        var gravel = SCREE * (0.8 + 0.4 * fbm(p * 0.04 + 6.0)) * mix(1.0, mix(0.72, 1.15, pebbles), fade(px, 1.9) * 0.8 + 0.2);
+        gravel = mix(gravel, vec3<f32>(0.1, 0.097, 0.052), smoothstep(0.6, 0.72, fbm(p * 0.06 + 3.3) + (fine - 0.5) * 0.1) * 0.6);
+        let island_rock_col = mix(gravel, crag, smoothstep(0.18, 0.34, slope + (mid - 0.5) * 0.12));
+        rock = select(rock, island_rock_col, island);
+        rock = mix(rock, select(ROCK_GREY * 1.25, SCREE * (0.9 + 0.3 * strata), island), tundra * 0.7);
         let stones = noise(p * 1.8 + 4.1) * 0.6 + noise(p * 5.3) * 0.4 * fade(px, 5.3);
         rock *= mix(1.0, mix(0.72, 1.1, smoothstep(0.25, 0.7, stones)), fade(px, 1.8) * 0.8 + 0.2);
         color = mix(color, rock, rockiness);
     }
     color = mix(color, ROCK_GREY * 1.3, scree * (1.0 - rockiness));
+    if (alp_scree > 0.0) {
+        let stones = noise(p * 2.3 + 1.7) * 0.6 + noise(p * 6.1) * 0.4 * fade(px, 6.1);
+        let grit = SCREE * (0.85 + 0.3 * fbm(p * 0.05 + 6.0)) * mix(1.0, mix(0.75, 1.12, stones), fade(px, 2.3) * 0.8 + 0.2);
+        color = mix(color, grit, alp_scree * (1.0 - rockiness) * 0.9);
+    }
 
     let snow = select(smoothstep(1280.0, 1380.0, in.world.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope),
         smoothstep(0.42, 0.5, island_snow + (fine - 0.5) * 0.12) * smoothstep(0.5, 0.38, 1.0 - face_n.y), island);
@@ -224,7 +253,8 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         }
         scour = smoothstep(0.58, 0.78, fbm(p * 0.018 + 2.7) + snow_drift * 0.12);
         let thin = select(0.0, smoothstep(0.1, 0.26, slope + (mid - 0.5) * 0.2) * smoothstep(0.4, 0.58, noise(p * 0.07) * 0.6 + fine * 0.4), island);
-        var snow_col = art_white(SNOW_WHITE * select(vec3<f32>(1.0), vec3<f32>(0.97, 1.0, 1.05), island));
+        // A climb island's snow a clean cool white, a shade brighter than the knee leaves it, so it stands off the rock.
+        var snow_col = art_white(SNOW_WHITE * select(vec3<f32>(1.0), vec3<f32>(0.97, 1.0, 1.05), island)) * select(1.0, 1.14, island);
         snow_col *= mix(0.84, 1.02, snow_drift) * mix(1.0, mix(0.9, 1.04, sastrugi), near_eye);
         snow_col = mix(snow_col, snow_col * vec3<f32>(0.84, 0.89, 0.97), scour * 0.55);
         snow_cover = snow * (1.0 - thin * 0.85);
