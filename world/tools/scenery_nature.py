@@ -6,10 +6,29 @@ import random
 from scenery_kit import Model, Piece, cuboid, ellipsoid, facing, loft, lumps, v3
 
 
+def facets(center, radii, seed, rings=3, segments=6):
+    """A block cut in a few big flat faces, so it reads as lit and shadowed planes rather than a lumpy blob: a coarse
+    jittered ellipsoid, flat shaded, its top sliced off level and its sides leaning."""
+    rng = random.Random(seed)
+    piece = ellipsoid(center, radii, rings, segments, lambda u: rng.uniform(-0.2, 0.2))
+    piece.smooth = False
+    top = center[1] + radii[1] * 0.6
+    lean = rng.uniform(-0.25, 0.25)
+    for p in piece.points:
+        p.y = min(p.y, top)
+        p.x += (p.y - center[1]) * lean
+    return piece
+
+
 def rock(variant):
+    """An outcrop of faceted blocks, a big one and smaller ones leaning on it, inside the old boulder's footprint."""
     m = Model()
     v = variant
-    m.add("rock", ellipsoid((0, 0.2, 0), (1.4 + v * 0.3, 0.9 + v * 0.2, 1.1), 6, 9, lumps(v * 2.7 + 1, 0.22)))
+    rx, ry, rz = 1.4 + v * 0.3, 0.9 + v * 0.2, 1.1
+    m.add("rock", facets((0, -0.1, 0), (rx, ry * 1.1, rz), v * 7 + 1))
+    m.add("rock", facets((rx * 0.75, -0.25, rz * 0.4), (rx * 0.5, ry * 0.75, rz * 0.55), v * 7 + 2, 3, 6))
+    if v != 1:
+        m.add("rock", facets((-rx * 0.8, -0.3, -rz * 0.35), (rx * 0.4, ry * 0.6, rz * 0.5), v * 7 + 3, 3, 5))
     return m
 
 
