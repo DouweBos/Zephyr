@@ -197,8 +197,12 @@ final class TrainingStore {
             switch try await api.planOp(op, baseRevision: revision) {
             case .applied(let applied):
                 take(applied.plan)
-                // A settings change shows at once; the profile the backend answers next confirms it.
-                if case .settings(let fields) = op, let applied = try? profile.applying(fields) { profile = applied }
+                // A settings change shows at once; the profile the backend answers next confirms it, and loads asked
+                // before it (a refresh it crossed) answer a profile without it, so they no longer land.
+                if case .settings(let fields) = op, let applied = try? profile.applying(fields) {
+                    profile = applied
+                    landedTickets[StaleParts.profile.rawValue] = issueLoadTicket()
+                }
                 if !applied.messages.isEmpty { lastChanges = applied.messages }
                 await refreshAfterChange()
                 return applied

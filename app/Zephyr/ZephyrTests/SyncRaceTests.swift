@@ -30,6 +30,27 @@ struct SyncRaceTests {
         for ride in rides { #expect(sent.filter { $0 == ride.id }.count == 1, "\(ride.id) sent \(sent)") }
         #expect(network.checkIns == 2)
     }
+
+    @Test func aLoadFromBeforeAnAcceptedFTPDoesNotUndoIt() async throws {
+        let network = SlowTransport()
+        let app = AppSession.mock(signedIn: true) { network.forwarding($0) }
+        let api = try #require(app.training.api)
+        #expect(app.training.profile.ftpOverride != 301)
+        // A refresh's profile, asked before the rider sets an FTP, answers only after the setting is on screen.
+        network.hold = "/api/profile"
+        async let early: Void? = try? app.training.load(.profile, from: api)
+        await network.waitForHeld(1)
+        async let accept: Void = app.setFTP(301)
+        await network.waitForHeld(2)
+        #expect(app.training.profile.ftpOverride == 301)
+        network.releaseOldest()
+        _ = await early
+        #expect(app.training.profile.ftpOverride == 301, "the older answer came back over the rider's change")
+        network.hold = nil
+        network.releaseOldest()
+        await accept
+        #expect(app.training.profile.ftpOverride == 301 && app.training.ftp == 301)
+    }
 }
 
 /// The mock backend at network pace: every answer after `delay`, answers for one path held on request, offline on request.

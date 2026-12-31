@@ -81,7 +81,8 @@ struct RideTests {
         #expect(ride.testResults.first?.label == "FTP")
         #expect(ride.suggestionIsNoise == !FitnessTest.isRealChange(279, from: ride.ftp))
         ride.acceptSuggestedFTP()
-        await eventually { app.training.profile.ftpOverride == 279 }
+        // FTP and threshold HR go up as two settings ops side by side.
+        await eventually { app.training.profile.ftpOverride == 279 && app.training.profile.thresholdHeartRateOverride == 150 }
         #expect(app.training.profile.ftpOverride == 279)
         #expect(ride.acceptedFTP)
         // The mock strap reads 150 bpm throughout, so the test's last 20 minutes set threshold HR to it.
