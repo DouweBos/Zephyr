@@ -7,7 +7,10 @@ const MEADOW_LIGHT = vec3<f32>(0.2140, 0.3424, 0.0363);
 const MEADOW_DRY = vec3<f32>(0.3931, 0.4200, 0.0732);
 const SWARD = vec3<f32>(0.0890, 0.2140, 0.0196);
 const CLOVER = vec3<f32>(0.0732, 0.2330, 0.0331);
-const CROP = vec3<f32>(0.6559, 0.4480, 0.0890);
+const CROP = vec3<f32>(0.4700, 0.3150, 0.0640);
+const BARLEY = vec3<f32>(0.3900, 0.3550, 0.1100);
+const MAIZE = vec3<f32>(0.0560, 0.1500, 0.0200);
+const BEET = vec3<f32>(0.0420, 0.1280, 0.0260);
 const POTATO = vec3<f32>(0.0732, 0.1960, 0.0196);
 const HAY = vec3<f32>(0.3185, 0.4200, 0.0593);
 const SOIL = vec3<f32>(0.1706, 0.0946, 0.0432);
@@ -83,16 +86,34 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let edge = abs(fract(parcel) - 0.5) * vec2<f32>(70.0, 210.0);
     // Only polder ground pays for its fields.
     if (polder > 0.0) {
+        // Each parcel drilled along or across its length, its own crop and shade, so the drone sees a patchwork.
+        let cell = floor(parcel);
+        let pick2 = parcel_pick(cell + vec2<f32>(17.0, 31.0));
+        let along = select(p.x, p.y, pick2 > 0.6);
         let k_rows = fade(px, 1.34);
-        let furrow = mix(0.5, 0.5 + 0.5 * sin(p.x * 8.4), k_rows);
+        let furrow = mix(0.5, 0.5 + 0.5 * sin(along * 8.4), k_rows);
         let potatoes = mix(SOIL, POTATO, mix(0.65, smoothstep(0.3, 0.7, furrow), k_rows));
-        let plough = SOIL * mix(0.85, 1.05, furrow);
+        let plough = SOIL * mix(0.85, 1.05, furrow) * mix(0.8, 1.1, pick2);
         // Hay mown in stripes twelve metres wide, on some parcels raked into windrows.
         let stripe = smoothstep(0.46, 0.54, abs(fract(p.x / 12.0) - 0.5) * 2.0);
         var mown = HAY * mix(0.88, 1.08, mix(0.5, stripe, fade(px, 0.083)));
         let windrow = 1.0 - smoothstep(0.2, 0.55, abs(fract(p.x / 6.0) - 0.5) * 6.0);
         mown = mix(mown, MEADOW_DRY * vec3<f32>(1.12, 1.06, 0.9), windrow * 0.75 * fade(px, 0.5) * step(0.87, pick));
-        var field = select(select(select(select(mown, SWARD, pick < 0.75), plough, pick < 0.35), potatoes, pick < 0.27), CROP, pick < 0.15);
+        // Cereals: wheat, barley, maize or beet by the second pick, each in rows that hold out as a soft grain.
+        let rows_far = mix(0.5, 0.5 + 0.5 * sin(along * 2.1), fade(px, 0.34));
+        var cereal = select(select(select(CROP, BARLEY, pick2 < 0.55), MAIZE, pick2 < 0.32), BEET, pick2 < 0.14);
+        let leafy = step(pick2, 0.32);
+        cereal = mix(cereal, mix(SOIL, cereal, mix(0.55, smoothstep(0.25, 0.75, furrow), k_rows)), leafy);
+        cereal *= mix(0.92, 1.06, rows_far) * (0.9 + 0.16 * noise(p * 0.11 + pick2 * 13.0));
+        cereal = mix(cereal, cereal * vec3<f32>(0.82, 0.86, 0.8), smoothstep(0.55, 0.8, fbm(p * 0.02 + pick * 5.0)) * (1.0 - leafy));
+        var field = select(select(select(select(mown, SWARD, pick < 0.75), plough, pick < 0.35), potatoes, pick < 0.27), cereal, pick < 0.15);
+        // Tramlines every 24 m on the arable parcels: tractor wheelings, box filtered so they thin into a shade far off.
+        let arable = step(pick, 0.35) * step(0.27, pick) + step(pick, 0.15);
+        let lane = abs(gmod(along, 24.0) - 12.0);
+        let wheel = abs(lane - 11.05);
+        let line = clamp((0.3 - wheel) / max(px, 0.05) + 0.5, 0.0, 1.0) * min(1.0, 0.6 / max(px, 0.05));
+        field = mix(field, field * 0.5, line * arable * 0.85);
+        field *= 0.9 + 0.16 * pick2;
         field *= 0.94 + 0.08 * noise(p * 0.05 + pick * 9.0);
         field = mix(field, MEADOW * 0.85, smoothstep(33.5, 34.5, edge.x));
         base = mix(base, field, polder);
@@ -148,6 +169,9 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         let swathes = fbm(p * 0.011) * 0.6 + fbm(p * 0.047 + 3.1) * 0.4;
         color = mix(color, color * mix(0.74, 1.12, smoothstep(0.25, 0.75, swathes)), far * (1.0 - max(polder, region) * 0.5));
     }
+    // The land deepens with distance, so far fields and slopes keep their colour under the haze instead of paling.
+    let deep = smoothstep(100.0, 900.0, dist);
+    color = mix(color, mix(vec3<f32>(luma(color)), color, 1.22) * 0.74, deep);
     let open_grass = (1.0 - polder) * (1.0 - region) * (1.0 - forest) * smoothstep(70.0, 200.0, dist);
     if (open_grass > 0.0) {
         let masses = smoothstep(0.6, 0.68, fbm(p * 0.04 + 8.3) * 0.8 + noise(p * 0.21) * 0.2);
