@@ -182,6 +182,10 @@ impl Cover {
             for k in 0..if lush > 0.0 || marram { 2 } else { 1 } {
                 let jitter = Vec2::new(rng.range(-0.4, 0.4), rng.range(-0.4, 0.4)) * k as f32;
                 let (yaw, tall, phase) = (rng.f() * std::f32::consts::TAU, rng.range(0.8, 1.2), rng.f());
+                // The twin roots off the tarmac too.
+                if k > 0 && edge && g.edge_distance(x + jitter.x, z + jitter.y) < 0.02 {
+                    continue;
+                }
                 out[row].push(Tuft {
                     position: [x + jitter.x, root - 0.04, z + jitter.y],
                     yaw,

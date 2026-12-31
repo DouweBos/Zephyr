@@ -2,7 +2,7 @@
 
 use glam::Vec2;
 
-use super::big::{BIG_CHUNK, SHRUB_SPREAD};
+use super::big::BIG_CHUNK;
 use super::noise::Rng;
 use super::props::{self, MeshId, TreeModels};
 use super::terrain::Ground;
@@ -94,14 +94,16 @@ fn towns_grow_only_a_short_lawn_clear_of_their_streets() {
     assert!(lawn > 5000, "{lawn} tufts swept");
 }
 
-/// The middle layer's shrubs, swept along whole routes through woods and hills chunk by chunk as a ride builds
-/// them: none reaches within a shoulder's width of the road's hard surface (as drawn) at its full spread.
+/// The middle layer, swept along whole routes through woods, hills, polder and vines chunk by chunk as a ride builds
+/// it: no shrub, hedge, pollard, post, wire, bale, trough or vine row reaches within a shoulder's width of the road's
+/// hard surface (as drawn) at its full footprint below head height, nor a tree's trunk or a stone; and no grass card
+/// roots on it (spec `zephyr-world.md`, roads kept clear).
 #[test]
-fn middle_layer_shrubs_keep_off_the_road_along_whole_routes() {
+fn the_ground_cover_keeps_off_the_road_along_whole_routes() {
     let w = world();
     let mut points = Vec::new();
     let mut chunks = std::collections::BTreeSet::new();
-    for id in ["beech-hills", "pinewood-gravel", "ridgeway", "valley-circuit"] {
+    for id in ["beech-hills", "pinewood-gravel", "ridgeway", "valley-circuit", "polder-classic", "vineyard-lanes", "chapel-circuit"] {
         let route = world::route_library::by_id(&w.map, id).unwrap();
         for p in route.points.iter().step_by(3) {
             points.push((p.x, p.y));
@@ -111,29 +113,44 @@ fn middle_layer_shrubs_keep_off_the_road_along_whole_routes() {
     }
     let g = ground(&w, points.into_iter());
     let (cover, models) = (Cover::default(), TreeModels::default());
-    let (mut checked, mut bad) = (0, Vec::new());
+    let footprints = props::footprints(2.6);
+    let (mut checked, mut hedges, mut tufts, mut bad) = (0, 0, 0, Vec::new());
     for &(cx, cz) in &chunks {
         let origin = Vec2::new(cx as f32 * BIG_CHUNK, cz as f32 * BIG_CHUNK);
         let mut rng = Rng::new(Rng::seed(&[0, cx as i64, cz as i64]));
         for (id, m) in cover.big(&g, origin, &mut rng, true, &models) {
-            let MeshId::Own(own) = id else { continue };
-            if !(props::SHRUBS..props::SHRUBS + 4).contains(&own) {
-                continue;
-            }
-            let reach = SHRUB_SPREAD * m.x_axis.truncate().length().max(m.z_axis.truncate().length());
-            let (x, y) = (m.w_axis.x as f64, -m.w_axis.z as f64);
-            checked += 1;
-            // Every road cell within the canopy and a shoulder's width of it, densely: none may be hard.
-            let r = reach + 0.9;
-            let n = (r / 0.25).ceil() as i32;
-            let on = (-n..=n).flat_map(|i| (-n..=n).map(move |j| (i as f32 * 0.25, j as f32 * 0.25))).find(|&(dx, dz)| {
-                dx.hypot(dz) <= r && g.on_tarmac(m.w_axis.x + dx, m.w_axis.z + dz, 0.0)
-            });
-            if let Some((dx, dz)) = on {
-                bad.push(format!("({x:.0}, {y:.0}) reaching {reach:.1} m, hard ground {:.1} m off", dx.hypot(dz)));
+            // An own model's footprint, or a tree's trunk and a stone's middle.
+            let (f, what) = match id {
+                MeshId::Own(own) => (footprints[own as usize], format!("own {own}")),
+                MeshId::App(kind, v) => ([-0.35, 0.35, -0.35, 0.35], format!("kind {kind}-{v}")),
+            };
+            checked += usize::from(matches!(id, MeshId::Own(_)));
+            hedges += usize::from(matches!(id, MeshId::Own(o) if (props::HEDGES..props::HEDGES + 6).contains(&o)));
+            let (nx, nz) = (((f[1] - f[0]) / 0.25).ceil().max(1.0) as i32, ((f[3] - f[2]) / 0.25).ceil().max(1.0) as i32);
+            let on = (0..=nx).flat_map(|i| (0..=nz).map(move |j| (i, j))).map(|(i, j)| {
+                m.transform_point3(glam::Vec3::new(f[0] + (f[1] - f[0]) * i as f32 / nx as f32, 0.0, f[2] + (f[3] - f[2]) * j as f32 / nz as f32))
+            }).find(|q| g.on_tarmac(q.x, q.z, 0.9));
+            if let Some(q) = on {
+                bad.push(format!("{what} at ({:.0}, {:.0}) within 0.9 m of hard ground at ({:.1}, {:.1})", m.w_axis.x, -m.w_axis.z, q.x, -q.z));
             }
         }
     }
-    assert!(bad.is_empty(), "{} of {checked} shrubs reach a road: {:?}", bad.len(), &bad[..bad.len().min(10)]);
-    assert!(checked > 300, "{checked} shrubs swept");
+    for &(cx, cz) in &chunks {
+        for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let (x, z) = (cx * 2 + i, cz * 2 + j);
+            let origin = Vec2::new(x as f32 * CHUNK, z as f32 * CHUNK);
+            let mut rng = Rng::new(Rng::seed(&[0, x as i64, z as i64]));
+            for t in cover.cards(&g, origin, &mut rng).iter().flatten() {
+                tufts += 1;
+                // Its root on the hard surface itself, past the cells' interpolation.
+                if g.edge_distance(t.position[0], t.position[2]) < -0.1 {
+                    let (bx, by) = (t.position[0] as f64, -t.position[2] as f64);
+                    let road = w.map.nearest_road(bx, by).map_or(String::new(), |h| format!("{} {:?} {:.1}/{:.1}", w.map.roads[h.road].name, h.surface, h.distance_m, h.half_width));
+                    bad.push(format!("a grass tuft at ({bx:.1}, {by:.1}) edge {:.2} by {road}", g.edge_distance(t.position[0], t.position[2])));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} of {checked} models and {tufts} tufts on or by a road: {:?}", bad.len(), &bad[..bad.len().min(12)]);
+    assert!(checked > 3000 && hedges > 300, "{checked} models, {hedges} hedge segments swept");
 }

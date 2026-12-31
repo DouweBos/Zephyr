@@ -313,35 +313,50 @@ fn hedge(rng: &mut Rng) -> (Builder, Builder) {
     let half = HEDGE * 0.5;
     let reach = half.x + 0.2;
     let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    // Leaf masses packed close over both faces and the top, so the core shows only as shade between them.
     for side in [-1.0f32, 1.0] {
-        for i in 0..6 {
-            for j in 0..3 {
-                let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 6.0);
-                let y = lerp(0.1, HEDGE.y - 0.45, (j as f32 + rng.range(0.3, 0.7)) / 3.0);
-                let depth = rng.range(0.82, 1.0);
-                let facing = Vec3::new(rng.range(-0.25, 0.25), rng.range(-0.05, 0.2), side).normalize();
-                let size = rng.range(0.5, 0.65);
+        for i in 0..8 {
+            for j in 0..4 {
+                let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 8.0);
+                let y = lerp(0.05, HEDGE.y - 0.4, (j as f32 + rng.range(0.3, 0.7)) / 4.0);
+                let depth = rng.range(0.85, 1.05);
+                let facing = Vec3::new(rng.range(-0.3, 0.3), rng.range(0.0, 0.3), side).normalize();
+                let size = rng.range(0.55, 0.75);
                 let (h, own) = (rng.below(2) as u32, rng.f());
-                b.card(Vec3::new(x, y - size * 0.3, side * half.z * depth), facing, Vec3::Y, (size, size), h, crown_shade(depth, own, 0.62));
+                b.card(Vec3::new(x, y - size * 0.3, side * half.z * depth), facing, Vec3::Y, (size, size), h, crown_shade(depth.min(1.0), own, 0.8));
             }
         }
-        for i in 0..6 {
-            let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 6.0);
-            let facing = Vec3::new(rng.range(-0.2, 0.2), 0.7, side * 0.7).normalize();
-            let size = rng.range(0.5, 0.6);
+        for i in 0..7 {
+            let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 7.0);
+            let facing = Vec3::new(rng.range(-0.2, 0.2), 0.75, side * 0.65).normalize();
+            let size = rng.range(0.55, 0.7);
             let (h, own) = (rng.below(2) as u32, rng.f());
-            b.card(Vec3::new(x, HEDGE.y - size * 0.75, side * half.z * 0.9), facing, Vec3::Y, (size, size), h, crown_shade(1.0, own, 0.62));
+            b.card(Vec3::new(x, HEDGE.y - size * 0.7, side * half.z * 0.85), facing, Vec3::Y, (size, size), h, crown_shade(1.0, own, 0.8));
         }
     }
-    for i in 0..5 {
-        let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 5.0);
-        let (h, own) = (rng.below(2) as u32, rng.f());
-        b.card(Vec3::new(x, HEDGE.y - 0.08, -0.3), Vec3::Y, Vec3::Z, (0.6, 0.6), h, crown_shade(1.0, own, 0.62));
+    // Its ends leafed too, where a run stops at a gate or a junction.
+    for end in [-1.0f32, 1.0] {
+        for j in 0..3 {
+            for z in [-0.25f32, 0.25] {
+                let y = lerp(0.05, HEDGE.y - 0.45, (j as f32 + rng.range(0.3, 0.7)) / 3.0);
+                let facing = Vec3::new(end, rng.range(0.0, 0.3), z).normalize();
+                let (h, own) = (rng.below(2) as u32, rng.f());
+                b.card(Vec3::new(end * reach, y, z), facing, Vec3::Y, (0.6, 0.6), h, crown_shade(1.0, own, 0.8));
+            }
+        }
     }
-    // A rounded box's normals, across and up only, so segments end to end light as one run with a flat top.
+    for i in 0..7 {
+        let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 7.0);
+        for z in [-0.22f32, 0.22] {
+            let (h, own) = (rng.below(2) as u32, rng.f());
+            b.card(Vec3::new(x, HEDGE.y - 0.06, z), Vec3::Y, Vec3::Z, (0.65, 0.65), h, crown_shade(1.0, own, 0.8));
+        }
+    }
+    // A rounded box's normals, across and up only, so segments end to end light as one run with a flat top; its
+    // faces lean skyward a little, as a clipped hedge's leaves do, so a sunlit face doesn't glare.
     let box_normal = move |p: Vec3| {
         let q = (p - Vec3::Y * half.y) / half;
-        Vec3::new(0.0, q.y * q.y * q.y / half.y + 1e-3, q.z * q.z * q.z / half.z).normalize()
+        Vec3::new(0.0, 0.35 + q.y * q.y * q.y / half.y, q.z * q.z * q.z / half.z).normalize()
     };
     b.bend(0.85, box_normal);
     // The dense middle, a box just inside the cards, so no light shows through a run.
@@ -450,7 +465,7 @@ fn pollard(rng: &mut Rng) -> (Builder, Builder, Builder) {
 }
 
 /// A spear thistle: a rosette of spiny dark leaves round a stem, a purple head on top.
-fn thistle(device: &wgpu::Device) -> Vec<GpuMesh> {
+fn thistle() -> Vec<Part> {
     let tau = std::f32::consts::TAU;
     let mut leaf = Builder::default();
     for k in 0..7 {
@@ -472,62 +487,81 @@ fn thistle(device: &wgpu::Device) -> Vec<GpuMesh> {
     for p in &mut stem.0.positions {
         p[1] += 0.39;
     }
-    [
-        leaf.gpu(device, Vec3::new(0.16, 0.26, 0.1), Material::Plain),
-        stem.gpu(device, Vec3::new(0.22, 0.3, 0.14), Material::Plain),
-        head.gpu(device, Vec3::new(0.45, 0.16, 0.42), Material::Plain),
+    vec![
+        (leaf, Vec3::new(0.16, 0.26, 0.1), Material::Plain),
+        (stem, Vec3::new(0.22, 0.3, 0.14), Material::Plain),
+        (head, Vec3::new(0.45, 0.16, 0.42), Material::Plain),
     ]
-    .into_iter()
-    .flatten()
-    .collect()
+}
+
+/// A part of an own model: its mesh, its sRGB paint and how it's drawn.
+type Part = (Builder, Vec3, Material);
+
+/// Every own model's parts by MeshId::Own index, built on the CPU so tests can measure them.
+fn models() -> Vec<Vec<Part>> {
+    let leaves = |b: Builder, tint: Vec3| (b, leaf_srgb(tint), Material::Foliage);
+    let mut meshes: Vec<Vec<Part>> = Vec::new();
+    let mut rng = Rng::new(11);
+    for _ in 0..4 {
+        meshes.push(vec![leaves(shrub(&mut rng), Vec3::new(0.75, 0.85, 0.6))]);
+    }
+    // Hawthorn, a darker hazel and holly mix, and a lighter field maple: two shapes of each, in the shrubs' greens.
+    let tints = [Vec3::new(0.75, 0.86, 0.6), Vec3::new(0.64, 0.78, 0.54), Vec3::new(0.8, 0.88, 0.6)];
+    let mut rng = Rng::new(23);
+    for k in 0..6 {
+        let (cards, core) = hedge(&mut rng);
+        let tint = tints[k % 3];
+        meshes.push(vec![leaves(cards, tint), (core, leaf_srgb(tint) * 0.62, Material::Plain)]);
+    }
+    let mut rng = Rng::new(37);
+    for _ in 0..3 {
+        let (crown, core, trunk) = pollard(&mut rng);
+        let tint = Vec3::new(0.7, 0.8, 0.58);
+        meshes.push(vec![leaves(crown, tint), (core, leaf_srgb(tint) * 0.7, Material::Plain), (trunk, Vec3::new(0.42, 0.38, 0.32), Material::Plain)]);
+    }
+    let one = |f: &dyn Fn(&mut Builder), srgb: Vec3, m: Material| {
+        let mut b = Builder::default();
+        f(&mut b);
+        vec![(b, srgb, m)]
+    };
+    meshes.push(one(&|b| b.cylinder(0.045, 0.055, 1.25, 8, true), Vec3::new(0.45, 0.4, 0.34), Material::Plain));
+    meshes.push(one(&|b| b.cuboid(Vec3::new(0.006, 0.006, 1.0)), Vec3::new(0.35, 0.35, 0.33), Material::Plain));
+    for c in [Vec3::new(0.93, 0.94, 0.91), Vec3::new(0.62, 0.72, 0.55), Vec3::new(0.12, 0.12, 0.12)] {
+        meshes.push(one(&|b| b.cylinder(BALE_RADIUS, BALE_RADIUS, 1.2, 24, true), c, Material::Plain));
+    }
+    meshes.push(one(&|b| b.cuboid(Vec3::new(0.05, 0.05, GATE_WIDTH)), Vec3::new(0.55, 0.56, 0.55), Material::Plain));
+    meshes.push(one(&|b| b.cuboid(Vec3::new(0.7, 0.55, 2.4)), Vec3::new(0.55, 0.56, 0.55), Material::Plain));
+    meshes.push(one(&|b| b.cuboid(Vec3::new(0.62, 0.01, 2.32)), Vec3::new(0.03, 0.04, 0.04), Material::Plain));
+    meshes.push(thistle());
+    let mut rng = Rng::new(41);
+    for _ in 0..2 {
+        let (cards, core, trunks) = vine_row(&mut rng);
+        let tint = Vec3::new(0.74, 0.9, 0.5);
+        meshes.push(vec![leaves(cards, tint), (core, leaf_srgb(tint) * 0.5, Material::Plain), (trunks, Vec3::new(0.3, 0.24, 0.18), Material::Plain)]);
+    }
+    // Weathered chestnut posts standing a little over the canopy, so the rows' rhythm reads from the road.
+    meshes.push(one(&|b| b.cylinder(0.04, 0.05, 1.9, 6, true), Vec3::new(0.5, 0.44, 0.36), Material::Plain));
+    meshes
+}
+
+#[cfg(test)]
+/// Every own model's footprint in its own x and z (min x, max x, min z, max z) below `top` metres, for the sweeps.
+pub fn footprints(top: f32) -> Vec<[f32; 4]> {
+    models()
+        .iter()
+        .map(|parts| {
+            let mut f = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
+            for p in parts.iter().flat_map(|(b, _, _)| b.0.positions.iter()).filter(|p| p[1] <= top) {
+                f = [f[0].min(p[0]), f[1].max(p[0]), f[2].min(p[2]), f[3].max(p[2])];
+            }
+            f
+        })
+        .collect()
 }
 
 impl Props {
     pub fn new(device: &wgpu::Device) -> Self {
-        let leaves = |b: Builder, tint: Vec3| b.gpu(device, leaf_srgb(tint), Material::Foliage);
-        let mut meshes: Vec<Vec<GpuMesh>> = Vec::new();
-        let mut rng = Rng::new(11);
-        for _ in 0..4 {
-            meshes.push(leaves(shrub(&mut rng), Vec3::new(0.75, 0.85, 0.6)).into_iter().collect());
-        }
-        // Hawthorn, a darker hazel and holly mix, and a yellower field maple: two shapes of each.
-        let tints = [Vec3::new(0.8, 0.9, 0.62), Vec3::new(0.68, 0.82, 0.56), Vec3::new(0.88, 0.9, 0.56)];
-        let mut rng = Rng::new(23);
-        for k in 0..6 {
-            let (cards, core) = hedge(&mut rng);
-            let tint = tints[k % 3];
-            meshes.push([leaves(cards, tint), core.gpu(device, leaf_srgb(tint) * 0.8, Material::Plain)].into_iter().flatten().collect());
-        }
-        let mut rng = Rng::new(37);
-        for _ in 0..3 {
-            let (crown, core, trunk) = pollard(&mut rng);
-            let tint = Vec3::new(0.7, 0.8, 0.58);
-            let bark = trunk.gpu(device, Vec3::new(0.42, 0.38, 0.32), Material::Plain);
-            meshes.push([leaves(crown, tint), core.gpu(device, leaf_srgb(tint) * 0.7, Material::Plain), bark].into_iter().flatten().collect());
-        }
-        let one = |f: &dyn Fn(&mut Builder), srgb: Vec3, m: Material| {
-            let mut b = Builder::default();
-            f(&mut b);
-            b.gpu(device, srgb, m).into_iter().collect::<Vec<_>>()
-        };
-        meshes.push(one(&|b| b.cylinder(0.045, 0.055, 1.25, 8, true), Vec3::new(0.45, 0.4, 0.34), Material::Plain));
-        meshes.push(one(&|b| b.cuboid(Vec3::new(0.006, 0.006, 1.0)), Vec3::new(0.35, 0.35, 0.33), Material::Plain));
-        for c in [Vec3::new(0.93, 0.94, 0.91), Vec3::new(0.62, 0.72, 0.55), Vec3::new(0.12, 0.12, 0.12)] {
-            meshes.push(one(&|b| b.cylinder(BALE_RADIUS, BALE_RADIUS, 1.2, 24, true), c, Material::Plain));
-        }
-        meshes.push(one(&|b| b.cuboid(Vec3::new(0.05, 0.05, GATE_WIDTH)), Vec3::new(0.55, 0.56, 0.55), Material::Plain));
-        meshes.push(one(&|b| b.cuboid(Vec3::new(0.7, 0.55, 2.4)), Vec3::new(0.55, 0.56, 0.55), Material::Plain));
-        meshes.push(one(&|b| b.cuboid(Vec3::new(0.62, 0.01, 2.32)), Vec3::new(0.03, 0.04, 0.04), Material::Plain));
-        meshes.push(thistle(device));
-        let mut rng = Rng::new(41);
-        for _ in 0..2 {
-            let (cards, core, trunks) = vine_row(&mut rng);
-            let tint = Vec3::new(0.74, 0.9, 0.5);
-            let stock = trunks.gpu(device, Vec3::new(0.3, 0.24, 0.18), Material::Plain);
-            meshes.push([leaves(cards, tint), core.gpu(device, leaf_srgb(tint) * 0.5, Material::Plain), stock].into_iter().flatten().collect());
-        }
-        // Weathered chestnut posts standing a little over the canopy, so the rows' rhythm reads from the road.
-        meshes.push(one(&|b| b.cylinder(0.04, 0.05, 1.9, 6, true), Vec3::new(0.5, 0.44, 0.36), Material::Plain));
+        let meshes = models().into_iter().map(|parts| parts.into_iter().filter_map(|(b, srgb, m)| b.gpu(device, srgb, m)).collect()).collect();
         Self { meshes }
     }
 

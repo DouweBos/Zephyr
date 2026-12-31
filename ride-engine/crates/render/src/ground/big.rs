@@ -178,38 +178,52 @@ impl Cover {
     }
 
     /// The clipped hedge segments whose middles fall in the 4 m cell round cx, cz: set along the road at HEDGE_LINE,
-    /// at whole multiples of a segment's length along it, so neighbouring cells continue one unbroken run.
+    /// at whole multiples of a segment's length along it, so neighbouring cells continue one unbroken run. Each is
+    /// laid onto the line and turned along the road at its own middle, sunk to the ground and pitched with its grade.
     fn hedge_row(&self, g: &Ground, out: &mut Placed, cx: f32, cz: f32, rng: &mut Rng) {
         let r0 = self.roadside(g, cx, cz);
         // Where two roads' distances meet (a junction, a fork) the field has no clean direction: no hedge.
-        let Some(n) = self.away(g, cx, cz) else { return };
+        let Some(n) = self.along_road(g, cx, cz) else { return };
         let t = Vec2::new(-n.y, n.x);
         let p0 = Vec2::new(cx, cz) + n * (HEDGE_LINE - r0);
         let length = props::HEDGE.x;
         let s0 = p0.dot(t);
         for k in ((s0 - 4.0) / length).floor() as i32..=((s0 + 4.0) / length).ceil() as i32 {
-            let p = p0 + t * (k as f32 * length - s0);
-            if (p.x - cx).abs() > 2.0 || (p.y - cz).abs() > 2.0 || p.x - cx == 2.0 || p.y - cz == 2.0 {
+            let guess = p0 + t * (k as f32 * length - s0);
+            if (guess.x - cx).abs() > 2.0 || (guess.y - cz).abs() > 2.0 || guess.x - cx == 2.0 || guess.y - cz == 2.0 {
                 continue;
             }
             let lane = (p0.dot(n) / 40.0).floor();
-            if self.runs.get(p.x, p.y) < -0.15 || hash(Vec2::new(k as f32, lane)) < GATE_CHANCE {
+            if self.runs.get(guess.x, guess.y) < -0.15 || hash(Vec2::new(k as f32, lane)) < GATE_CHANCE {
                 continue;
             }
+            let Some(n) = self.along_road(g, guess.x, guess.y) else { continue };
+            let p = guess + n * (HEDGE_LINE - self.roadside(g, guess.x, guess.y));
+            let t = Vec2::new(-n.y, n.x);
             let Some(s) = self.spot(g, p.x, p.y, rng, true, None) else { continue };
-            if s.roadside < HEDGE_BAND.0 || s.roadside > HEDGE_BAND.1 || g.on_tarmac(p.x, p.y, 1.6) {
+            // Its whole length, ends and faces, a shoulder's width off any hard surface (a farm track's or a corner's too).
+            let off = |a: f32, b: f32| !g.on_tarmac(p.x + t.x * a + n.x * b, p.y + t.y * a + n.y * b, 1.1);
+            let clear = (-4..=4).all(|i| [-0.8f32, 0.0, 0.8].iter().all(|&b| off(i as f32 * 0.43, b)));
+            if s.roadside < HEDGE_BAND.0 || s.roadside > HEDGE_BAND.1 || !clear {
                 continue;
             }
             // Where the app's ground rises into a grassy bank behind it, the bank encloses the road instead.
             if g.sample(p.x + n.x * 4.5, p.y + n.y * 4.5).is_some_and(|b| b.height - s.height > 0.9) {
                 continue;
             }
+            let ground = |q: Vec2| g.sample(q.x, q.y).map_or(s.height, |c| g.road_height(q.x, q.y, c.height));
+            let half = props::HEDGE * 0.5;
+            let (ahead, behind) = (ground(p + t * half.x), ground(p - t * half.x));
+            let across = (ground(p + n * half.z) - ground(p - n * half.z)).abs();
             let tall = 1.0 + 0.18 * self.detail.get(p.x * 0.05, p.y * 0.05);
             // One species along a run of about 17 m, its two shapes alternating segment by segment.
             let species = (hash(Vec2::new((k as f32 / 7.0).floor(), lane + 0.5)) * 3.0) as u16 % 3;
             let id = props::HEDGES + species + 3 * k.rem_euclid(2) as u16;
-            let at = Vec3::new(p.x, g.road_height(p.x, p.y, s.height) - 0.25, p.y);
-            out.push((MeshId::Own(id), place((-t.y).atan2(t.x), Vec3::new(1.0, tall, 1.0), at)));
+            // Its foot sunk below the lower side across, so no gap shows under it on a slope.
+            let at = Vec3::new(p.x, (ahead + behind) * 0.5 - 0.12 - across * 0.5, p.y);
+            let mut m = place((-t.y).atan2(t.x), Vec3::new(1.0, tall, 1.0), at);
+            m.x_axis.y = (ahead - behind) / props::HEDGE.x;
+            out.push((MeshId::Own(id), m));
         }
     }
 

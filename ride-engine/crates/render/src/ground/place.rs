@@ -88,6 +88,14 @@ impl Cover {
         (grad.length() >= 0.6).then(|| grad.normalize())
     }
 
+    /// The direction away from the road, its roadside distance's slope over 6 m so the grid's 2 m cells don't
+    /// turn it; None at a junction or fork.
+    pub fn along_road(&self, g: &Ground, x: f32, z: f32) -> Option<Vec2> {
+        let r = |x, z| self.roadside(g, x, z);
+        let grad = Vec2::new(r(x + 3.0, z) - r(x - 3.0, z), r(x, z + 3.0) - r(x, z - 3.0)) / 6.0;
+        (grad.length() >= 0.6).then(|| grad.normalize())
+    }
+
     /// How far the ground at a roadside point stands above the road's level shoulder (9 m out) across from it.
     pub fn bank_rise(&self, g: &Ground, x: f32, z: f32, s: &Spot) -> f32 {
         let Some(n) = self.away(g, x, z) else { return 0.0 };
