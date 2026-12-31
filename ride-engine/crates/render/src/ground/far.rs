@@ -32,24 +32,24 @@ impl Cover {
         for _ in 0..90 {
             let x = origin.x + rng.f() * FAR_CHUNK;
             let z = origin.y + rng.f() * FAR_CHUNK;
-            let wood = self.woods.get(x, z);
-            if wood < 0.12 && rng.f() > 0.07 {
-                continue;
-            }
             let Some(s) = self.spot(g, x, z, rng, false, None) else { continue };
             if s.roadside < 14.0 || s.polder > 0.5 || s.normal.y < 0.78 || g.lakeshore_at(x, z) > 0.3 || g.on_road(x, z, 3.0, false) {
                 continue;
             }
+            // The bake packs each point's woods (its woods, copses and tree lines, in ninths) above the roadside metres:
+            // trees grow there in clusters, and only the odd one in the open.
+            let forest = (s.uv.x / 100.0).floor() / 9.0;
             // A climb island packs uv.y as -(1 + rock ninths + 10 x snow ninths + alpine): woods only where it has forest.
             if s.polder < 0.0 {
                 let packed = -s.polder - 1.0;
-                let forest = (s.uv.x / 100.0).floor() / 9.0;
                 if packed >= 1.0 || rng.f() < packed.rem_euclid(1.0) || rng.f() > forest + 0.04 {
                     continue;
                 }
+            } else if rng.f() > forest + 0.006 {
+                continue;
             }
             let mut kind = kind_at(s.height, rng);
-            if wood < 0.12 && rng.f() < 0.5 {
+            if forest < 0.3 && rng.f() < 0.5 {
                 kind = 2;
             }
             let picked = models.tree(kind, Habitat::at(g, x, z), rng);

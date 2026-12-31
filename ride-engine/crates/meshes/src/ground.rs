@@ -10,18 +10,19 @@ use world::world_map::RoadHit;
 
 /// The forest share, and uv.y: on Aeolia how much is polder; on a climb island negative, packing its rock share in
 /// ninths, its snow share in ninths times ten and its alpine share as the fraction. As the generator works it out.
-pub fn ground_cover(x: f64, y: f64, height: f64, level: usize, w: &World, road: Option<&RoadHit>) -> (f64, f32) {
+pub fn ground_cover(x: f64, y: f64, height: f64, w: &World, road: Option<&RoadHit>) -> (f64, f32) {
     match island_at(w, x, y) {
         Some(island) => island_cover(island, x, y, height, w, road, &|gx, gy| grid_height(w, gx, gy)),
-        None => aeolia_cover(x, y, height, level, w),
+        None => aeolia_cover(x, y, w),
     }
 }
 
-/// Aeolia's cover from the design: the far tiles' woods and the polder share in 255ths, as the level's cover holds it.
-pub fn aeolia_cover(x: f64, y: f64, height: f64, level: usize, w: &World) -> (f64, f32) {
-    let land = w.map.land();
-    let forest = if level >= 2 { land.forest(x, y, height) } else { 0.0 };
-    (forest, level::polder_share(level::polder_units(land.biome(Biome::Polder, x, y))))
+/// Aeolia's cover: how wooded it is at the point's 4 m grid point (`scenery::woods`) and the polder share in 255ths,
+/// as the level's cover holds them.
+pub fn aeolia_cover(x: f64, y: f64, w: &World) -> (f64, f32) {
+    let (gx, gy) = grid_point(x, y);
+    let forest = (crate::place::scenery::woods(gx as f64 * level::GRID_M, gy as f64 * level::GRID_M, w) * 9.0).round() / 9.0;
+    (forest, level::polder_share(level::polder_units(w.map.land().biome(Biome::Polder, x, y))))
 }
 
 /// The level's 4 m grid point a 2 m point takes its island and its snow's lie from: its south-west one.

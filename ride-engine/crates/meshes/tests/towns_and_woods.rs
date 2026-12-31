@@ -1,10 +1,12 @@
-//! Towns several rows deep (spec `zephyr-world.md`): back rows behind gardens, walls, hedges and fences, limes round
-//! the greens, farmsteads out of town, and built-up ground classed as town.
+//! Towns several rows deep and trees in clusters (spec `zephyr-world.md`): back rows behind gardens, walls, hedges and
+//! fences, limes round the greens, farmsteads out of town, built-up ground classed as town, and woods, copses and tree
+//! lines rather than trees spread evenly.
 
 mod common;
 
 use common::*;
 use meshes::clutter::Classifier;
+use meshes::place::scenery::woods;
 use meshes::place::town::settlements;
 use meshes::place::town_plan::{plan, APPLE, LIME};
 use meshes::scenery::SceneryKind as K;
@@ -54,4 +56,21 @@ fn built_up_ground_is_classed_as_town() {
         town += (c.classify(gx, gy, units) == level::Class::Town) as usize;
     }
     assert!(town * 10 > houses.len() * 9, "{town} of {} houses on town ground", houses.len());
+}
+
+#[test]
+fn trees_grow_in_clusters_not_evenly() {
+    let w = world();
+    // The downs west of Hawthorn: open fields with woods, copses and lines between them.
+    let (mut open, mut wooded, mut n) = (0, 0, 0);
+    for j in 0..120 {
+        for i in 0..120 {
+            let v = woods(-4000.0 + i as f64 * 10.0, -400.0 + j as f64 * 10.0, w);
+            n += 1;
+            open += (v < 0.05) as usize;
+            wooded += (v >= 0.6) as usize;
+        }
+    }
+    assert!(open * 2 > n, "{open} of {n} cells open");
+    assert!(wooded * 10 > n, "{wooded} of {n} cells in woods or copses");
 }

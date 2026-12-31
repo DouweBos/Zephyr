@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use glam::{Mat4, Quat, Vec3};
 use wgpu::util::DeviceExt;
 
-use crate::ground::noise::{Fractal, Rng};
+use crate::ground::noise::Rng;
 use crate::ground::Ground;
 use crate::mesh::Instance;
 
@@ -28,17 +28,10 @@ pub struct Wood {
     pub level: u8,
 }
 
+#[derive(Default)]
 pub struct Horizon {
-    woods_noise: Fractal,
     /// Each tile's woods, with the address of the grid they were planted on (an address keeps the engine Send), to plant again when it's replaced.
     pub tiles: HashMap<zwl::TileKey, (usize, Vec<Wood>)>,
-}
-
-impl Default for Horizon {
-    fn default() -> Self {
-        // The ground cover's woods noise (ground_cover.gd's `woods`).
-        Horizon { woods_noise: Fractal::new(83, 0.004, 3), tiles: HashMap::new() }
-    }
 }
 
 impl Horizon {
@@ -81,13 +74,9 @@ impl Horizon {
                 if height < 3.0 || grid.normals[a][1] < 0.78 || packed[0].rem_euclid(100.0) < 14.0 || packed[1] > 0.5 {
                     continue;
                 }
-                // A climb island says where its forest is; Aeolia's woods follow the ground cover's noise.
-                let wooded = if packed[1] < 0.0 {
-                    (packed[0] / 100.0).floor() / 9.0 > rng.f()
-                } else {
-                    self.woods_noise.get(x, z) >= 0.12
-                };
-                if !wooded && rng.f() > 0.04 {
+                // The bake packs where the woods are, on Aeolia and the climb islands alike.
+                let wooded = (packed[0] / 100.0).floor() / 9.0 > rng.f();
+                if !wooded && rng.f() > 0.004 {
                     continue;
                 }
                 let conifer = rng.f() < ((height - 35.0) / 90.0).clamp(0.0, 0.92);

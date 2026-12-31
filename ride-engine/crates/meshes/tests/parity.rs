@@ -92,8 +92,9 @@ fn ground(ours: &Mesh, theirs: &Mesh) -> Result<Floats, String> {
         .and(if ours.positions.len() == theirs.positions.len() { Ok(()) } else { Err(format!("{} vertices, swift {}", ours.positions.len(), theirs.positions.len())) })?;
     let worst = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
     let (h, n) = (worst(&flat3(&ours.positions), &flat3(&theirs.positions)), worst(&flat3(&ours.normals), &flat3(&theirs.normals)));
-    // A town's built-up ground is clamped to 7 m from the road since the towns went deep (spec `zephyr-world.md`).
-    let uvs = |m: &Mesh| m.uvs.iter().flatten().copied().collect::<Vec<_>>();
+    // Aeolia's woods share (uv.x's hundreds) is the bake's own since the towns and woods (spec `island-level.md`), and
+    // a town's built-up ground is clamped to 7 m from the road: only the roadside metres elsewhere and uv.y compare.
+    let uvs = |m: &Mesh| m.uvs.iter().flat_map(|uv| [uv[0].rem_euclid(100.0), uv[1]]).collect::<Vec<_>>();
     let (ua, ub) = (uvs(ours), uvs(theirs));
     let built_up = |k: usize| k.is_multiple_of(2) && ua[k] <= 7.0 && ub[k] > 7.0;
     let stepped = ua.iter().zip(&ub).enumerate().filter(|&(k, (x, y))| (*x - *y).abs() > TOLERANCE && !built_up(k)).count();
@@ -305,10 +306,11 @@ fn without_regions(key: tiles::TileKey, ours: &[zwl::Instance], theirs: &[zwl::I
     (kept, theirs_kept)
 }
 
-/// The placements without the towns, which came after the Swift builders went (spec `zephyr-world.md`): their rows,
-/// gardens, greens and farmsteads stand where Swift's single row did, and the scattered trees stay out of them.
-fn without_towns(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
-    const TOWN: [u8; 8] = [0, 1, 2, 5, 8, 9, 27, 32];
+/// The placements without the trees and the towns, which came after the Swift builders went (spec `zephyr-world.md`):
+/// the scattered broadleaves and conifers grow in the bake's woods, and the towns' rows, gardens, greens and
+/// farmsteads stand where Swift's single row did.
+fn without_towns_and_woods(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
+    const TOWN: [u8; 6] = [1, 5, 8, 9, 27, 32];
     let w = world();
     let plan = meshes::place::town_plan::plan(w);
     let in_town = |x: f64, y: f64| {
@@ -318,7 +320,7 @@ fn without_towns(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
         .iter()
         .filter(|i| {
             let (x, y) = (i.transform.origin[0] as f64, -i.transform.origin[2] as f64);
-            !(TOWN.contains(&i.kind) && in_town(x, y))
+            !(matches!(i.kind, 0 | 2) || TOWN.contains(&i.kind) && in_town(x, y))
         })
         .cloned()
         .collect()
@@ -357,7 +359,7 @@ fn tiles_match_swift() {
         let outcome = mesh(&a.water, &b.water, &mut f).map(|_| f);
         report.result(format!("tile {name} water"), same, outcome);
         let (ours, theirs) = without_regions(key, &without_sea_life(&a.instances), &without_sea_life(&b.instances), &mut report, &name);
-        let (ours, theirs) = (without_towns(&ours), without_towns(&theirs));
+        let (ours, theirs) = (without_towns_and_woods(&ours), without_towns_and_woods(&theirs));
         let (ka, kb) = (by_kind(&ours), by_kind(&theirs));
         let kinds: std::collections::BTreeSet<u8> = ka.keys().chain(kb.keys()).copied().collect();
         for kind in kinds {

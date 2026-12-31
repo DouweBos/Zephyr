@@ -139,7 +139,7 @@ impl TileGround {
                     },
                     Some(k) => GroundPoint {
                         height: level::height_m(g.terrain.cell_fine(i, j)[k]),
-                        forest_ninths: 0,
+                        forest_ninths: g.cover.forest(i, j),
                         polder: level::polder_share(g.cover.cell_fine(i, j)[k]),
                         built_up,
                         island,

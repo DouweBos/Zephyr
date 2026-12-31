@@ -162,8 +162,7 @@ pub fn ground(w: &World, x: i64, y: i64) -> (TileClass, Option<(TerrainTile, Cov
                 cover.island[j * N + i] = w.map.islands.iter().position(|o| std::ptr::eq(o, isl)).unwrap() as u8 + 1;
             }
             cover.polder[j * N + i] = polder(px, py);
-            let sunk = tiles::ground_height(px, py, 2, w).0;
-            cover.forest[j * N + i] = (w.map.land().forest(px, py, sunk) * 9.0).round() as u8;
+            cover.forest[j * N + i] = (crate::place::scenery::woods(px, py, w) * 9.0).round() as u8;
         }
     }
     let odd = |i: usize, j: usize| -> [(f64, f64); 3] {

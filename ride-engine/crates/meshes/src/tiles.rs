@@ -292,7 +292,7 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
                     built_up = p.built_up;
                     let (height, road) = sunk(p.height, x, y, key.level, w);
                     if p.island.is_none() {
-                        covers[k] = Some((if key.level >= 2 { p.forest_ninths as f64 / 9.0 } else { 0.0 }, p.polder));
+                        covers[k] = Some((p.forest_ninths as f64 / 9.0, p.polder));
                     }
                     (height, road, p.island)
                 }
@@ -303,7 +303,7 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
                     let (height, road) = ground_height(x, y, key.level, w);
                     let island = crate::ground::island_at(w, x, y).and_then(|isl| w.map.islands.iter().position(|o| std::ptr::eq(o, isl)));
                     if island.is_none() {
-                        covers[k] = Some(crate::ground::aeolia_cover(x, y, height, key.level, w));
+                        covers[k] = Some(crate::ground::aeolia_cover(x, y, w));
                     }
                     (height, road, island)
                 }
