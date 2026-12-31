@@ -37,7 +37,10 @@ impl Tuft {
 const C_MEADOW: Vec3 = Vec3::new(0.45, 0.585, 0.19);
 const C_MEADOW_DRY: Vec3 = Vec3::new(0.66, 0.68, 0.3);
 const C_SWARD: Vec3 = Vec3::new(0.33, 0.5, 0.15);
-const C_WHEAT: Vec3 = Vec3::new(0.83, 0.7, 0.33);
+const C_WHEAT: Vec3 = Vec3::new(0.71, 0.6, 0.28);
+const C_BARLEY: Vec3 = Vec3::new(0.66, 0.63, 0.37);
+const C_MAIZE: Vec3 = Vec3::new(0.26, 0.42, 0.15);
+const C_BEET: Vec3 = Vec3::new(0.22, 0.39, 0.17);
 const C_POTATO: Vec3 = Vec3::new(0.3, 0.48, 0.15);
 const C_HAY: Vec3 = Vec3::new(0.6, 0.68, 0.27);
 const C_WOODS: Vec3 = Vec3::new(0.2, 0.32, 0.12);
@@ -184,7 +187,7 @@ impl Cover {
         let mut c = C_MEADOW.lerp(C_MEADOW_DRY, (dryness - 0.35).clamp(0.0, 1.0) * 0.6);
         if s.polder > 0.5 && !strip {
             let pick = parcel_pick((x / 70.0).floor() as i32, (z / 210.0).floor() as i32);
-            c = if pick < 0.15 { C_WHEAT } else if pick < 0.27 { C_POTATO } else if pick < 0.75 { C_SWARD } else { C_HAY };
+            c = if pick < 0.15 { cereal(x, z).0 } else if pick < 0.27 { C_POTATO } else if pick < 0.75 { C_SWARD } else { C_HAY };
             if !crop && ((x / 70.0).rem_euclid(1.0) - 0.5).abs() * 70.0 > 32.0 {
                 c = C_MEADOW * 0.85;
             }
@@ -221,7 +224,11 @@ impl Cover {
         let pick = parcel_pick(cx, cz);
         // Wheat stands tall; potatoes are low and leafy; ploughed land is bare (the terrain shader's three crops).
         if pick < 0.15 {
-            return Some((TALL, 1.4, 1.8, 1.0, 0.0));
+            return match cereal(x, z).1 {
+                Cereal::Maize => Some((TALL, 1.9, 2.4, 0.0, 1.0)),
+                Cereal::Beet => (x.rem_euclid(0.75) < 0.45).then_some((MEADOW, 0.6, 0.8, 0.0, 1.0)),
+                Cereal::Grain => Some((TALL, 1.4, 1.8, 1.0, 0.0)),
+            };
         }
         if pick < 0.27 {
             return (x.rem_euclid(0.75) < 0.4).then_some((MEADOW, 0.5, 0.7, 0.0, 1.0));
@@ -302,6 +309,26 @@ fn region_index(g: &Ground, x: f32, z: f32, s: &Spot) -> u32 {
         2
     } else {
         0
+    }
+}
+
+enum Cereal {
+    Grain,
+    Maize,
+    Beet,
+}
+
+/// A cereal parcel's crop by the terrain shader's second pick: wheat or barley, maize, or beet, and its colour (sRGB).
+fn cereal(x: f32, z: f32) -> (Vec3, Cereal) {
+    let pick2 = parcel_pick((x / 70.0).floor() as i32 + 17, (z / 210.0).floor() as i32 + 31);
+    if pick2 < 0.14 {
+        (C_BEET, Cereal::Beet)
+    } else if pick2 < 0.32 {
+        (C_MAIZE, Cereal::Maize)
+    } else if pick2 < 0.55 {
+        (C_BARLEY, Cereal::Grain)
+    } else {
+        (C_WHEAT, Cereal::Grain)
     }
 }
 
