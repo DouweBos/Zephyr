@@ -1,0 +1,5 @@
+{
+  "name": "Ferris wheel's wheel",
+  "replaces": "ferris-0",
+  "pivot": "hub"
+}

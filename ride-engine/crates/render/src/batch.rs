@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use wgpu::util::DeviceExt;
 
-use crate::dressing::modelled::{sails_turn, SAILS};
+use crate::dressing::modelled::Turn;
 use crate::mesh::{GpuMesh, Instance, Material, Vertex};
 use crate::scene::Scene;
 
@@ -47,8 +47,9 @@ pub struct Batches {
     pub base_vertex: bool,
     pub ground: Vec<Ground>,
     pub placed: Vec<Placed>,
-    /// The windmills' sails: their run in `placed` and where each stands, turned each frame (`turn`).
-    turning: Option<(usize, Vec<glam::Mat4>)>,
+    /// The turning parts (windmills' sails, ferris wheels): each model's run in `placed` and where each of its
+    /// instances stands and how it turns, moved each frame (`turn`).
+    turning: Vec<(usize, Vec<(glam::Mat4, Turn)>)>,
 }
 
 const VERTEX: u64 = size_of::<Vertex>() as u64;
@@ -142,17 +143,29 @@ impl Batches {
             })
             .collect();
         placed.sort_by_key(|p| p.model);
-        // The sails' instances went in tile by tile, as the tiles list theirs.
-        self.turning = placed.iter().position(|p| p.model == SAILS).map(|i| (i, tiles.iter().flat_map(|t| t.turning.iter().copied()).collect()));
+        // Turning instances went in tile by tile, as the tiles list theirs.
+        let mut turning: HashMap<(u8, u8), Vec<(glam::Mat4, Turn)>> = HashMap::new();
+        for t in &tiles {
+            for &(model, stand, turn) in &t.turning {
+                turning.entry(model).or_default().push((stand, turn));
+            }
+        }
+        self.turning = turning.into_iter().filter_map(|(model, stands)| placed.iter().position(|p| p.model == model).map(|i| (i, stands))).collect();
         self.placed = placed;
     }
 
-    /// Turns the windmills' sails about their hubs to where they are `seconds` in.
-    pub fn turn(&self, queue: &wgpu::Queue, seconds: f32) {
-        let Some((at, stands)) = &self.turning else { return };
-        let spin = sails_turn(seconds);
-        let turned: Vec<Instance> = stands.iter().map(|m| Instance { model: (*m * spin).to_cols_array_2d() }).collect();
-        queue.write_buffer(&self.placed[*at].instances, 0, bytemuck::cast_slice(&turned));
+    /// Turns the windmills' sails and the ferris wheels to where they are `seconds` in. Copied in the frame's own
+    /// encoder, after `update`'s copies, so a frame that rebuilds the runs doesn't show them back at rest.
+    pub fn turn(&self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, seconds: f32) {
+        for (at, stands) in &self.turning {
+            let turned: Vec<Instance> = stands.iter().map(|(m, turn)| Instance { model: turn.at(*m, seconds).to_cols_array_2d() }).collect();
+            let staging = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("turned"),
+                contents: bytemuck::cast_slice(&turned),
+                usage: wgpu::BufferUsages::COPY_SRC,
+            });
+            encoder.copy_buffer_to_buffer(&staging, 0, &self.placed[*at].instances, 0, (turned.len() as u64) * INSTANCE);
+        }
     }
 }
 

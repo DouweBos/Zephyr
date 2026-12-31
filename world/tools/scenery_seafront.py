@@ -1,5 +1,6 @@
 # The seafront's dressing for make_scenery.py: palms for the harbour towns' quays, the beach's lifeguard tower,
-# umbrellas and huts, and a harbour's ferris wheel. Bold, simple shapes in a few clean colours, ground at y = 0.
+# umbrellas and huts, and a harbour's turning ferris wheel. Bold, simple shapes in a few clean colours, ground at
+# y = 0.
 import math
 
 from mathutils import Vector
@@ -150,32 +151,64 @@ def beach_hut(colour="paintBlue"):
     return m
 
 
+# The wheel's hub height and radius, and its gondolas; the renderer turns the wheel and hangs the gondolas from its
+# rim at the same numbers (render `dressing::modelled`).
+HUB, RADIUS, GONDOLAS = 15.0, 12.0, 12
+
+
 def ferris_wheel(far=False):
-    """A 26 m ferris wheel on two white A-frames: a white rim and spokes, gondolas in turn red, yellow and blue. Its
-    wheel turns in the yz plane, seen face on along x."""
+    """A 26 m ferris wheel's stand: two white A-frames on a stone plinth holding the axle. Its wheel (`ferris_rotor`)
+    turns in the yz plane, seen face on along x, the gondolas hanging from its rim."""
     m = Model()
-    hub, radius = 15.0, 12.0
-    sides = 16 if far else 32
-    ring = [v3(0, hub + math.cos(k / sides * 2 * math.pi) * radius, math.sin(k / sides * 2 * math.pi) * radius) for k in range(sides + 1)]
     for x in (-0.9, 0.9):
-        m.add("paint", loft([p + v3(x, 0, 0) for p in ring], [0.16] * len(ring), 4 if far else 5))
         for leg in (-1, 1):
-            m.add("paint", tube((x * 2.6, -0.4, leg * 7.5), (x, hub, 0), 0.35, 4 if far else 6))
-        spokes = 6 if far else 12
-        for k in range(spokes):
-            a = k / spokes * 2 * math.pi
-            m.add("paint", tube((x, hub, 0), (x, hub + math.cos(a) * radius, math.sin(a) * radius), 0.06, 4))
-    m.add("iron", tube((-1.4, hub, 0), (1.4, hub, 0), 0.55, 6 if far else 10))
-    if far:
-        return m
-    colours = ["red", "paintYellow", "paintBlue"]
-    for k in range(12):
-        a = k / 12 * 2 * math.pi
-        c = v3(0, hub + math.cos(a) * radius - 1.3, math.sin(a) * radius)
-        m.add(colours[k % 3], cuboid(c, (1.5, 1.5, 1.7)))
-        m.add("paint", cuboid(c + v3(0, 0.85, 0), (1.7, 0.18, 1.9)))
-        m.add("glass", cuboid(c + v3(0, 0.15, 0), (1.55, 0.6, 1.2)))
+            m.add("paint", tube((x * 2.6, -0.4, leg * 7.5), (x * 1.3, HUB, 0), 0.35, 4 if far else 6))
+        if not far:
+            m.add("paint", tube((x * 2.1, 4.0, -5.6), (x * 2.1, 4.0, 5.6), 0.12, 5))
+    m.add("iron", tube((-1.9, HUB, 0), (1.9, HUB, 0), 0.55, 6 if far else 10))
     m.add("rock", cuboid((0, 0.2, 0), (9.0, 0.8, 18.0)))
+    if not far:
+        # A ticket booth at the foot, in the wheel's red.
+        m.add("red", cuboid((0, 1.6, -10.5), (2.4, 2.0, 1.8)))
+        m.add("paint", cuboid((0, 2.75, -10.5), (2.8, 0.2, 2.2)))
+    return m
+
+
+def ferris_rotor(far=False):
+    """The wheel: two white rims joined by cross ties, twelve spokes each side and the hub, origin on the hub; it turns
+    about x."""
+    m = Model()
+    sides = 16 if far else 40
+    ring = [v3(0, math.cos(k / sides * 2 * math.pi) * RADIUS, math.sin(k / sides * 2 * math.pi) * RADIUS) for k in range(sides + 1)]
+    for x in (-0.9, 0.9):
+        m.add("paint", loft([p + v3(x, 0, 0) for p in ring], [0.16] * len(ring), 4 if far else 6))
+        spokes = 6 if far else GONDOLAS
+        for k in range(spokes):
+            a = (k + 0.5) / spokes * 2 * math.pi
+            m.add("paint", tube((x, 0, 0), (x, math.cos(a) * RADIUS, math.sin(a) * RADIUS), 0.06, 4))
+    if not far:
+        for k in range(GONDOLAS):
+            a = k / GONDOLAS * 2 * math.pi
+            p = (math.cos(a) * RADIUS, math.sin(a) * RADIUS)
+            m.add("paint", tube((-0.95, p[0], p[1]), (0.95, p[0], p[1]), 0.07, 5))
+            # A light at each tie, so the rim reads as a lit ring at dusk.
+            m.add("lamp", cuboid((0, p[0] * 1.02, p[1] * 1.02), (0.3, 0.3, 0.3)))
+    m.add("iron", tube((-1.2, 0, 0), (1.2, 0, 0), 0.8, 8 if far else 12))
+    m.add("paint", tube((-1.25, 0, 0), (1.25, 0, 0), 0.35, 8))
+    return m
+
+
+def ferris_gondola(colour):
+    """One gondola, hung from its pivot on the rim (the file's origin): a hanger, a rounded cabin with windows, a roof."""
+    m = Model()
+    m.add("iron", tube((0, 0.0, 0), (0, -0.6, 0), 0.05, 5))
+    m.add("paint", tube((-0.95, 0, 0), (0.95, 0, 0), 0.05, 5))
+    m.add(colour, cuboid((0, -1.45, 0), (1.5, 1.2, 1.7)))
+    m.add("glass", cuboid((0, -1.25, 0), (1.55, 0.55, 1.4)))
+    m.add("glass", cuboid((0, -1.25, 0), (1.2, 0.55, 1.75)))
+    m.add("paint", cuboid((0, -0.75, 0), (1.75, 0.16, 1.95)))
+    m.add(colour, loft([v3(0, -0.68, 0), v3(0, -0.45, 0)], [0.9, 0.2], 8))
+    m.add("paint", cuboid((0, -2.08, 0), (1.6, 0.1, 1.8)))
     return m
 
 
@@ -186,4 +219,8 @@ MODELS = [
     ("props", "beach_hut_blue", "harbourProp-9", "Beach hut, blue", lambda: beach_hut("paintBlue")),
     ("props", "beach_hut_yellow", "harbourProp-10", "Beach hut, yellow", lambda: beach_hut("paintYellow")),
     ("props", "ferris_wheel", "harbourProp-11", "Ferris wheel", ferris_wheel, {"far": lambda: ferris_wheel(True)}),
+    ("props", "ferris_rotor", "ferris-0", "Ferris wheel's wheel", ferris_rotor, {"far": lambda: ferris_rotor(True), "pivot": "hub"}),
+    ("props", "ferris_gondola_red", "ferris-1", "Ferris wheel gondola, red", lambda: ferris_gondola("red"), {"pivot": "rim"}),
+    ("props", "ferris_gondola_yellow", "ferris-2", "Ferris wheel gondola, yellow", lambda: ferris_gondola("paintYellow"), {"pivot": "rim"}),
+    ("props", "ferris_gondola_blue", "ferris-3", "Ferris wheel gondola, blue", lambda: ferris_gondola("paintBlue"), {"pivot": "rim"}),
 ]

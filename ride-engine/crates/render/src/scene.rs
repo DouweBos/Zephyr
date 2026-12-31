@@ -27,8 +27,8 @@ pub struct Tile {
     pub trees: Vec<TreeGroup>,
     /// The fans, animals, flags and bunting life.rs draws, when Zephyr World's life models are there.
     pub life: std::sync::Arc<Vec<zwl::Instance>>,
-    /// Where the windmills' sails stand, in their group's order, for the frame to turn them.
-    pub turning: Vec<Mat4>,
+    /// Where the windmills' sails and the ferris wheels' parts stand, in their groups' order, for the frame to turn them.
+    pub turning: Vec<((u8, u8), Mat4, crate::dressing::modelled::Turn)>,
     /// Each surface's triangles by the 256 m cell they lie in, so a coarse tile hides where finer tiles are in.
     pub clips: Vec<crate::batch::Clip>,
     /// The 256 m cells its terrain covers.
@@ -251,7 +251,7 @@ impl Scene {
         }
         let trees = self.dressing.as_ref().map_or_else(Vec::new, |d| d.take_trees(device, &mut t.instances, &self.ground));
         let life = self.dressing.as_ref().map_or_else(Default::default, |d| crate::life::take(&d.library, &mut t.instances));
-        let turning = t.instances.iter().filter(|i| (i.kind, i.variant) == crate::dressing::modelled::SAILS).map(|i| Mat4::from_cols_array_2d(&i.transform.to_cols())).collect();
+        let turning = crate::dressing::modelled::turning(&mut t.instances);
         let mut by_model: HashMap<(u8, u8), Vec<Instance>> = HashMap::new();
         for i in &t.instances {
             by_model.entry((i.kind, i.variant)).or_default().push(Instance { model: i.transform.to_cols() });

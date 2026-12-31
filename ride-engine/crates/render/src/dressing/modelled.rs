@@ -22,11 +22,15 @@ const KINDS: [&str; 59] = [
 /// The parked cars, camper and bikes the renderer sets behind the crowds (`setpieces`): no level places them, so their
 /// raw value stays clear of the app's kinds.
 pub const PARKED: u8 = 200;
+/// The ferris wheel's turning parts the renderer hangs on each wheel's stand: its wheel (0) and gondolas (1 to 3).
+pub const FERRIS: u8 = 202;
 
 /// The app's `SceneryKind` raw value for its name (`house`), as a sidecar's `replaces` names it.
 pub fn kind(name: &str) -> Option<u8> {
-    if name == "parked" {
-        return Some(PARKED);
+    match name {
+        "parked" => return Some(PARKED),
+        "ferris" => return Some(FERRIS),
+        _ => {}
     }
     KINDS.iter().position(|k| *k == name).map(|k| k as u8)
 }
@@ -42,6 +46,61 @@ const SAILS_SPEED: f32 = 0.6;
 /// The sails' turn about their hub (the mill's z) at `seconds`.
 pub fn sails_turn(seconds: f32) -> glam::Mat4 {
     glam::Mat4::from_rotation_z(-seconds * SAILS_SPEED)
+}
+
+/// A ferris wheel's stand (`harbourProp-11`), and its hub's height, rim radius and gondolas, as
+/// `world/tools/scenery_seafront.py` builds them.
+pub const FERRIS_STAND: (u8, u8) = (51, 11);
+const FERRIS_HUB: f32 = 15.0;
+const FERRIS_RADIUS: f32 = 12.0;
+const GONDOLAS: usize = 12;
+/// A ferris wheel goes round about once in four minutes, radians a second.
+const FERRIS_SPEED: f32 = 0.026;
+
+/// How a part placed at its stand moves with the frame's clock.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Turn {
+    /// A windmill's sails round their hub.
+    Sails,
+    /// A ferris wheel round its hub, about x.
+    Wheel,
+    /// A gondola hung from the rim this far round: carried round with the wheel and never tipped.
+    Gondola(f32),
+}
+
+impl Turn {
+    /// Where the part stands `seconds` in, from its stand (the hub, for a wheel's parts).
+    pub fn at(self, stand: glam::Mat4, seconds: f32) -> glam::Mat4 {
+        match self {
+            Turn::Sails => stand * sails_turn(seconds),
+            Turn::Wheel => stand * glam::Mat4::from_rotation_x(seconds * FERRIS_SPEED),
+            Turn::Gondola(phase) => {
+                let a = phase + seconds * FERRIS_SPEED;
+                stand * glam::Mat4::from_translation(Vec3::new(0.0, a.cos() * FERRIS_RADIUS, a.sin() * FERRIS_RADIUS))
+            }
+        }
+    }
+}
+
+/// A tile's turning parts, in the order they're placed: each windmill's sails as the level placed them, and for each
+/// ferris wheel's stand its wheel and gondolas, added to `instances` at their hub and rim.
+pub fn turning(instances: &mut Vec<zwl::Instance>) -> Vec<((u8, u8), glam::Mat4, Turn)> {
+    let mut out: Vec<((u8, u8), glam::Mat4, Turn)> =
+        instances.iter().filter(|i| (i.kind, i.variant) == SAILS).map(|i| (SAILS, glam::Mat4::from_cols_array_2d(&i.transform.to_cols()), Turn::Sails)).collect();
+    let stands: Vec<glam::Mat4> = instances.iter().filter(|i| (i.kind, i.variant) == FERRIS_STAND).map(|i| glam::Mat4::from_cols_array_2d(&i.transform.to_cols())).collect();
+    for stand in stands {
+        let hub = stand * glam::Mat4::from_translation(Vec3::Y * FERRIS_HUB);
+        out.push(((FERRIS, 0), hub, Turn::Wheel));
+        for k in 0..GONDOLAS {
+            out.push(((FERRIS, 1 + (k % 3) as u8), hub, Turn::Gondola(k as f32 / GONDOLAS as f32 * std::f32::consts::TAU)));
+        }
+    }
+    for &(model, stand, turn) in out.iter().filter(|t| t.0 .0 == FERRIS) {
+        let m = turn.at(stand, 0.0);
+        let transform = zwl::Transform { basis: [m.x_axis.truncate().into(), m.y_axis.truncate().into(), m.z_axis.truncate().into()], origin: m.w_axis.truncate().into() };
+        instances.push(zwl::Instance { kind: model.0, variant: model.1, transform });
+    }
+    out
 }
 
 /// A modelled model's lighter levels and the distances each gives way at (by its run's nearest point).
@@ -158,4 +217,38 @@ pub fn load(device: &wgpu::Device, library: &assets::Library) -> (HashMap<(u8, u
         levels.insert((kind, variant), Levels { mid, far, near_end, mid_end });
     }
     (models, levels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_ferris_wheels_gondolas_ride_its_rim_upright_as_it_turns() {
+        let stand = glam::Mat4::from_rotation_y(0.7) * glam::Mat4::from_translation(Vec3::new(5.0, 2.0, -3.0));
+        let hub = stand * glam::Mat4::from_translation(Vec3::Y * FERRIS_HUB);
+        let centre = hub.w_axis.truncate();
+        for seconds in [0.0, 17.0, 95.0] {
+            let wheel = Turn::Wheel.at(hub, seconds);
+            assert!((wheel.w_axis.truncate() - centre).length() < 1e-4, "the wheel turns about its hub");
+            assert!((wheel.transform_vector3(Vec3::X) - hub.transform_vector3(Vec3::X)).length() < 1e-4, "about its axle");
+            for k in 0..GONDOLAS {
+                let g = Turn::Gondola(k as f32 / GONDOLAS as f32 * std::f32::consts::TAU).at(hub, seconds);
+                assert!(((g.w_axis.truncate() - centre).length() - FERRIS_RADIUS).abs() < 1e-3, "on the rim");
+                assert!((g.transform_vector3(Vec3::Y) - Vec3::Y).length() < 1e-4, "hanging upright");
+            }
+        }
+        let (a, b) = (Turn::Gondola(0.0).at(hub, 0.0), Turn::Gondola(0.0).at(hub, 60.0));
+        assert!((a.w_axis - b.w_axis).length() > 1.0, "a minute on, it has gone round");
+    }
+
+    #[test]
+    fn each_ferris_stand_gets_a_wheel_and_its_gondolas() {
+        let stand = zwl::Instance { kind: FERRIS_STAND.0, variant: FERRIS_STAND.1, transform: zwl::Transform { basis: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], origin: [10.0, 1.0, 4.0] } };
+        let mut instances = vec![stand];
+        let turning = turning(&mut instances);
+        assert_eq!(turning.len(), 1 + GONDOLAS);
+        assert_eq!(instances.len(), 2 + GONDOLAS, "the wheel and gondolas join the tile's instances");
+        assert_eq!(instances.iter().filter(|i| i.kind == FERRIS).count(), 1 + GONDOLAS);
+    }
 }
