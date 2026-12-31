@@ -19,8 +19,15 @@ const KINDS: [&str; 59] = [
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
     "kerbStone", "gatewayPost", "bollard", "nameSign",
 ];
+/// The parked cars, camper and bikes the renderer sets behind the crowds (`setpieces`): no level places them, so their
+/// raw value stays clear of the app's kinds.
+pub const PARKED: u8 = 200;
+
 /// The app's `SceneryKind` raw value for its name (`house`), as a sidecar's `replaces` names it.
 pub fn kind(name: &str) -> Option<u8> {
+    if name == "parked" {
+        return Some(PARKED);
+    }
     KINDS.iter().position(|k| *k == name).map(|k| k as u8)
 }
 
@@ -86,7 +93,7 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "red" => plaster([0.8, 0.17, 0.13]),
         "signBlue" => ([28, 64, 140, 255], Material::Plain),
         // The app's lighthouse drew its lantern as "rock"; the modelled one has real stone.
-        "rock" if KINDS[kind as usize] == "lighthouse" => part_paint(KINDS.iter().position(|k| *k == "house").unwrap() as u8, 0, "rock"),
+        "rock" if KINDS.get(kind as usize) == Some(&"lighthouse") => part_paint(KINDS.iter().position(|k| *k == "house").unwrap() as u8, 0, "rock"),
         _ => part_paint(kind, variant, name),
     }
 }
@@ -124,11 +131,10 @@ pub fn load(device: &wgpu::Device, library: &assets::Library) -> (HashMap<(u8, u
         let Some(sidecar) = library.json(&format!("{stem}.json")) else { continue };
         let Some(replaces) = sidecar.get("replaces").and_then(|r| r.as_str()) else { continue };
         let Some((kind_name, variant)) = replaces.split_once('-') else { continue };
-        let (Some(kind), Ok(variant)) = (KINDS.iter().position(|k| *k == kind_name), variant.parse::<u8>()) else {
+        let (Some(kind), Ok(variant)) = (kind(kind_name), variant.parse::<u8>()) else {
             log::warn!("{stem}: replaces an unknown model {replaces}");
             continue;
         };
-        let kind = kind as u8;
         let Some((near, (lo, hi))) = dress(device, library, &format!("{stem}.glb"), kind, variant) else { continue };
         let mid = dress(device, library, &format!("{stem}_mid.glb"), kind, variant).map(|m| m.0);
         let far = dress(device, library, &format!("{stem}_far.glb"), kind, variant).map(|m| m.0);

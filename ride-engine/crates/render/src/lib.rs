@@ -23,6 +23,7 @@ pub mod pick;
 mod post;
 mod reflections;
 pub mod scene;
+mod setpieces;
 mod shadow;
 mod sky;
 mod targets;

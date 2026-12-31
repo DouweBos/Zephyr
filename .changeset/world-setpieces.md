@@ -8,3 +8,4 @@
 - The coast's dunes are sand ridges with masses of marram grass and pines instead of a green savannah.
 - Riders' shadows are crisp and bike-shaped.
 - Polder ditches have sloping banks with reeds along the water.
+- Parked cars, camper vans and bikes gather behind the crowds at finishes and summits.

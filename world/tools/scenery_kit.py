@@ -12,7 +12,7 @@ import buildings_kit
 # Materials the building kit doesn't have (linear RGB, roughness): sign green and the regions' greens.
 buildings_kit.MATERIALS.update({
     "sprintPaint": ((0.03, 0.34, 0.08), 0.6), "leaves": ((0.39, 0.6, 0.13), 0.9), "foliage": ((0.01, 0.024, 0.005), 0.9),
-    "marram": ((0.3, 0.35, 0.12), 0.9),
+    "marram": ((0.3, 0.35, 0.12), 0.9), "tyre": ((0.02, 0.02, 0.022), 0.9), "carSilver": ((0.45, 0.47, 0.5), 0.4),
 })
 # Where a wall's thin pieces (frames, glazing bars) read as the plaster's white trim, as the world's trim rule had it.
 TRIM = 0.2
