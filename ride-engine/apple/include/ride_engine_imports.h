@@ -85,6 +85,9 @@ const char *ride_free_ride_route(const RideFreeRide *ride);
 /// {junction: {id, name, x, y, elevationM} | null, toJunctionM, turn, traversals, spot: {road, forward, metres, roadName}, turnRoad}
 /// `distance_m` in.
 const char *ride_free_ride_status(const RideFreeRide *ride, double distance_m);
+/// The turn cards `distance_m` in: {junction, toJunctionM, locked, chosen, branches: [{turn, angle, road, towards,
+/// segment: {name, kind} | null, shape: [[right, ahead], …]}]}, or null with no junction ahead.
+const char *ride_free_ride_turn_cards(const RideFreeRide *ride, double distance_m);
 /// Market Square's spot, as the status's spot. NULL with no design loaded.
 const char *ride_free_ride_market_square(void);
 

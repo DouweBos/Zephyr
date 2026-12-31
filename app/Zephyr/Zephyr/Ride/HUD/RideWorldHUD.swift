@@ -30,8 +30,8 @@ struct RideWorldHUD<Controls: View>: View {
                 .padding(.top, roomy ? 0 : 132)
                 VStack(spacing: Theme.Spacing.md) {
                     Spacer()
-                    if let junction = ride.junctionAhead {
-                        JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
+                    if let cards = ride.shownTurnCards {
+                        TurnCards(choice: cards) { ride.setTurn($0) }
                     }
                     bottom
                 }

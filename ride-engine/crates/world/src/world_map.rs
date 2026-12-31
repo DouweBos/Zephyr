@@ -283,23 +283,34 @@ impl WorldMap {
         out
     }
 
-    /// The road taken at the end of `t` for a turn: the sharpest left, the straightest on, or the sharpest right.
-    pub fn next(&self, t: Traversal, turn: Turn) -> Traversal {
+    /// The heading arriving at the end of `t`, radians from +x.
+    pub fn arriving_heading(&self, t: Traversal) -> f64 {
         let arriving = self.samples(t);
         let (a, b) = (arriving[arriving.len().saturating_sub(6)], arriving[arriving.len() - 1]);
-        let in_heading = (b.y - a.y).atan2(b.x - a.x);
-        let options: Vec<Traversal> = self.departures(self.end(t)).into_iter().filter(|o| o.road != t.road).collect();
-        if options.is_empty() {
-            return Traversal { road: t.road, forward: !t.forward };
-        }
-        let scored: Vec<(Traversal, f64)> = options
+        (b.y - a.y).atan2(b.x - a.x)
+    }
+
+    /// The other roads out of the junction at the end of `t`, each with how far it bends off the arriving heading
+    /// (radians, positive to the left).
+    pub fn ways_on(&self, t: Traversal) -> Vec<(Traversal, f64)> {
+        let in_heading = self.arriving_heading(t);
+        self.departures(self.end(t))
             .into_iter()
+            .filter(|o| o.road != t.road)
             .map(|o| {
                 let leaving = self.samples(o);
                 let (p, q) = (leaving[0], leaving[(leaving.len() - 1).min(5)]);
                 (o, remainder((q.y - p.y).atan2(q.x - p.x) - in_heading, 2.0 * PI))
             })
-            .collect();
+            .collect()
+    }
+
+    /// The road taken at the end of `t` for a turn: the sharpest left, the straightest on, or the sharpest right.
+    pub fn next(&self, t: Traversal, turn: Turn) -> Traversal {
+        let scored = self.ways_on(t);
+        if scored.is_empty() {
+            return Traversal { road: t.road, forward: !t.forward };
+        }
         let pick = |better: &dyn Fn(f64, f64) -> bool| {
             let mut best = scored[0];
             for &s in &scored[1..] {

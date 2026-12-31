@@ -111,6 +111,12 @@ final class EngineFreeRide {
         return true
     }
 
+    /// The junction's turn cards `distanceM` in: the nearest one laid ahead, else the one still to choose.
+    func turnCards(at distanceM: Double) -> TurnChoice? {
+        guard let text = ride_free_ride_turn_cards(handle, distanceM) else { return nil }
+        return TurnChoice(engineJSON: Data(String(cString: text).utf8))
+    }
+
     /// Where on the island the rider is, `distanceM` in, to carry on from next time.
     func spot(at distanceM: Double) -> FreeRideSpot? { FreeRideSpot(status(at: distanceM)["spot"]) }
 }

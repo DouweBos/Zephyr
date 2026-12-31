@@ -4,7 +4,7 @@ use std::ffi::c_char;
 use std::sync::Arc;
 
 use ride_core::meshes::World;
-use ride_core::world::free_ride::{FreeRide, Spot};
+use ride_core::world::free_ride::{FreeRide, Spot, TurnChoice};
 use ride_core::world::road::Traversal;
 use ride_core::world::world_map::Turn;
 use serde_json::{json, Value};
@@ -120,11 +120,7 @@ pub unsafe extern "C" fn ride_free_ride_route(ride: *const RideFreeRide) -> *con
 pub unsafe extern "C" fn ride_free_ride_status(ride: *const RideFreeRide, distance_m: f64) -> *const c_char {
     let Some(r) = (unsafe { ride.as_ref() }) else { return std::ptr::null() };
     let map = &r.world.map;
-    let turn = match r.ride.turn {
-        Turn::Left => "left",
-        Turn::Straight => "straight",
-        Turn::Right => "right",
-    };
+    let turn = turn_name(r.ride.turn);
     hand_out(
         json!({
             "junction": r.ride.next_junction(map).map(|j| json!({"id": j.id, "name": j.name, "x": j.x, "y": j.y, "elevationM": j.elevation_m})),
@@ -136,6 +132,42 @@ pub unsafe extern "C" fn ride_free_ride_status(ride: *const RideFreeRide, distan
         })
         .to_string(),
     )
+}
+
+fn turn_name(turn: Turn) -> &'static str {
+    match turn {
+        Turn::Left => "left",
+        Turn::Straight => "straight",
+        Turn::Right => "right",
+    }
+}
+
+fn turn_cards_json(c: &TurnChoice) -> Value {
+    let branches: Vec<Value> = c
+        .branches
+        .iter()
+        .map(|b| {
+            json!({
+                "turn": turn_name(b.turn), "angle": b.angle, "road": b.road, "towards": b.towards,
+                "segment": b.segment.as_ref().map(|(name, kind)| json!({"name": name, "kind": kind.name()})),
+                "shape": b.shape.iter().map(|p| json!([(p[0] * 10.0).round() / 10.0, (p[1] * 10.0).round() / 10.0])).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    json!({"junction": c.junction.name, "toJunctionM": c.to_junction_m, "locked": c.locked, "chosen": c.chosen, "branches": branches})
+}
+
+/// The turn cards `distance_m` in, as JSON: the `junction`'s name, `toJunctionM`, whether its way on is `locked`
+/// (laid already), the `chosen` card and the `branches` left to right, each with the `turn` that takes it, its
+/// `angle` (radians, positive left), `road` name, the junction it leads `towards`, a climb or sprint `segment` on it
+/// ({name, kind}) and its `shape` ([right, ahead] metres from the junction). `null` with no junction ahead.
+///
+/// # Safety
+/// `ride` must be live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_free_ride_turn_cards(ride: *const RideFreeRide, distance_m: f64) -> *const c_char {
+    let Some(r) = (unsafe { ride.as_ref() }) else { return std::ptr::null() };
+    hand_out(r.ride.turn_choice(&r.world.map, distance_m).as_ref().map_or(Value::Null, turn_cards_json).to_string())
 }
 
 /// Market Square's spot, where free rides start by default, as `ride_free_ride_status`'s spot. NULL with no design.

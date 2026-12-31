@@ -138,12 +138,12 @@ struct RideScreen: View {
         showsWorld = false
     }
 
-    /// Riding free the arrows pick the next turn (again to go straight on); otherwise they change the camera.
+    /// Riding free the arrows pick the next turn (the card beside the chosen one); otherwise they change the camera.
     private func turnOrCycle(_ turn: Turn) -> KeyPress.Result {
         if ride.isWatching {
             ride.watchStep(ahead: turn == .left)
         } else if ride.freeRide != nil {
-            ride.setTurn(ride.nextTurn == turn ? .straight : turn)
+            ride.stepTurn(left: turn == .left)
         } else {
             ride.cycleCamera()
         }

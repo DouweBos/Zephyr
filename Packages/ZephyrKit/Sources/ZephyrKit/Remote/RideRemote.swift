@@ -247,11 +247,14 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     public var name: String
     public var metres: Double
     public var turn: Turn
+    /// Its turn cards, one for each way on; nil from an older Mac.
+    public var cards: TurnChoice?
 
-    public init(name: String, metres: Double, turn: Turn) {
+    public init(name: String, metres: Double, turn: Turn, cards: TurnChoice? = nil) {
       self.name = name
       self.metres = metres
       self.turn = turn
+      self.cards = cards
     }
   }
 

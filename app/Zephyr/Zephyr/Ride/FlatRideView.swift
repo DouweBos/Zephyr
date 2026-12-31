@@ -39,8 +39,8 @@ struct FlatRideView: View {
             }
             Spacer(minLength: 0)
             RideWorkoutSection(ride: ride)
-            if let junction = ride.junctionAhead {
-                JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
+            if let cards = ride.shownTurnCards {
+                TurnCards(choice: cards) { ride.setTurn($0) }
             }
             controls
         }
@@ -70,8 +70,8 @@ struct FlatRideView: View {
             }
             RideWorkoutSection(ride: ride)
             RideProfileCard(ride: ride, height: 80)
-            if let junction = ride.junctionAhead {
-                JunctionCard(name: junction.name, metres: junction.metres, turn: ride.nextTurn ?? .straight) { ride.setTurn($0) }
+            if let cards = ride.shownTurnCards {
+                TurnCards(choice: cards) { ride.setTurn($0) }
             }
             controls
         }

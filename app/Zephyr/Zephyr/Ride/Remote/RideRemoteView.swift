@@ -126,10 +126,9 @@ struct RideRemoteView: View {
         if status.segment != nil || status.segmentResult != nil || status.nextSegment != nil {
             RemoteSegmentCard(live: status.segment, result: status.segmentResult, next: status.nextSegment)
         }
-        if let junction = status.junction {
-            JunctionCard(name: junction.name, metres: junction.metres, turn: junction.turn) { turn in
-                tap(.turn(turn == junction.turn ? .straight : turn))
-            }
+        if let cards = status.junction?.cards, cards.shows {
+            TurnCards(choice: cards) { tap(.turn($0)) }
+                .environment(\.floatsOverWorld, false)
         }
     }
 
@@ -172,7 +171,7 @@ extension RideRemoteStatus {
         title: "Over-unders", phase: .riding, power: 262, heartRate: 154, cadence: 91, speed: 33.4, distance: 12_450,
         elapsedSec: 1_520, grade: 0.031,
         interval: .init(label: "Over 105%", targetWatts: 273, secondsLeft: 74, next: "Under 90%", zone: 4, averagePercent: 102),
-        junction: .init(name: "Market Square", metres: 640, turn: .left), isErg: true,
+        junction: .init(name: "Market Square", metres: 640, turn: .left, cards: .preview), isErg: true,
         riders: Array(GroupStanding.preview.prefix(6).dropFirst()), draft: 0.34)
 }
 

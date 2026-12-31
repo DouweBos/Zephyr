@@ -24,7 +24,9 @@ extension ZephyrRideSession {
                                                  guideWatts: player.guideWatts)
             }
         }
-        let junction = junctionAhead.map { RideRemoteStatus.Junction(name: $0.name, metres: $0.metres, turn: nextTurn ?? .straight) }
+        let junction = junctionAhead.map {
+            RideRemoteStatus.Junction(name: $0.name, metres: $0.metres, turn: nextTurn ?? .straight, cards: shownTurnCards)
+        }
         var status = RideRemoteStatus(title: title, phase: phase, power: displayPower, heartRate: metrics.heartRate.map { Int($0) },
                                       cadence: metrics.cadence.map { Int($0) }, speed: speed * 3.6, distance: ridden,
                                       elapsedSec: recorder.seconds, grade: grade, interval: interval, junction: junction, isErg: isErg,

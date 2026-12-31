@@ -161,7 +161,13 @@ fn a_free_ride_grows_where_the_rider_turns() {
         let status: Value = serde_json::from_str(CStr::from_ptr(ride_free_ride_status(ride, near)).to_str().unwrap()).unwrap();
         assert_eq!(status["turn"], "left");
         assert!(status["junction"]["name"].is_string() && status["turnRoad"].as_array().unwrap().len() > 2);
+        let cards: Value = serde_json::from_str(CStr::from_ptr(ride_free_ride_turn_cards(ride, near)).to_str().unwrap()).unwrap();
+        let chosen = &cards["branches"][cards["chosen"].as_u64().unwrap() as usize];
+        assert!(cards["junction"] == status["junction"]["name"] && cards["locked"] == false && chosen["turn"] == "left");
+        assert!(chosen["road"].is_string() && chosen["shape"].as_array().unwrap().len() > 1);
         assert_eq!(ride_free_ride_extend(ride, near), 1);
+        let cards: Value = serde_json::from_str(CStr::from_ptr(ride_free_ride_turn_cards(ride, near + 50.0)).to_str().unwrap()).unwrap();
+        assert!(cards["locked"] == true && (cards["toJunctionM"].as_f64().unwrap() - 50.0).abs() < 10.0, "{cards}");
         let grown = route(ride);
         assert!(grown.length_m() > first.length_m() && grown.traversals.len() == 2);
         let status: Value = serde_json::from_str(CStr::from_ptr(ride_free_ride_status(ride, near + 200.0)).to_str().unwrap()).unwrap();

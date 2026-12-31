@@ -3,11 +3,16 @@
 
 use crate::road::{Junction, Traversal};
 use crate::route::{Route, RouteStyle};
+use crate::segments::SegmentKind;
 use crate::world_map::{Turn, WorldMap};
 
 pub const ROUTE_ID: &str = "free-ride";
 /// Roads are added this far before the rider reaches the end of the known road.
 pub const LOOKAHEAD_M: f64 = 400.0;
+/// How much of each way on a turn card draws.
+pub const CARD_SHAPE_M: f64 = 250.0;
+/// Within this of straight ahead a way on is straight on.
+const STRAIGHT_RAD: f64 = 0.5;
 
 #[derive(Clone, Debug)]
 pub struct FreeRide {
@@ -68,6 +73,22 @@ impl FreeRide {
         Spot::new(self.traversals[index], along)
     }
 
+    /// The junction the turn cards are for, `distance_m` in: the nearest one ahead whose way on is already laid
+    /// (locked, as the rider chose it), else the one at the end of the road, still to choose.
+    pub fn turn_choice<'w>(&self, world: &'w WorldMap, distance_m: f64) -> Option<TurnChoice<'w>> {
+        let n = self.traversals.len();
+        let laid = self.route.junctions_m.iter().position(|&j| j > distance_m).filter(|&k| k + 1 < n);
+        let (k, to_junction_m, locked) = match laid {
+            Some(k) => (k, self.route.junctions_m[k] - distance_m, true),
+            None => (n.checked_sub(1)?, self.metres_to_junction(distance_m), false),
+        };
+        let arriving = self.traversals[k];
+        let taken = if locked { self.traversals[k + 1] } else { world.next(arriving, self.turn) };
+        let branches = branches(world, arriving);
+        let chosen = branches.iter().position(|b| b.traversal == taken)?;
+        Some(TurnChoice { junction: world.junction(world.end(arriving))?, to_junction_m, branches, chosen, locked })
+    }
+
     /// The road the next turn would take, its first 60 samples, for the minimap to show.
     pub fn turn_road(&self, world: &WorldMap) -> Vec<crate::road::RoadSample> {
         let Some(&last) = self.traversals.last() else { return vec![] };
@@ -104,4 +125,81 @@ impl Spot {
         let start = self.metres.min((ride.route.length_m() - LOOKAHEAD_M - 50.0).max(0.0));
         (ride, start)
     }
+}
+
+/// A junction coming up as its turn cards show it.
+#[derive(Clone, Debug)]
+pub struct TurnChoice<'w> {
+    pub junction: &'w Junction,
+    pub to_junction_m: f64,
+    /// Left to right.
+    pub branches: Vec<Branch>,
+    pub chosen: usize,
+    /// The way on is laid already: the rider is within `LOOKAHEAD_M` of it.
+    pub locked: bool,
+}
+
+/// One way on at a junction, as its card shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Branch {
+    pub traversal: Traversal,
+    /// The turn that takes it.
+    pub turn: Turn,
+    /// How far it bends off the road arriving, radians, positive to the left.
+    pub angle: f64,
+    pub road: String,
+    /// The junction at its far end: a village, a crossroads or a climb's top.
+    pub towards: Option<String>,
+    /// A timed climb or sprint starting along it.
+    pub segment: Option<(String, SegmentKind)>,
+    /// Its first `CARD_SHAPE_M`, metres from the junction as `[right, ahead]` of the road arriving.
+    pub shape: Vec<[f64; 2]>,
+}
+
+/// The ways a turn can take at the end of `arriving`, left to right; a dead end's only way is back.
+pub fn branches(world: &WorldMap, arriving: Traversal) -> Vec<Branch> {
+    let angles = world.ways_on(arriving);
+    let mut out: Vec<Branch> = vec![];
+    for turn in [Turn::Left, Turn::Straight, Turn::Right] {
+        let t = world.next(arriving, turn);
+        let angle = angles.iter().find(|a| a.0 == t).map_or(std::f64::consts::PI, |a| a.1);
+        match out.iter_mut().find(|b| b.traversal == t) {
+            // Straight on keeps a way that hardly bends; otherwise the turn it bends towards does.
+            Some(b) if turn == Turn::Straight && angle.abs() < STRAIGHT_RAD => b.turn = Turn::Straight,
+            Some(b) if turn == Turn::Right && angle < -STRAIGHT_RAD => b.turn = Turn::Right,
+            Some(_) => {}
+            None => out.push(branch(world, arriving, t, turn, angle)),
+        }
+    }
+    out.sort_by(|a, b| b.angle.total_cmp(&a.angle));
+    out
+}
+
+fn branch(world: &WorldMap, arriving: Traversal, t: Traversal, turn: Turn, angle: f64) -> Branch {
+    let road = &world.roads[t.road];
+    let segment = world
+        .segments
+        .iter()
+        .filter(|s| s.road == t.road && s.forward() == t.forward && s.kind != SegmentKind::Sector)
+        .min_by(|a, b| {
+            let along = |m: f64| if t.forward { m } else { road.length_m() - m };
+            along(a.start_m).total_cmp(&along(b.start_m))
+        })
+        .map(|s| (s.name.clone(), s.kind));
+    let heading = world.arriving_heading(arriving);
+    let (ahead, left) = ((heading.cos(), heading.sin()), (-heading.sin(), heading.cos()));
+    let samples = world.samples(t);
+    let (o, mut walked, mut shape) = (samples[0], 0.0, vec![]);
+    for (i, s) in samples.iter().enumerate() {
+        if i > 0 {
+            walked += (s.x - samples[i - 1].x).hypot(s.y - samples[i - 1].y);
+        }
+        let (dx, dy) = (s.x - o.x, s.y - o.y);
+        shape.push([-(dx * left.0 + dy * left.1), dx * ahead.0 + dy * ahead.1]);
+        if walked >= CARD_SHAPE_M {
+            break;
+        }
+    }
+    let towards = world.junction(world.end(t)).map(|j| j.name.clone());
+    Branch { traversal: t, turn, angle, road: road.name.clone(), towards, segment, shape }
 }

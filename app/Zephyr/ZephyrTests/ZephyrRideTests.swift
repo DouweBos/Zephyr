@@ -280,6 +280,45 @@ struct ZephyrRideTests {
         #expect(ride.route.lengthM > WorldMap.aeolia.roads[first.road].lengthM)
     }
 
+    @Test func turnCardsShowNearAForkPickAWayAndGoOnceItsPassed() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: AppSession.freeRideStart.route)
+        app.zephyrRide?.worldLoading(.ready)
+        let ride = try #require(app.zephyrRide)
+        trainer.simulate(power: 400)
+        ride.start()
+        func pedal(until done: () -> Bool) {
+            var k = 0
+            while !done(), k < 40_000 {
+                k += 1
+                ride.tick(dt: 0.1)
+            }
+        }
+        // Cards appear within the lead of a fork, the straightest way chosen.
+        pedal(until: { ride.shownTurnCards.map { !$0.locked } ?? false })
+        let cards = try #require(ride.shownTurnCards)
+        #expect(cards.toJunctionM <= TurnChoice.leadM && cards.branches.count > 1)
+        // An arrow picks the card beside the chosen one; clicking one picks it.
+        let left = cards.step(left: true) != nil
+        ride.stepTurn(left: left)
+        let stepped = try #require(ride.shownTurnCards)
+        #expect(stepped.chosen == cards.chosen + (left ? -1 : 1) && ride.nextTurn == stepped.chosenBranch?.turn)
+        ride.setTurn(cards.branches[0].turn)
+        #expect(ride.shownTurnCards?.chosen == 0)
+        // Within sight the way is laid as chosen and the arrows can't change it.
+        pedal(until: { ride.shownTurnCards?.locked == true })
+        let laid = try #require(ride.shownTurnCards)
+        #expect(laid.junction == cards.junction && laid.chosenBranch?.road == cards.branches[0].road)
+        ride.stepTurn(left: false)
+        #expect(ride.shownTurnCards?.chosen == laid.chosen)
+        // Past the junction they go.
+        pedal(until: { ride.shownTurnCards?.junction != cards.junction })
+        #expect(ride.shownTurnCards?.locked != true || ride.shownTurnCards?.junction != cards.junction)
+        let road = try #require(ride.freeRide?.traversals[1])
+        #expect(WorldMap.aeolia.roads[road.road].name == cards.branches[0].road)
+    }
+
     @Test func todaysRideOpensInTheWorldOnItsRoute() async throws {
         let app = AppSession.mock()
         let session = try #require(app.plannedRideThisWeek)

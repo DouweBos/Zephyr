@@ -28,6 +28,8 @@ final class ZephyrRideSession {
     private(set) var route: Route
     /// Riding free: the road ahead grows at each junction, the way the rider chose to turn.
     private(set) var freeRide: EngineFreeRide?
+    /// Riding free, the next fork's ways on; shown by `shownTurnCards` near it.
+    private(set) var turnCards: TurnChoice?
     /// The workout riding now, laid along the route when there is one; nil riding free.
     var workout: RouteWorkout?
     var template: WorkoutTemplate?
@@ -165,6 +167,7 @@ final class ZephyrRideSession {
         self.event = event
         self.pacer = pacer
         distance = startM ?? workout?.startM ?? 0
+        turnCards = freeRide?.turnCards(at: startM ?? workout?.startM ?? 0)
         let setup = Self.setup(route: road, startM: distance, ftp: ftp, profile: profile, template: template, session: session,
                                pacer: pacer, day: day, event: event, feel: feel, worldReady: world == .ready, restore: restore)
         guard let engine = EngineRide(setup: setup) ?? EngineRide(setup: Self.setup(route: road, startM: distance, ftp: ftp,
@@ -296,6 +299,7 @@ final class ZephyrRideSession {
     }
 
     private func growRoad() {
+        defer { turnCards = freeRide?.turnCards(at: distance) }
         guard let ride = freeRide, ride.extendIfNeeded(at: distance) else { return }
         freeRide = ride
         route = ride.route
@@ -307,7 +311,22 @@ final class ZephyrRideSession {
         guard let ride = freeRide else { return }
         ride.turn = turn
         freeRide = ride
+        turnCards = ride.turnCards(at: distance)
     }
+
+    /// An arrow key riding free: the card beside the chosen one while they show, otherwise that turn (again for
+    /// straight on) at the next junction.
+    func stepTurn(left: Bool) {
+        if let cards = turnCards, cards.shows, !cards.locked {
+            if let turn = cards.step(left: left) { setTurn(turn) }
+        } else {
+            let turn: Turn = left ? .left : .right
+            setTurn(nextTurn == turn ? .straight : turn)
+        }
+    }
+
+    /// The turn cards while they show: near a fork, until the rider passes it.
+    var shownTurnCards: TurnChoice? { turnCards.flatMap { $0.shows ? $0 : nil } }
 
     var nextTurn: Turn? { freeRide?.turn }
 
