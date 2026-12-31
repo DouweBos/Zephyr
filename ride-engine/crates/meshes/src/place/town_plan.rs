@@ -263,6 +263,7 @@ fn build(w: &World) -> Plan {
         town_yards::green(town, w, &mut plan);
     }
     town_yards::farmsteads(w, &mut plan);
+    super::seafront::seafront(w, &mut plan);
     plan
 }
 

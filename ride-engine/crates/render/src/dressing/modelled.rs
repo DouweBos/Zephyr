@@ -92,6 +92,10 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "shutter" => plaster([0.36, 0.5, 0.4]),
         "red" => plaster([0.8, 0.17, 0.13]),
         "signBlue" => ([28, 64, 140, 255], Material::Plain),
+        // The seafront's palms and its beach huts' and gondolas' bold paint.
+        "palmLeaf" => ([58, 124, 46, 255], Material::Plain),
+        "paintBlue" => ([40, 112, 196, 255], Material::Plain),
+        "paintYellow" => ([238, 184, 44, 255], Material::Plain),
         // The app's lighthouse drew its lantern as "rock"; the modelled one has real stone.
         "rock" if KINDS.get(kind as usize) == Some(&"lighthouse") => part_paint(KINDS.iter().position(|k| *k == "house").unwrap() as u8, 0, "rock"),
         _ => part_paint(kind, variant, name),

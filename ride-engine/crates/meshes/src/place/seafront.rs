@@ -1,0 +1,175 @@
+//! The harbour towns' seafront, laid into the town plan: palms and streetlights along every street that runs beside
+//! the water, and on the beaches near a harbour a lifeguard tower, umbrellas in clusters, rows of painted huts and,
+//! by the first harbour's beach, a ferris wheel on the skyline.
+
+use super::common::point;
+use super::sea::hash;
+use super::town::settlements;
+use super::town_plan::Plan;
+use crate::scenery::SceneryKind as K;
+use crate::simd::PI;
+use crate::World;
+use world::design::{CoastKind, TownKind};
+use world::land::SEA_LEVEL;
+
+/// `HarbourProp` variants (`world/tools/scenery_seafront.py`).
+pub const PALM: usize = 6;
+pub const LIFEGUARD: usize = 7;
+pub const UMBRELLA: usize = 8;
+pub const HUT: [usize; 2] = [9, 10];
+pub const FERRIS_WHEEL: usize = 11;
+/// A seafront street's palms stand this far apart, a lamp between each pair.
+const PALM_STEP_M: f64 = 16.0;
+/// Beaches this near a harbour town are dressed.
+const BEACH_REACH_M: f64 = 2600.0;
+
+/// The yaw that turns a model's front (local -z) toward a map direction.
+fn facing(dx: f64, dy: f64) -> f32 {
+    (-dx).atan2(dy) as f32
+}
+
+pub(super) fn seafront(w: &World, plan: &mut Plan) {
+    let harbours: Vec<_> = settlements(w).iter().filter(|s| s.kind == TownKind::Harbour).copied().collect();
+    if harbours.is_empty() {
+        return;
+    }
+    promenades(w, plan, &harbours);
+    beaches(w, plan, &harbours);
+}
+
+fn dry(w: &World, x: f64, y: f64) -> bool {
+    w.map.height(x, y) > SEA_LEVEL + 0.3
+}
+
+fn wet(w: &World, x: f64, y: f64) -> bool {
+    w.map.terrain(x, y) < SEA_LEVEL - 0.5
+}
+
+/// A clear spot for a street's furniture: dry, beside this road only, off the buildings, junctions and landmarks.
+fn kerbside(w: &World, plan: &Plan, road: usize, x: f64, y: f64, min_m: f64) -> bool {
+    let map = &w.map;
+    dry(w, x, y)
+        && map.nearest_road(x, y).is_some_and(|r| r.road == road && r.distance_m > min_m)
+        && !plan.occupied(x, y, 1.5)
+        && !w.near_landmark(x, y)
+        && map.junctions.iter().all(|j| (j.x - x).hypot(j.y - y) > 22.0)
+}
+
+fn promenades(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) {
+    let map = &w.map;
+    for road in map.roads.iter().filter(|r| !map.decks.contains_key(&r.id)) {
+        let length = road.length_m();
+        let mut metres = PALM_STEP_M / 2.0;
+        let mut k = 0i64;
+        while metres < length - 1.0 {
+            let p = point(road, metres);
+            k += 1;
+            let at = metres;
+            metres += PALM_STEP_M / 2.0;
+            if !harbours.iter().any(|t| (t.x - p.x).hypot(t.y - p.y) < t.core_m + 220.0) {
+                continue;
+            }
+            let hw = road.half_width_at(at);
+            let right = (p.heading.sin(), -p.heading.cos());
+            for side in [1.0, -1.0] {
+                let out = |o: f64| (p.x + right.0 * o * side, p.y + right.1 * o * side);
+                let sea = [hw + 14.0, hw + 26.0].iter().any(|&o| {
+                    let q = out(o);
+                    wet(w, q.0, q.1)
+                });
+                let turn = p.heading as f32 + side as f32 * PI / 2.0;
+                if sea {
+                    // Palms and lamps by turns down the water's side.
+                    let (offset, kind, variant) = if k % 2 == 0 { (hw + 2.4, K::HarbourProp, PALM) } else { (hw + 1.2, K::LampPost, 0) };
+                    let (x, y) = out(offset);
+                    if kerbside(w, plan, road.id, x, y, hw + 0.6) {
+                        let pick = hash(&[(x * 10.0) as i64, (y * 10.0) as i64, 61]);
+                        let (yaw, scale) = if kind == K::LampPost { (turn, 1.0) } else { ((pick * 6.283) as f32, 0.9 + 0.3 * pick as f32) };
+                        plan.lot(kind, variant, x, y, map.height(x, y) - 0.05, yaw, scale);
+                    }
+                } else if k % 4 == 1 {
+                    // Streetlights face them across the road, so the front is lit from both sides.
+                    let facing_sea = [hw + 14.0, hw + 26.0].iter().any(|&o| {
+                        let q = out(-o);
+                        wet(w, q.0, q.1)
+                    });
+                    let (x, y) = out(hw + 1.2);
+                    if facing_sea && kerbside(w, plan, road.id, x, y, hw + 0.6) {
+                        plan.lot(K::LampPost, 0, x, y, map.height(x, y) - 0.05, turn, 1.0);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The beach's coast as a polyline in island metres, only its stretches of sand.
+fn sands(w: &World) -> Vec<((f64, f64), (f64, f64))> {
+    let coast = &w.map.land().design.coast;
+    let n = coast.len();
+    (0..n)
+        .filter(|&i| coast[i].kind == CoastKind::Beach && coast[(i + 1) % n].kind == CoastKind::Beach)
+        .map(|i| ((coast[i].x * 1000.0, coast[i].y * 1000.0), (coast[(i + 1) % n].x * 1000.0, coast[(i + 1) % n].y * 1000.0)))
+        .collect()
+}
+
+fn beaches(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) {
+    let map = &w.map;
+    let mut wheel = false;
+    let mut last_tower: Option<(f64, f64)> = None;
+    for (a, b) in sands(w) {
+        let length = (b.0 - a.0).hypot(b.1 - a.1);
+        let along = ((b.0 - a.0) / length, (b.1 - a.1) / length);
+        let mut s = 20.0;
+        while s < length - 20.0 {
+            let shore = (a.0 + along.0 * s, a.1 + along.1 * s);
+            let step = s;
+            s += 22.0;
+            if !harbours.iter().any(|t| (t.x - shore.0).hypot(t.y - shore.1) < BEACH_REACH_M) {
+                continue;
+            }
+            // Inland is whichever side of the coast line rises; the waterline is where the sand meets the sea.
+            let left = (-along.1, along.0);
+            let inland = if map.terrain(shore.0 + left.0 * 40.0, shore.1 + left.1 * 40.0) > map.terrain(shore.0 - left.0 * 40.0, shore.1 - left.1 * 40.0) { left } else { (-left.0, -left.1) };
+            let Some(water) = (0..40).map(|k| k as f64 * 2.0 - 30.0).find(|&d| dry(w, shore.0 + inland.0 * d, shore.1 + inland.1 * d)) else { continue };
+            let at = |d: f64, side: f64| (shore.0 + inland.0 * (water + d) + along.0 * side, shore.1 + inland.1 * (water + d) + along.1 * side);
+            let sand = |plan: &Plan, q: (f64, f64)| {
+                let h = map.height(q.0, q.1);
+                h > SEA_LEVEL + 0.25 && h < SEA_LEVEL + 4.0 && map.nearest_road(q.0, q.1).is_none_or(|r| r.distance_m > r.half_width + 8.0) && !plan.occupied(q.0, q.1, 3.0) && !w.near_landmark(q.0, q.1)
+            };
+            let seaward = facing(-inland.0, -inland.1);
+            let pick = hash(&[shore.0 as i64, shore.1 as i64, 67]);
+            // A lifeguard tower every 300 m or so, a little up the beach, looking out to sea.
+            let tower = at(14.0, 0.0);
+            if last_tower.is_none_or(|t| (t.0 - tower.0).hypot(t.1 - tower.1) > 300.0) && sand(plan, tower) {
+                plan.lot(K::HarbourProp, LIFEGUARD, tower.0, tower.1, map.height(tower.0, tower.1), seaward, 1.0);
+                last_tower = Some(tower);
+                continue;
+            }
+            // Clusters of umbrellas on most stretches, a few metres apart.
+            if pick < 0.75 {
+                for (k, (d, side)) in [(9.0, -4.0), (11.0, 1.0), (8.0, 5.5), (13.0, 8.0), (10.0, -9.0)].iter().enumerate() {
+                    let q = at(*d + 2.0 * hash(&[step as i64, k as i64, 3]), *side);
+                    if (k as f64) < 2.0 + pick * 5.0 && sand(plan, q) {
+                        plan.lot(K::HarbourProp, UMBRELLA, q.0, q.1, map.height(q.0, q.1) - 0.1, (pick * 9.0 + k as f64) as f32, 1.0);
+                    }
+                }
+            }
+            // A row of huts at the back of the beach on some stretches, alternating blue and yellow.
+            if pick > 0.55 {
+                for k in 0..5 {
+                    let q = at(26.0, k as f64 * 3.4 - 6.8);
+                    if sand(plan, q) {
+                        plan.lot(K::HarbourProp, HUT[(k + step as usize / 22) % 2], q.0, q.1, map.height(q.0, q.1) - 0.15, seaward, 1.0);
+                    }
+                }
+            }
+            // One ferris wheel behind the first harbour beach with room for it, its wheel face on to the shore.
+            let site = at(70.0, 0.0);
+            if !wheel && pick < 0.3 && sand(plan, site) && !plan.occupied(site.0, site.1, 22.0) && map.nearest_road(site.0, site.1).is_none_or(|r| r.distance_m > r.half_width + 16.0) {
+                plan.lot(K::HarbourProp, FERRIS_WHEEL, site.0, site.1, map.height(site.0, site.1) - 0.3, facing(along.0, along.1), 1.0);
+                wheel = true;
+            }
+        }
+    }
+}

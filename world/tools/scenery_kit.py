@@ -13,7 +13,8 @@ import buildings_kit
 buildings_kit.MATERIALS.update({
     "sprintPaint": ((0.03, 0.34, 0.08), 0.6), "leaves": ((0.39, 0.6, 0.13), 0.9), "foliage": ((0.01, 0.024, 0.005), 0.9),
     "marram": ((0.3, 0.35, 0.12), 0.9), "tyre": ((0.02, 0.02, 0.022), 0.9), "carSilver": ((0.45, 0.47, 0.5), 0.4),
-    "steel": ((0.36, 0.38, 0.4), 0.4),
+    "steel": ((0.36, 0.38, 0.4), 0.4), "palmLeaf": ((0.06, 0.24, 0.04), 0.8), "paintBlue": ((0.02, 0.15, 0.5), 0.6),
+    "paintYellow": ((0.82, 0.5, 0.03), 0.6),
 })
 # Where a wall's thin pieces (frames, glazing bars) read as the plaster's white trim, as the world's trim rule had it.
 TRIM = 0.2
