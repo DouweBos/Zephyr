@@ -94,6 +94,9 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "signBlue" => ([28, 64, 140, 255], Material::Plain),
         // The seafront's palms and its beach huts' and gondolas' bold paint.
         "palmLeaf" => ([58, 124, 46, 255], Material::Plain),
+        "palmStem" => ([108, 128, 52, 255], Material::Plain),
+        "palmDead" => ([150, 112, 64, 255], Material::Plain),
+        "palmTrunk" => ([142, 122, 98, 255], Material::Bark),
         "paintBlue" => ([40, 112, 196, 255], Material::Plain),
         "paintYellow" => ([238, 184, 44, 255], Material::Plain),
         // The app's lighthouse drew its lantern as "rock"; the modelled one has real stone.
