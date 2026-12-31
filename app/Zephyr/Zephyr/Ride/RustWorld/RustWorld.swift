@@ -142,7 +142,7 @@ final class RustWorld {
         return Opened(engine: EnginePointer(pointer: created), dressed: dressed, took: began.duration(to: .now))
     }
 
-    /// Dresses the riders in `kits` (RiderKits' JSON), in place: a new look or a partner's kit swaps them. False until
+    /// Dresses the riders in `kits` (RiderKits' JSON), in place: a new look swaps them. False until
     /// the engine is there to dress them.
     @discardableResult
     func dress(_ kits: String) -> Bool {

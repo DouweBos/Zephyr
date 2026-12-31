@@ -11,7 +11,7 @@ import SwiftUI
 import ZephyrKit
 
 struct ZephyrWorldView: View {
-    /// The ride the engine poses, with its camera, light, gallery and pace partner.
+    /// The ride the engine poses, with its camera, light and gallery.
     let ride: ZephyrRideSession
     /// The rider's Garage look.
     var look: RiderLook?
@@ -81,8 +81,8 @@ final class WorldDriver: NSObject {
     }
 
     func start(islands: [Data]) {
-        // Dressed as the engine opens, off the main thread; `frame` re-dresses only when the look or partner changes.
-        dressed = (look, partner)
+        // Dressed as the engine opens, off the main thread; `frame` re-dresses only when the look changes.
+        dressed = .some(look)
         world.start(islands: islands, kits: RiderKits.all(look: look))
         let link = NSScreen.main?.displayLink(target: self, selector: #selector(frame(_:)))
         link?.add(to: .main, forMode: .common)
