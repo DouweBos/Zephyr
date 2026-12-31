@@ -2,7 +2,7 @@
 // Zephyr
 //
 // The lobby's free ride tile: roam the island from where the last free ride ended (or Market Square), or pick one of
-// Aeolia's routes, a classic climb or your own.
+// Aeolia's routes, a classic climb or your own, as cards or a sortable table.
 
 import SwiftUI
 import ZephyrKit
@@ -11,21 +11,36 @@ struct LobbyFreeRide: View {
     @Environment(AppSession.self) private var app
     let model: LobbyModel
     @State private var filter = RouteFilter.all
+    @State private var showsTable = LaunchOptions.lobbyRouteTable
 
     private var columns: [GridItem] { [GridItem(.adaptive(minimum: 250), spacing: Theme.Spacing.md)] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
             LobbyRoamCard(lastRoad: app.freeRideMemory.last?.roadName(), model: model)
-            RouteFilterChips(filter: $filter)
-            LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
-                ForEach(EngineRoutes.aeolia.filter(filter.matches)) { route in
-                    LobbyRouteCard(route: route, selected: model.isSelected(.route(route))) { model.select(.route(route)) }
+            HStack(spacing: Theme.Spacing.md) {
+                RouteFilterChips(filter: $filter)
+                Picker("Show routes as", selection: $showsTable) {
+                    Label("Cards", systemImage: "square.grid.2x2").tag(false)
+                    Label("Table", systemImage: "list.bullet").tag(true)
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel("Show routes as cards or a table")
             }
-            if EngineRoutes.classics.contains(where: filter.matches) { classicClimbs }
-            if filter == .all || app.importedRoutes.routes.contains(where: filter.matches) {
-                ImportedRoutesSection(filter: filter, columns: columns)
+            if showsTable {
+                LobbyRouteTable(model: model, filter: filter)
+            } else {
+                LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
+                    ForEach(EngineRoutes.aeolia.filter(filter.matches)) { route in
+                        LobbyRouteCard(route: route, selected: model.isSelected(.route(route))) { model.select(.route(route)) }
+                    }
+                }
+                if EngineRoutes.classics.contains(where: filter.matches) { classicClimbs }
+                if filter == .all || app.importedRoutes.routes.contains(where: filter.matches) {
+                    ImportedRoutesSection(filter: filter, columns: columns)
+                }
             }
         }
     }

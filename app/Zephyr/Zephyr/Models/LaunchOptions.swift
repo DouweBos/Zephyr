@@ -30,6 +30,8 @@ enum LaunchOptions {
     static var routeKm: Double? { defaults.object(forKey: "ZephyrRouteKm") == nil ? nil : defaults.double(forKey: "ZephyrRouteKm") }
     /// `-ZephyrLobby pacer|freeRide|workout` opens Zephyr Ride's lobby on that way to start.
     static var lobbyMode: String? { defaults.string(forKey: "ZephyrLobby") }
+    /// `-ZephyrLobbyRoutes table` shows the free ride tile's routes as the table rather than cards.
+    static var lobbyRouteTable: Bool { defaults.string(forKey: "ZephyrLobbyRoutes") == "table" }
     /// `-ZephyrPacer <name|id|W/kg>` starts in that pacer's group on their route (`Marit`, `902`, `2.8`).
     static var pacer: String? { defaults.string(forKey: "ZephyrPacer") }
     /// `-ZephyrRideWorkout today|<template id>` starts that workout 30 s into a `-ZephyrRoute` ride, as from the controls.
