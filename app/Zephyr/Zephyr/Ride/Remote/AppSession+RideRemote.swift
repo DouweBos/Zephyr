@@ -77,7 +77,7 @@ extension AppSession {
         if !ride.isRidingWorkout, ride.phase != .finished { status.todaysWorkout = todaysRideToStart?.template.name }
         // The phone's toast for a level-up or a badge, once the ride is saved.
         if ride.phase == .finished, ride.savedActivity != nil { status.progress = lastRideProgress }
-        if ride.phase == .finished { status.summary = Self.remoteSummary(ride) }
+        if ride.phase == .finished { status.summary = remoteSummary(ride) }
         status.riderID = rider?.id
         // Named only on a Mac several riders share, where it's worth saying who's on the bike.
         if sharesMacWithRiders { status.riderName = rider?.profile.displayName }
@@ -85,6 +85,26 @@ extension AppSession {
     }
 
     /// The finished ride as the Mac's summary shows it: saved with its numbers, or too short to keep.
+    func remoteSummary(_ ride: ZephyrRideSession) -> RideRemoteStatus.Summary {
+        var summary = Self.remoteSummary(ride)
+        guard summary.isSaved else { return summary }
+        summary.awaitsSave = rideSave != nil
+        summary.title = rideSave?.savedTitle ?? ride.savedActivity?.name
+        if let report = lastRideReport.report {
+            summary.weekLine = Self.weekLine(report)
+            summary.formLine = "\(report.form.before.state.title) → \(report.form.after.state.title)"
+        }
+        return summary
+    }
+
+    /// The week's load and the streak in a line, for the companion.
+    static func weekLine(_ report: RideReport) -> String {
+        let weeks = report.streak.weeks == 1 ? "1 week" : "\(report.streak.weeks) weeks"
+        let streak = report.streak.weeks > 0 ? "\(weeks) on plan" : nil
+        let load = report.week.map { "\(Int($0.doneTSS.rounded())) of \(Int($0.plannedTSS.rounded())) TSS this week" }
+        return [load, streak].compactMap { $0 }.joined(separator: " · ")
+    }
+
     static func remoteSummary(_ ride: ZephyrRideSession) -> RideRemoteStatus.Summary {
         guard let activity = ride.savedActivity else { return .init(isSaved: false) }
         let planLine = ride.plannedSession.map {

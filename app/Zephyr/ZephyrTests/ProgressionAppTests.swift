@@ -54,6 +54,7 @@ struct ProgressionAppTests {
         ride.start()
         for _ in 1...750 { ride.tick(dt: 0.1) }
         ride.finish()
+        app.saveRide()
         // The ride's XP comes back with the backend's answer.
         await app.rideUpload?.value
         guard case .status(let status) = app.rideRemoteMessage else { Issue.record("no status"); return }

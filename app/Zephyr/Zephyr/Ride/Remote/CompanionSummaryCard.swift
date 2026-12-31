@@ -11,10 +11,20 @@ struct CompanionSummaryCard: View {
     let summary: RideRemoteStatus.Summary
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private var heading: String {
+        guard summary.isSaved else { return "Ride not saved" }
+        return summary.awaitsSave == true ? "Ride finished" : "Ride saved"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            Text(summary.isSaved ? "Ride saved" : "Ride not saved").font(.title2.bold()).foregroundStyle(Theme.textPrimary)
+            Text(heading).font(.title2.bold()).foregroundStyle(Theme.textPrimary)
             if summary.isSaved {
+                if let title = summary.title { Text(title).font(.rowTitle).foregroundStyle(Theme.textSecondary) }
+                if summary.awaitsSave == true {
+                    Label("Waiting for Save on the Mac", systemImage: "desktopcomputer")
+                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                }
                 let columns = Array(repeating: GridItem(.flexible(), alignment: .leading), count: typeSize.isAccessibilitySize ? 1 : 3)
                 LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Spacing.md) {
                     MetricTile(label: "Time", value: Format.clock(summary.durationSec))
@@ -25,6 +35,13 @@ struct CompanionSummaryCard: View {
                 }
                 if let planLine = summary.planLine {
                     Label(planLine, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(Theme.success)
+                }
+                if let week = summary.weekLine {
+                    Label(week, systemImage: "calendar").font(.subheadline).foregroundStyle(Theme.textPrimary)
+                }
+                if let form = summary.formLine {
+                    Label(form, systemImage: "heart.text.square").font(.subheadline).foregroundStyle(Theme.textPrimary)
+                        .accessibilityLabel("Form \(form.replacingOccurrences(of: "→", with: "to"))")
                 }
                 if let result = summary.eventResult { EventResultCard(result: result) }
                 if let gallery = summary.gallery, !gallery.isEmpty { CompanionGalleryStrip(stills: gallery) }
@@ -94,4 +111,14 @@ struct CompanionRiderLine: View {
     }
     .padding()
     .background(Theme.background)
+}
+
+#Preview("Companion summary, waiting to save") {
+    var summary = RideRemoteStatus.Summary(isSaved: true, durationSec: 3_720, distanceM: 31_400, climbedM: 210, tss: 88, normalizedPower: 236)
+    summary.awaitsSave = true
+    summary.title = "Polder Loop in Aeolia"
+    summary.weekLine = "230 of 300 TSS this week · 3 weeks on plan"
+    summary.formLine = "Fresh → Neutral"
+    return ScrollView { CompanionSummaryCard(summary: summary).padding() }
+        .background(Theme.background)
 }

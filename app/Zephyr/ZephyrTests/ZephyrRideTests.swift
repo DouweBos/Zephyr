@@ -225,6 +225,7 @@ struct ZephyrRideTests {
         ride.start()
         for _ in 1...1500 { ride.tick(dt: 0.1) }
         ride.finish()
+        app.saveRide()
         let activity = try #require(ride.savedActivity)
         #expect(activity.distanceM ?? 0 > 500)
         #expect(app.training.activities.count == before + 1)
@@ -251,6 +252,7 @@ struct ZephyrRideTests {
         #expect(alpe.climb(near: ride.distance, within: 0) != nil)
         #expect(trainer.target == ride.player?.targetWatts && trainer.simulationWrites == 0)
         ride.finish()
+        app.saveRide()
         let activity = try #require(ride.savedActivity)
         #expect((activity.tss ?? 0) > 0 && (activity.elevationM ?? 0) > 10)
         #expect(app.training.activities.count == before + 1)
@@ -353,6 +355,7 @@ struct ZephyrRideTests {
         ride.start()
         for _ in 1...9000 { ride.tick(dt: 0.1) }
         ride.finish()
+        app.saveRide()
         // The backend completes the session from the uploaded ride.
         await app.rideUpload?.value
         let activity = try #require(ride.savedActivity)

@@ -43,18 +43,23 @@ struct FormCard: View {
         MetricTile(label: "W/kg", value: String(format: "%.1f", ftp / max(weightKg, 1)), color: Theme.textPrimary)
     }
 
-    private var color: Color {
-        switch state {
+    private var color: Color { state.color }
+
+    private func signed(_ value: Double) -> String {
+        let rounded = Int(value.rounded())
+        return rounded > 0 ? "+\(rounded)" : "\(rounded)"
+    }
+}
+
+extension FormState {
+    /// The form band's colour, as the Form card shows it.
+    var color: Color {
+        switch self {
         case .fresh: Theme.success
         case .neutral: Theme.textPrimary
         case .productive: Theme.form
         case .overreaching: Theme.danger
         }
-    }
-
-    private func signed(_ value: Double) -> String {
-        let rounded = Int(value.rounded())
-        return rounded > 0 ? "+\(rounded)" : "\(rounded)"
     }
 }
 

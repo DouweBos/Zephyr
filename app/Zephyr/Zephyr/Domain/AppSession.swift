@@ -74,15 +74,20 @@ final class AppSession {
     @ObservationIgnored let checkpoints: any RideCheckpointStoring
     var unfinishedRide: RideCheckpoint?
     /// What the plan changed because of the last ride saved, for its summary.
-    private(set) var lastRideChanges: [String] = []
+    var lastRideChanges: [String] = []
     /// The finished ride going up; tests wait on it.
-    @ObservationIgnored private(set) var rideUpload: Task<Void, Never>?
+    @ObservationIgnored var rideUpload: Task<Void, Never>?
     /// Power bests the last ride set against every earlier ride.
-    private(set) var lastRideRecords: [PowerRecord] = []
+    var lastRideRecords: [PowerRecord] = []
     /// The XP, level-up and badges the last ride earned.
-    private(set) var lastRideProgress: ProgressMoment?
+    var lastRideProgress: ProgressMoment?
     /// Where the last ride's upload stands, for its summary.
-    private(set) var lastRideUpload = RideUploadState.sending
+    var lastRideUpload = RideUploadState.sending
+    /// A finished Zephyr ride waiting on its save step (title, visibility, stills), and the server's report on it.
+    var rideSave: RideSaveModel?
+    var lastRideReport = RideReportState.loading
+    /// The server's report being asked; tests wait on it.
+    @ObservationIgnored var rideReportTask: Task<Void, Never>?
     /// Who rides on Aeolia now, for Zephyr Ride's lobby.
     let worldLobby = WorldLobbyStore()
     /// The week's community challenges, for the lobby and the iPhone's Today.
@@ -419,32 +424,6 @@ final class AppSession {
         if let ride { rideClosedUnsaved(ride) }
         ride?.discard()
         ride = nil
-    }
-
-    /// Kept here at once, so the summary shows offline; the backend scores it and replans behind it (`rideUpload`).
-    func finishRide(_ activity: Activity, fit: Data?) {
-        rideEnded(kind: telemetryKind(of: activity), saved: true, seconds: activity.durationSec)
-        account.queueFIT(fit, for: activity)
-        training.keepLocally(activity)
-        lastRideChanges = []
-        lastRideProgress = nil
-        let ride = zephyrRide.flatMap { $0.savedActivity?.id == activity.id ? $0 : nil }
-        ride?.gallery.keep(for: activity.id)
-        // XP, levels, badges and the session's verdict are the backend's answer to the upload; offline they come later.
-        lastRideUpload = .sending
-        rideUpload = Task {
-            let before = training.lastChanges
-            let sent = await training.send(.activity(activity))
-            lastRideChanges = training.lastChanges != before ? training.lastChanges : []
-            lastRideUpload = sent ? .saved : .waiting
-            guard sent, let progress = training.rideProgress[activity.id] else { return }
-            lastRideProgress = progress
-            ride?.galleryProgress(progress)
-        }
-        lastRideRecords = TrainingSummary.records(training.activities.filter { $0.id == activity.id || $0.endDate <= activity.startDate },
-                                                  since: activity.startDate)
-        Haptics.play(.success)
-        show("Ride saved. \(Int(activity.tss ?? 0)) TSS.")
     }
 
     func startStrength(_ session: PlannedSession?) {

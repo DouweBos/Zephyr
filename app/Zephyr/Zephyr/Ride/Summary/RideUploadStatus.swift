@@ -6,6 +6,8 @@
 import SwiftUI
 
 enum RideUploadState: Equatable {
+    /// Waiting on the save step: nothing has gone up.
+    case unsaved
     /// Going up; the summary shows the ride's provisional values meanwhile.
     case sending
     /// The server has it and answered.
@@ -20,6 +22,9 @@ struct RideUploadStatus: View {
     var body: some View {
         HStack(spacing: Theme.Spacing.xs) {
             switch state {
+            case .unsaved:
+                Image(systemName: "tray.and.arrow.down").foregroundStyle(Theme.textSecondary)
+                Text("Not saved yet")
             case .sending:
                 ProgressView().controlSize(.small)
                 Text("Uploading to Zephyr")

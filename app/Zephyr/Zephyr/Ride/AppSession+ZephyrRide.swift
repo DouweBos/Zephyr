@@ -140,8 +140,9 @@ extension AppSession {
             if let ride { self?.rideStarted(kind: ride.telemetryKind, planned: ride.isPlanned) }
         }
         ride.onFinish = { [weak self, weak ride] activity, fit in
-            if let ride, let spot = ride.freeRide?.spot(at: ride.distance) { self?.freeRideMemory.remember(spot) }
-            self?.finishRide(activity, fit: fit)
+            guard let ride else { return }
+            if let spot = ride.freeRide?.spot(at: ride.distance) { self?.freeRideMemory.remember(spot) }
+            self?.zephyrRideFinished(ride, activity: activity, fit: fit)
         }
         ride.onCheckpoint = { [weak self] checkpoint in
             if let checkpoint { self?.checkpoints.save(checkpoint) } else { self?.checkpoints.clear() }
@@ -186,6 +187,9 @@ extension AppSession {
     }
 
     func closeZephyrRide() {
+        // Leaving the summary any way but Discard keeps the ride as it stands.
+        if rideSave != nil { saveRide() }
+        rideSave = nil
         if let zephyrRide { rideClosedUnsaved(zephyrRide) }
         if zephyrRide?.phase == .riding { zephyrRide?.discard() }
         if let ride = zephyrRide, ride.savedActivity == nil { ride.gallery.discard() }

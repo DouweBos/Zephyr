@@ -113,6 +113,12 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
     public var eventResult: EventResult?
     /// Small JPEGs of the ride's gallery, in the order taken; nil from an older Mac.
     public var gallery: [Still]?
+    /// The ride waits for Save on the Mac (its save step), under this title.
+    public var awaitsSave: Bool?
+    public var title: String?
+    /// The server's report in a line each: "230 of 300 TSS this week · 3 weeks on plan", "Fresh → Productive".
+    public var weekLine: String?
+    public var formLine: String?
 
     public init(isSaved: Bool, durationSec: Int = 0, distanceM: Double = 0, climbedM: Double = 0, tss: Double? = nil,
                 normalizedPower: Double? = nil, planLine: String? = nil, eventResult: EventResult? = nil) {

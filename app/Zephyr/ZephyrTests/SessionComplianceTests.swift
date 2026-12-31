@@ -31,6 +31,7 @@ struct SessionComplianceTests {
             pedal(seconds: 1)
         }
         ride.finish()
+        app.saveRide()
         await app.rideUpload?.value
 
         let done = try #require(app.training.session(id: session.id))

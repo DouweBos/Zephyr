@@ -34,6 +34,7 @@ struct ZephyrRideSegmentTests {
         // Nobody rides round you on the crit, so the field is only who happened by; the engine's segment_rules.rs ranks it.
         #expect(ride.previousBest(on: "havenmouth-sprint", before: result) == nil, "first time timed")
         ride.finish()
+        app.saveRide()
         let saved = try #require(ride.savedActivity?.segmentEfforts)
         #expect(saved.contains { $0.segmentID == "havenmouth-sprint" })
         app.closeZephyrRide()

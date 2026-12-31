@@ -20,6 +20,12 @@ struct RideSummaryCard: View {
     var upload = RideUploadState.saved
     /// The server's judgement of the ride, shown in place of the ride's provisional one once it's in.
     var judged: Activity?
+    /// The save step while the ride waits for it; nil once saved.
+    var save: RideSaveModel?
+    /// The server's week, streak, form and bests for the ride.
+    var report = RideReportState.unavailable
+    var onSave: () -> Void = {}
+    var onDiscard: () -> Void = {}
     let done: () -> Void
     @State private var developing = true
 
@@ -28,7 +34,7 @@ struct RideSummaryCard: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                RideSummaryHero(still: ride.heroStill, routeID: ride.route.id, title: activity == nil ? "Ride not saved" : "Ride saved",
+                RideSummaryHero(still: ride.heroStill, routeID: ride.route.id, title: heroTitle,
                                 subtitle: subtitle, developing: developing && activity != nil)
                 VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                     if let activity { details(activity) } else {
@@ -59,6 +65,11 @@ struct RideSummaryCard: View {
         }
     }
 
+    private var heroTitle: String {
+        guard activity != nil else { return "Ride not saved" }
+        return save == nil ? "Ride saved" : "Ride finished"
+    }
+
     private var subtitle: String {
         let day = (activity?.startDate ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
         return "\(ride.title) · \(day)"
@@ -73,10 +84,14 @@ struct RideSummaryCard: View {
             MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
         }
         RideProgressReveal(moment: progress, upload: upload)
+        RideWeekFormCard(state: report)
         if let result = activity.eventResult { EventResultCard(result: result) }
         segmentsAndGroups(activity)
         routeAndTrace(activity)
-        if !ride.gallery.stills.isEmpty { RideGalleryStrip(stills: ride.gallery.stills) }
+        if activity.hasPower {
+            RidePowerCard(rideBests: activity.meanMax ?? [:], report: report.report, histogram: ride.powerHistogram, ftp: ride.ftp)
+        }
+        if save == nil, !ride.gallery.stills.isEmpty { RideGalleryStrip(stills: ride.gallery.stills) }
         // A test is judged by what it measured, not by intervals hit, as indoors.
         if ride.workoutPart?.template.test == nil, let compliance = activity.compliance ?? ride.compliance {
             ComplianceSummaryView(compliance: compliance)
@@ -124,7 +139,15 @@ struct RideSummaryCard: View {
         }
     }
 
-    private var footer: some View {
+    @ViewBuilder private var footer: some View {
+        if let save, ride.savedActivity != nil {
+            RideSaveCard(save: save, stills: ride.gallery.stills, onSave: onSave, onDiscard: onDiscard)
+        } else {
+            doneFooter
+        }
+    }
+
+    private var doneFooter: some View {
         HStack(spacing: Theme.Spacing.md) {
             Button("Done", action: done).buttonStyle(.borderedProminent).controlSize(.large)
             if let activity = ride.savedActivity {
@@ -211,6 +234,16 @@ extension RideSummaryCard {
 #Preview("Ride summary, scored") {
     let app = AppSession.preview()
     return RideSummaryCard(ride: RideSummaryCard.previewRide(app)!, progress: .preview, upload: .saved) {}
+        .environment(app)
+        .frame(width: 1_000, height: 900)
+        .background(Theme.World.sky)
+}
+
+#Preview("Ride summary, waiting to save") {
+    let app = AppSession.preview()
+    let ride = RideSummaryCard.previewRide(app)!
+    let save = RideSaveModel(activity: ride.savedActivity!, fit: nil, defaultTitle: "Polder Loop in Aeolia")
+    return RideSummaryCard(ride: ride, upload: .unsaved, save: save, report: .ready(.preview)) {}
         .environment(app)
         .frame(width: 1_000, height: 900)
         .background(Theme.World.sky)

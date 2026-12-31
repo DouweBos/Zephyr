@@ -34,6 +34,8 @@ struct RideSummaryTests {
     @Test func theUploadStatusFollowsTheServersAnswer() async throws {
         let app = AppSession.mock()
         let ride = try finishedRide(app)
+        #expect(app.lastRideUpload == .unsaved)
+        app.saveRide()
         #expect(app.lastRideUpload == .sending)
         #expect(app.judgedActivity(of: ride) == nil)
         await app.rideUpload?.value

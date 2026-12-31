@@ -19,6 +19,7 @@ struct FITUploadTests {
             ride.tick(dt: 0.1)
         }
         ride.finish()
+        app.saveRide()
         return (try #require(ride.savedActivity), try #require(ride.savedFIT))
     }
 

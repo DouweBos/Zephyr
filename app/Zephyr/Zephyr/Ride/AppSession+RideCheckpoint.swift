@@ -56,6 +56,8 @@ extension AppSession {
         select(.zephyrRide)
         zephyrRide = ride
         ride.saveAsRidden()
+        // The card's Save already chose to keep it: no save step, the default title and every still.
+        saveRide()
     }
 
     func discardUnfinishedRide() {

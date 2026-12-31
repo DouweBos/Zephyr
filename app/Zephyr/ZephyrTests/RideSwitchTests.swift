@@ -47,6 +47,7 @@ struct RideSwitchTests {
             self.ride(seconds: 1, ride, from: &clock)
         }
         ride.finish()
+        app.saveRide()
         await app.rideUpload?.value
         let activity = try #require(ride.savedActivity)
         #expect(activity.name == today.template.name)

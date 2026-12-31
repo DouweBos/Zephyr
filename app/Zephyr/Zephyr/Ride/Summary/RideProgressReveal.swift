@@ -14,6 +14,8 @@ struct RideProgressReveal: View {
     var body: some View {
         if let moment {
             RideProgressAnimated(moment: moment)
+        } else if upload == .unsaved {
+            placeholder(spinning: false, "Not scored yet", "XP, level and badges come once the ride is saved.")
         } else if upload == .sending {
             placeholder(spinning: true, "Scoring your ride", "XP, level and badges come from Zephyr's server.")
         } else if upload == .waiting {

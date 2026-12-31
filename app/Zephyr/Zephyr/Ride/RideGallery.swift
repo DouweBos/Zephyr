@@ -112,6 +112,12 @@ final class RideGallery {
         store.save(.init(activityID: activityID, moments: stills.map(\.moment), files: stills.map(\.file.lastPathComponent)), in: folder)
     }
 
+    /// Stills the rider chose not to keep at the save step go, files and all.
+    func drop(_ ids: Set<UInt32>) {
+        for still in stills where ids.contains(still.id) { try? FileManager.default.removeItem(at: still.file) }
+        stills.removeAll { ids.contains($0.id) }
+    }
+
     /// A ride that wasn't kept takes its stills with it.
     func discard() {
         try? FileManager.default.removeItem(at: folder)

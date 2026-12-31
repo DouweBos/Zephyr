@@ -25,7 +25,8 @@ struct RideScreen: View {
             if ride.phase == .finished {
                 RideSummaryCard(ride: ride, planChanges: app.lastRideChanges, records: app.lastRideRecords,
                                 progress: app.lastRideProgress, upload: app.lastRideUpload,
-                                judged: app.judgedActivity(of: ride)) { app.closeZephyrRide() }
+                                judged: app.judgedActivity(of: ride), save: app.rideSave, report: app.lastRideReport,
+                                onSave: { app.saveRide() }, onDiscard: { app.discardRide() }) { app.closeZephyrRide() }
             } else if ride.isWatching, !ride.isCleanView {
                 RaceWatchOverlay(ride: ride).padding(Theme.Spacing.lg)
             } else if !showsWorld {
