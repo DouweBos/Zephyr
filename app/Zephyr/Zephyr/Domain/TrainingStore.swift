@@ -43,6 +43,8 @@ final class TrainingStore {
     /// A plan change is on its way to the backend.
     private(set) var isAsking = false
     @ObservationIgnored private(set) var pending: [PendingWrite]
+    /// The flush sending `pending` now, if one is.
+    @ObservationIgnored private var flushing: Task<Void, Never>?
     /// Settings typed in a form: shown at once, sent once the typing stops.
     @ObservationIgnored private var profileEdit: Task<Void, Never>?
     /// The profile as the backend last answered it; settings ops send what differs from it.
@@ -313,25 +315,30 @@ final class TrainingStore {
         WorkoutLibrary.register(workouts)
     }
 
-    /// Writes that waited for a connection, in order; one that fails stays for next time, with the ones after it.
+    /// Writes that waited for a connection, in order; one that fails stays for next time, with the ones after it. One
+    /// flush at a time: a caller arriving mid-flush waits for it, and the running loop picks up writes added meanwhile.
     private func flushPending() async {
+        if let flushing { return await flushing.value }
+        let flush = Task {
+            await sendPending()
+            flushing = nil
+        }
+        flushing = flush
+        await flush.value
+    }
+
+    private func sendPending() async {
         guard let api else { return }
         while let write = pending.first {
             do {
-                let answer: ReplanAnswer?
-                switch write {
-                case .activity(let ride): answer = try await api.putActivity(ride)
-                case .strength(let log, let session): answer = try await api.putStrength(log, sessionID: session)
-                case .checkIn(let day, let feeling, let soreness): answer = try await api.checkIn(on: day, feeling: feeling, soreness: soreness)
-                case .health(let days): try await api.putHealthDays(days); answer = nil
-                case .clearHealth: try await api.deleteHealthDays(); answer = nil
-                }
+                let answer = try await Self.put(write, to: api)
+                // Dropped meanwhile (signed out, Health turned off): its answer is no longer wanted.
+                guard removePending(write) else { continue }
                 if let answer { take(answer, for: write) }
-                pending.removeFirst()
                 persist()
             } catch let error as APIError {
                 // The backend refused it: sending it again won't change that.
-                pending.removeFirst()
+                removePending(write)
                 persist()
                 onNotice?(error.localizedDescription)
             } catch {
@@ -339,6 +346,24 @@ final class TrainingStore {
                 return
             }
         }
+    }
+
+    private static func put(_ write: PendingWrite, to api: ZephyrAPI) async throws -> ReplanAnswer? {
+        switch write {
+        case .activity(let ride): return try await api.putActivity(ride)
+        case .strength(let log, let session): return try await api.putStrength(log, sessionID: session)
+        case .checkIn(let day, let feeling, let soreness): return try await api.checkIn(on: day, feeling: feeling, soreness: soreness)
+        case .health(let days): try await api.putHealthDays(days); return nil
+        case .clearHealth: try await api.deleteHealthDays(); return nil
+        }
+    }
+
+    /// Removes the write sent, wherever it now is; false when it's already gone.
+    @discardableResult
+    private func removePending(_ write: PendingWrite) -> Bool {
+        guard let index = pending.firstIndex(of: write) else { return false }
+        pending.remove(at: index)
+        return true
     }
 
     /// Keeps a write that can wait, sends it when it can, and says whether the backend has it.
