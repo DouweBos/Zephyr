@@ -34,6 +34,9 @@ const CARD_NEAR: f32 = 36.0;
 const CARD_LITE: f32 = 28.0;
 /// Chunks built a frame once the first view is in, nearest first.
 const BUILDS_PER_FRAME: usize = 12;
+/// And no more once this much of the frame has gone on them.
+#[cfg(not(target_arch = "wasm32"))]
+const BUILD_TIME: std::time::Duration = std::time::Duration::from_millis(3);
 
 struct TuftMesh {
     vertices: wgpu::Buffer,
@@ -160,7 +163,14 @@ impl GroundCover {
             self.drop_chunk(id);
         }
         let budget = if first { usize::MAX } else { BUILDS_PER_FRAME };
+        #[cfg(not(target_arch = "wasm32"))]
+        let started = std::time::Instant::now();
         for _ in 0..budget {
+            // A cut to a far camera (the drone) wants dozens at once: they spread over frames rather than stall one.
+            #[cfg(not(target_arch = "wasm32"))]
+            if !first && started.elapsed() > BUILD_TIME {
+                break;
+            }
             let Some(id) = self.schedule.next() else { break };
             self.build(device, ground, models, id);
         }
