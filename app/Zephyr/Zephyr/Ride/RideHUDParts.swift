@@ -12,6 +12,8 @@ import ZephyrKit
 struct RideProfileCard: View {
     let ride: ZephyrRideSession
     var height: CGFloat = 84
+    /// Over the world: the grade and climb in the header, and the button showing the ride's graph above the card.
+    var showsGraph: Binding<Bool>?
     static let width: CGFloat = 480
 
     var body: some View {
@@ -29,6 +31,21 @@ struct RideProfileCard: View {
                     Text("Climb: \(Format.km(climb.lengthM)) at \(Int((climb.averageGrade * 100).rounded()))%")
                         .font(.monoCaption)
                         .foregroundStyle(Theme.warning)
+                }
+                if let showsGraph {
+                    Text(String(format: "%.1f%%", ride.grade * 100)).font(.metricSmall).foregroundStyle(Theme.textPrimary)
+                        .accessibilityLabel(String(format: "Grade %.1f percent", ride.grade * 100))
+                    Label("\(Int(ride.climbed)) m", systemImage: "arrow.up.right").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                        .accessibilityLabel("Climbed \(Int(ride.climbed)) metres")
+                    Button { showsGraph.wrappedValue.toggle() } label: {
+                        Image(systemName: "chart.xyaxis.line")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(showsGraph.wrappedValue ? Theme.onAccent : Theme.textSecondary)
+                            .frame(width: 24, height: 24)
+                            .background(showsGraph.wrappedValue ? Theme.accent : Theme.subtleFill, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(showsGraph.wrappedValue ? "Hide this ride's graph" : "Show this ride's graph")
                 }
             }
             UpcomingProfileView(route: ride.route, position: position, placements: ride.workout?.placements ?? [], height: height)
@@ -84,9 +101,10 @@ struct RideSegmentCards: View {
     }
 }
 
-/// The workout under way with its interval chart, or a line once it's done and the ride carries on.
+/// The workout under way (the bar over the world, the card in the flat view), or a line once it's done.
 struct RideWorkoutSection: View {
     let ride: ZephyrRideSession
+    @Environment(\.floatsOverWorld) private var floats
 
     var body: some View {
         if let player = ride.player, player.isFinished {
@@ -95,6 +113,8 @@ struct RideWorkoutSection: View {
                 .foregroundStyle(Theme.success)
                 .padding(Theme.Spacing.md)
                 .rideSurface(in: Capsule())
+        } else if let player = ride.player, floats {
+            RideWorkoutBar(player: player, ftp: ride.ftp, intervalAverage: ride.intervalAverage)
         } else if let player = ride.player, let template = ride.template {
             RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: ride.ftp,
                             intervalAverage: ride.intervalAverage)
