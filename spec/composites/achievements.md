@@ -66,6 +66,7 @@ Status: observed
 - **Mac:** the page is 820 pt wide with tiles two or three across; the ride moment sits inside the glass summary card over the world.
 - **iPhone:** tiles one across; the ride moment is the Mac's (Zephyr Ride is on the Mac), so the phone has the toast on the companion.
 - **Web:** level and badges; garage unlocks say they're for Zephyr Ride. See [Zephyr for web](web-app.md). (proposed)
+- **Web:** a ride ridden in the browser shows the upload answer's ride moment on its summary ([Zephyr Ride](zephyr-ride.md)); there's no in-ride toast yet. (observed)
 
 ## Conformance
 

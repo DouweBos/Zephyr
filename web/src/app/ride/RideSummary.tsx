@@ -4,6 +4,7 @@ import { download, safeFileName } from "../lib/download";
 import { clock, km } from "../lib/format";
 import { Link } from "../lib/Link";
 import { Metric } from "../ui/TodayCards";
+import { RideMoment } from "./RideMoment";
 import { useRide } from "./store";
 
 export function RideSummary({ onDone }: { onDone: () => void }) {
@@ -59,6 +60,7 @@ export function RideSummary({ onDone }: { onDone: () => void }) {
             </Link>
           </p>
         ) : null}
+        {upload.state === "saved" && upload.progress ? <RideMoment moment={upload.progress} /> : null}
         {upload.state === "failed" ? (
           <div className="banner tone-danger" role="alert">
             <TriangleAlert size={18} aria-hidden="true" />

@@ -139,6 +139,30 @@ describe("Zephyr Ride on the web", () => {
     expect(screen.queryByText(/Oren Vale/)).toBeNull();
   });
 
+  it("shows the saved ride's XP, level and badges on the summary", () => {
+    useRide.setState({
+      phase: "finished",
+      upload: {
+        state: "saved",
+        activityId: "zephyr-1",
+        progress: {
+          xp: 1140, bonus: "nailed", bonusXP: 570, level: { number: 11, xp: 33_000, startXP: 32_500, nextXP: 38_500 }, previousLevel: 10,
+          unlocks: [{ title: "Gold mirror lenses", symbol: "eyeglasses" }],
+          routeBadges: [{ title: "Polder Ring", symbol: "checkmark.seal.fill" }],
+          achievements: [],
+        },
+      },
+    });
+    render(<RideSummary onDone={() => {}} />);
+    const moment = screen.getByRole("region", { name: "What this ride earned" });
+    expect(within(moment).getByText("+1,140 XP")).toBeTruthy();
+    expect(within(moment).getByText("Nailed it, +570")).toBeTruthy();
+    expect(within(moment).getByText("Level 11, 5,500 XP to level 12")).toBeTruthy();
+    expect(within(moment).getByText("Level 11")).toBeTruthy();
+    expect(within(moment).getByLabelText("Unlocked in the Garage: Gold mirror lenses")).toBeTruthy();
+    expect(within(moment).getByLabelText("Route badge: Polder Ring")).toBeTruthy();
+  });
+
   it("says the browser can't draw the world without WebGPU or WebGL2", async () => {
     // The real opener: the site has the engine, but jsdom has neither WebGPU nor WebGL2.
     mockApi({});

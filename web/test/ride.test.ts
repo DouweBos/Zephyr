@@ -234,6 +234,28 @@ describe("Zephyr Ride's ride", () => {
     expect(usePlan.getState().lastChanges).toEqual(["Tomorrow eases to Endurance 60."]);
   });
 
+  it("shows what the backend says the saved ride earned", async () => {
+    const moment = (xp: number) => ({
+      xp, bonus: "onPlan", bonusXP: 300, level: { number: 3, xp: 2600, startXP: 2500, nextXP: 4500 }, previousLevel: 2,
+      unlocks: [{ title: "Yellow paint", symbol: "paintpalette.fill" }], routeBadges: [], achievements: [],
+    });
+    mockApi({});
+    const fetchStub = globalThis.fetch as unknown as { mockImplementation: (f: (url: string) => Promise<Response>) => void };
+    fetchStub.mockImplementation(async (url) =>
+      new Response(JSON.stringify(url.startsWith("/api/fit/") ? { key: "k", uploads: {}, fit: "scored", messages: [], progress: moment(900) } : { changed: [], messages: [], progress: moment(880) }), { status: 200 }),
+    );
+    const { s, ride } = await open();
+    s.progress = 1;
+    await useRide.getState().connect(0);
+    ride(120);
+    useRide.getState().requestEnd();
+    useRide.getState().confirmEnd();
+    await expect.poll(() => useRide.getState().upload.state).toBe("saved");
+    // The FIT's answer judges the ride again from the file, so its figures stand.
+    const upload = useRide.getState().upload;
+    expect(upload.state === "saved" && upload.progress?.xp).toBe(900);
+  });
+
   it("keeps a ride that failed to upload, with Try again and its FIT to download", async () => {
     let failing = true;
     const calls: string[] = [];

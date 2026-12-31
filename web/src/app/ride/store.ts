@@ -1,7 +1,7 @@
 // Zephyr Ride in the browser: one ride at a time, loading, riding, paused and finished, and its upload to the
 // backend as the apps upload theirs (the activity, then its FIT). The engine does the riding; this keeps the HUD's
 // copy of its numbers and turns the rider's controls into its commands.
-import type { FitUploadAnswer, ReplanAnswer } from "@zephyr/api";
+import type { FitUploadAnswer, ProgressMoment, ReplanAnswer } from "@zephyr/api";
 import { fromMs } from "@zephyr/engine/src/core/calendar";
 import { create } from "zustand";
 import { api, failureText } from "../lib/api";
@@ -31,7 +31,8 @@ export type Upload =
   /** Ridden on the keyboard's power alone: kept out of the training unless the rider saves it. */
   | { state: "manual" }
   | { state: "saving" }
-  | { state: "saved"; activityId: string }
+  /** `progress`: what the backend says the ride earned, from its upload's answer. */
+  | { state: "saved"; activityId: string; progress?: ProgressMoment }
   | { state: "failed"; message: string };
 
 interface RideStore {
@@ -81,6 +82,8 @@ const DAY_MS = 86_400_000;
 let driver: RideDriver | null = null;
 /** What's been uploaded of the finished ride, so Try again sends only the rest. */
 let sent = { activity: false, fit: false };
+/** The latest upload answer's progress: the FIT's judges the ride again, so it replaces the activity's. */
+let earned: ProgressMoment | undefined;
 /** Whether a trainer or power meter supplied power at any point, or only the manual power. */
 let rodeOnDevice = false;
 let fit: Uint8Array | null = null;
@@ -181,6 +184,7 @@ export const useRide = create<RideStore>((set, get) => ({
   open: async (context, opener) => {
     get().close();
     sent = { activity: false, fit: false };
+    earned = undefined;
     rodeOnDevice = false;
     fit = null;
     // A manual power to start on: an easy 60% of FTP, in tens.
@@ -299,15 +303,17 @@ export const useRide = create<RideStore>((set, get) => ({
       if (!sent.activity) {
         const answer = await api<ReplanAnswer>(`/activities/${encodeURIComponent(id)}`, { method: "PUT", body: { activity } });
         messages.push(...answer.messages);
+        earned = answer.progress ?? earned;
         sent.activity = true;
       }
       if (!sent.fit && fit && fit.length > 0) {
         const bytes = new Uint8Array(fit);
         const answer = await api<FitUploadAnswer>(`/fit/${encodeURIComponent(id)}`, { method: "PUT", raw: { data: bytes.buffer, type: "application/vnd.ant.fit" } });
         messages.push(...(answer.messages ?? []));
+        earned = answer.progress ?? earned;
       }
       sent.fit = true;
-      set({ upload: { state: "saved", activityId: id } });
+      set({ upload: earned ? { state: "saved", activityId: id, progress: earned } : { state: "saved", activityId: id } });
       await afterReplan(messages);
     } catch (e) {
       set({ upload: { state: "failed", message: failureText(e) } });
