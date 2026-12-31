@@ -215,7 +215,11 @@ impl Engine {
         let frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
             other => {
-                surface.configure(&self.device, config);
+                if matches!(other, wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost) {
+                    surface.configure(&self.device, config);
+                }
+                // The frame's buffer writes are freed only by a submit: a hidden window's skipped frames would pile them up.
+                self.queue.submit([]);
                 return Err(format!("{other:?}"));
             }
         };
