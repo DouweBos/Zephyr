@@ -322,6 +322,12 @@ fn sky_and_clouds(v: vec3<f32>, s: vec3<f32>, m: vec3<f32>, steps: i32, jitter: 
     return vec4<f32>(c, mix(cl.a, 0.0, deck));
 }
 
+// The view direction through `ndc`: the far plane's point at infinity (w 0), so the camera's kilometres of position
+// never enter it. A near point minus the camera loses f32 precision there and sets the sky bouncing as the eye moves.
+fn view_ray(ndc: vec2<f32>) -> vec3<f32> {
+    return normalize((g.world_from_clip * vec4<f32>(ndc, 0.0, 1.0)).xyz);
+}
+
 struct SkyOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) ndc: vec2<f32>,
@@ -342,8 +348,7 @@ fn vs_sky(@builtin(vertex_index) i: u32) -> SkyOut {
 // march. A different march start in each pixel and frame, which the temporal resolve averages away.
 @fragment
 fn fs_sky_low(in: SkyOut) -> @location(0) vec4<f32> {
-    let far = g.world_from_clip * vec4<f32>(in.ndc, 0.5, 1.0);
-    let v = normalize(far.xyz / far.w - g.camera.xyz);
+    let v = view_ray(in.ndc);
     // Below the horizon (past the sea's edge) the sky is seen mirrored, darkening downward.
     let up = vec3<f32>(v.x, abs(v.y), v.z);
     let jp = in.clip.xy + 5.588238 * sky.moon_light.w;
@@ -353,13 +358,14 @@ fn fs_sky_low(in: SkyOut) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_sky(in: SkyOut) -> FragmentOut {
-    let far = g.world_from_clip * vec4<f32>(in.ndc, 0.5, 1.0);
-    let v = normalize(far.xyz / far.w - g.camera.xyz);
+    // Jittered like the scene, so the resolve's unjittering lands the sky where it belongs rather than shaking it.
+    let ndc = in.ndc - g.view.zw * vec2<f32>(2.0, -2.0) / g.view.xy;
+    let v = view_ray(ndc);
     let s = normalize(sky.sun.xyz);
     let m = normalize(sky.moon.xyz);
     let night = sky.sun.w;
     // Four bilinear taps a texel apart: a soft tent over the quarter-size march, so cloud edges stay soft.
-    let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
+    let uv = ndc * vec2<f32>(0.5, -0.5) + 0.5;
     let texel = 1.0 / vec2<f32>(textureDimensions(sky_low));
     let sc = (textureSampleLevel(sky_low, low_sampler, uv + texel * vec2<f32>(-0.5, -0.5), 0.0)
         + textureSampleLevel(sky_low, low_sampler, uv + texel * vec2<f32>(0.5, -0.5), 0.0)
