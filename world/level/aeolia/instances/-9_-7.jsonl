@@ -317,5 +317,5 @@
 {"model":"segmentBoard","variant":2,"at":[-8322.204,-6360.032,1.35],"yaw":2.9648838,"n":123}
 {"model":"startLine","variant":2,"at":[-8500.68,-6278.685,2.38],"yaw":-0.61629695,"levels":[2],"n":0}
 {"model":"segmentBoard","variant":2,"at":[-8322.204,-6360.032,1.35],"yaw":2.9648838,"levels":[2],"n":1}
-{"model":"startLine","variant":2,"at":[-8500.68,-6278.685,2.38],"yaw":-0.61629695,"levels":[3],"n":15}
-{"model":"segmentBoard","variant":2,"at":[-8322.204,-6360.032,1.35],"yaw":2.9648838,"levels":[3],"n":16}
+{"model":"startLine","variant":2,"at":[-8500.68,-6278.685,2.38],"yaw":-0.61629695,"levels":[3],"n":67}
+{"model":"segmentBoard","variant":2,"at":[-8322.204,-6360.032,1.35],"yaw":2.9648838,"levels":[3],"n":68}

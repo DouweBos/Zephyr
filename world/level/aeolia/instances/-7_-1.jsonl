@@ -840,6 +840,6 @@
 {"model":"segmentBoard","variant":1,"at":[-6175.5557,-293.00574,32.596867],"yaw":0.31745875,"levels":[2],"n":0}
 {"model":"climbBanner","variant":1,"at":[-6662.8647,-358.2228,5.287289],"yaw":0.07762151,"levels":[2],"n":1}
 {"model":"startLine","variant":2,"at":[-6662.8647,-358.2228,5.287289],"yaw":0.07762151,"levels":[2],"n":2}
-{"model":"segmentBoard","variant":1,"at":[-6175.5557,-293.00574,32.596867],"yaw":0.31745875,"levels":[3],"n":9}
-{"model":"climbBanner","variant":1,"at":[-6662.8647,-358.2228,5.287289],"yaw":0.07762151,"levels":[3],"n":11}
-{"model":"startLine","variant":2,"at":[-6662.8647,-358.2228,5.287289],"yaw":0.07762151,"levels":[3],"n":12}
+{"model":"segmentBoard","variant":1,"at":[-6175.5557,-293.00574,32.596867],"yaw":0.31745875,"levels":[3],"n":11}
+{"model":"climbBanner","variant":1,"at":[-6662.8647,-358.2228,5.287289],"yaw":0.07762151,"levels":[3],"n":13}
+{"model":"startLine","variant":2,"at":[-6662.8647,-358.2228,5.287289],"yaw":0.07762151,"levels":[3],"n":14}

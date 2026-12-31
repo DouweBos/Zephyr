@@ -2018,8 +2018,8 @@
         [-6600.0,3000.0,4.639374550253276]
       ],
       "surfaces": [
-        {"endM":5450.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
-        {"endM":5690.0,"halfWidth":4.6,"startM":5450.0,"surface":"bricks"}
+        {"endM":5450.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt","town":true},
+        {"endM":5690.0,"halfWidth":4.6,"startM":5450.0,"surface":"bricks","town":true}
       ],
       "to": "windmill-corner"
     },
@@ -4494,15 +4494,17 @@
         [0.0,-8400.0,3.0]
       ],
       "surfaces": [
-        {"endM":785.5199651566265,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":209.1,"halfWidth":4.6,"startM":0.0,"surface":"asphalt","town":true},
+        {"endM":785.5199651566265,"halfWidth":4.6,"startM":209.1,"surface":"asphalt"},
         {"endM":1235.0852768574557,"halfWidth":4.6,"startM":785.5199651566265,"surface":"worn"},
         {"endM":2926.658252266281,"halfWidth":4.6,"startM":1235.0852768574557,"surface":"asphalt"},
         {"endM":3262.179191218103,"halfWidth":4.6,"startM":2926.658252266281,"surface":"worn"},
         {"endM":4107.188493424339,"halfWidth":4.6,"startM":3262.179191218103,"surface":"asphalt"},
         {"endM":4301.428378000203,"halfWidth":4.6,"startM":4107.188493424339,"surface":"worn"},
-        {"endM":6415.782483795273,"halfWidth":4.6,"startM":4301.428378000203,"surface":"asphalt"},
-        {"endM":6750.0,"halfWidth":4.6,"startM":6415.782483795273,"surface":"worn"},
-        {"endM":6970.0,"halfWidth":4.6,"startM":6750.0,"surface":"cobbles"}
+        {"endM":5436.6,"halfWidth":4.6,"startM":4301.428378000203,"surface":"asphalt"},
+        {"endM":6415.782483795273,"halfWidth":4.6,"startM":5436.6,"surface":"asphalt","town":true},
+        {"endM":6750.0,"halfWidth":4.6,"startM":6415.782483795273,"surface":"worn","town":true},
+        {"endM":6970.0,"halfWidth":4.6,"startM":6750.0,"surface":"cobbles","town":true}
       ],
       "to": "havenmouth"
     },
@@ -5880,11 +5882,12 @@
         [0.0,-8400.0,3.0]
       ],
       "surfaces": [
-        {"endM":260.0,"halfWidth":4.6,"startM":0.0,"surface":"cobbles"},
-        {"endM":4784.0,"halfWidth":4.6,"startM":260.0,"surface":"asphalt"},
+        {"endM":260.0,"halfWidth":4.6,"startM":0.0,"surface":"cobbles","town":true},
+        {"endM":328.9,"halfWidth":4.6,"startM":260.0,"surface":"asphalt","town":true},
+        {"endM":4784.0,"halfWidth":4.6,"startM":328.9,"surface":"asphalt"},
         {"endM":5681.0,"halfWidth":4.6,"name":"Harbour Setts","startM":4784.0,"surface":"cobbles"},
-        {"endM":5760.0,"halfWidth":4.6,"startM":5681.0,"surface":"asphalt"},
-        {"endM":5980.0,"halfWidth":4.6,"startM":5760.0,"surface":"cobbles"}
+        {"endM":5760.0,"halfWidth":4.6,"startM":5681.0,"surface":"asphalt","town":true},
+        {"endM":5980.0,"halfWidth":4.6,"startM":5760.0,"surface":"cobbles","town":true}
       ],
       "to": "havenmouth"
     },
@@ -9998,7 +10001,7 @@
         [1500.0,5100.0,204.99462381782774]
       ],
       "surfaces": [
-        {"endM":150.0,"halfWidth":4.6,"startM":0.0,"surface":"bricks"},
+        {"endM":150.0,"halfWidth":4.6,"startM":0.0,"surface":"bricks","town":true},
         {"endM":2319.0,"halfWidth":4.6,"startM":150.0,"surface":"asphalt"},
         {"endM":4019.6000000000004,"halfWidth":2.1,"name":"Ridgeway Strade","startM":2319.0,"surface":"gravel"},
         {"endM":5101.8,"halfWidth":4.6,"startM":4019.6000000000004,"surface":"asphalt"},
@@ -11651,8 +11654,10 @@
         [1200.0,550.0,63.919411059551116]
       ],
       "surfaces": [
-        {"endM":260.0,"halfWidth":4.6,"startM":0.0,"surface":"cobbles"},
-        {"endM":3340.0,"halfWidth":4.6,"startM":260.0,"surface":"asphalt"}
+        {"endM":260.0,"halfWidth":4.6,"startM":0.0,"surface":"cobbles","town":true},
+        {"endM":317.3,"halfWidth":4.6,"startM":260.0,"surface":"asphalt","town":true},
+        {"endM":3173.0,"halfWidth":4.6,"startM":317.3,"surface":"asphalt"},
+        {"endM":3340.0,"halfWidth":4.6,"startM":3173.0,"surface":"asphalt","town":true}
       ],
       "to": "mere-end"
     },
@@ -13038,7 +13043,7 @@
         [8300.0,-1000.0,180.1102762665606]
       ],
       "surfaces": [
-        {"endM":260.0,"halfWidth":4.6,"startM":0.0,"surface":"cobbles"},
+        {"endM":260.0,"halfWidth":4.6,"startM":0.0,"surface":"cobbles","town":true},
         {"endM":8770.0,"halfWidth":4.6,"startM":260.0,"surface":"asphalt"}
       ],
       "to": "east-cross"
@@ -20522,8 +20527,8 @@
         [950.0,-9100.0,3.0]
       ],
       "surfaces": [
-        {"endM":220.0,"halfWidth":4.6,"startM":0.0,"surface":"cobbles"},
-        {"endM":1220.0,"halfWidth":4.6,"startM":220.0,"surface":"asphalt"}
+        {"endM":220.0,"halfWidth":4.6,"startM":0.0,"surface":"cobbles","town":true},
+        {"endM":1220.0,"halfWidth":4.6,"startM":220.0,"surface":"asphalt","town":true}
       ],
       "to": "quay"
     },
@@ -21231,8 +21236,8 @@
         [-14000.0,-5000.0,3.0]
       ],
       "surfaces": [
-        {"endM":3430.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
-        {"endM":3650.0,"halfWidth":4.6,"startM":3430.0,"surface":"bricks"}
+        {"endM":3430.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt","town":true},
+        {"endM":3650.0,"halfWidth":4.6,"startM":3430.0,"surface":"bricks","town":true}
       ],
       "to": "newland"
     },
@@ -21578,9 +21583,9 @@
         [-17300.0,-5000.0,6.0]
       ],
       "surfaces": [
-        {"endM":220.0,"halfWidth":4.6,"startM":0.0,"surface":"bricks"},
-        {"endM":3160.0,"halfWidth":4.6,"startM":220.0,"surface":"asphalt"},
-        {"endM":3300.0,"halfWidth":4.6,"startM":3160.0,"surface":"bricks"}
+        {"endM":220.0,"halfWidth":4.6,"startM":0.0,"surface":"bricks","town":true},
+        {"endM":3160.0,"halfWidth":4.6,"startM":220.0,"surface":"asphalt","town":true},
+        {"endM":3300.0,"halfWidth":4.6,"startM":3160.0,"surface":"bricks","town":true}
       ],
       "to": "westgate"
     },
