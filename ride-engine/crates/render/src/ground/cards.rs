@@ -86,6 +86,8 @@ impl Cover {
                 continue;
             }
             let patch = self.patches.get(x, z);
+            // Clumps of wildflowers a stride or two across along the verges, where the chase camera sees them.
+            let bloom = patch < 0.05 && self.detail.get(x * 0.7 + 90.0, z * 0.7) < -0.2;
             let mut row = MEADOW;
             let mut size = rng.range(0.9, 1.5);
             // The road's own mown verge: one grass mass whatever the land beyond, short tufts at the tarmac's edge.
@@ -102,8 +104,11 @@ impl Cover {
                 row = if patch < -0.25 { FLOWERS } else { MEADOW };
                 size = rng.range(0.75, 1.2);
             } else if strip {
-                row = if patch < -0.3 { FLOWERS } else if self.detail.get(x, z) > 0.1 { VERGE } else { MEADOW };
+                row = if patch < -0.3 || bloom { FLOWERS } else if self.detail.get(x, z) > 0.1 { VERGE } else { MEADOW };
                 size = rng.range(0.9, 1.4);
+            } else if s.roadside < 10.5 && bloom {
+                row = FLOWERS;
+                size = rng.range(1.0, 1.5);
             } else if s.roadside < 10.5 && self.detail.get(x, z) > -0.2 {
                 row = if rng.f() < 0.55 { VERGE } else { TALL };
                 size = rng.range(1.1, 1.8);

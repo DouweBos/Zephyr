@@ -67,7 +67,7 @@ pub fn build(kind: usize, lite: bool) -> Built {
     let mut rng = Rng::new(101 + kind as u64);
     // Blades, their height range, seed stalks and flower heads per kind.
     let spec: (usize, f32, f32, usize, usize) =
-        [(48, 0.22, 0.42, 1, 0), (40, 0.42, 0.75, 4, 0), (40, 0.2, 0.36, 1, 9), (44, 0.3, 0.55, 2, 1), (30, 0.9, 1.5, 4, 0)][kind];
+        [(48, 0.22, 0.42, 1, 0), (40, 0.42, 0.75, 4, 0), (30, 0.2, 0.34, 0, 16), (44, 0.3, 0.55, 2, 1), (30, 0.9, 1.5, 4, 0)][kind];
     // Reeds stand nearly upright.
     let upright = if kind == REED { 0.35 } else { 1.0 };
     let mut out = Built::default();
@@ -98,7 +98,7 @@ pub fn build(kind: usize, lite: bool) -> Built {
     for _ in 0..spec.4 {
         let (r, a) = (RADIUS * 0.8 * rng.f().sqrt(), rng.f() * std::f32::consts::TAU);
         let tall = spec.2 * rng.range(0.9, 1.35);
-        let (hue, size, turn) = (rng.f(), rng.range(0.032, 0.05), rng.f() * std::f32::consts::TAU);
+        let (hue, size, turn) = (rng.f(), rng.range(0.04, 0.065), rng.f() * std::f32::consts::TAU);
         if lite {
             continue;
         }

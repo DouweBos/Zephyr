@@ -52,7 +52,7 @@ fn standing(v: BladeIn, dist: f32) -> vec2<f32> {
     var stand = clamp((keep_k - v.pick.z) / 0.06, 0.0, 1.0);
     // Flower heads and seed stalks only near; beyond, the ground's painted bloom carries them.
     if (v.custom.x > 1.5) {
-        stand *= 1.0 - smoothstep(22.0, 34.0, dist);
+        stand *= 1.0 - smoothstep(30.0, 44.0, dist);
     }
     return vec2<f32>(stand, kept);
 }
@@ -104,22 +104,31 @@ fn art_green(c: vec3<f32>) -> vec3<f32> {
     return shifted * (l / max(luma(shifted), 1e-5));
 }
 
-// Buttercup, daisy and clover in the lowlands; ragwort and sea campion on the dunes; knapweed and heather on the heath;
-// gentian, edelweiss and arnica up high.
-fn flower_colour(region: f32, h: f32) -> vec3<f32> {
-    var a = vec3<f32>(0.92, 0.74, 0.1);
-    let b = vec3<f32>(0.92, 0.91, 0.84);
-    var c = vec3<f32>(0.82, 0.45, 0.6);
+// Each drift of flowers takes one bold colour by where it grows, a quarter of its heads another, so a verge reads as
+// clumps of colour rather than confetti: poppy, buttercup, campion and daisy in the lowlands; ragwort, thrift and sea
+// campion on the dunes; heather, gorse and knapweed on the heath; gentian, arnica, alpenrose and edelweiss up high.
+// Colours are deep enough that full sun leaves them saturated rather than washed out to cream.
+fn flower_colour(region: f32, h: f32, at: vec2<f32>) -> vec3<f32> {
+    let drift = hash(floor(at / 7.0) + 31.0);
+    let own = select(drift, fract(drift + 0.37), h < 0.25);
+    let white = vec3<f32>(0.92, 0.91, 0.84);
+    var a = vec3<f32>(0.72, 0.12, 0.015);
+    var b = vec3<f32>(0.8, 0.45, 0.015);
+    var c = vec3<f32>(0.55, 0.16, 0.38);
     if (region > 2.5) {
-        a = vec3<f32>(0.25, 0.36, 0.86);
-        c = vec3<f32>(0.95, 0.66, 0.14);
+        a = vec3<f32>(0.12, 0.2, 0.7);
+        b = vec3<f32>(0.85, 0.5, 0.03);
+        c = vec3<f32>(0.62, 0.12, 0.3);
     } else if (region > 1.5) {
-        a = vec3<f32>(0.55, 0.32, 0.6);
-        c = vec3<f32>(0.72, 0.42, 0.66);
+        a = vec3<f32>(0.42, 0.16, 0.5);
+        b = vec3<f32>(0.85, 0.62, 0.02);
+        c = vec3<f32>(0.5, 0.22, 0.6);
     } else if (region > 0.5) {
-        c = vec3<f32>(0.92, 0.82, 0.3);
+        a = vec3<f32>(0.85, 0.62, 0.02);
+        b = vec3<f32>(0.7, 0.3, 0.45);
+        c = vec3<f32>(0.85, 0.62, 0.02);
     }
-    return select(select(c, b, h < 0.85), a, h < 0.45);
+    return 0.42 * select(select(select(white, c, own < 0.82), b, own < 0.64), a, own < 0.36);
 }
 
 @vertex
@@ -160,7 +169,7 @@ fn vs_tuft(v: BladeIn) -> BladeOut {
     if (part > 1.5) {
         // Held to HEAD_PIXELS, a head melts into the grass as it falls below them.
         let px = v.custom.z * v.scale.x / max(dist * radians, 1e-5);
-        base = mix(base, flower_colour(v.pick.x * 3.0, v.custom.y), smoothstep(0.15, 0.6, px / HEAD_PIXELS));
+        base = mix(base, flower_colour(v.pick.x * 3.0, v.custom.y, origin.xz), smoothstep(0.15, 0.6, px / HEAD_PIXELS));
     }
     out.tone = base;
     out.tip_near_part = vec3<f32>(v.uv.y, 1.0 - smoothstep(18.0, 55.0, dist), part);
@@ -195,10 +204,12 @@ fn fs_tuft(in: BladeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     diffuse -= sun * (1.0 - attenuation) * smoothstep(0.0, 0.3, flat_nl) * vec3<f32>(0.046, 0.042, 0.035) / PI;
     // Light through the thin blades when looking toward the sun, yellower.
     let toward = max(dot(-view, l), 0.0);
-    let through = mix(0.35 * toward * toward, 0.9 * clamp(-nl, 0.0, 1.0) * toward, near) * mix(0.3, 1.0, tip);
+    let through = mix(0.35 * toward * toward, 0.9 * clamp(-nl, 0.0, 1.0) * toward, near) * mix(0.3, 1.0, tip) * select(1.0, 0.2, part > 1.5);
     diffuse += sun * attenuation * anchor * through * vec3<f32>(1.1, 1.15, 0.6) / PI + headlights(in.world, up);
     let h = normalize(l + view);
-    let specular = sun * attenuation * 0.35 * pow(max(dot(n, h), 0.0), 14.0) * near * tip * anchor / PI;
+    // No sheen or glow-through on flower heads: either washed their colour out to cream.
+    let head = select(1.0, 0.0, part > 1.5);
+    let specular = sun * attenuation * 0.35 * pow(max(dot(n, h), 0.0), 14.0) * near * tip * anchor * head / PI;
     // Flower heads take only part of the sky's fill, so in shade they sit in the grass instead of glowing.
     let ao = select(1.0, 0.55, part > 1.5) * occlusion(in.before);
     let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * ao;
