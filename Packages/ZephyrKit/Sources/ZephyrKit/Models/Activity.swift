@@ -100,6 +100,8 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
   public var routeStartM: Double?
   /// The workout ridden in Zephyr, planned or picked from the Library; it tells a test ride from any other.
   public var workoutID: String?
+  /// The Garage frame and wheels a Zephyr ride was ridden on; the backend keeps it only for items the rider owned.
+  public var bike: Bike?
   /// The Zephyr Ride event it was ridden in, and how it went.
   public var eventResult: EventResult?
   /// Zephyr Ride's virtual gears: each second the gear changed, from the first second it set the trainer.
@@ -158,7 +160,18 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     case id, source, externalId, name, sport, startDate, durationSec, movingSec, distanceM, elevationM, avgPower
     case normalizedPower, avgHeartRate, maxHeartRate, avgCadence, kilojoules, streams, laps, tss, meanMax, strength
     case plannedSessionID, segmentEfforts, sessionTSS, compliance, routeID, routeStartM, workoutID, eventResult, gearChanges
-    case powerSource, sessionRPE, devices, visibility, stills
+    case powerSource, sessionRPE, devices, visibility, stills, bike
+  }
+
+  /// A ride's Garage frame and wheels, by the shop's ids.
+  public struct Bike: Codable, Hashable, Sendable {
+    public let frame: String
+    public let wheels: String
+
+    public init(frame: String, wheels: String) {
+      self.frame = frame
+      self.wheels = wheels
+    }
   }
 
   public init(from decoder: Decoder) throws {
@@ -198,6 +211,7 @@ public struct Activity: Codable, Hashable, Sendable, Identifiable {
     sessionRPE = try c.decodeIfPresent(Double.self, forKey: .sessionRPE)
     visibility = try c.decodeIfPresent(ActivityVisibility.self, forKey: .visibility)
     stills = try c.decodeIfPresent([RideMoment].self, forKey: .stills)
+    bike = try c.decodeIfPresent(Bike.self, forKey: .bike)
   }
 
   public var endDate: Date { startDate.addingTimeInterval(TimeInterval(durationSec)) }

@@ -44,8 +44,10 @@ enum RiderKits {
         kit["look"] = [
             "design": look.design.rawValue, "sponsor": look.sponsor.rawValue, "helmet": rgb(Theme.World.kit(look.helmet)),
             "lens": rgb(Theme.World.lens(look.lens)), "hair": rgb(Theme.World.hair(look.hair)), "fade": rgb(Theme.World.kit(look.fade)),
-            "rims": look.rims.millimetres, "tanWalls": look.tanWalls, "hairStyle": look.wornHairStyle.rawValue
+            "rims": look.rims.millimetres, "tanWalls": look.tanWalls, "hairStyle": look.wornHairStyle.rawValue,
+            "frameModel": look.frameModel
         ] as [String: Any]
+        if let gloves = look.gloves { kit["gloves"] = rgb(Theme.World.kit(gloves)) }
         return kit
     }
 

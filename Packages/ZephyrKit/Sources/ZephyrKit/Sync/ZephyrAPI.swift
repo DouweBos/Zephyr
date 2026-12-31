@@ -215,7 +215,7 @@ public final class ZephyrAPI: Sendable {
     let (data, response) = try await transport.send(request)
     guard (200..<300).contains(response.statusCode) else {
       let body = (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
-      if response.statusCode == 400, let reason = body["reason"] { throw APIError.refused(reason) }
+      if [400, 409].contains(response.statusCode), let reason = body["reason"] { throw APIError.refused(reason) }
       throw APIError.server(status: response.statusCode, code: body["error"] ?? "unknown")
     }
     return data

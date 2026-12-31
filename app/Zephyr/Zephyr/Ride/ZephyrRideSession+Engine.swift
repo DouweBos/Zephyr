@@ -11,13 +11,15 @@ import ZephyrKit
 extension ZephyrRideSession {
     static func setup(route: Route, startM: Double, ftp: Double, profile: AthleteProfile, template: WorkoutTemplate? = nil,
                       session: PlannedSession? = nil, pacer: Pacer? = nil, day: Date, event: RideEvent? = nil,
-                      feel: TrainerFeel = .standard, worldReady: Bool = true, restore: String? = nil) -> [String: Any] {
+                      feel: TrainerFeel = .standard, worldReady: Bool = true, restore: String? = nil,
+                      bike: RideBike? = nil) -> [String: Any] {
         var setup: [String: Any] = [
             "route": EngineRoutes.rideJSON(for: route), "startM": startM, "ftp": ftp, "kg": profile.weightKg,
             "thresholdHR": Double(profile.thresholdHeartRate ?? 0), "day": Int(day.timeIntervalSinceReferenceDate / 86400),
             "worldReady": worldReady, "scenery": scenery
         ]
         if let feel = json(feel) { setup["feel"] = feel }
+        setup["bike"] = bike.map { ["cdaDelta": $0.cdaDelta, "kg": $0.kg] }
         if let template { setup["workout"] = workout(template, session: session) }
         // Outside an event Aeolia's other riders ride round you; a pacer start begins in that pacer's group.
         if event == nil {
@@ -106,6 +108,7 @@ extension ZephyrRideSession {
             activity.routeStartM = startDistance
         }
         activity.workoutID = workoutPart?.template.id
+        activity.bike = bike?.claim
         activity.eventResult = done.eventResult
         if !done.segmentEfforts.isEmpty { activity.segmentEfforts = done.segmentEfforts }
         if eventSession != nil, workoutPart == nil, eventLeftSec != nil { activity.sessionTSS = done.sessionTSS }

@@ -137,12 +137,15 @@ nonisolated public struct GarageProgress: Codable, Hashable, Sendable {
   public let total: Int
   public let locked: [Lock]
   public let next: Next?
+  /// The drop balance and the shop (spec/engine/equipment.md); nil from an answer cached before it.
+  public var shop: GarageShop?
 
-  public init(unlocked: Int, total: Int, locked: [Lock], next: Next?) {
+  public init(unlocked: Int, total: Int, locked: [Lock], next: Next?, shop: GarageShop? = nil) {
     self.unlocked = unlocked
     self.total = total
     self.locked = locked
     self.next = next
+    self.shop = shop
   }
 
   /// The level that opens `item`, while it's still locked.
@@ -160,9 +163,14 @@ nonisolated public struct ProgressMoment: Codable, Hashable, Sendable {
   public let unlocks: [EarnedItem]
   public let routeBadges: [EarnedItem]
   public let achievements: [EarnedItem]
+  /// Drops the ride earned and frame stages it reached (spec/engine/equipment.md).
+  public var drops: Int?
+  public var stages: [EarnedItem]?
 
   public init(xp: Int, bonus: XPAward.Bonus, bonusXP: Int, level: Level, previousLevel: Int, unlocks: [EarnedItem],
-              routeBadges: [EarnedItem], achievements: [EarnedItem]) {
+              routeBadges: [EarnedItem], achievements: [EarnedItem], drops: Int? = nil, stages: [EarnedItem]? = nil) {
+    self.drops = drops
+    self.stages = stages
     self.xp = xp
     self.bonus = bonus
     self.bonusXP = bonusXP
@@ -176,4 +184,14 @@ nonisolated public struct ProgressMoment: Codable, Hashable, Sendable {
   public var leveledUp: Bool { level.number > previousLevel }
   /// Anything worth a toast: a new level or a badge.
   public var isNotable: Bool { leveledUp || !routeBadges.isEmpty || !achievements.isEmpty }
+}
+
+extension Progression {
+  /// The same progression with the shop a purchase answered.
+  public func with(shop: GarageShop) -> Progression {
+    var garage = garage
+    garage.shop = shop
+    return Progression(awards: awards, level: level, achievements: achievements, routeBadges: routeBadges, streak: streak,
+                       bestStreak: bestStreak, garage: garage, ride: ride)
+  }
 }

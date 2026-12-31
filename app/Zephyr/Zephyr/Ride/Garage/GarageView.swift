@@ -1,9 +1,9 @@
 // Ride/Garage/GarageView.swift
 // Zephyr
 //
-// The Garage: the rider's body, skin, hair, kit, helmet, glasses and bike for Zephyr Ride, with the rider turning on
-// the ride engine's stage as they change. Each choice saves straight to the profile, which syncs. Levels unlock kits, paints,
-// lenses and wheels, as the server's progression lists them; what the rider already wears stays theirs.
+// The Garage: the rider's body, skin, hair, kit, gloves, helmet, glasses, frame and wheels for Zephyr Ride, with the
+// rider turning on the ride engine's stage as they change. Each choice saves straight to the profile, which syncs. Levels
+// unlock kits, paints, lenses and wheels, and drops buy frames, wheels and kit, as the server answers them.
 
 import SwiftUI
 import ZephyrKit
@@ -19,18 +19,23 @@ struct GarageView: View {
             #if os(iOS)
             VStack(spacing: 0) {
                 GaragePreview(look: look, islands: app.importedRoutes.islandFiles).frame(height: 300)
-                GarageOptions(look: look, progression: progression, change: change)
+                options
             }
             #else
             HStack(spacing: 0) {
                 GaragePreview(look: look, islands: app.importedRoutes.islandFiles)
                     .frame(minWidth: 320, maxWidth: .infinity)
-                GarageOptions(look: look, progression: progression, change: change).frame(width: 380)
+                options.frame(width: 380)
             }
             #endif
         }
         .background(Theme.background)
         .navigationTitle("Garage")
+    }
+
+    private var options: some View {
+        GarageOptions(look: look, progression: progression, canBuy: app.training.canPlan, change: change,
+                      buy: { await app.training.buy($0) })
     }
 
     private func change(_ edit: (inout RiderLook) -> Void) {
@@ -61,11 +66,18 @@ struct GarageOptions: View {
     let look: RiderLook
     /// The server's progression, whose Garage part says what's locked; nil shows everything open.
     var progression: Progression?
+    var canBuy = true
     let change: ((inout RiderLook) -> Void) -> Void
+    var buy: (GarageShop.Item) async -> String? = { _ in nil }
+
+    private var shop: GarageShop? { progression?.garage.shop }
 
     var body: some View {
         Form {
             if let progression { unlocksSection(progression) }
+            if let shop {
+                GarageShopSections(look: look, shop: shop, level: progression?.level.number ?? 1, canBuy: canBuy, change: change, buy: buy)
+            }
             Section("Rider") {
                 Picker("Body", selection: bind(\.build)) {
                     ForEach(RiderLook.Build.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -76,13 +88,15 @@ struct GarageOptions: View {
             }
             Section("Kit") {
                 Picker("Design", selection: bind(\.design)) {
-                    ForEach(RiderLook.KitDesign.allCases, id: \.self) { option($0.title, .design($0), worn: look.design == $0).tag($0) }
+                    ForEach(RiderLook.KitDesign.allCases, id: \.self) { designOption($0).tag($0) }
                 }
                 Picker("Sponsor", selection: bind(\.sponsor)) {
                     ForEach(RiderLook.Sponsor.allCases, id: \.self) { option($0.title, .sponsor($0), worn: look.sponsor == $0).tag($0) }
                 }
                 swatches("Jersey", \.jersey, Theme.World.kit, \.title, lock: GarageItem.paint)
                 swatches("Accent", \.accent, Theme.World.kit, \.title, lock: GarageItem.paint)
+                SwatchPicker(title: "Gloves", options: RiderLook.Paint.allCases, selection: gloves, color: Theme.World.kit,
+                             name: \.title, lockedUntil: { lockedUntil(.paint($0)) })
                 swatches("Socks", \.socks, Theme.World.kit, \.title, lock: GarageItem.paint)
                 swatches("Shoes", \.shoes, Theme.World.kit, \.title, lock: GarageItem.paint)
             }
@@ -93,23 +107,35 @@ struct GarageOptions: View {
             Section {
                 swatches("Frame", \.frame, Theme.World.kit, \.title, lock: GarageItem.paint)
                 swatches("Fade", \.fade, Theme.World.kit, \.title, lock: GarageItem.paint)
-                Picker("Rims", selection: bind(\.rims)) {
-                    ForEach(RiderLook.Rims.allCases, id: \.self) { option($0.title, .rims($0), worn: look.rims == $0).tag($0) }
+                if shop == nil {
+                    Picker("Rims", selection: bind(\.rims)) {
+                        ForEach(RiderLook.Rims.allCases, id: \.self) { option($0.title, .rims($0), worn: look.rims == $0).tag($0) }
+                    }
                 }
                 Toggle(isOn: bind(\.tanWalls)) { option("Tan walls", .tanWalls, worn: look.tanWalls) }
                     .disabled(lockedUntil(.tanWalls) != nil && !look.tanWalls)
             } header: {
-                Text("Bike")
+                Text("Paint")
             } footer: {
-                #if os(macOS)
-                Text("Looks only: bodies, bikes and wheels never change your speed or the trainer, in a workout or on the road.")
-                #else
-                Text("Looks only: bodies, bikes and wheels never change your speed or the trainer, in a workout or on the road. "
-                    + "Rides on the Mac show the kit's design, sponsor, rims and fade; this stage the colours.")
-                #endif
+                Text("Looks only: bodies, kit and paint never change your speed or the trainer. The rims' depth comes from the wheels.")
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var gloves: Binding<RiderLook.Paint> {
+        Binding(get: { look.wornGloves }, set: { paint in change { $0.gloves = paint } })
+    }
+
+    /// A kit design: locked by level, or sold in the shop until bought (unless it's already worn).
+    private func designOption(_ design: RiderLook.KitDesign) -> some View {
+        Group {
+            if let item = shop?.unowned(design), look.design != design {
+                Label("\(design.title), \(item.price.formatted()) drops", systemImage: "cart").selectionDisabled(true)
+            } else {
+                option(design.title, .design(design), worn: look.design == design)
+            }
+        }
     }
 
     /// The style worn, the body's own until one's chosen; choosing one keeps it whatever body follows.
@@ -152,6 +178,7 @@ struct GarageOptions: View {
     private func unlocksSection(_ progression: Progression) -> some View {
         let garage = progression.garage
         return Section {
+            if let shop = garage.shop { GarageDropsRow(drops: shop.drops) }
             LabeledContent("Level \(progression.level.number)", value: "\(garage.unlocked) of \(garage.total) unlocked")
                 .font(.rowTitle)
             if let next = garage.next {
@@ -160,7 +187,8 @@ struct GarageOptions: View {
                     .foregroundStyle(Theme.textSecondary)
             }
         } footer: {
-            Text("XP from training unlocks kits, paints, lenses and wheels. Riding the plan as planned earns the most.")
+            Text("XP from training unlocks kits, paints, lenses and wheels. Riding the plan as planned earns the most. "
+                + "Drops from riding in Zephyr Ride buy frames, wheels and kit.")
         }
     }
 }
@@ -174,6 +202,11 @@ struct GarageOptions: View {
 #Preview("Garage options") {
     GarageOptions(look: RiderLook(build: .woman, jersey: .orange, accent: .navy, design: .chevron, rims: .deep, tanWalls: true)) { _ in }
         .frame(width: 380, height: 900)
+}
+
+#Preview("Garage options, shop") {
+    GarageOptions(look: RiderLook(bike: "gale"), progression: Progression.empty.with(shop: .preview)) { _ in }
+        .frame(width: 380, height: 1400)
 }
 
 #Preview("Garage options, locked") {

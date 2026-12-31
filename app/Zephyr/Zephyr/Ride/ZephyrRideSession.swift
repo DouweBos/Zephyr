@@ -90,6 +90,8 @@ final class ZephyrRideSession {
     @ObservationIgnored let trainer: any TrainerControlling
     @ObservationIgnored var fan: FanStore?
     @ObservationIgnored let profile: AthleteProfile
+    /// The Garage frame and wheels ridden, with their drag and mass from the server's shop; nil rides the standard bike.
+    @ObservationIgnored let bike: RideBike?
     @ObservationIgnored let engine: EngineRide
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored var lobbyTask: Task<Void, Never>?
@@ -151,7 +153,7 @@ final class ZephyrRideSession {
          session: PlannedSession? = nil, startM: Double? = nil, ftp: Double, profile: AthleteProfile,
          trainer: any TrainerControlling, history: SegmentHistory = SegmentHistory(activities: []),
          world: WorldLoad = .ready, conditions: RideConditions? = nil, pacer: Pacer? = nil, day: Date = .now,
-         event: RideEvent? = nil, feel: TrainerFeel = .standard, restore: String? = nil) {
+         event: RideEvent? = nil, feel: TrainerFeel = .standard, restore: String? = nil, bike: RideBike? = nil) {
         let template = template.map { profile.asRidden($0) }
         let road = freeRide?.route ?? route
         self.route = road
@@ -162,6 +164,7 @@ final class ZephyrRideSession {
         workoutPart = template.map { WorkoutPart(template: $0, session: session, startSec: 0) }
         self.ftp = ftp
         self.profile = profile
+        self.bike = bike
         self.trainer = trainer
         self.history = history
         self.world = world
@@ -171,7 +174,8 @@ final class ZephyrRideSession {
         distance = startM ?? workout?.startM ?? 0
         turnCards = freeRide?.turnCards(at: startM ?? workout?.startM ?? 0)
         let setup = Self.setup(route: road, startM: distance, ftp: ftp, profile: profile, template: template, session: session,
-                               pacer: pacer, day: day, event: event, feel: feel, worldReady: world == .ready, restore: restore)
+                               pacer: pacer, day: day, event: event, feel: feel, worldReady: world == .ready, restore: restore,
+                               bike: bike)
         guard let engine = EngineRide(setup: setup) ?? EngineRide(setup: Self.setup(route: road, startM: distance, ftp: ftp,
                                                                                      profile: profile, day: day)) else {
             fatalError("The ride engine refused a plain ride: \(EngineRide.lastError)")

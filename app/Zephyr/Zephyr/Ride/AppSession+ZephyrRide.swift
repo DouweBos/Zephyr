@@ -112,7 +112,8 @@ extension AppSession {
                                      profile: training.profile, trainer: trainer,
                                      history: SegmentHistory(activities: training.activities), world: .starting,
                                      conditions: rideConditions,
-                                     pacer: pacer, event: event, feel: ZephyrPreferences.trainerFeel(in: preferences))
+                                     pacer: pacer, event: event, feel: ZephyrPreferences.trainerFeel(in: preferences),
+                                     bike: training.rideBike)
         wire(ride)
         zephyrRide = ride
         if startsZephyrRideWhenReady { ride.start() }

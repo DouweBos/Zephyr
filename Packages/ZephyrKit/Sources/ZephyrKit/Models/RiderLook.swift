@@ -1,7 +1,8 @@
 import Foundation
 
-/// How the rider looks in Zephyr Ride, chosen in the Garage: body, skin, hair, kit, helmet, glasses and bike. Purely
-/// cosmetic: nothing here changes the ride's physics, in ERG or SIM. Kept in the profile so it syncs.
+/// How the rider looks in Zephyr Ride, chosen in the Garage: body, skin, hair, kit, gloves, helmet, glasses and bike.
+/// Looks only, but for the frame and wheels ridden (`bike`, `wheels`), whose drag and mass the server's shop gives the
+/// ride (spec/engine/equipment.md). Kept in the profile so it syncs.
 public struct RiderLook: Codable, Hashable, Sendable {
   /// The four bodies Zephyr World rides (world/tools/make_rider.py's VARIANTS, in order).
   public enum Build: Int, Codable, CaseIterable, Sendable {
@@ -27,9 +28,9 @@ public struct RiderLook: Codable, Hashable, Sendable {
     }
   }
 
-  /// The jersey's printed designs (world/shaders/kit.gdshader's `design`, in order).
+  /// The jersey's printed designs (the ride engine's dressing.wgsl `design`, in order); Hoops and Split are the shop's.
   public enum KitDesign: Int, Codable, CaseIterable, Sendable {
-    case sidePanels, sash, chestHoop, halftone, chevron, yoke
+    case sidePanels, sash, chestHoop, halftone, chevron, yoke, hoops, split
 
     public var title: String {
       switch self {
@@ -39,6 +40,8 @@ public struct RiderLook: Codable, Hashable, Sendable {
       case .halftone: "Halftone"
       case .chevron: "Chevron"
       case .yoke: "Yoke"
+      case .hoops: "Hoops"
+      case .split: "Split"
       }
     }
   }
@@ -138,7 +141,7 @@ public struct RiderLook: Codable, Hashable, Sendable {
     }
   }
 
-  /// Rim depth: looks only. Zephyr's physics has one bike, so deep rims are no faster on the flat nor heavier uphill.
+  /// Rim depth, set by the wheels ridden; the wheels' numbers come from the shop, not the depth.
   public enum Rims: Int, Codable, CaseIterable, Sendable {
     case shallow, mid, deep
 
@@ -164,13 +167,21 @@ public struct RiderLook: Codable, Hashable, Sendable {
   public var tanWalls: Bool
   public var socks: Paint
   public var shoes: Paint
+  /// Glove colour; nil wears the standard black.
+  public var gloves: Paint?
+  /// The shop frame and wheels ridden, by id; nil rides the standard ones (Allround on Carbon 50s).
+  public var bike: String?
+  public var wheels: String?
 
   public init(
     build: Build = .climber, skin: Skin = .light, hair: Hair = .darkBrown, jersey: Paint = .mint, accent: Paint = .white,
     design: KitDesign = .sidePanels, sponsor: Sponsor = .polderwind, helmet: Paint = .white, lens: Lens = .blue,
     frame: Paint = .black, fade: Paint = .navy, rims: Rims = .mid, tanWalls: Bool = false, socks: Paint = .white,
-    shoes: Paint = .white
+    shoes: Paint = .white, gloves: Paint? = nil, bike: String? = nil, wheels: String? = nil
   ) {
+    self.gloves = gloves
+    self.bike = bike
+    self.wheels = wheels
     self.build = build
     self.skin = skin
     self.hair = hair
@@ -187,6 +198,11 @@ public struct RiderLook: Codable, Hashable, Sendable {
     self.socks = socks
     self.shoes = shoes
   }
+
+  public var wornGloves: Paint { gloves ?? .black }
+
+  /// The frame model the world draws (the ride engine's: 0 Allround, 1 Ascent, 2 Gale).
+  public var frameModel: Int { ["ascent": 1, "gale": 2][bike ?? ""] ?? 0 }
 
   /// The style the rider's hair is drawn in: the one chosen, or the body's own.
   public var wornHairStyle: HairStyle { hairStyle ?? build.hairStyle }
