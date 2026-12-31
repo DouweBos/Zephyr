@@ -1,6 +1,6 @@
-//! The sun's shadow in three cascades: a tight one of only the riders over the first fourteen metres, so their and their
-//! bikes' shadows stay crisp, laid over the scene's own two: one over the road just ahead, a wider one out to where
-//! shadows fade.
+//! The sun's shadow in three cascades: a tight one of only the riders round the rider nearest the camera, drawn every
+//! frame so their and their bikes' shadows stay crisp and keep up with them from any camera, laid over the scene's own
+//! two: one over the road just ahead, a wider one out to where shadows fade.
 
 use glam::{Mat4, Vec3, Vec4Swizzles};
 
@@ -8,8 +8,10 @@ use crate::targets::DEPTH;
 
 pub const SIZE: u32 = 2048;
 pub const CASCADES: usize = 3;
-/// The riders' own cascade over the first metres, drawn with nothing else and laid over the scene's first (`SCENE`).
+/// The riders' own cascade round the nearest rider, drawn with nothing else and laid over the scene's (`SCENE`, `FAR`).
 pub const RIDERS: usize = 0;
+/// How far round the nearest rider the riders' cascade reaches, metres: a bunch about them.
+pub const RIDERS_RADIUS_M: f32 = 20.0;
 pub const SCENE: usize = 1;
 /// The widest cascade, reused every other frame.
 pub const FAR: usize = CASCADES - 1;
@@ -83,10 +85,17 @@ impl Shadows {
     }
 }
 
-/// Each cascade's light-from-world matrix: an orthographic box round the slice of the view it covers, snapped to
-/// whole texels so shadow edges don't crawl as the camera moves.
+/// Whether the riders' cascade `light` holds a rider at `at` with room round them for their shadow, so the scene's
+/// cascades leave them out and the shadow they cast is only ever this frame's.
+pub fn holds(light: Mat4, at: Vec3) -> bool {
+    let p = light.project_point3(at);
+    p.x.abs() < 0.75 && p.y.abs() < 0.75
+}
+
+/// Each cascade's light-from-world matrix: an orthographic box round the slice of the view it covers (the riders' round
+/// `focus`, the nearest rider, when there is one), snapped to whole texels so shadow edges don't crawl as the camera moves.
 /// `start` metres of empty air come first (the drone's view down to the ground), so the splits begin past it.
-pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3, start: f32) -> [Mat4; CASCADES] {
+pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3, start: f32, focus: Option<Vec3>) -> [Mat4; CASCADES] {
     let eye = camera.w_axis.xyz();
     let forward = -camera.z_axis.xyz().normalize();
     let tan_y = (fov_y * 0.5).tan();
@@ -101,10 +110,13 @@ pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3, start: f32) ->
         // The bounding sphere of the frustum slice: stable under rotation, so the box never changes size.
         let mid = (near + far) * 0.5;
         let centre_depth = (mid + (far * far - near * near) * tan_d * tan_d / (2.0 * (far - near)).max(1e-3)).min(far);
-        let centre = eye + forward * centre_depth;
+        let mut centre = eye + forward * centre_depth;
         // The far cascade is reused for a frame, so it reaches a couple of metres past its slice.
         let margin = if i == FAR { 2.0 } else { 0.0 };
-        let radius = ((far - centre_depth).powi(2) + (far * tan_d).powi(2)).sqrt().max(1.0) + margin;
+        let mut radius = ((far - centre_depth).powi(2) + (far * tan_d).powi(2)).sqrt().max(1.0) + margin;
+        if let (RIDERS, Some(focus)) = (i, focus) {
+            (centre, radius) = (focus, RIDERS_RADIUS_M);
+        }
         near = far;
         let up = if sun.y.abs() > 0.99 { Vec3::Z } else { Vec3::Y };
         let view = glam::camera::rh::view::look_at_mat4(centre + sun * radius * 4.0, centre, up);

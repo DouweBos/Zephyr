@@ -185,12 +185,12 @@ fn sun_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     return mix(1.0, mix(lit, 1.0, fade), g.shadow.w);
 }
 
-// The riders' own tight cascade over the nearest metres, laid over the scene's on the road and the riders only (their
-// entry points set this): elsewhere the extra tap cost the terrain about a millisecond.
+// The riders' own tight cascade round the nearest rider, laid over the scene's on the road and the riders only (their
+// entry points set this): elsewhere the extra tap cost the terrain about a millisecond. Outside its box it's lit.
 var<private> riders_cast: bool = false;
 
 fn rider_shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
-    if (!riders_cast || length(world - g.camera.xyz) > g.shadow.x) {
+    if (!riders_cast) {
         return 1.0;
     }
     return mix(1.0, cascade_lit(world, normal, 0, g.shadow.x, false), g.shadow.w);

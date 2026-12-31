@@ -101,10 +101,16 @@ pub fn riders(
     frustum: &Frustum,
     eye: Vec3,
     lod: bool,
+    held: Option<Mat4>,
     mut select: impl FnMut(&mut wgpu::RenderPass<'_>, Material) -> bool,
 ) {
     let mut parts: Vec<(&GpuMesh, &wgpu::Buffer, f32)> = Vec::new();
-    for rider in scene.riders.iter().flatten() {
+    // Riders the riders' shadow cascade `held` holds are left to it.
+    let elsewhere = |rider: &&crate::scene::Rider| match (held, rider.pieces.first()) {
+        (Some(light), Some(p)) => !crate::shadow::holds(light, p.place.w_axis.truncate()),
+        _ => true,
+    };
+    for rider in scene.riders.iter().flatten().filter(elsewhere) {
         for piece in &rider.pieces {
             for p in &piece.parts {
                 let (min, max) = world_box(piece.place, p.min, p.max);

@@ -37,7 +37,9 @@ impl Renderer {
         let look = self.look;
         let sun = look.sun_direction.unwrap_or(scene.sun);
         let start = shadow_start(scene, eye);
-        let mut cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun, start);
+        // The riders' cascade follows the rider nearest the camera, whichever camera it is.
+        let focus = scene.riders.iter().flatten().filter_map(|r| r.pieces.first()).map(|p| p.place.w_axis.xyz()).min_by(|a, b| a.distance(eye).total_cmp(&b.distance(eye)));
+        let mut cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun, start, focus);
         let refresh_far = cut || self.frame % 2 == 0 || self.far_cascade.is_none();
         match self.far_cascade {
             Some(m) if !refresh_far => cascades[shadow::FAR] = m,
@@ -57,7 +59,7 @@ impl Renderer {
             sky_zenith: look.sky_zenith.extend(1.0).to_array(),
             sky_horizon: look.sky_horizon.extend(look.reflection).to_array(),
             haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
-            shadow: [start + shadow::SPLITS[0], start + shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
+            shadow: [if focus.is_some() { shadow::RIDERS_RADIUS_M } else { start + shadow::SPLITS[0] }, start + shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
             shadow_far: [start + shadow::SPLITS[shadow::FAR], 0.0, 0.0, 0.0],
             sight: drone_sight(scene, eye),
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
@@ -149,7 +151,9 @@ impl Renderer {
             }
             let casts = |_: &mut wgpu::RenderPass<'_>, m: Material| m.casts();
             if !self.skips("riders") {
-                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), casts);
+                // A rider the riders' cascade holds casts only there: the far cascade is reused every other frame.
+                let held = (i != shadow::RIDERS && focus.is_some()).then_some(cascades[shadow::RIDERS]);
+                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), held, casts);
             }
             if i == shadow::RIDERS {
                 continue;
@@ -209,7 +213,7 @@ impl Renderer {
             let scenery = draw::Parts { ground: false, scenery: parts.scenery };
             draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, scenery, select);
             if !self.skips("riders") {
-                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), select);
+                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), None, select);
             }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dscene")) {
                 dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| frustum.sees(a, b));
