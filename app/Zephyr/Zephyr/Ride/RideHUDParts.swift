@@ -90,10 +90,11 @@ struct RideSegmentCards: View {
         VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
             if let live = ride.liveSegment {
                 SegmentLiveCard(live: live, ghost: ride.ghostDelta(live), compact: ride.isInWorkout)
+                if let race = ride.headToHead { SegmentHeadToHeadCard(race: race, compact: ride.isInWorkout) }
             }
             if let result = ride.segmentResult {
                 SegmentResultBanner(effort: result, previousBest: ride.previousBest(on: result.segmentID, before: result),
-                                    compact: ride.isInWorkout)
+                                    place: ride.segmentPlace, compact: ride.isInWorkout)
                     .transition(.opacity)
             }
         }

@@ -30,6 +30,20 @@ extension ZephyrRideSession {
         ghostGap
     }
 
+    /// The pass under way, its ghost and head-to-head, and the result at the line, as the engine's status says.
+    func applySegments(_ s: RideStatus) {
+        liveSegment = s.liveSegment.flatMap { live in
+            route.segments.first { $0.segment.id == live.segment.id }.map {
+                SegmentTimer.Live(segment: $0.segment, elapsed: live.elapsed, metresToGo: live.metresToGo, fraction: live.fraction,
+                                  field: live.field)
+            }
+        }
+        ghostGap = s.ghostGap
+        headToHead = s.headToHead
+        segmentResult = s.segmentResult
+        segmentPlace = s.segmentPlace
+    }
+
     /// Hands the engine your segment results: the cached copy at once, then the server's when it answers.
     func followSegmentResults(_ link: SegmentResultsLink) {
         if let cached = link.cached() { serveSegmentResults(cached) }

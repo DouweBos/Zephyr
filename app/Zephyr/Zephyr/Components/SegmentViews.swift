@@ -99,15 +99,18 @@ struct SegmentLiveCard: View {
     }
 }
 
-/// At the finish line, as a moment over the world: what was done, your time, your place in the group that rode it with
-/// you against your record, and the top five.
+/// At the finish line, as a moment over the world: what was done, your time, your place on the leaderboard and in the
+/// group that rode it with you against your record, and the top five.
 struct SegmentResultBanner: View {
     let effort: SegmentEffort
     /// Your best before this effort, if you had one.
     let previousBest: Double?
+    /// The engine's leaderboard place and PR, when it had a leaderboard.
+    var place: SegmentPlace?
     var compact = false
 
-    private var isRecord: Bool { previousBest.map { effort.seconds < $0 } ?? true }
+    private var best: Double? { place?.previousBest ?? previousBest }
+    private var isRecord: Bool { place?.pr ?? best.map { effort.seconds < $0 } ?? true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -124,6 +127,9 @@ struct SegmentResultBanner: View {
                 }
                 Spacer(minLength: Theme.Spacing.md)
                 if effort.erg { Text("ERG").font(.sectionLabel).foregroundStyle(Theme.textSecondary) }
+                if let board = SegmentFormat.boardPlace(place) {
+                    SegmentBoardPlace(text: board, isRecord: isRecord)
+                }
                 Text(SegmentFormat.time(effort.seconds)).font(compact ? .metric : .metricLarge).foregroundStyle(Theme.textPrimary)
             }
             Text(verdict).font(.subheadline.weight(.medium)).foregroundStyle(isRecord ? Theme.success : Theme.textSecondary)
@@ -147,9 +153,9 @@ struct SegmentResultBanner: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var verdict: String {
+    var verdict: String {
         let place = effort.fieldSize > 1 ? " · \(SegmentFormat.ordinal(effort.rank)) of \(effort.fieldSize) in the group" : ""
-        guard let previousBest else { return "First time timed" + place }
+        guard let previousBest = best else { return "First time timed" + place }
         let delta = effort.seconds - previousBest
         return (delta < 0 ? "New PR, \(String(format: "%.1f", -delta)) s faster" : "\(SegmentFormat.delta(delta)) off your PR") + place
     }
@@ -249,8 +255,10 @@ extension SegmentEffort {
     VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
         SegmentLiveCard(live: live, ghost: -3.2)
         SegmentLiveCard(live: live, ghost: 2.4, compact: true)
-        SegmentResultBanner(effort: .preview, previousBest: 380)
-        SegmentResultBanner(effort: .preview, previousBest: 360, compact: true)
+        SegmentHeadToHeadCard(race: .preview)
+        SegmentResultBanner(effort: .preview, previousBest: 380, place: SegmentPlace(place: 20, size: 75, pr: true, previousBest: 380))
+        SegmentResultBanner(effort: .preview, previousBest: 360, place: SegmentPlace(place: 31, size: 75, pr: false, previousBest: 360),
+                            compact: true)
     }
     .padding()
     .background(Theme.background)

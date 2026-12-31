@@ -27,10 +27,10 @@ pub use announcer::{Announcement, Announcer};
 pub use checkpoint::Checkpoint;
 use gallery::{GalleryPlanner, Moment, MomentKind, Scenic};
 pub use setup::Setup;
-use segment_boards::{GhostSpot, SegmentBoards};
+use segment_boards::{BoardPlace, GhostSpot, SegmentBoards};
 
 /// Seconds a segment result stays up: shorter in a workout, so it never sits over the next interval.
-const RESULT_SECONDS: f64 = 8.0;
+const RESULT_SECONDS: f64 = 5.0;
 const WORKOUT_RESULT_SECONDS: f64 = 4.0;
 /// The line's points stay up this long.
 const LINE_BANNER_SECONDS: f64 = 8.0;
@@ -68,6 +68,8 @@ pub struct RideHost {
     /// Wall-clock seconds (since 1970) at the ride clock's zero, for the recording's start.
     unix_zero: f64,
     pub segment_result: Option<SegmentEffort>,
+    /// The shown result's place on the leaderboard, judged before it became your best.
+    pub segment_place: Option<BoardPlace>,
     result_shown_at: f64,
     pub line_banner: Option<LineResult>,
     line_shown_at: f64,
@@ -114,6 +116,7 @@ impl RideHost {
             since_tick: 0.0,
             unix_zero: 0.0,
             segment_result: None,
+            segment_place: None,
             result_shown_at: 0.0,
             line_banner: None,
             line_shown_at: 0.0,
@@ -281,10 +284,11 @@ impl RideHost {
         let interval = self.session.player.as_ref().and_then(|p| p.current_index());
         let second = self.session.tick(dt, self.clock);
         if self.session.segments.efforts.len() > efforts {
+            self.segment_result = self.session.segments.efforts.last().cloned();
+            self.segment_place = self.segment_result.as_ref().map(|e| self.boards.place(e));
             for effort in &self.session.segments.efforts[efforts..] {
                 self.boards.record(effort);
             }
-            self.segment_result = self.session.segments.efforts.last().cloned();
             self.result_shown_at = self.session.segments.time;
             self.events.push(Event::Cue("segmentFinish"));
         }
@@ -328,6 +332,7 @@ impl RideHost {
         // Riders finishing after you join its field while it's up.
         let id = shown.id();
         self.segment_result = if self.session.segments.time - self.result_shown_at > lasts {
+            self.segment_place = None;
             None
         } else {
             self.session.segments.efforts.iter().find(|e| e.id() == id).cloned()

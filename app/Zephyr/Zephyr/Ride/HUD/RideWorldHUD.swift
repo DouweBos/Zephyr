@@ -54,6 +54,7 @@ struct RideWorldHUD<Controls: View>: View {
             if layout == .advanced {
                 if let live = ride.liveSegment {
                     SegmentLiveCard(live: live, ghost: ride.ghostDelta(live), compact: ride.isInWorkout)
+                    if let race = ride.headToHead { SegmentHeadToHeadCard(race: race, compact: ride.isInWorkout) }
                 }
                 SurfaceAnnouncer { ride.stretch }
             }

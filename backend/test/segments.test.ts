@@ -1,5 +1,5 @@
 import { SegmentsAnswer } from "@zephyr/api";
-import type { Activity } from "@zephyr/engine";
+import { type Activity, aeolia, islandBoard } from "@zephyr/engine";
 import { describe, expect, it } from "vitest";
 import { riderName, segmentBestWrites, withoutTraces } from "../src/segments";
 import { makeService } from "./helpers";
@@ -34,8 +34,36 @@ describe("segment bests", () => {
   it("answers your bests", async () => {
     const svc = makeService();
     await svc.env.DB.batch(segmentBestWrites(svc.env, "user_2", "Alex", [ride("ride-1", [{ segmentID: "beacon-hill", seconds: 350 }])], 1));
-    expect(SegmentsAnswer.parse((await svc.call("GET", "/api/world/segments", { token: svc.token() })).json).segments).toEqual([]);
+    const { segments } = SegmentsAnswer.parse((await svc.call("GET", "/api/world/segments", { token: svc.token() })).json);
+    expect(segments.map((s) => s.segmentID)).toEqual(aeolia.segmentIDs);
+    expect(segments.every((s) => s.best === null), "Alex's best isn't yours").toBe(true);
+    const onRoute = SegmentsAnswer.parse((await svc.call("GET", "/api/world/segments?route=alpe-dhuez", { token: svc.token() })).json);
+    expect(onRoute.segments.map((s) => s.segmentID)).toEqual(["alpe-dhuez"]);
+    expect((await svc.call("GET", "/api/world/segments?route=nowhere", { token: svc.token() })).status).toBe(404);
     expect((await svc.call("GET", "/api/world/segments")).status).toBe(401);
+  });
+
+  it("ranks the island and real riders the same for everyone", async () => {
+    const svc = makeService();
+    await svc.env.DB.batch([
+      ...segmentBestWrites(svc.env, "user_1", "Sam", [ride("ride-1", [{ segmentID: "beacon-hill", seconds: 600 }])], 1),
+      ...segmentBestWrites(svc.env, "user_2", "Alex", [ride("ride-2", [{ segmentID: "beacon-hill", seconds: 500 }])], 1),
+    ]);
+    const ask = async (sub: string) =>
+      SegmentsAnswer.parse((await svc.call("GET", "/api/world/segments?route=beacon-loop", { token: svc.token(sub) })).json)
+        .segments.find((s) => s.segmentID === "beacon-hill")!;
+    const sam = await ask("user_1");
+    const seconds = sam.board.map((e) => e.seconds);
+    expect(seconds).toEqual([...seconds].sort((a, b) => a - b));
+    expect(sam.board.length).toBeGreaterThan(50);
+    expect(sam.board.filter((e) => e.you)).toEqual([{ name: "Sam", seconds: 600, you: true }]);
+    expect(sam.board).toContainEqual({ name: "Alex", seconds: 500 });
+    expect(sam.best?.seconds).toBe(600);
+    // Alex sees the same island riders in the same times.
+    const alex = await ask("user_2");
+    expect(alex.board.map((e) => [e.name, e.seconds])).toEqual(sam.board.map((e) => [e.name, e.seconds]));
+    expect(alex.board.find((e) => e.you)?.name).toBe("Alex");
+    expect(islandBoard("beacon-hill")).toEqual(islandBoard("beacon-hill"));
   });
 
   it("stores rides without their traces and names riders by their first name", () => {

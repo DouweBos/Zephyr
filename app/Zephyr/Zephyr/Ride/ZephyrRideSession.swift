@@ -77,7 +77,11 @@ final class ZephyrRideSession {
     var liveSegment: SegmentTimer.Live?
     /// The engine's gap to your best's ghost in the pass under way: negative ahead.
     var ghostGap: Double?
+    /// The next rider ahead on the leaderboard of the pass under way.
+    var headToHead: SegmentHeadToHead?
     var segmentResult: SegmentEffort?
+    /// The shown result's leaderboard place and PR.
+    var segmentPlace: SegmentPlace?
     private(set) var efforts: [SegmentEffort] = []
     var feel: TrainerFeel
     private(set) var gear = VirtualGears.neutral
@@ -408,14 +412,7 @@ final class ZephyrRideSession {
         ridesTheRoad = s.ridesTheRoad
         lapCount = s.lapCount
         if let end = s.workoutPart?.endSec, workoutPart?.endSec != end { workoutPart?.endSec = end }
-        liveSegment = s.liveSegment.flatMap { live in
-            route.segments.first { $0.segment.id == live.segment.id }.map {
-                SegmentTimer.Live(segment: $0.segment, elapsed: live.elapsed, metresToGo: live.metresToGo, fraction: live.fraction,
-                                  field: live.field)
-            }
-        }
-        ghostGap = s.ghostGap
-        segmentResult = s.segmentResult
+        applySegments(s)
         efforts = s.efforts
         let said = s.announcement.flatMap { a in
             RideAnnouncement.Kind(rawValue: a.kind).map {

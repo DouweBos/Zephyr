@@ -78,6 +78,41 @@ struct ZephyrRideSegmentTests {
         #expect(ride.liveSegment == nil || ride.ghostGap == nil || ride.liveSegment?.segment.id != "havenmouth-sprint")
     }
 
+    @Test func theResultShowsYourPlaceOnTheBoard() throws {
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: try #require(EngineRoutes.route(id: "harbour-crit")))
+        app.zephyrRide?.worldLoading(.ready)
+        let ride = try #require(app.zephyrRide)
+        // Two riders no one could catch, two no one could miss: any honest sprint is third of five.
+        let board: [SegmentsAnswer.BoardEntry] = [.init(name: "Ana", seconds: 5), .init(name: "Ben", seconds: 6),
+                                                  .init(name: "Cas", seconds: 500), .init(name: "Dirk", seconds: 600)]
+        ride.serveSegmentResults(SegmentsAnswer(segments: [.init(segmentID: "havenmouth-sprint", best: nil, board: board)]))
+        trainer.simulate(power: 300)
+        ride.start()
+        var rivals: Set<String> = []
+        var place: SegmentPlace?
+        var result: SegmentEffort?
+        for _ in 1...1200 {
+            ride.tick(dt: 0.1)
+            if ride.liveSegment?.segment.id == "havenmouth-sprint", let race = ride.headToHead { rivals.insert(race.name) }
+            if let shown = ride.segmentResult, shown.segmentID == "havenmouth-sprint", place == nil {
+                place = ride.segmentPlace
+                result = shown
+            }
+        }
+        #expect(rivals == ["Ben"], "the head-to-head is the next rider ahead")
+        let shown = try #require(place)
+        #expect(shown.place == 3 && shown.size == 5)
+        #expect(SegmentFormat.boardPlace(shown) == "3/5")
+        // The mock's server seeds a best on every segment; the PR is judged against it.
+        let effort = try #require(result)
+        #expect(shown.pr == (shown.previousBest.map { effort.seconds < $0 } ?? true))
+        let banner = SegmentResultBanner(effort: effort, previousBest: nil, place: shown)
+        #expect(banner.verdict.hasPrefix(shown.previousBest == nil ? "First time timed" : shown.pr ? "New PR" : "+"))
+        try render("ride-segment-board", VStack { SegmentHeadToHeadCard(race: .preview); banner }, CGSize(width: 420, height: 360))
+    }
+
     /// Into build/snapshots/world/ for a look, dark as the ride is.
     private func render(_ name: String, _ view: some View, _ size: CGSize) throws {
         let host = NSHostingView(rootView: view.padding().background(Theme.World.sky).environment(\.colorScheme, .dark))

@@ -1,6 +1,7 @@
-//! Your best's ghost through a segment: where the trace puts it, a faster lap taking over, and riding outside the group.
+//! Your best's ghost through a segment: where the trace puts it, a faster lap taking over, and riding outside the group;
+//! your place on the leaderboard at the line and the rider you're racing before it.
 
-use super::segment_boards::{SegmentBoards, ServedBest, ServedSegment};
+use super::segment_boards::{BoardEntry, SegmentBoards, ServedBest, ServedSegment};
 use super::{RideHost, Setup};
 use crate::live::camera_tests::aeolia;
 use crate::live::trainer::{Role, TrainerLink};
@@ -28,7 +29,7 @@ fn trace(length: f64, slow: f64, fast: f64) -> Vec<f64> {
 }
 
 fn served(id: &str, trace: Vec<f64>) -> ServedSegment {
-    ServedSegment { segment_id: id.into(), best: Some(ServedBest { seconds: *trace.last().unwrap(), trace }) }
+    ServedSegment { segment_id: id.into(), best: Some(ServedBest { seconds: *trace.last().unwrap(), trace }), board: vec![] }
 }
 
 fn live(segment: &RouteSegment, start_m: f64, elapsed: f64) -> LivePass {
@@ -57,18 +58,12 @@ fn the_ghost_stands_where_the_trace_had_you() {
     assert!((boards.gap(&you).unwrap() - 1.0).abs() < 1e-6, "a second behind at half way");
 }
 
-#[test]
-fn a_faster_lap_becomes_the_ghost() {
-    let (_, sprint) = sprint_route();
-    let id = sprint.segment.id.clone();
-    let length = sprint.length_m();
-    let mut boards = SegmentBoards::default();
-    boards.serve(vec![served(&id, trace(length, 10.0, 10.0))]);
-    let effort = |seconds_trace: Vec<f64>| SegmentEffort {
-        segment_id: id.clone(),
+fn effort_on(sprint: &RouteSegment, seconds_trace: Vec<f64>) -> SegmentEffort {
+    SegmentEffort {
+        segment_id: sprint.segment.id.clone(),
         name: sprint.segment.name.clone(),
         kind: sprint.segment.kind,
-        length_m: length,
+        length_m: sprint.length_m(),
         seconds: *seconds_trace.last().unwrap(),
         start_sec: 100.0,
         avg_power: None,
@@ -76,7 +71,70 @@ fn a_faster_lap_becomes_the_ghost() {
         splits: vec![],
         field: vec![],
         trace: seconds_trace,
-    };
+    }
+}
+
+fn entry(name: &str, seconds: f64, you: bool) -> BoardEntry {
+    BoardEntry { name: name.into(), seconds, you }
+}
+
+/// A board of Ana 20 s, Ben 25 s, your own 26 s and Cas 30 s.
+fn with_board(sprint: &RouteSegment, best: Option<Vec<f64>>) -> SegmentBoards {
+    let mut boards = SegmentBoards::default();
+    let board = vec![entry("Cas", 30.0, false), entry("Ana", 20.0, false), entry("You", 26.0, true), entry("Ben", 25.0, false)];
+    let best = best.map(|trace| ServedBest { seconds: *trace.last().unwrap(), trace });
+    boards.serve(vec![ServedSegment { segment_id: sprint.segment.id.clone(), best, board }]);
+    boards
+}
+
+#[test]
+fn your_place_on_the_board_counts_who_was_faster() {
+    let (_, sprint) = sprint_route();
+    let length = sprint.length_m();
+    let boards = with_board(&sprint, Some(trace(length, length / 26.0, length / 26.0)));
+    // 25.5 s: behind Ana and Ben, your old 26 s left out, so third of four, and a PR.
+    let place = boards.place(&effort_on(&sprint, trace(length, length / 25.5, length / 25.5)));
+    assert_eq!((place.place, place.size, place.pr), (Some(3), Some(4), true));
+    assert!((place.previous_best.unwrap() - 26.0).abs() < 1e-6);
+    let place = boards.place(&effort_on(&sprint, trace(length, length / 31.0, length / 31.0)));
+    assert_eq!((place.place, place.size, place.pr), (Some(4), Some(4), false));
+    let place = SegmentBoards::default().place(&effort_on(&sprint, trace(length, 10.0, 10.0)));
+    assert_eq!((place.place, place.size, place.pr, place.previous_best), (None, None, true, None), "a first ride with no board is a PR");
+}
+
+#[test]
+fn the_head_to_head_is_the_next_rider_ahead() {
+    let (_, sprint) = sprint_route();
+    let boards = with_board(&sprint, None);
+    let mut you = live(&sprint, sprint.start_m, 13.0);
+    you.fraction = 0.5;
+    let h = boards.head_to_head(&you).unwrap();
+    assert_eq!((h.name.as_str(), h.place, h.size), ("Ben", 3, 4), "on 26 s, Ben's 25 s is next ahead");
+    assert!((h.gap - 1.0).abs() < 1e-9);
+    you.elapsed = 9.0;
+    let h = boards.head_to_head(&you).unwrap();
+    assert_eq!((h.name.as_str(), h.place), ("Ana", 1), "on 18 s, ahead of everyone: Ana's the one you're beating");
+    assert!((h.gap + 2.0).abs() < 1e-9);
+    you.fraction = 0.02;
+    assert_eq!(boards.head_to_head(&you), None, "too early to project without a ghost");
+    // With your ghost, the projection is its time plus your gap to it.
+    let length = sprint.length_m();
+    let boards = with_board(&sprint, Some(trace(length, length / 26.0, length / 26.0)));
+    let mut you = live(&sprint, sprint.start_m, 2.3);
+    you.fraction = 0.1;
+    let h = boards.head_to_head(&you).unwrap();
+    assert!((h.eta - 25.7).abs() < 1e-6, "{}", h.eta);
+    assert_eq!(h.name, "Ben");
+}
+
+#[test]
+fn a_faster_lap_becomes_the_ghost() {
+    let (_, sprint) = sprint_route();
+    let id = sprint.segment.id.clone();
+    let length = sprint.length_m();
+    let mut boards = SegmentBoards::default();
+    boards.serve(vec![served(&id, trace(length, 10.0, 10.0))]);
+    let effort = |seconds_trace: Vec<f64>| effort_on(&sprint, seconds_trace);
     let held = boards.best(&id).unwrap().seconds;
     boards.record(&effort(trace(length, 12.0, 12.0)));
     let faster = boards.best(&id).unwrap().seconds;

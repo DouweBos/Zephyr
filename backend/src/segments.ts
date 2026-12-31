@@ -1,10 +1,10 @@
 // Zephyr Ride's segment results on the server: each rider's best effort on every segment, kept with its trace as
 // uploads are judged, and handed to a ride so it can replay the best as a ghost (spec/composites/segment-ghost.md).
-import type { ServedSegment } from "@zephyr/api";
-import type { Activity } from "@zephyr/engine";
+import { type BoardEntry, SegmentsQuery, type ServedSegment } from "@zephyr/api";
+import { type Activity, aeolia, islandBoard, worldRoute } from "@zephyr/engine";
 import type { Ctx } from "./context";
 import type { Env } from "./env";
-import { json } from "./http";
+import { HttpError, json } from "./http";
 
 interface TracedEffort {
   segmentID: string;
@@ -50,27 +50,61 @@ export function withoutTraces(activity: Activity): Activity {
 }
 
 interface BestRow {
+  user_id: string;
   segment_id: string;
   seconds: number;
   ridden_at: string;
   erg: number;
+  name: string;
   trace: string;
 }
 
-/** The rider's best on each segment they've ridden. */
-export async function riderBests(env: Env, userId: string): Promise<ServedSegment[]> {
-  const { results } = await env.DB.prepare("SELECT segment_id, seconds, ridden_at, erg, trace FROM segment_bests WHERE user_id = ? ORDER BY segment_id")
-    .bind(userId)
+/** Every rider's best on `ids`, by segment. */
+async function bestsOn(env: Env, ids: readonly string[]): Promise<Map<string, BestRow[]>> {
+  const out = new Map<string, BestRow[]>();
+  if (ids.length === 0) return out;
+  const { results } = await env.DB.prepare(
+    `SELECT user_id, segment_id, seconds, ridden_at, erg, name, trace FROM segment_bests WHERE segment_id IN (${ids.map(() => "?").join(",")})`,
+  )
+    .bind(...ids)
     .all<BestRow>();
-  return results.map((r) => ({
-    segmentID: r.segment_id,
-    best: { seconds: r.seconds, riddenAt: r.ridden_at, erg: r.erg === 1, trace: JSON.parse(r.trace) as number[] },
-  }));
+  for (const r of results) out.set(r.segment_id, [...(out.get(r.segment_id) ?? []), r]);
+  return out;
 }
 
-/** `GET /api/world/segments`: the signed-in rider's best on every segment they've ridden, with its trace. */
+/** The island's riders and every real rider's best on a segment, fastest first, `userId`'s marked as yours. */
+export function board(segmentID: string, rows: readonly BestRow[], userId: string): BoardEntry[] {
+  const real = rows.map((r): BoardEntry => (r.user_id === userId ? { name: r.name, seconds: r.seconds, you: true } : { name: r.name, seconds: r.seconds }));
+  return [...islandBoard(segmentID), ...real].sort((a, b) => a.seconds - b.seconds);
+}
+
+/** The segments `route` rides, or every one of the island's. */
+function segmentIDs(route: string | undefined): string[] {
+  if (route === undefined) return aeolia.segmentIDs;
+  const found = worldRoute(aeolia, route);
+  if (!found) throw new HttpError("not_found");
+  return [...new Set(found.segments.map((s) => s.id))];
+}
+
+/** The rider's best and the leaderboard on each of `ids`. */
+export async function servedSegments(env: Env, userId: string, ids: readonly string[]): Promise<ServedSegment[]> {
+  const bests = await bestsOn(env, ids);
+  return ids.map((id) => {
+    const rows = bests.get(id) ?? [];
+    const mine = rows.find((r) => r.user_id === userId);
+    return {
+      segmentID: id,
+      best: mine ? { seconds: mine.seconds, riddenAt: mine.ridden_at, erg: mine.erg === 1, trace: JSON.parse(mine.trace) as number[] } : null,
+      board: board(id, rows, userId),
+    };
+  });
+}
+
+/** `GET /api/world/segments?route`: the rider's best on each segment with its trace, and each one's leaderboard. */
 export async function getSegments(ctx: Ctx): Promise<Response> {
-  return json({ segments: await riderBests(ctx.env, ctx.userId) });
+  const query = SegmentsQuery.safeParse({ route: ctx.url.searchParams.get("route") ?? undefined });
+  if (!query.success) throw new HttpError("bad_request");
+  return json({ segments: await servedSegments(ctx.env, ctx.userId, segmentIDs(query.data.route)) });
 }
 
 /** How a rider shows on a segment's board: their first name. */

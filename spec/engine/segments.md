@@ -30,6 +30,8 @@ Status: observed
 | Climb | foot to top, at least 3% average | [E3], as `Route.climbs` |
 | Splits | every tenth of the segment | convention: Zephyr |
 | Trace for the ghost | every hundredth of the segment (101 times) | convention: Zephyr |
+| The island's riders on a leaderboard | half of those whose favourite route rides it, 4% of the rest | convention: Zephyr |
+| An island rider's all-out power | FTP × (3600 s / time)^0.1, between 1 and 2 × FTP, ±6% each | convention: Zephyr, a rough power-duration curve |
 | Sprint workout starts tried | every 100 m | convention: Zephyr |
 
 ## Rules
@@ -53,7 +55,7 @@ Status: observed
 
 ### Decided
 
-- No server-side leaderboard: personal records travel with the activities that carry them. (confirmed by Douwe, 2026-12-29)
+- Each segment has a leaderboard on the server: every rider's best and the island's own riders in the times their level holds over its road, the same for every client; personal records still travel with the activities that carry them ([Segment ghost and live results](../composites/segment-ghost.md)). (confirmed by Douwe, 2026-12-31; replaces no server-side leaderboard, 2026-12-29)
 - Strava segments are dropped; Zephyr times its own ([Route import](route-import.md)). (confirmed by Douwe, 2026-12-29)
 
 ## Evidence

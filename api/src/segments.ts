@@ -14,13 +14,21 @@ export const SegmentBest = z.object({
 });
 export type SegmentBest = z.infer<typeof SegmentBest>;
 
-/** One of the island's segments as the ride wants it. */
+/** One rider on a segment's leaderboard: the island's riders and real riders by first name, you marked. */
+export const BoardEntry = z.object({ name: z.string(), seconds: z.number().positive(), you: z.boolean().optional() });
+export type BoardEntry = z.infer<typeof BoardEntry>;
+
+/** One of the island's segments as the ride wants it: your best and its leaderboard, fastest first. */
 export const ServedSegment = z.object({
   segmentID: z.string(),
   best: SegmentBest.nullable(),
+  board: z.array(BoardEntry),
 });
 export type ServedSegment = z.infer<typeof ServedSegment>;
 
-/** `GET /api/world/segments`: every segment with a best of the signed-in rider's. */
+/** `?route=<id>`: only the segments that route rides; every segment of the island without it. */
+export const SegmentsQuery = z.object({ route: z.string().min(1).max(80).optional() });
+
+/** `GET /api/world/segments`: the island's segments with the signed-in rider's best and each one's leaderboard. */
 export const SegmentsAnswer = z.object({ segments: z.array(ServedSegment) });
 export type SegmentsAnswer = z.infer<typeof SegmentsAnswer>;

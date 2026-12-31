@@ -103,3 +103,4 @@ export * from "./world/field";
 export * from "./world/challenges";
 export * from "./world/challengeProgress";
 export * from "./world/segmentEfforts";
+export * from "./world/segmentBoard";

@@ -100,7 +100,7 @@ struct RideMomentsSlot: View {
     let ride: ZephyrRideSession
     private enum Moment: Equatable {
         case climb(ClimbMoment)
-        case segment(SegmentEffort)
+        case segment(SegmentEffort, SegmentPlace?)
         case go
     }
 
@@ -123,7 +123,7 @@ struct RideMomentsSlot: View {
         .allowsHitTesting(false)
         .onChange(of: climb) { _, climb in if let climb { show(.climb(climb), for: 6) } }
         .onChange(of: ride.segmentResult?.id) { _, id in
-            if id != nil, let result = ride.segmentResult { show(.segment(result), for: ride.isInWorkout ? 4 : 8) }
+            if id != nil, let result = ride.segmentResult { show(.segment(result, ride.segmentPlace), for: ride.isInWorkout ? 4 : 5) }
         }
         .onChange(of: ride.penSeconds) { before, now in
             if let before, before > 0, (now ?? 0) <= 0 { show(.go, for: RaceCountdown.goSeconds) }
@@ -140,8 +140,8 @@ struct RideMomentsSlot: View {
         switch moment {
         case .climb(let climb):
             RideMomentBanner(symbol: "mountain.2.fill", tint: Theme.danger, eyebrow: "CLIMB", title: climb.name, detail: climb.figures)
-        case .segment(let effort):
-            SegmentResultBanner(effort: effort, previousBest: ride.previousBest(on: effort.segmentID, before: effort),
+        case .segment(let effort, let place):
+            SegmentResultBanner(effort: effort, previousBest: ride.previousBest(on: effort.segmentID, before: effort), place: place,
                                 compact: ride.isInWorkout)
         case .go:
             RaceCountdownMoment(label: "GO")
@@ -163,7 +163,7 @@ struct RideMomentsSlot: View {
     VStack(spacing: Theme.Spacing.lg) {
         RideMomentBanner(symbol: "mountain.2.fill", tint: Theme.danger, eyebrow: "CLIMB", title: "Alpe d'Huez",
                          detail: ClimbMoment(startM: 0, name: "Alpe d'Huez", lengthM: 12_600, averageGrade: 0.081).figures)
-        SegmentResultBanner(effort: .preview, previousBest: 380)
+        SegmentResultBanner(effort: .preview, previousBest: 380, place: SegmentPlace(place: 20, size: 75, pr: true, previousBest: 380))
         HStack {
             RaceCountdownMoment(label: "3")
             RaceCountdownMoment(label: "GO")
