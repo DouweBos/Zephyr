@@ -85,6 +85,8 @@ pub const FILES: &[&str] = &[
     "generated/rider/brows_eyebrow006.png",
     "generated/rider/brows_eyebrow009.png",
     "generated/bike/frame.glb",
+    "generated/bike/frame_climb.glb",
+    "generated/bike/frame_aero.glb",
     "generated/bike/wheel_rear.glb",
     "generated/bike/wheel_rear_30.glb",
     "generated/bike/wheel_rear_80.glb",

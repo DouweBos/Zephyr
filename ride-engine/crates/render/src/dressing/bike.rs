@@ -67,6 +67,20 @@ const PARTS: [(usize, &[&str]); 6] =
 const PEDAL: Vec3 = Vec3::new(0.0, -0.053, -0.08);
 const FADES: [[f32; 3]; 3] = [[0.02, 0.02, 0.025], [0.95, 0.95, 0.94], [0.06, 0.08, 0.14]];
 
+/// The frame model files by `Look::frame_model`: the Allround, the Ascent's round tubes, the Gale's deep aero tubes.
+const FRAMES: [&str; 3] = ["frame", "frame_climb", "frame_aero"];
+
+/// The file a bike part is drawn from: the frame by model, the wheels by rim depth, falling back to the standard part.
+fn part_file(library: &assets::Library, name: &str, rims: u32, frame_model: u8) -> String {
+    let variant = match name {
+        "frame" => FRAMES.get(frame_model as usize).copied().unwrap_or("frame").to_string(),
+        _ if name.starts_with("wheel") && rims != 50 => format!("{name}_{rims}"),
+        _ => name.to_string(),
+    };
+    let file = format!("generated/bike/{variant}.glb");
+    if library.has(&file) { file } else { format!("generated/bike/{name}.glb") }
+}
+
 pub fn available(library: &assets::Library) -> bool {
     library.has("generated/bike/frame.glb")
 }
@@ -105,6 +119,7 @@ pub fn parts(
         fade = [0.02, 0.02, 0.025];
     }
     let rims = look.map_or(50, |l| l.rims);
+    let frame_model = look.map_or(0, |l| l.frame_model);
     let tan = look.map_or(index % 3 == 2, |l| l.tan_walls);
     let accent = paints.kit.get(&1).map_or([1.0; 3], |s| s.color);
     let colour = |material: &str, p: Vec3| -> [f32; 3] {
@@ -136,9 +151,7 @@ pub fn parts(
     let mut out = Vec::new();
     for (piece, names) in PARTS {
         for &name in names {
-            let variant = if name.starts_with("wheel") && rims != 50 { format!("{name}_{rims}") } else { name.to_string() };
-            let file = format!("generated/bike/{variant}.glb");
-            let file = if library.has(&file) { file } else { format!("generated/bike/{name}.glb") };
+            let file = part_file(library, name, rims, frame_model);
             let Some(model) = library.model(&file) else { continue };
             let offset = if name == "pedal" { PEDAL } else { Vec3::ZERO };
             let merged = model.merged();
@@ -187,4 +200,21 @@ fn gpu_mesh(device: &wgpu::Device, p: &assets::Primitive, shared: &Shared, offse
         max: max.into(),
         lods: shared.lods.clone(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_look_picks_its_frame_model_and_rims_falling_back_to_the_standard_parts() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../world/assets");
+        let library = assets::Library::from_dir(assets);
+        assert_eq!(part_file(&library, "frame", 50, 0), "generated/bike/frame.glb");
+        assert_eq!(part_file(&library, "frame", 50, 1), "generated/bike/frame_climb.glb");
+        assert_eq!(part_file(&library, "frame", 50, 2), "generated/bike/frame_aero.glb");
+        assert_eq!(part_file(&library, "frame", 50, 9), "generated/bike/frame.glb", "an unknown model rides the Allround");
+        assert_eq!(part_file(&library, "wheel_rear", 80, 2), "generated/bike/wheel_rear_80.glb");
+        assert_eq!(part_file(&library, "crank", 30, 1), "generated/bike/crank.glb");
+    }
 }

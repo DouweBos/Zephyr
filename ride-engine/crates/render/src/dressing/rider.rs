@@ -86,6 +86,8 @@ pub struct Look {
     pub tan_walls: bool,
     /// `RiderLook.HairStyle`'s raw value (crew cut, swept, tousled, bob, ponytail); None from older recordings.
     pub hair_style: Option<u8>,
+    /// The frame ridden (0 Allround, 1 Ascent, 2 Gale); 0 from older recordings.
+    pub frame_model: u8,
 }
 
 impl Look {
@@ -98,7 +100,8 @@ impl Look {
         let rims = c.u8().ok()? as u32;
         let tan_walls = c.u8().ok()? == 1;
         let hair_style = c.u8().ok();
-        Some((index, Look { design, sponsor, helmet, lens, hair, fade, rims, tan_walls, hair_style }))
+        let frame_model = c.u8().unwrap_or(0);
+        Some((index, Look { design, sponsor, helmet, lens, hair, fade, rims, tan_walls, hair_style, frame_model }))
     }
 }
 
@@ -462,7 +465,7 @@ mod tests {
     fn a_rider_wears_one_hair_style_their_look_or_their_bodys() {
         let look = |s: Option<u8>| Look {
             design: 0, sponsor: 0, helmet: [1.0; 3], lens: [0.0; 3], hair: [0.1; 3], fade: [0.0; 3], rims: 0, tan_walls: false,
-            hair_style: s,
+            hair_style: s, frame_model: 0,
         };
         for (s, name) in HAIR_STYLES.iter().enumerate() {
             assert_eq!(hair_style(Some(&look(Some(s as u8))), false, 0), *name, "a look's style wins on any body");

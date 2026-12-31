@@ -21,6 +21,9 @@ pub struct LookJson {
     pub rims: u8,
     pub tan_walls: bool,
     pub hair_style: u8,
+    /// The frame ridden: 0 Allround, 1 Ascent, 2 Gale (the renderer's `frame`, `frame_climb`, `frame_aero`).
+    #[serde(default)]
+    pub frame_model: u8,
 }
 
 /// A rider's kit: their place (you 0, then the bots), build and frame size, and each part's colour.
@@ -41,6 +44,9 @@ pub struct Kit {
     pub shoes: Rgb,
     pub bibs: Rgb,
     pub rubber: Rgb,
+    /// The gloves' colour; without one the hands wear the bibs' strap colour.
+    #[serde(default)]
+    pub gloves: Option<Rgb>,
     #[serde(default)]
     pub look: Option<LookJson>,
 }
@@ -69,7 +75,10 @@ impl Kit {
             surface(self.bibs, 0.48, 0.0, true, LYCRA, Some(3)),
             surface(self.skin, 0.55, 0.0, false, SKIN, Some(4)),
             surface(self.hair, 0.75, 0.0, true, PLAIN, Some(5)),
-            zwl::Surface { cover: Some(6), ..strap.clone() },
+            match self.gloves {
+                Some(c) => surface(c, 0.6, 0.0, true, LYCRA, Some(6)),
+                None => zwl::Surface { cover: Some(6), ..strap.clone() },
+            },
             surface(self.socks, 0.85, 0.0, true, JERSEY, Some(7)),
             surface(self.shoes, 0.3, 0.8, false, PAINT, Some(8)),
             surface(self.rubber, 0.7, 0.0, false, RUBBER, Some(9)),
@@ -96,7 +105,7 @@ impl Kit {
         for c in [look.helmet, look.lens, look.hair, look.fade] {
             c.iter().for_each(|v| out.extend(v.to_le_bytes()));
         }
-        out.extend([look.rims, look.tan_walls as u8, look.hair_style]);
+        out.extend([look.rims, look.tan_walls as u8, look.hair_style, look.frame_model]);
         Some(out)
     }
 }
@@ -178,7 +187,22 @@ mod tests {
         assert_eq!(rider.pieces[0].iter().filter(|s| s.cover.is_some()).count(), 13);
         assert_eq!(rider.pieces[PIECES - 1][0].cover, Some(8));
         let look = kit.look_payload().unwrap();
-        assert_eq!(look.len(), 3 + 48 + 3);
-        assert_eq!((look[0], look[51], look[52], look[53]), (2, 50, 1, 2));
+        assert_eq!(look.len(), 3 + 48 + 4);
+        assert_eq!((look[0], look[51], look[52], look[53], look[54]), (2, 50, 1, 2, 0), "no frame model rides the Allround");
+    }
+
+    #[test]
+    fn gloves_dress_the_hands_and_a_look_carries_its_frame_model() {
+        let json = r#"{"index":0,"build":0,"frameScale":1,"jersey":[1,0,0],"accent":[0,1,0],"skin":[0.8,0.6,0.5],
+            "hair":[0.1,0.1,0.1],"frame":[0,0,1],"helmet":[1,1,1],"lens":[0,0,0],"socks":[1,1,1],"shoes":[1,1,1],
+            "bibs":[0.1,0.1,0.1],"rubber":[0.05,0.05,0.05],"gloves":[0.9,0.2,0.1],
+            "look":{"design":7,"sponsor":0,"helmet":[1,1,1],"lens":[0,0,0],"hair":[0,0,0],"fade":[0,0,0],"rims":30,"tanWalls":false,"hairStyle":0,"frameModel":2}}"#;
+        let kit: Kit = serde_json::from_str(json).unwrap();
+        let glove = kit.rider().pieces[0].iter().find(|s| s.cover == Some(6)).cloned().unwrap();
+        assert_eq!(glove.color, [0.9, 0.2, 0.1]);
+        let look = kit.look_payload().unwrap();
+        assert_eq!((look[1], *look.last().unwrap()), (7, 2));
+        let bare: Kit = serde_json::from_str(&json.replace(r#""gloves":[0.9,0.2,0.1],"#, "")).unwrap();
+        assert_eq!(bare.rider().pieces[0].iter().find(|s| s.cover == Some(6)).unwrap().color, [0.1, 0.1, 0.1], "the strap colour");
     }
 }

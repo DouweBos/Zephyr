@@ -30,10 +30,10 @@ fn a_garage_look_carries_its_design_sponsor_colours_rims_and_hair_style() {
             "fade":[0,0,0],"rims":80,"tanWalls":true,"hairStyle":1}}"#,
     );
     let look = serde_json::from_str::<Kit>(&json).unwrap().look_payload().unwrap();
-    // Index, design, sponsor, four colours, rim depth, tan walls, hair style.
-    assert_eq!(look.len(), 3 + 4 * 12 + 3);
+    // Index, design, sponsor, four colours, rim depth, tan walls, hair style, frame model.
+    assert_eq!(look.len(), 3 + 4 * 12 + 4);
     assert_eq!((look[0], look[1], look[2]), (3, 4, 2));
-    assert_eq!(&look[look.len() - 3..], &[80, 1, 1]);
+    assert_eq!(&look[look.len() - 4..], &[80, 1, 1, 0]);
 }
 
 /// A 2 km loop climbing 8% all the way round its first half, steep enough to stand on.
