@@ -7,6 +7,10 @@ import {
   completeOnboarding,
   dropCustomSwaps,
   computeProgression,
+  equipmentMoment,
+  garageShop,
+  keepOwnedBike,
+  type Purchase,
   defaultProfile,
   type Feeling,
   fitRPECalibration,
@@ -26,6 +30,7 @@ import {
   updateProfile,
 } from "@zephyr/engine";
 import type { Env } from "../env";
+import { loadPurchases } from "../garage";
 import { HttpError } from "../http";
 import { notifyRider } from "../push";
 import { withStoredFIT } from "./fitRide";
@@ -149,7 +154,7 @@ function stored(a: Activity): Activity {
  * verdicts are discarded, engine/src/ride/judge.ts), replacing the same id, and of two copies of one ride from different services keeping the one with
  * streams or power. Deleted ids stay deleted.
  */
-function merge(rider: Rider, incoming: Activity[], tombstones: Set<string>, ftp: number) {
+function merge(rider: Rider, incoming: Activity[], tombstones: Set<string>, ftp: number, purchases: readonly Purchase[]) {
   let activities = [...rider.activities];
   const writes: Activity[] = [];
   const removed: string[] = [];
@@ -169,7 +174,7 @@ function merge(rider: Rider, incoming: Activity[], tombstones: Set<string>, ftp:
       delete fresh.meanMax;
     }
     delete fresh.tss;
-    const judged = judgeRide(rider.ctx, fresh, { session: sessionOf(fresh), ftp, stored: activities.find((a) => a.id === fresh.id) });
+    const judged = judgeRide(rider.ctx, keepOwnedBike(fresh, purchases), { session: sessionOf(fresh), ftp, stored: activities.find((a) => a.id === fresh.id) });
     const scored = stored(scoreActivity(rider.ctx, judged, ftp, rider.state.profile).activity);
     const same = activities.findIndex((a) => a.id === scored.id);
     if (same >= 0) {
@@ -248,9 +253,9 @@ async function addRides(
   nowMs: number,
   judged = false,
 ): Promise<ReplanAnswer> {
-  const rider = await loadRider(env, userId, nowMs);
+  const [rider, purchases] = await Promise.all([loadRider(env, userId, nowMs), loadPurchases(env, userId)]);
   const d = derive(rider);
-  const { activities, writes, removed, added } = merge(rider, incoming, await tombstones(env, userId), d.ftp);
+  const { activities, writes, removed, added } = merge(rider, incoming, await tombstones(env, userId), d.ftp, purchases);
   if (writes.length === 0) return { changed: [], messages: [], plan: await planAt(env, userId, rider), added: 0 };
   const extra = [
     ...removed.map((id) => tombstoneWrite(env, userId, id, nowMs)),
@@ -261,7 +266,7 @@ async function addRides(
   const { changed } = await commit(env, rider, state, reason, nowMs, extra);
   const last = writes.at(-1);
   const ride = [...writes].sort(byStart).at(-1);
-  const moment = ride && (judged || env.APNS_AUTH_KEY) ? rideMoment(rider, activities, state, ride) : undefined;
+  const moment = ride && (judged || env.APNS_AUTH_KEY) ? rideMoment(rider, activities, state, ride, purchases, nowMs) : undefined;
   if (moment && ride) await announce(env, rider, ride, moment);
   const answer: ReplanAnswer = { changed, messages, plan: await planAt(env, userId, { ctx: rider.ctx, state }), added, ...(last ? { activity: last } : {}) };
   if (judged && last) {
@@ -272,10 +277,11 @@ async function addRides(
 }
 
 /** What the newest ride earned: its XP, a level and its unlocks, badges and achievements, all worked out here. */
-function rideMoment(rider: Rider, activities: Activity[], state: TrainingState, ride: Activity): ProgressMoment {
+function rideMoment(rider: Rider, activities: Activity[], state: TrainingState, ride: Activity, purchases: readonly Purchase[], nowMs: number): ProgressMoment {
   const before = computeProgression(rider.ctx, rider.activities, rider.state.plan, rider.ctx.now);
   const after = computeProgression(rider.ctx, activities, state.plan, rider.ctx.now);
-  return progressMoment(after, before, ride.id);
+  const garage = equipmentMoment(garageShop(rider.activities, purchases, nowMs), garageShop(activities, purchases, nowMs), ride);
+  return { ...progressMoment(after, before, ride.id), ...garage };
 }
 
 /** A level or badge from the newest of the rides, as the Mac's toast says it. Push isn't configured: nothing to send. */

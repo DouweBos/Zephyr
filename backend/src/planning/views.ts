@@ -1,5 +1,6 @@
 // Read routes the engine computes on demand: Today, Progress, achievements and the public sample plans.
 import { ProgressRange, type ProgressView, type SamplePlansView, type TodayView } from "@zephyr/api";
+import { loadPurchases } from "../garage";
 import {
   type Activity,
   closestStrength,
@@ -232,7 +233,7 @@ export function progressView(rider: Rider, range: ProgressRange) {
 }
 
 export async function getAchievements(ctx: Ctx): Promise<Response> {
-  const rider = await loadRider(ctx.env, ctx.userId, ctx.now);
+  const [rider, purchases] = await Promise.all([loadRider(ctx.env, ctx.userId, ctx.now), loadPurchases(ctx.env, ctx.userId)]);
   const progression = computeProgression(rider.ctx, rider.activities, rider.state.plan, rider.ctx.now);
   await ctx.env.DB.prepare(
     `INSERT INTO progression (user_id, state, updated_at) VALUES (?, ?, ?)
@@ -240,7 +241,7 @@ export async function getAchievements(ctx: Ctx): Promise<Response> {
   )
     .bind(ctx.userId, JSON.stringify(progression), ctx.now)
     .run();
-  return json(progressionAnswer(rider.ctx, progression, rider.activities, rider.ctx.now) satisfies ProgressionAnswer);
+  return json(progressionAnswer(rider.ctx, progression, rider.activities, rider.ctx.now, undefined, purchases) satisfies ProgressionAnswer);
 }
 
 /** One cycle per focus for a template rider, at `hours` a week (8 by default), from this week in `tz`. Public. */

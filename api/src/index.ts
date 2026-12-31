@@ -242,6 +242,9 @@ export const ProgressMoment = z.object({
   unlocks: z.array(EarnedItem),
   routeBadges: z.array(EarnedItem),
   achievements: z.array(EarnedItem),
+  /** Drops the ride earned and frame stages it reached (spec/engine/equipment.md). */
+  drops: z.number().int().optional(),
+  stages: z.array(EarnedItem).optional(),
 });
 export type ProgressMoment = z.infer<typeof ProgressMoment>;
 
@@ -632,3 +635,4 @@ export type KudosAnswer = z.infer<typeof KudosAnswer>;
 export * from "./challenges";
 export type * from "./views";
 export type * from "./rideReport";
+export * from "./garage";

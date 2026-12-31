@@ -19,6 +19,7 @@ import m7 from "../migrations/0007_delivery.sql";
 import m8 from "../migrations/0008_event_signups.sql";
 import m9 from "../migrations/0009_revision_plans.sql";
 import m10 from "../migrations/0010_challenge_signups.sql";
+import m11 from "../migrations/0011_garage.sql";
 import type { Ctx } from "../src/context";
 import type { Env } from "../src/env";
 import { errorResponse, HttpError } from "../src/http";
@@ -30,7 +31,7 @@ import { connectMock, installMockProviders, MOCK_TOKEN_KEY, providerLog, waiting
 
 installMockProviders();
 
-const MIGRATIONS = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10];
+const MIGRATIONS = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11];
 
 const MOCK_PLACES = [
   { name: "Utrecht", region: "Utrecht", country: "Netherlands", latitude: 52.1, longitude: 5.1 },

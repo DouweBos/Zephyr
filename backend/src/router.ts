@@ -1,6 +1,7 @@
 import { authenticate } from "./auth";
 import { getCatalog } from "./catalog";
 import { getChallenges, getWorldChallenges, postChallengeJoin } from "./challenges";
+import { postGarageBuy } from "./garage";
 import type { Ctx, WaitUntil } from "./context";
 import type { Env } from "./env";
 import { getFit, putFit } from "./fit";
@@ -74,6 +75,8 @@ export const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/api\/world\/challenges$/, handler: getWorldChallenges, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/challenges$/, handler: getChallenges, auth: true },
   { method: "POST", pattern: /^\/api\/challenges\/([^/]+)\/join$/, handler: postChallengeJoin, auth: true },
+  // The Garage's shop: frames, wheels and kit bought with drops (spec/engine/equipment.md).
+  { method: "POST", pattern: /^\/api\/garage\/buy$/, handler: postGarageBuy, auth: true },
   // The planning model on the engine (spec/composites/backend.md).
   { method: "GET", pattern: /^\/api\/sample-plans$/, handler: getSamplePlans, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/profile$/, handler: getProfile, auth: true },
