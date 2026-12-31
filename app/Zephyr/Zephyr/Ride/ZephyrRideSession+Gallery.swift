@@ -14,6 +14,18 @@ extension ZephyrRideSession {
         moment(.manual, "Your shot at \(Format.clock(seconds))")
     }
 
+    /// The summary's hero: a still of the finish, asked once as the summary of a saved ride opens.
+    func snapFinish() {
+        guard phase == .finished, savedActivity != nil, !finishSnapped else { return }
+        finishSnapped = true
+        moment(.finish, "The finish")
+    }
+
+    /// The still the summary opens on: the finish once written, else the latest.
+    var heroStill: RideStill? {
+        gallery.stills.last { $0.moment.kind == .finish } ?? gallery.stills.last
+    }
+
     /// The saved ride's level or badge, as the summary shows it.
     func galleryProgress(_ progress: ProgressMoment) {
         if progress.leveledUp {

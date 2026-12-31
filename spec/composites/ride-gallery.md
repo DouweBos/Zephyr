@@ -17,7 +17,7 @@ Status: observed
    - **Level up or badge:** side on, beside the rider.
    - **Landmark** (a windmill, lighthouse, belfry, chapel, beacon, fort, refuge, market hall or moored boat within about 110 m ahead): from beyond the rider looking past them to it, wide.
    - **The rider's shot (P):** through the camera showing; through the rider's eye it shows the bars and hands as on screen, without the rider's head.
-2. **Gallery strip** in the ride's summary, under the route: "Gallery", then the stills as rounded thumbnails, each with its moment's symbol and caption: the climb's, sprint's or event's name, "Level 7", the badge's title, the landmark's name, or "Your shot at 0:42:10".
+2. **Hero still** across the top of the Mac's summary: as the summary of a saved ride opens Zephyr World takes a finish still ("The finish", a `finish` moment kept like the others), shown once written; before then the ride's latest still (observed). **Gallery strip** in the ride's summary, under the route: "Gallery", then the stills as rounded thumbnails, each with its moment's symbol and caption: the climb's, sprint's or event's name, "Level 7", the badge's title, the landmark's name, or "Your shot at 0:42:10".
 3. **Still viewer**, a sheet from a thumbnail: the still full size, its caption, Share (the system share sheet: save to Photos, Messages, Mail, AirDrop and the rest), Show in Finder, and Done.
 4. **Take a photo** in the ride's controls (`camera.aperture`) and in the companion's More menu, beside the cameras.
 5. **Companion strip** in the companion's summary: the stills as small thumbnails with their captions.

@@ -81,6 +81,8 @@ final class AppSession {
     private(set) var lastRideRecords: [PowerRecord] = []
     /// The XP, level-up and badges the last ride earned.
     private(set) var lastRideProgress: ProgressMoment?
+    /// Where the last ride's upload stands, for its summary.
+    private(set) var lastRideUpload = RideUploadState.sending
     /// Who rides on Aeolia now, for Zephyr Ride's lobby.
     let worldLobby = WorldLobbyStore()
     /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.
@@ -427,10 +429,12 @@ final class AppSession {
         let ride = zephyrRide.flatMap { $0.savedActivity?.id == activity.id ? $0 : nil }
         ride?.gallery.keep(for: activity.id)
         // XP, levels, badges and the session's verdict are the backend's answer to the upload; offline they come later.
+        lastRideUpload = .sending
         rideUpload = Task {
             let before = training.lastChanges
             let sent = await training.send(.activity(activity))
             lastRideChanges = training.lastChanges != before ? training.lastChanges : []
+            lastRideUpload = sent ? .saved : .waiting
             guard sent, let progress = training.rideProgress[activity.id] else { return }
             lastRideProgress = progress
             ride?.galleryProgress(progress)

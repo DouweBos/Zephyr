@@ -119,6 +119,12 @@ extension AppSession {
         startsZephyrRideWhenReady = false
     }
 
+    /// The server's judgement of the ride once its upload is answered; until then the summary shows the ride's own.
+    func judgedActivity(of ride: ZephyrRideSession) -> Activity? {
+        guard lastRideUpload == .saved, let id = ride.savedActivity?.id else { return nil }
+        return training.activities.first { $0.id == id }
+    }
+
     /// Where this rider's ride galleries are kept: the mock's under a scratch folder.
     var galleryStore: RideGalleryStore {
         isMock ? .temporary : galleryRoot.map(RideGalleryStore.init(root:)) ?? .standard

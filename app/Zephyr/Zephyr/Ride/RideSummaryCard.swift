@@ -1,8 +1,8 @@
 // Ride/RideSummaryCard.swift
 // Zephyr
 //
-// After a Zephyr Ride: what it was, its gallery, how the workout went, the segments, what the plan made of it, and the XP,
-// level and badges it earned.
+// After a Zephyr Ride: a still from it, what it was, the XP, level and badges the server gave it, the segments and the
+// time in pacer groups, the route and trace, its gallery, how the workout went, what the plan made of it, and the upload.
 
 import SwiftUI
 import ZephyrKit
@@ -16,72 +16,135 @@ struct RideSummaryCard: View {
     var records: [PowerRecord] = []
     /// The XP, level-up and badges this ride earned.
     var progress: ProgressMoment?
+    /// Where the upload stands; the server's answer brings `progress` and `judged`.
+    var upload = RideUploadState.saved
+    /// The server's judgement of the ride, shown in place of the ride's provisional one once it's in.
+    var judged: Activity?
     let done: () -> Void
+    @State private var developing = true
+
+    private var activity: Activity? { judged ?? ride.savedActivity }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            Text(ride.savedActivity == nil ? "Ride not saved" : "Ride saved").font(.title2.bold()).foregroundStyle(Theme.textPrimary)
-            if let activity = ride.savedActivity {
-                HStack(spacing: Theme.Spacing.xl) {
-                    MetricTile(label: "Time", value: Format.clock(activity.durationSec))
-                    MetricTile(label: "Distance", value: Format.km(activity.distanceM ?? 0))
-                    MetricTile(label: "Climbed", value: "\(Int(activity.elevationM ?? 0)) m")
-                    MetricTile(label: "Load", value: Format.tss(activity.tss ?? 0))
-                    MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
-                }
-                if let result = activity.eventResult { EventResultCard(result: result) }
-                if !ride.groupTimes.isEmpty { RideGroupTimes(times: ride.groupTimes) }
-                routeAndTrace(activity)
-                if !ride.gallery.stills.isEmpty { RideGalleryStrip(stills: ride.gallery.stills) }
-                // A test is judged by what it measured, not by intervals hit, as indoors.
-                if ride.workoutPart?.template.test == nil, let compliance = ride.compliance {
-                    ComplianceSummaryView(compliance: compliance)
-                }
-                if !ride.testResults.isEmpty {
-                    TestResultsCard(results: ride.testResults, ftp: ride.ftp, suggestedFTP: ride.suggestedFTP,
-                                    accepted: ride.acceptedFTP) { ride.acceptSuggestedFTP() }
-                }
-                if !records.isEmpty { RideRecordsRow(records: records) }
-                if let efforts = activity.segmentEfforts { SegmentEffortsCard(efforts: efforts, history: ride.history) }
-                if let session = ride.plannedSession {
-                    let cutShort = Self.isCutShort(activity, for: session)
-                    Label(Self.planLine(session.title, cutShort: cutShort),
-                          systemImage: cutShort ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(cutShort ? Theme.warning : Theme.success)
-                }
-                ForEach(planChanges, id: \.self) { change in
-                    Label(change, systemImage: "arrow.triangle.2.circlepath").font(.subheadline).foregroundStyle(Theme.textPrimary)
-                }
-                if let progress { ProgressMomentView(moment: progress) }
-            } else {
-                Text("Rides shorter than a minute aren't kept.").foregroundStyle(Theme.textSecondary)
-            }
-            HStack(spacing: Theme.Spacing.md) {
-                Button("Done", action: done).buttonStyle(.borderedProminent).controlSize(.large)
-                if let activity = ride.savedActivity {
-                    if let data = ride.savedFIT {
-                        let file = FITFile(activity: activity, data: data)
-                        ShareLink(item: file, preview: SharePreview(file.fileName)) {
-                            Label("Export FIT", systemImage: "square.and.arrow.up")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                        .accessibilityHint("Shares the ride as a .fit file for Strava, Garmin Connect or TrainingPeaks")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                RideSummaryHero(still: ride.heroStill, routeID: ride.route.id, title: activity == nil ? "Ride not saved" : "Ride saved",
+                                subtitle: subtitle, developing: developing && activity != nil)
+                VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                    if let activity { details(activity) } else {
+                        Text("Rides shorter than a minute aren't kept.").foregroundStyle(Theme.textSecondary)
                     }
-                    #if os(macOS)
-                    // The Mac's docked panel only: on the iPhone the summary is itself a sheet.
-                    AskClaudeButton(link: .activity(id: activity.id), question: "How did this ride go?", before: done)
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                    #endif
+                    footer
                 }
+                .padding(Theme.Spacing.xl)
+            }
+            // A card in the middle of the road, not a band across a wide window.
+            .frame(maxWidth: 880, alignment: .leading)
+            .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.glass))
+            .padding(Theme.Spacing.xl)
+            .frame(maxWidth: .infinity)
+        }
+        // The world dims behind the summary, as a game's results screen does, so the numbers read over a busy road.
+        .background(Theme.World.vignette.opacity(0.55).ignoresSafeArea())
+        .scrollBounceBehavior(.basedOnSize)
+        .defaultScrollAnchor(.center)
+        .task {
+            ride.snapFinish()
+            // The finish still takes a frame or two; past this the stand-in stays without a spinner.
+            try? await Task.sleep(for: .seconds(4))
+            developing = false
+        }
+    }
+
+    private var subtitle: String {
+        let day = (activity?.startDate ?? .now).formatted(.dateTime.weekday(.wide).day().month(.wide))
+        return "\(ride.title) · \(day)"
+    }
+
+    @ViewBuilder private func details(_ activity: Activity) -> some View {
+        HStack(spacing: Theme.Spacing.xl) {
+            MetricTile(label: "Time", value: Format.clock(activity.durationSec))
+            MetricTile(label: "Distance", value: Format.km(activity.distanceM ?? 0))
+            MetricTile(label: "Climbed", value: "\(Int(activity.elevationM ?? 0)) m")
+            MetricTile(label: "Load", value: Format.tss(activity.tss ?? 0))
+            MetricTile(label: "NP", value: Format.watts(activity.normalizedPower))
+        }
+        RideProgressReveal(moment: progress, upload: upload)
+        if let result = activity.eventResult { EventResultCard(result: result) }
+        segmentsAndGroups(activity)
+        routeAndTrace(activity)
+        if !ride.gallery.stills.isEmpty { RideGalleryStrip(stills: ride.gallery.stills) }
+        // A test is judged by what it measured, not by intervals hit, as indoors.
+        if ride.workoutPart?.template.test == nil, let compliance = activity.compliance ?? ride.compliance {
+            ComplianceSummaryView(compliance: compliance)
+        }
+        if !ride.testResults.isEmpty {
+            TestResultsCard(results: ride.testResults, ftp: ride.ftp, suggestedFTP: ride.suggestedFTP,
+                            accepted: ride.acceptedFTP) { ride.acceptSuggestedFTP() }
+        }
+        if !records.isEmpty { RideRecordsRow(records: records) }
+        if let session = ride.plannedSession {
+            let cutShort = Self.isCutShort(activity, for: session)
+            Label(Self.planLine(session.title, cutShort: cutShort),
+                  systemImage: cutShort ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                .font(.subheadline)
+                .foregroundStyle(cutShort ? Theme.warning : Theme.success)
+        }
+        ForEach(planChanges, id: \.self) { change in
+            Label(change, systemImage: "arrow.triangle.2.circlepath").font(.subheadline).foregroundStyle(Theme.textPrimary)
+        }
+    }
+
+    /// The segment results beside the time in pacer groups, one above the other when the card is narrow.
+    @ViewBuilder private func segmentsAndGroups(_ activity: Activity) -> some View {
+        let efforts = activity.segmentEfforts ?? []
+        if !efforts.isEmpty || !ride.groupTimes.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: Theme.Spacing.md) { segmentsAndGroupsTiles(efforts) }
+                VStack(alignment: .leading, spacing: Theme.Spacing.md) { segmentsAndGroupsTiles(efforts) }
             }
         }
-        .padding(Theme.Spacing.xl)
-        // A card in the middle of the road, not a band across a wide window.
-        .frame(maxWidth: 720, alignment: .leading)
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
+    }
+
+    @ViewBuilder private func segmentsAndGroupsTiles(_ efforts: [SegmentEffort]) -> some View {
+        if !efforts.isEmpty {
+            SegmentEffortsCard(efforts: efforts, history: ride.history)
+                .padding(Theme.Spacing.md)
+                .frame(minWidth: 360, maxWidth: .infinity, alignment: .topLeading)
+                .background(Theme.subtleFill, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+        }
+        if !ride.groupTimes.isEmpty {
+            RideGroupTimes(times: ride.groupTimes)
+                .padding(Theme.Spacing.md)
+                .frame(minWidth: 240, maxWidth: .infinity, alignment: .topLeading)
+                .background(Theme.subtleFill, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: Theme.Spacing.md) {
+            Button("Done", action: done).buttonStyle(.borderedProminent).controlSize(.large)
+            if let activity = ride.savedActivity {
+                if let data = ride.savedFIT {
+                    let file = FITFile(activity: activity, data: data)
+                    ShareLink(item: file, preview: SharePreview(file.fileName)) {
+                        Label("Export FIT", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .accessibilityHint("Shares the ride as a .fit file for Strava, Garmin Connect or TrainingPeaks")
+                }
+                #if os(macOS)
+                // The Mac's docked panel only: on the iPhone the summary is itself a sheet.
+                AskClaudeButton(link: .activity(id: activity.id), question: "How did this ride go?", before: done)
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                #endif
+                Spacer(minLength: Theme.Spacing.md)
+                RideUploadStatus(state: upload)
+            }
+        }
     }
 }
 
@@ -120,60 +183,33 @@ extension RideSummaryCard {
         .background(Theme.World.sky)
 }
 
-/// The power bests a ride set, one trophy each, beside how much they moved.
-struct RideRecordsRow: View {
-    let records: [PowerRecord]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text("New bests").font(.cardTitle).foregroundStyle(Theme.textPrimary)
-            HStack(spacing: Theme.Spacing.lg) {
-                ForEach(records) { record in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label(PowerCurve.label(for: record.seconds), systemImage: "trophy.fill")
-                            .font(.caption)
-                            .foregroundStyle(Theme.warning)
-                        Text(Format.watts(record.watts)).font(.metricSmall).foregroundStyle(Theme.textPrimary)
-                        Text("+\(Int((record.watts - record.previous).rounded())) W").font(.monoCaption).foregroundStyle(Theme.success)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("New \(PowerCurve.label(for: record.seconds)) best")
-                    .accessibilityValue("\(Int(record.watts.rounded())) watts, \(Int((record.watts - record.previous).rounded())) more")
-                }
-            }
-        }
+extension RideSummaryCard {
+    /// Five minutes on Polder Loop at 200 W, finished, for previews.
+    static func previewRide(_ app: AppSession) -> ZephyrRideSession? {
+        guard let route = EngineRoutes.route(id: "polder-loop") else { return nil }
+        app.startZephyrRide(route: route)
+        guard let ride = app.zephyrRide else { return nil }
+        ride.worldLoading(.ready)
+        (app.trainer as? MockTrainer)?.simulate(power: 200)
+        ride.start()
+        for _ in 1...3_000 { ride.tick(dt: 0.1) }
+        ride.finish()
+        return ride
     }
 }
 
-#Preview("Ride new bests") {
-    RideRecordsRow(records: [PowerRecord(seconds: 5, watts: 912, previous: 880), PowerRecord(seconds: 60, watts: 486, previous: 471),
-                             PowerRecord(seconds: 300, watts: 334, previous: 329)])
-        .padding()
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
-        .padding()
+#Preview("Ride summary, scoring") {
+    let app = AppSession.preview()
+    return RideSummaryCard(ride: RideSummaryCard.previewRide(app)!, upload: .sending) {}
+        .environment(app)
+        .frame(width: 1_000, height: 900)
         .background(Theme.World.sky)
 }
 
-/// How long the ride spent in each pacer's group, a minute or more: "Rode with Ansel Hart's group for 23 min".
-struct RideGroupTimes: View {
-    let times: [PacerGroupTime]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            ForEach(times, id: \.pacer) { time in
-                Label(time.line, systemImage: "person.3.fill")
-                    .font(.callout)
-                    .foregroundStyle(Theme.textPrimary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-#Preview("Ride summary, with a pacer's group") {
-    RideGroupTimes(times: [PacerGroupTime(pacer: "Ansel Hart", seconds: 1_380), PacerGroupTime(pacer: "Marit Dahl", seconds: 240)])
-        .padding()
-        .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass))
-        .padding()
+#Preview("Ride summary, scored") {
+    let app = AppSession.preview()
+    return RideSummaryCard(ride: RideSummaryCard.previewRide(app)!, progress: .preview, upload: .saved) {}
+        .environment(app)
+        .frame(width: 1_000, height: 900)
         .background(Theme.World.sky)
 }

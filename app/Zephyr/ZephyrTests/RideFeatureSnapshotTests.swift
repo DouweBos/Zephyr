@@ -59,6 +59,6 @@ struct RideFeatureSnapshotTests {
         #expect(ride.savedActivity?.streams != nil)
         MinimapBackdrop.prepare()
         let view = RideSummaryCard(ride: ride) {}.environment(app).padding().background(Theme.World.sky)
-        try Self.render(view, name: "ride-summary-map-trace", size: CGSize(width: 780, height: 620), settle: 1)
+        try Self.render(view, name: "ride-summary-map-trace", size: CGSize(width: 960, height: 1_000), settle: 1)
     }
 }

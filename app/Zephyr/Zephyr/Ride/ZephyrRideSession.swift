@@ -90,6 +90,8 @@ final class ZephyrRideSession {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored var lobbyTask: Task<Void, Never>?
     @ObservationIgnored var lobbyLink: WorldLobbyLink?
+    /// The summary's finish still was asked for.
+    @ObservationIgnored var finishSnapped = false
     /// When the world's refresh last ran the ride, and the real time it has run since the HUD last read it.
     @ObservationIgnored private var framedAt: ContinuousClock.Instant?
     @ObservationIgnored private var unshown = 0.0
