@@ -131,7 +131,8 @@ Zephyr Ride is where the plan is ridden, so every world feature declares how it 
 | Landmarks and arches | Scenery only, no load; arches, start and finish lines and distance boards at every sprint and climb segment mark where an interval can start and end | Same | Same |
 | Minimap | Shows where the workout's hard intervals fall on the route, in their zone colours, so the next effort's climb is visible ahead; a map, no load | Same | The route or the road ahead, the pack, and the next junction with the turn you chose |
 | Segments | Timed, never a resistance change; efforts marked ERG and still count toward your PR; the HUD keeps the live card and result to one line and the result to 4 s, so it never covers the interval | Timed and shown in full | Timed and shown in full |
-| Garage look (body, kit, bike, rims) | Looks only: the trainer holds the target whatever the bike | Looks only: no aero or weight effect on speed | Looks only |
+| Garage look (body, kit, colours) | Looks only | Looks only | Looks only |
+| Frame and wheels | The world's speed only: the trainer holds the target whatever the bike | The bike's aero and weight change the speed a power rides at, never the trainer's resistance ([Equipment](../engine/equipment.md); confirmed by Douwe, 2026-12-31) | Same |
 | Names over riders | Display only: name and w/kg | Same | Same |
 | Sprint segments in a sprint session | An easy workout with all-out sprints starts where the most sprints land under a sprint banner ("Sprints on the sprints") | Same | — |
 | Time of day | Scenery only: the trainer and speed never hear it; night rides light the road with lamps and riders' lights | Same | Same |

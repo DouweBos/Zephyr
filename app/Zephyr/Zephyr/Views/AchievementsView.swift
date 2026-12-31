@@ -60,7 +60,7 @@ struct AchievementsView: View {
                 Image(systemName: "bicycle").font(.title2).foregroundStyle(Theme.accent).frame(width: 36).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Garage unlocks").font(.headline).foregroundStyle(Theme.textPrimary)
-                    Text("\(count.unlocked) of \(count.total) kits, paints, lenses and wheels unlocked. Looks only.")
+                    Text("\(count.unlocked) of \(count.total) kits, paints, lenses and wheels unlocked.")
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
                 }

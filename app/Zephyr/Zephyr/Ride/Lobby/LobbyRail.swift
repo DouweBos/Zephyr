@@ -155,7 +155,7 @@ struct LobbyGarageCard: View {
                 Image(systemName: "bicycle").font(.title2).foregroundStyle(Theme.accent).frame(width: 36).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Garage").font(.cardTitle).foregroundStyle(Theme.textPrimary)
-                    Text("Your rider, kit and bike: looks only, never your speed.").font(.caption).foregroundStyle(Theme.textSecondary)
+                    Text("Your rider, kit and bike, and the drops you’ve earned to spend on them.").font(.caption).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()

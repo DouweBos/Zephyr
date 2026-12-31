@@ -166,6 +166,7 @@ Close gaps continuously:
 - [Ride simulation](engine/ride-simulation.md)
 - [Segments](engine/segments.md)
 - [Progression](engine/progression.md)
+- [Equipment](engine/equipment.md)
 - [Events](engine/events.md)
 - [Power match and sensors](engine/power-match.md)
 - [Smart fan](engine/smart-fan.md)
