@@ -7,6 +7,7 @@
 import Foundation
 import JavaScriptCore
 import OSLog
+import Synchronization
 import ZephyrKit
 
 nonisolated final class MockBackend: @unchecked Sendable {
@@ -27,6 +28,10 @@ nonisolated final class MockBackend: @unchecked Sendable {
     /// never the main one: requests answer off the main thread, as the network's do.
     private let thread = RunLoopThread(name: "dev.houwert.zephyr.mock-backend")
     private var context: JSContext?
+    private let queued = Mutex(0)
+
+    /// Calls waiting or running: tests' waits don't count time the backend spends on other tests' calls.
+    var isAnswering: Bool { queued.withLock { $0 > 0 } }
 
     private init(script: String, forecast: [HourlyForecast]) {
         try? thread.sync {
@@ -47,14 +52,16 @@ nonisolated final class MockBackend: @unchecked Sendable {
     @discardableResult
     func call(_ message: [String: Any]) throws -> [String: Any] {
         let json = try Self.json(message)
-        return try thread.sync { try self.invoke(json) }
+        queued.withLock { $0 += 1 }
+        return try thread.sync { try self.counted { try self.invoke(json) } }
     }
 
     /// One call into the bundle, answered on its thread while the caller's goes on.
     func callAsync(_ message: [String: Any]) async throws -> [String: Any] {
         let json = try Self.json(message)
         return try await withCheckedThrowingContinuation { continuation in
-            thread.async { continuation.resume(with: Result { try self.invoke(json) }) }
+            queued.withLock { $0 += 1 }
+            thread.async { continuation.resume(with: Result { try self.counted { try self.invoke(json) } }) }
         }
     }
 
@@ -69,6 +76,12 @@ nonisolated final class MockBackend: @unchecked Sendable {
         }
         if let error = object["error"] as? String { throw MockBackendError.failed(error) }
         return object
+    }
+
+    /// Runs a call counted in `queued` when it was scheduled.
+    private func counted<T>(_ work: () throws -> T) rethrows -> T {
+        defer { queued.withLock { $0 -= 1 } }
+        return try work()
     }
 
     private static func json(_ message: [String: Any]) throws -> String {
@@ -251,7 +264,7 @@ nonisolated final class RunLoopThread: Thread, @unchecked Sendable {
     }
 }
 
-private nonisolated final class SyncBox<T>: @unchecked Sendable {
+nonisolated private final class SyncBox<T>: @unchecked Sendable {
     var result: Result<T, Error>?
     let done = DispatchSemaphore(value: 0)
 }
