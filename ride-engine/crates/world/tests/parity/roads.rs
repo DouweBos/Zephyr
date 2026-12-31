@@ -4,7 +4,21 @@ use world::surface::SurfaceStretch;
 
 const M: f64 = 0.0;
 
+/// The stretches as Swift had them: a boulevard's town flag came later (spec `zephyr-world.md`), so stretches split
+/// only by it are joined again.
+fn untowned(ours: &[SurfaceStretch]) -> Vec<SurfaceStretch> {
+    let mut out: Vec<SurfaceStretch> = vec![];
+    for s in ours {
+        match out.last_mut() {
+            Some(l) if l.surface == s.surface && l.name == s.name && l.half_width == s.half_width && l.end_m == s.start_m => l.end_m = s.end_m,
+            _ => out.push(SurfaceStretch { town: false, ..s.clone() }),
+        }
+    }
+    out
+}
+
 pub fn stretches(d: &mut Diffs, what: &str, ours: &[SurfaceStretch], theirs: &Value, at: &str) {
+    let ours = &untowned(ours);
     let theirs = theirs.as_array().unwrap();
     d.eq(&format!("{what} count"), ours.len(), theirs.len(), || at.to_string());
     for (k, (s, t)) in ours.iter().zip(theirs).enumerate() {
