@@ -8,9 +8,6 @@ fn fs_plain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
 
 @fragment
 fn fs_rider(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
-    if (faded_near_camera(in.world, in.clip.xy)) {
-        discard;
-    }
     riders_cast = true;
     var out = shade(in, front, in.color.rgb, in.normal, 0.7, 0.5, 3u);
     out.motion.w = rider_mark(in.world, out.motion.w);

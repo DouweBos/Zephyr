@@ -98,9 +98,9 @@ fn vertex_out(v: VertexIn) -> VertexOut {
 // harder so spinning wheels and pedalling legs don't ghost.
 const RIDER_MOTION: f32 = -1.0;
 
-// The rider mark for a fragment at `world` whose roughness is `w`, left off where it dissolves beside the camera.
+// The rider mark, so the resolve clamps riders' history harder.
 fn rider_mark(world: vec3<f32>, w: f32) -> f32 {
-    return select(w, RIDER_MOTION, near_camera_keep(world) >= 1.0);
+    return RIDER_MOTION;
 }
 
 // Screen motion since last frame, in UV units, for the temporal resolve.
@@ -401,14 +401,3 @@ fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, rough
 
 // How much of a rider beside the camera shows: hidden inside 1.4 m, whole past 2.8 m (your own rider rides about
 // 4.9 m from the chase camera).
-fn near_camera_keep(world: vec3<f32>) -> f32 {
-    return smoothstep(1.4, 2.8, distance(world, g.camera.xyz));
-}
-
-// A rider beside the camera dissolves rather than filling the frame, dithered per pixel and per frame; its fragments
-// leave the rider mark off (`rider_mark`) so the resolve's full history blends the dither into a fade.
-fn faded_near_camera(world: vec3<f32>, pixel: vec2<f32>) -> bool {
-    let keep = near_camera_keep(world);
-    let p = pixel + 5.588238 * (floor(g.sun_color.w * 60.0) % 64.0);
-    return keep < fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
-}
