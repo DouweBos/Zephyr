@@ -146,9 +146,9 @@ extension AppSession {
             ride.followLobby(WorldLobbyLink(lobby: { try? await api.worldLobby() },
                                             kudos: { id in try? await api.sendKudos(to: id) }))
         }
-        let progression = LaunchOptions.levelUpIn.map(training.progression.minutesShortOfNextLevel) ?? training.progression
-        ride.progressWatch = RideProgressWatch(progression: progression, minutesToday: minutesTrainedToday,
-                                               routeID: ride.freeRide == nil ? ride.route.id : nil)
+        let snapshot = LaunchOptions.levelUpIn.map(training.progression.ride.minutesShortOfNextLevel) ?? training.progression.ride
+        ride.progressAnnouncer = RideProgressAnnouncer(snapshot: snapshot, routeID: ride.freeRide == nil ? ride.route.id : nil,
+                                                       today: RideProgressSnapshot.day(of: .now))
     }
 
     /// Today's planned ride, for starting it part-way through a ride; it counts in the plan as that session.
@@ -230,12 +230,6 @@ extension AppSession {
     /// A route's badge, only when signed in: signed out, whatever history is on the Mac isn't the rider's to show.
     func routeBadge(for routeID: String) -> RouteBadge? {
         isSignedIn ? training.progression.badge(for: routeID) : nil
-    }
-
-    /// Minutes already earning XP today, so a ride's live level-up keeps the daily cap.
-    var minutesTrainedToday: Int {
-        training.activities.filter { Calendar.training.isDateInToday($0.startDate) && ($0.sport.isRide || $0.sport == .strength) }
-            .reduce(0) { $0 + ($1.movingSec ?? $1.durationSec) / 60 }
     }
 
     /// The rider and bike for route estimates: the profile's weight.

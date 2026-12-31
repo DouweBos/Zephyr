@@ -62,12 +62,22 @@ struct ProgressionAppTests {
         #expect((status.progress?.xp ?? 0) > 0)
     }
 
-    @Test func levelsLockGarageChoicesUntilTheyreReached() {
+    @Test func levelsLockGarageChoicesUntilTheyreReached() throws {
         let app = AppSession.mock()
-        let level = app.training.progression.level.number
+        let garage = app.training.progression.garage
         #expect(app.training.isUnlocked(.paint(.white)))
-        if let next = GarageUnlocks.next(after: level) { #expect(!app.training.isUnlocked(next.item)) }
+        // The server's answer says what's locked; the app only reads it.
+        let lock = try #require(garage.locked.first)
+        #expect(garage.next?.level == lock.level)
+        #expect(garage.unlocked + garage.locked.count == garage.total)
+        let item = try #require(Self.items.first { $0.key == lock.key })
+        #expect(!app.training.isUnlocked(item))
+        #expect(app.training.progression.ride.levels.first?.number == app.training.progression.level.number + 1)
     }
+
+    private static let items: [GarageItem] = RiderLook.Paint.allCases.map(GarageItem.paint)
+        + RiderLook.KitDesign.allCases.map(GarageItem.design) + RiderLook.Sponsor.allCases.map(GarageItem.sponsor)
+        + RiderLook.Lens.allCases.map(GarageItem.lens) + RiderLook.Rims.allCases.map(GarageItem.rims) + [.tanWalls]
 
     // MARK: - Snapshots
 
@@ -91,7 +101,9 @@ struct ProgressionAppTests {
     }
 
     @Test func theGarageUnlocksRender() throws {
-        try render(GarageOptions(look: .standard, level: 4) { _ in }, "garage-options-level-4", width: 380, height: 1600)
+        let app = AppSession.mock()
+        try render(GarageOptions(look: .standard, progression: app.training.progression) { _ in }, "garage-options-locked", width: 380,
+                   height: 1600)
     }
 
     @Test func theRideMomentRendersOnTheSummaryAndThePhone() throws {

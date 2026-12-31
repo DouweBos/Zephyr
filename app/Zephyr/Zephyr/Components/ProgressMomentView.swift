@@ -66,7 +66,7 @@ extension ProgressMoment {
     var symbol: String { leveledUp ? "arrow.up.circle.fill" : (routeBadges + achievements).first?.symbol ?? "plus.circle.fill" }
 
     static let preview = ProgressMoment(
-        xp: 1_140, bonus: .nailed, bonusXP: 570, level: Level(xp: 33_000), previousLevel: 10,
+        xp: 1_140, bonus: .nailed, bonusXP: 570, level: Level(number: 11, xp: 33_000, startXP: 32_500, nextXP: 38_500), previousLevel: 10,
         unlocks: [EarnedItem(title: "Gold mirror lenses", symbol: "eyeglasses")],
         routeBadges: [EarnedItem(title: "Polder Ring", symbol: "checkmark.seal.fill")],
         achievements: [EarnedItem(title: "VO2max, nailed", symbol: "lungs.fill")])
@@ -75,8 +75,9 @@ extension ProgressMoment {
 #Preview("Progress moment") {
     VStack(spacing: Theme.Spacing.lg) {
         ProgressMomentView(moment: .preview)
-        ProgressMomentView(moment: ProgressMoment(xp: 600, bonus: .none, bonusXP: 0, level: Level(xp: 30_000), previousLevel: 10,
-                                                  unlocks: [], routeBadges: [], achievements: []))
+        ProgressMomentView(moment: ProgressMoment(xp: 600, bonus: .none, bonusXP: 0,
+                                                  level: Level(number: 10, xp: 30_000, startXP: 27_000, nextXP: 32_500),
+                                                  previousLevel: 10, unlocks: [], routeBadges: [], achievements: []))
         GlassToast(symbol: ProgressMoment.preview.symbol, message: ProgressMoment.preview.headline)
     }
     .padding()

@@ -95,7 +95,7 @@ final class ZephyrRideSession {
     @ObservationIgnored private var unshown = 0.0
     @ObservationIgnored private var revision = -1
     var announcement: RideAnnouncement?
-    @ObservationIgnored var progressWatch: RideProgressWatch?
+    @ObservationIgnored var progressAnnouncer: RideProgressAnnouncer?
     @ObservationIgnored var onFinish: (Activity, Data?) -> Void = { _, _ in }
     @ObservationIgnored var onStart: () -> Void = {}
     /// Every 10 s of riding (from a minute in) the ride's checkpoint; nil once it's saved or discarded.
@@ -419,9 +419,9 @@ final class ZephyrRideSession {
     /// Once a status, while riding: what only the app does (the fan, the rider's progress lines).
     private func everySecond() {
         driveFan()
-        guard var watch = progressWatch else { return }
-        let lines = watch.update(seconds: seconds, riddenM: ridden, climbedM: climbed, segmentIDs: efforts.map(\.segmentID))
-        progressWatch = watch
+        guard var announcer = progressAnnouncer else { return }
+        let lines = announcer.update(seconds: seconds, riddenM: ridden, climbedM: climbed, segmentIDs: efforts.map(\.segmentID))
+        progressAnnouncer = announcer
         for line in lines { post(line) }
     }
 

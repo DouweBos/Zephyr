@@ -18,7 +18,7 @@ struct AchievementsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 LevelCard(progression: progression)
-                XPRulesCard()
+                XPRulesCard(ride: progression.ride)
                 garageRow
                 ForEach(Achievement.Group.allCases) { group in
                     SectionHeader(title: group.title, detail: earned(in: group))
@@ -54,7 +54,7 @@ struct AchievementsView: View {
     }
 
     private var garageRow: some View {
-        let count = GarageUnlocks.count(at: progression.level.number)
+        let count = progression.garage
         return NavigationLink { GarageView() } label: {
             HStack(spacing: Theme.Spacing.md) {
                 Image(systemName: "bicycle").font(.title2).foregroundStyle(Theme.accent).frame(width: 36).accessibilityHidden(true)
@@ -76,10 +76,13 @@ struct AchievementsView: View {
 
 /// How XP is earned, in three lines: time, the plan, and that nothing costs XP.
 struct XPRulesCard: View {
+    /// The server's snapshot, for its XP a minute and daily cap.
+    let ride: RideProgressSnapshot
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("How XP works").font(.cardTitle).foregroundStyle(Theme.textPrimary)
-            Label("\(XPRules.perMinute) XP a minute of riding or strength, up to \(XPRules.dailyMinutesCap / 60) hours a day.",
+            Label("\(ride.xpPerMinute) XP a minute of riding or strength, up to \(ride.dailyMinutesCap / 60) hours a day.",
                   systemImage: "clock")
             Label("Half as much again for a planned session done as planned; double when its intervals are on target.",
                   systemImage: "checkmark.circle")

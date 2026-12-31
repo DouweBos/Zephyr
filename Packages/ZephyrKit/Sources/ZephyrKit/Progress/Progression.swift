@@ -1,7 +1,7 @@
 import Foundation
 
-/// The rider's XP, level, achievements, route badges and plan streak, as the backend's engine derives them from
-/// activities and the plan (`GET /api/achievements`), so it's the same on every device.
+/// The rider's XP, level, achievements, route badges, plan streak, Garage locks and ride snapshot, as the server derives
+/// them from activities and the plan (`GET /api/achievements`). The server awards all of it: nothing here computes any.
 nonisolated public struct Progression: Codable, Hashable, Sendable {
   public let awards: [XPAward]
   public let level: Level
@@ -10,43 +10,147 @@ nonisolated public struct Progression: Codable, Hashable, Sendable {
   /// Planned days kept in a row up to today, and the longest run.
   public let streak: Int
   public let bestStreak: Int
+  public let garage: GarageProgress
+  public let ride: RideProgressSnapshot
 
-  public static let empty = Progression(awards: [], level: Level(xp: 0), achievements: [], routeBadges: [], streak: 0, bestStreak: 0)
+  public init(awards: [XPAward], level: Level, achievements: [Achievement], routeBadges: [RouteBadge], streak: Int,
+              bestStreak: Int, garage: GarageProgress, ride: RideProgressSnapshot) {
+    self.awards = awards
+    self.level = level
+    self.achievements = achievements
+    self.routeBadges = routeBadges
+    self.streak = streak
+    self.bestStreak = bestStreak
+    self.garage = garage
+    self.ride = ride
+  }
+
+  /// Nothing yet, until the server answers: no locks are known, so none are shown.
+  public static let empty = Progression(
+    awards: [], level: Level(number: 1, xp: 0, startXP: 0, nextXP: nil), achievements: [], routeBadges: [], streak: 0,
+    bestStreak: 0, garage: GarageProgress(unlocked: 0, total: 0, locked: [], next: nil),
+    ride: RideProgressSnapshot(day: "", xp: 0, xpPerMinute: 0, dailyMinutesCap: 0, minutesLeftToday: 0, levels: [], routes: [],
+                               climbs: [], everest: .init(count: 0, nextInM: 0, everyM: 0)))
 
   public var xp: Int { level.xp }
-
-  /// The same rider this many minutes of riding short of the next level, so a level-up can be seen live in development.
-  public func minutesShortOfNextLevel(_ minutes: Int) -> Progression {
-    let next = Level.threshold(level.number + 1)
-    return Progression(awards: awards, level: Level(xp: max(level.startXP, next - minutes * XPRules.perMinute)),
-                       achievements: achievements, routeBadges: routeBadges, streak: streak, bestStreak: bestStreak)
-  }
   public func award(for activityID: String) -> XPAward? { awards.first { $0.activityID == activityID } }
   public func badge(for routeID: String) -> RouteBadge? { routeBadges.first { $0.id == routeID } }
   public var earnedAchievements: Int { achievements.filter(\.isEarned).count }
   public var earnedBadges: Int { routeBadges.filter(\.isEarned).count }
+}
 
-  /// A ride completes a route's badge when it was ridden on that route for at least a full lap.
-  public static let routeCompletionShare = 0.99
+/// Where the server's XP total puts the rider: their level and how far through it they are.
+nonisolated public struct Level: Codable, Hashable, Sendable {
+  public let number: Int
+  public let xp: Int
+  /// XP where this level began and where the next begins (nil at the top).
+  public let startXP: Int
+  public let nextXP: Int?
 
-  /// What changed since `earlier`: the XP the new activity earned, a level-up and what it unlocked, and any badges.
-  public func moment(since earlier: Progression, activityID: String) -> ProgressMoment {
-    let award = award(for: activityID)
-    let unlocks = GarageUnlocks.unlocked(from: earlier.level.number, to: level.number)
-      .map { EarnedItem(title: $0.title, symbol: $0.symbol) }
-    let badges = routeBadges.filter { badge in
-      badge.completions.count > (earlier.badge(for: badge.id)?.completions.count ?? 0) && earlier.badge(for: badge.id)?.isEarned != true
-    }.map { EarnedItem(title: $0.name, symbol: $0.isClassicClimb ? "flag.fill" : "checkmark.seal.fill") }
-    let before = Dictionary(earlier.achievements.map { ($0.id, $0.count) }, uniquingKeysWith: { first, _ in first })
-    let achievements = self.achievements.filter { $0.count > before[$0.id, default: 0] }
-      .map { EarnedItem(title: $0.count > 1 ? "\($0.title) ×\($0.count)" : $0.title, symbol: $0.symbol) }
-    return ProgressMoment(xp: award?.total ?? 0, bonus: award?.bonus ?? .none, bonusXP: award?.bonusXP ?? 0,
-                          level: level, previousLevel: earlier.level.number, unlocks: unlocks, routeBadges: badges,
-                          achievements: achievements)
+  public init(number: Int, xp: Int, startXP: Int, nextXP: Int?) {
+    self.number = number
+    self.xp = xp
+    self.startXP = startXP
+    self.nextXP = nextXP
+  }
+
+  /// Share of the way to the next level, 0–1; 1 at the top.
+  public var progress: Double {
+    guard let nextXP, nextXP > startXP else { return 1 }
+    return Double(xp - startXP) / Double(nextXP - startXP)
+  }
+
+  public var xpToNext: Int? { nextXP.map { $0 - xp } }
+}
+
+/// The XP one activity earned, as the server awarded it: time trained, a bonus for the plan done as planned, an event.
+nonisolated public struct XPAward: Codable, Hashable, Sendable, Identifiable {
+  public enum Bonus: String, Codable, Sendable {
+    case none, onPlan, nailed
+
+    public var title: String {
+      switch self {
+      case .none: "Time trained"
+      case .onPlan: "On plan"
+      case .nailed: "Nailed it"
+      }
+    }
+  }
+
+  public let activityID: String
+  public let date: Date
+  public let base: Int
+  public let bonus: Bonus
+  public let bonusXP: Int
+  public var eventXP = 0
+
+  public var id: String { activityID }
+  public var total: Int { base + bonusXP + eventXP }
+}
+
+/// A Garage choice that levels unlock, named as the server keys it (`paint.yellow`, `tanWalls`).
+nonisolated public enum GarageItem: Hashable, Sendable {
+  case paint(RiderLook.Paint)
+  case design(RiderLook.KitDesign)
+  case sponsor(RiderLook.Sponsor)
+  case lens(RiderLook.Lens)
+  case rims(RiderLook.Rims)
+  case tanWalls
+
+  public var key: String {
+    switch self {
+    case .paint(let value): "paint.\(value)"
+    case .design(let value): "design.\(value)"
+    case .sponsor(let value): "sponsor.\(value)"
+    case .lens(let value): "lens.\(value)"
+    case .rims(let value): "rims.\(value)"
+    case .tanWalls: "tanWalls"
+    }
   }
 }
 
-/// A ride's progress, shown calmly on its summary and on the phone.
+/// What the Garage locks at the rider's level, as the server answers it.
+nonisolated public struct GarageProgress: Codable, Hashable, Sendable {
+  public struct Lock: Codable, Hashable, Sendable {
+    public let key: String
+    public let level: Int
+
+    public init(key: String, level: Int) {
+      self.key = key
+      self.level = level
+    }
+  }
+
+  public struct Next: Codable, Hashable, Sendable {
+    public let level: Int
+    public let title: String
+    public let symbol: String
+
+    public init(level: Int, title: String, symbol: String) {
+      self.level = level
+      self.title = title
+      self.symbol = symbol
+    }
+  }
+
+  public let unlocked: Int
+  public let total: Int
+  public let locked: [Lock]
+  public let next: Next?
+
+  public init(unlocked: Int, total: Int, locked: [Lock], next: Next?) {
+    self.unlocked = unlocked
+    self.total = total
+    self.locked = locked
+    self.next = next
+  }
+
+  /// The level that opens `item`, while it's still locked.
+  public func lockedUntil(_ item: GarageItem) -> Int? { locked.first { $0.key == item.key }?.level }
+  public func isUnlocked(_ item: GarageItem) -> Bool { lockedUntil(item) == nil }
+}
+
+/// A ride's progress, as the server's answer to its upload worked it out, for its summary and the phone.
 nonisolated public struct ProgressMoment: Codable, Hashable, Sendable {
   public let xp: Int
   public let bonus: XPAward.Bonus

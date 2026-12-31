@@ -59,7 +59,7 @@ struct LevelCard: View {
     }
 
     private var nextUnlock: String? {
-        GarageUnlocks.next(after: level.number).map { "\($0.item.title) at level \($0.level)" }
+        progression.garage.next.map { "\($0.title) at level \($0.level)" }
     }
 }
 

@@ -3,7 +3,7 @@
 //
 // The Garage: the rider's body, skin, hair, kit, helmet, glasses and bike for Zephyr Ride, with the rider turning on
 // the ride engine's stage as they change. Each choice saves straight to the profile, which syncs. Levels unlock kits, paints,
-// lenses and wheels; what the rider already wears stays theirs.
+// lenses and wheels, as the server's progression lists them; what the rider already wears stays theirs.
 
 import SwiftUI
 import ZephyrKit
@@ -12,20 +12,20 @@ struct GarageView: View {
     @Environment(AppSession.self) private var app
 
     private var look: RiderLook { app.training.profile.riderLook }
-    private var level: Int { app.training.progression.level.number }
+    private var progression: Progression { app.training.progression }
 
     var body: some View {
         Group {
             #if os(iOS)
             VStack(spacing: 0) {
                 GaragePreview(look: look, islands: app.importedRoutes.islandFiles).frame(height: 300)
-                GarageOptions(look: look, level: level, change: change)
+                GarageOptions(look: look, progression: progression, change: change)
             }
             #else
             HStack(spacing: 0) {
                 GaragePreview(look: look, islands: app.importedRoutes.islandFiles)
                     .frame(minWidth: 320, maxWidth: .infinity)
-                GarageOptions(look: look, level: level, change: change).frame(width: 380)
+                GarageOptions(look: look, progression: progression, change: change).frame(width: 380)
             }
             #endif
         }
@@ -59,13 +59,13 @@ struct GaragePreview: View {
 /// Every choice, grouped as a rider gets dressed: body, kit, head, bike.
 struct GarageOptions: View {
     let look: RiderLook
-    /// The rider's level, which decides what's unlocked.
-    var level = Level.maximum
+    /// The server's progression, whose Garage part says what's locked; nil shows everything open.
+    var progression: Progression?
     let change: ((inout RiderLook) -> Void) -> Void
 
     var body: some View {
         Form {
-            unlocksSection
+            if let progression { unlocksSection(progression) }
             Section("Rider") {
                 Picker("Body", selection: bind(\.build)) {
                     ForEach(RiderLook.Build.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -132,7 +132,7 @@ struct GarageOptions: View {
 
     /// The level an item unlocks at, while the rider is below it.
     private func lockedUntil(_ item: GarageItem) -> Int? {
-        GarageUnlocks.isUnlocked(item, at: level) ? nil : GarageUnlocks.level(for: item)
+        progression?.garage.lockedUntil(item)
     }
 
     /// A picker option, marked with its level and not selectable while locked (unless it's already worn).
@@ -149,13 +149,13 @@ struct GarageOptions: View {
     }
 
     /// Where the rider's level has got them, and the next thing it unlocks.
-    private var unlocksSection: some View {
-        let count = GarageUnlocks.count(at: level)
+    private func unlocksSection(_ progression: Progression) -> some View {
+        let garage = progression.garage
         return Section {
-            LabeledContent("Level \(level)", value: "\(count.unlocked) of \(count.total) unlocked")
+            LabeledContent("Level \(progression.level.number)", value: "\(garage.unlocked) of \(garage.total) unlocked")
                 .font(.rowTitle)
-            if let next = GarageUnlocks.next(after: level) {
-                Label("Next: \(next.item.title) at level \(next.level)", systemImage: "lock.open")
+            if let next = garage.next {
+                Label("Next: \(next.title) at level \(next.level)", systemImage: "lock.open")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -176,7 +176,7 @@ struct GarageOptions: View {
         .frame(width: 380, height: 900)
 }
 
-#Preview("Garage options, level 4") {
-    GarageOptions(look: .standard, level: 4) { _ in }
+#Preview("Garage options, locked") {
+    GarageOptions(look: .standard, progression: AppSession.preview().training.progression) { _ in }
         .frame(width: 380, height: 900)
 }

@@ -149,8 +149,8 @@ final class TrainingStore {
         return progress?.fatigueDays ?? FitnessModel.fatigueDays
     }
 
-    /// Whether the Garage's choice is unlocked at the rider's level.
-    func isUnlocked(_ item: GarageItem) -> Bool { GarageUnlocks.isUnlocked(item, at: progression.level.number) }
+    /// Whether the Garage's choice is unlocked, as the server's progression says.
+    func isUnlocked(_ item: GarageItem) -> Bool { progression.garage.isUnlocked(item) }
     func dismissChanges() { lastChanges = [] }
 
     // MARK: - Asking the backend
