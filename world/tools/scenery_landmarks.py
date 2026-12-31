@@ -189,7 +189,8 @@ def climb_arch(span):
         for face in (-1, 1):
             x = face * (leg / 2 + 0.04)
             m.add("paint", cuboid((x, 3.6, z), (0.04, 4.8, leg + 0.1)))
-            polka_dots(m, v3(x + face * 0.02, 3.6, z), 4.8, leg + 0.1, 0.42, 0.12, 0)
+            # Clear of the wrap's face (at x ± 0.02): coplanar dots z-fought and flickered.
+            polka_dots(m, v3(x + face * 0.045, 3.6, z), 4.8, leg + 0.1, 0.42, 0.12, 0)
     lattice(m, (0, height - 0.5, -post), (0, height - 0.5, post), 1.0)
     bh, bw = 2.3, post * 2 - leg - 0.2
     mid = v3(0, height - 2.25, 0)
@@ -198,7 +199,7 @@ def climb_arch(span):
         m.add("climbPaint", cuboid(mid + v3(0, dy, 0), (0.1, 0.16, bw)))
     for face in (-1, 1):
         x = face * 0.05
-        polka_dots(m, mid + v3(x, 0, 0), bh - 0.4, bw, 0.6, 0.15, 1.25)
+        polka_dots(m, mid + v3(face * 0.065, 0, 0), bh - 0.4, bw, 0.6, 0.15, 1.25)
         m.add("climbPaint", loft([mid + v3(x, 0, 0), mid + v3(x * 1.3, 0, 0)], [0.95, 0.95], 24))
         m.merge(peak(mid + v3(x * 1.5, -0.1, 0), 1.1, 0.8))
     return m
