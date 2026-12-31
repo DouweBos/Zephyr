@@ -33,6 +33,8 @@ struct Args {
     near_kind: Option<(u8, Option<u8>, usize)>,
     crowd: bool,
     raise: f32,
+    /// The drone camera over the rider: its height, 12 m out, at its 34° lens, its tree dissolve on.
+    drone: Option<f32>,
     /// Seconds on the animations' clock, a camera put at map x, y, height looking at another, and a sequence of
     /// stills (`count`, seconds apart) written as `<out>-000.png` on.
     time: f32,
@@ -50,6 +52,7 @@ fn args() -> Result<Args, String> {
     let mut ground = true;
     let (mut near_kind, mut crowd) = (None, false);
     let mut raise = 0.0;
+    let mut drone = None;
     let (mut time, mut look, mut sequence) = (0.0, None, None);
     let (mut design, mut route, mut km) = (None, None, 0.0);
     let mut riders = 0;
@@ -76,6 +79,7 @@ fn args() -> Result<Args, String> {
             "--km" => km = rest.next().and_then(|v| v.parse().ok()).ok_or("--km needs kilometres")?,
             "--crowd" => crowd = true,
             "--riders" => riders = rest.next().and_then(|v| v.parse().ok()).ok_or("--riders needs a count")?,
+            "--drone" => drone = Some(rest.next().and_then(|v| v.parse().ok()).ok_or("--drone needs metres")?),
             "--raise" => raise = rest.next().and_then(|v| v.parse().ok()).ok_or("--raise needs metres")?,
             "--time" => time = rest.next().and_then(|v| v.parse().ok()).ok_or("--time needs seconds")?,
             "--look" => {
@@ -97,7 +101,7 @@ fn args() -> Result<Args, String> {
             _ => positional.push(PathBuf::from(arg)),
         }
     }
-    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--light <name>[,<name>]] [--perf <rounds>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m] [--time s] [--look x,y,h,x,y,h] [--sequence n,s] [--riders n]";
+    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--light <name>[,<name>]] [--perf <rounds>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m] [--drone m] [--time s] [--look x,y,h,x,y,h] [--sequence n,s] [--riders n]";
     let route = route.map(|r| (r, km));
     let (recording, out) = match (positional.len(), route.is_some() && design.is_some()) {
         (1, true) => (None, positional.remove(0)),
@@ -107,7 +111,7 @@ fn args() -> Result<Args, String> {
     for l in &lights {
         light::atmosphere(l)?;
     }
-    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, lights, perf, ground, near_kind, crowd, raise, time, look, sequence, riders })
+    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, lights, perf, ground, near_kind, crowd, raise, drone, time, look, sequence, riders })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -206,6 +210,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let back = (eye - at).normalize();
         let right = glam::Vec3::Y.cross(back).normalize();
         scene.camera.transform = glam::Mat4::from_cols(right.extend(0.0), back.cross(right).extend(0.0), back.extend(0.0), eye.extend(1.0));
+    }
+    if let Some(height) = args.drone {
+        let at = scene.focus + glam::Vec3::Y;
+        let eye = scene.focus + glam::Vec3::new(8.5, height, 8.5);
+        scene.camera.transform = glam::camera::rh::view::look_at_mat4(eye, at, glam::Vec3::Y).inverse();
+        scene.camera.field_of_view = 34.0;
+        scene.view = 3;
     }
     if let Some([x, y, h, tx, ty, th]) = args.look {
         let (eye, at) = (glam::Vec3::new(x, h, -y), glam::Vec3::new(tx, th, -ty));

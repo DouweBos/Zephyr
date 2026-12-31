@@ -85,17 +85,18 @@ impl Shadows {
 
 /// Each cascade's light-from-world matrix: an orthographic box round the slice of the view it covers, snapped to
 /// whole texels so shadow edges don't crawl as the camera moves.
-pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3) -> [Mat4; CASCADES] {
+/// `start` metres of empty air come first (the drone's view down to the ground), so the splits begin past it.
+pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3, start: f32) -> [Mat4; CASCADES] {
     let eye = camera.w_axis.xyz();
     let forward = -camera.z_axis.xyz().normalize();
     let tan_y = (fov_y * 0.5).tan();
     let tan_d = tan_y * (1.0 + aspect * aspect).sqrt();
-    let mut near = 0.0;
+    let mut near = start;
     std::array::from_fn(|i| {
-        let far = SPLITS[i];
+        let far = start + SPLITS[i];
         // The riders' cascade sits inside the scene's first, which covers the view from the eye too.
         if i == SCENE {
-            near = 0.0;
+            near = start;
         }
         // The bounding sphere of the frustum slice: stable under rotation, so the box never changes size.
         let mid = (near + far) * 0.5;

@@ -36,7 +36,8 @@ impl Renderer {
         self.look.air_density *= self.air_scale;
         let look = self.look;
         let sun = look.sun_direction.unwrap_or(scene.sun);
-        let mut cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun);
+        let start = shadow_start(scene, eye);
+        let mut cascades = shadow::cascades(scene.camera.transform, fov, aspect, sun, start);
         let refresh_far = cut || self.frame % 2 == 0 || self.far_cascade.is_none();
         match self.far_cascade {
             Some(m) if !refresh_far => cascades[shadow::FAR] = m,
@@ -56,8 +57,8 @@ impl Renderer {
             sky_zenith: look.sky_zenith.extend(1.0).to_array(),
             sky_horizon: look.sky_horizon.extend(look.reflection).to_array(),
             haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
-            shadow: [shadow::SPLITS[0], shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
-            shadow_far: [shadow::SPLITS[shadow::FAR], 0.0, 0.0, 0.0],
+            shadow: [start + shadow::SPLITS[0], start + shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
+            shadow_far: [start + shadow::SPLITS[shadow::FAR], 0.0, 0.0, 0.0],
             sight: drone_sight(scene, eye),
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
             view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
@@ -290,10 +291,22 @@ impl Renderer {
     }
 }
 
+/// Frame view 3, RideCamera's drone.
+const DRONE: u8 = 3;
+
+/// How far the shadow cascades start from the eye: the drone looks down through 30-odd metres of air, which would leave
+/// the riders and the ground they stand on to the coarse far cascade, redrawn every other frame; 0 for other cameras.
+fn shadow_start(scene: &Scene, eye: Vec3) -> f32 {
+    if scene.view != DRONE {
+        return 0.0;
+    }
+    // In whole 4 m steps, so the cascades' boxes keep their size, and their texels their place, frame to frame.
+    ((scene.focus.distance(eye) - 10.0) / 4.0).floor().max(0.0) * 4.0
+}
+
 /// The drone's line to what it frames (`common.wgsl`'s `sight_keep`): the point down its view nearest you, and whether
 /// the trees in that line dissolve; off for every other camera.
 fn drone_sight(scene: &Scene, eye: Vec3) -> [f32; 4] {
-    const DRONE: u8 = 3;
     if scene.view != DRONE {
         return [0.0; 4];
     }
