@@ -428,7 +428,9 @@ describe("served workouts", () => {
 
 describe("ZephyrKit's served catalog fixture", () => {
   it("is the catalog the backend serves (npx tsx engine/scripts/write-served-catalog.ts)", () => {
-    const stored = JSON.parse(inflateRawSync(readFileSync(SERVED_CATALOG_FIXTURE)).toString("utf8"));
-    expect(stored).toEqual(JSON.parse(JSON.stringify(servedCatalog(bundledLibrary()))));
+    // Rounded: Linux's and macOS's libm can differ in a number's last bits, which isn't a stale fixture.
+    const rounded = (json: string) => JSON.parse(json, (_, v) => (typeof v === "number" ? Number(v.toPrecision(9)) : v));
+    const stored = rounded(inflateRawSync(readFileSync(SERVED_CATALOG_FIXTURE)).toString("utf8"));
+    expect(stored).toEqual(rounded(JSON.stringify(servedCatalog(bundledLibrary()))));
   });
 });
