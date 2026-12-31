@@ -4,6 +4,7 @@
 mod bottle;
 mod event;
 mod fence;
+mod inside;
 mod moves;
 mod partner;
 mod race;
@@ -127,6 +128,9 @@ pub struct GroupRide {
     pub(crate) drawn_slots: Vec<usize>,
     pub focus_id: Option<i64>,
     pub(crate) roll_out: Option<start::RollOut>,
+    /// The pacer whose group you ride inside, set by the ride: none riding alone or a workout.
+    pub ride_in: Option<i64>,
+    pub(crate) your_rank: Option<i64>,
 }
 
 impl GroupRide {
@@ -148,6 +152,8 @@ impl GroupRide {
             drawn_slots: vec![],
             focus_id: None,
             roll_out: None,
+            ride_in: None,
+            your_rank: None,
         }
     }
 
@@ -218,6 +224,7 @@ impl GroupRide {
             }
         }
         self.roll_on(route, dt);
+        self.place_you(route);
         let before = self.riders.clone();
         // A race's field holds its pen's lines while it rolls out, so the pen doesn't jostle itself apart.
         let race = self.run.as_ref().is_some_and(|r| r.is_race());
@@ -327,7 +334,7 @@ impl GroupRide {
         let steep = 1f64.min(0f64.max(grade / 0.08));
         let band = steering::band(route, bot.distance, steering::LOOKAHEAD_MIN_M.max(bot.speed * steering::LOOKAHEAD_S));
         let drift = 0.4 * (self.time * 0.03 + bot.phase).sin();
-        let place = steering::place(bot.rank, band, anchor.distance, 1.0 + 1.5 * steep).0 + drift;
+        let place = self.place_round_you(bot, band, anchor.distance, 1.0 + 1.5 * steep).0 + drift;
         let error = place - bot.distance;
         let slack = if error > 0.0 { (error - PLACE_SLACK_M).max(0.0) } else { (error + PLACE_SLACK_M).min(0.0) };
         let mut goal = (bot.heard_speed + 1.5f64.min((-1.2f64).max(slack * 0.2))).max(0.0);

@@ -90,7 +90,7 @@ impl GroupRide {
             }
         }
         let behind_place = place_lane.is_some()
-            && place(rider.rank, band, self.anchor_of(rider, all).distance, 1.0).0 > rider.distance + 1.0;
+            && self.place_round_you(rider, band, self.anchor_of(rider, all).distance, 1.0).0 > rider.distance + 1.0;
         let wants_past = |wheel: &GroupRider| -> bool {
             // You stay on a wheel until you'd run into it; the bots go round when they need to.
             if rider.is_you() {
@@ -131,6 +131,21 @@ impl GroupRide {
             self.riders[k].passing_lane = goal;
         } else {
             self.riders[k].passing_id = None;
+        }
+        // Dropping back to a place behind yours, they go round you rather than through your line.
+        if let (Some(_), Some(line)) = (place_lane, self.your_place_lane(band)) {
+            let you = &all[0];
+            let ahead_of_you = rider.distance - you.distance;
+            let anchor = self.anchor_of(rider, all).distance;
+            if you.is_on_road
+                && ahead_of_you < BIKE_LENGTH_M + 2.0
+                && ahead_of_you > -BIKE_LENGTH_M
+                && (line - goal).abs() < SHOULDER_M + 0.1
+                && self.place_round_you(rider, band, anchor, 1.0).0 < rider.distance - 1.0
+            {
+                let (left, right) = (line - SHOULDER_M - 0.15, line + SHOULDER_M + 0.15);
+                goal = if right <= lanes.1 && (left < lanes.0 || rider.lane >= line) { right } else { left };
+            }
         }
         let mut push = 0.0;
         for other in all {
@@ -173,6 +188,8 @@ impl GroupRide {
             Some((lanes.0 + 0.1).max(band.left - SOLO_OFFSET_M))
         } else if rider.is_pace_partner() {
             Some(band.right)
+        } else if rider.is_you() {
+            self.your_place_lane(band)
         } else {
             None
         };
@@ -196,7 +213,7 @@ impl GroupRide {
             return None;
         }
         let anchor = self.anchor_of(rider, all);
-        Some(place(rider.rank, band, anchor.distance, 1.0).1 + 0.08 * (self.time * 0.05 + rider.phase).sin())
+        Some(self.place_round_you(rider, band, anchor.distance, 1.0).1 + 0.08 * (self.time * 0.05 + rider.phase).sin())
     }
 
     pub(crate) fn in_touch(&self, rider: &GroupRider, all: &[GroupRider]) -> bool {

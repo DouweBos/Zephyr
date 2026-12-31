@@ -370,6 +370,9 @@ impl RideSession {
             world.quiet = self.workout_part.as_ref().is_some_and(|p| p.end_sec.is_none()) && self.pacer.is_none();
             world.second(&mut self.group, &self.route, self.distance, self.speed);
             self.pacer_group = world.group.clone();
+            // In a pacer's group you ride inside it; on a workout you keep your own line.
+            let working = self.player.as_ref().is_some_and(|p| !p.is_finished());
+            self.group.ride_in = self.pacer_group.as_ref().filter(|g| g.is_in && !working).map(|g| g.pacer_id);
             self.world_events.extend(world.take_events());
         }
         self.standings = self.group.standings(8);

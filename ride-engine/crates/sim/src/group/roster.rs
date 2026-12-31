@@ -47,7 +47,8 @@ impl GroupRide {
                     if ra.leader != rb.leader {
                         continue;
                     }
-                    if pair_row(ra.rank) > pair_row(rb.rank) && ra.distance < rb.distance - SWAP_M {
+                    let row = |r: &GroupRider| pair_row(self.rank_round_you(r, r.rank, band(route, r.distance, 0.0)));
+                    if row(ra) > row(rb) && ra.distance < rb.distance - SWAP_M {
                         let (x, y) = (ra.rank, rb.rank);
                         self.riders[a].rank = y;
                         self.riders[b].rank = x;

@@ -29,6 +29,8 @@ mod smooth_tests;
 #[cfg(test)]
 mod spacing_tests;
 #[cfg(test)]
+mod inside_tests;
+#[cfg(test)]
 mod judder_tests;
 
 use camera::{CameraMode, Ground};
