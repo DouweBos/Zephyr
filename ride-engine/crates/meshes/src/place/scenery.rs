@@ -142,7 +142,7 @@ pub fn choose(x: f64, y: f64, roll: f64, pick: f64, w: &World) -> Option<Choice>
     }
     // A region grows its own pattern (`region`), and the woods, copses and lane-side trees among it.
     if crate::place::region::region_claims(w, x, y, h) {
-        return (roll < woods(x, y, w)).then(|| tree(h, pick));
+        return (roll < woods(x, y, w) * by_road(roadside)).then(|| tree(h, pick));
     }
     if land.biome(Biome::Polder, x, y) > 0.5 {
         // Poplars in rows along the roads; tree lines along every fourth ditch.
@@ -164,7 +164,7 @@ pub fn choose(x: f64, y: f64, roll: f64, pick: f64, w: &World) -> Option<Choice>
         return Some(Choice::new(K::Shrub, (pick * 997.0) as usize % SHRUBS));
     }
     // In clusters: the woods, copses, hedgerow trees and lane-side lines (`woods`), and only the odd tree in the open.
-    if !(roll < woods_at(x, y, h, roadside, patch, true, w) + LONE) {
+    if !(roll < woods_at(x, y, h, roadside, patch, true, w) * by_road(roadside) + LONE) {
         return (roll > 0.995 && slope > 0.2).then(|| rock((pick * 3.0) as usize, 1.0));
     }
     Some(tree(h, pick))
@@ -179,6 +179,12 @@ fn tree(h: f64, pick: f64) -> Choice {
 
 /// A lone tree's chance in a 10 m cell of open ground.
 const LONE: f64 = 0.003;
+
+/// How much of the woods the level places itself: those seen from the road. The renderer grows the woods beyond
+/// from the same share packed in the cover, so the level stays small.
+fn by_road(roadside: f64) -> f64 {
+    smoothstep(50.0, 30.0, roadside)
+}
 
 /// How wooded Aeolia's open ground is at a point, 0 to 1 (the share of 10 m cells with a tree): the design's woods
 /// in clumps, woods a few hundred metres across, copses, trees along some field edges and in runs beside the roads.
@@ -199,9 +205,10 @@ pub fn woods(x: f64, y: f64, w: &World) -> f64 {
     {
         return 0.0;
     }
-    // Vines, dunes, marsh and the open heath grow only the design's woods.
+    // Vines, dunes and marsh grow only the design's woods; the open heath scattered clumps of birch and oak too.
     if [Biome::Vineyard, Biome::Dunes, Biome::Marsh, Biome::Heath].iter().any(|&b| land.biome(b, x, y) > 0.5) {
-        return if land.forest(x, y, h) < 0.3 { 0.0 } else { forest_at(x, y, h, w) };
+        let heath = if land.biome(Biome::Heath, x, y) > 0.5 { copse(x, y) * 0.5 } else { 0.0 };
+        return if land.forest(x, y, h) < 0.3 { heath } else { forest_at(x, y, h, w).max(heath) };
     }
     // The hedged fields keep their own hedges.
     let edges = land.biome(Biome::Fields, x, y) <= 0.5;
@@ -215,10 +222,15 @@ fn forest_at(x: f64, y: f64, h: f64, w: &World) -> f64 {
 
 fn woods_at(x: f64, y: f64, h: f64, roadside: f64, patch: f64, edges: bool, w: &World) -> f64 {
     let forest = forest_at(x, y, h, w).max(smoothstep(0.08, 0.18, world::noise::fbm(x * 0.004, y * 0.004, 3, 83)) * 0.75);
-    let copse = smoothstep(0.3, 0.4, world::noise::fbm(x * 0.011, y * 0.011, 3, 29)) * 0.7;
+    let copse = copse(x, y);
     let lane = if roadside > 9.5 && roadside < 12.5 && patch > 0.3 { 0.55 } else { 0.0 };
     let edge = if edges { field_edge(x, y) } else { 0.0 };
     (forest + copse + edge + lane).min(1.0)
+}
+
+/// Copses of a few dozen trees, about a tenth of the open country.
+fn copse(x: f64, y: f64) -> f64 {
+    smoothstep(0.3, 0.4, world::noise::fbm(x * 0.011, y * 0.011, 3, 29)) * 0.7
 }
 
 /// Trees along about half the field edges in open country: fields of about 150 by 110 m, gently skewed.
