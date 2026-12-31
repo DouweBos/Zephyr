@@ -1,8 +1,8 @@
 // Ride/Lobby/LobbyWorkouts.swift
 // Zephyr
 //
-// The lobby's workout tile: today's planned ride (or the waiting workout) first, then any library workout by category,
-// each ridden on the route that suits it best.
+// The lobby's workout tile: today's planned ride (or the waiting workout) first, then the catalog by time and by type,
+// each workout ridden on the route that suits it best.
 
 import SwiftUI
 import ZephyrKit
@@ -10,7 +10,7 @@ import ZephyrKit
 struct LobbyWorkouts: View {
     @Environment(AppSession.self) private var app
     let model: LobbyModel
-    @State private var category: WorkoutCategory = .endurance
+    @State private var browse = WorkoutBrowse(type: .endurance)
 
     private struct Waiting {
         let template: WorkoutTemplate
@@ -28,32 +28,19 @@ struct LobbyWorkouts: View {
             if let waiting {
                 featured(waiting.template, session: waiting.session, label: waiting.label)
             }
-            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                Text("Library").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Theme.Spacing.sm) {
-                        ForEach(WorkoutCategory.allCases.filter { $0 != .test }) { value in
-                            Button { category = value } label: {
-                                Label(value.title, systemImage: value.symbol)
-                                    .font(.subheadline.weight(.medium))
-                                    .padding(.horizontal, Theme.Spacing.md)
-                                    .padding(.vertical, 6)
-                                    .foregroundStyle(category == value ? Theme.onAccent : Theme.textPrimary)
-                                    .background(category == value ? Theme.category(value) : Theme.subtleFill, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(category == value ? .isSelected : [])
-                        }
-                    }
-                }
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                Text("Workouts").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                WorkoutBrowseTiles(browse: $browse, templates: WorkoutLibrary.families)
+                let shown = browse.workouts(in: WorkoutLibrary.families, excluding: waiting?.template.id)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: Theme.Spacing.sm)], spacing: Theme.Spacing.sm) {
-                    ForEach(WorkoutLibrary.families.filter { $0.category == category && $0.id != waiting?.template.id }) { template in
-                        row(template)
-                    }
+                    ForEach(shown) { template in row(template) }
+                }
+                if shown.isEmpty {
+                    Text("No workouts of that length and type: pick another tile.").font(.subheadline).foregroundStyle(Theme.textSecondary)
                 }
             }
         }
-        .onAppear { if let waiting { category = waiting.template.category } }
+        .onAppear { if let waiting { browse = WorkoutBrowse(type: WorkoutType(category: waiting.template.category)) } }
     }
 
     private func featured(_ template: WorkoutTemplate, session: PlannedSession?, label: String) -> some View {
