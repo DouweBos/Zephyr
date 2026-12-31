@@ -7,6 +7,8 @@ use crate::mesh::WorldMesh;
 use crate::road_mesh::Row;
 use crate::simd::{v2, v3, V3};
 use crate::tiles::world;
+use world::road::RoadClass;
+use world::surface::RoadSurface;
 
 /// Give-way teeth: base, height and pitch across the lane, metres.
 const TOOTH: (f64, f64, f64) = (0.5, 0.6, 0.75);
@@ -15,7 +17,19 @@ pub const ISLAND_M: f64 = 2.0;
 pub const ISLAND_BAND: f64 = 0.3;
 const ISLAND_SEGMENTS: usize = 28;
 
+/// A dyke's red strips, metres from its centre line (as `road.wgsl` lays them), and their block marking's dash.
+const DYKE_STRIP: (f64, f64) = (1.45, 2.9);
+const BLOCKS: (f64, f64, f64) = (0.5, 0.5, 0.12);
+/// Red asphalt's uv.y less its metres from the centre line, which the shader reads as red, and how far under the
+/// white paint it lies.
+pub const RED_V: f32 = 10.0;
+const RED_UNDER: f64 = 0.004;
+
 type P = (f64, f64);
+
+fn is_dyke(look: (RoadSurface, RoadClass)) -> bool {
+    look.1 == RoadClass::Dyke && matches!(look.0, RoadSurface::Asphalt | RoadSurface::Worn)
+}
 
 /// The patch's height under a point: the triangle round it, else the patch's middle height.
 fn ground(ring: &[V3], tris: &[[usize; 3]], centre: V3, p: P) -> f64 {
@@ -46,6 +60,30 @@ impl Painter<'_> {
     fn vertex(&mut self, p: P, raise: f64) -> u32 {
         let h = ground(self.ring, self.tris, self.centre, p) + paint_lift() + raise;
         self.mesh.vertex(world(p.0, p.1, h), v3(0.0, 1.0, 0.0), v2(paint_u(), 0.0))
+    }
+
+    /// Red asphalt a shade under the paint, so lines laid over it win; its v carries the metres from the road's
+    /// centre line, so the shader wears it as the ribbon's strip.
+    fn red_vertex(&mut self, p: P, across: f64) -> u32 {
+        let h = ground(self.ring, self.tris, self.centre, p) + paint_lift() - RED_UNDER;
+        self.mesh.vertex(world(p.0, p.1, h), v3(0.0, 1.0, 0.0), v2(paint_u(), RED_V + across as f32))
+    }
+
+    /// A band of red asphalt between rows of (inner point, outer point, the outer's metres out); the inner at `inner`.
+    fn red_band(&mut self, rows: &[(P, P, f64)], inner: f64) {
+        let mut previous: Option<(u32, u32)> = None;
+        for &(i, o, out) in rows {
+            let pair = (self.red_vertex(i, inner), self.red_vertex(o, out));
+            if let Some((pi, po)) = previous {
+                let ccw = |a: P, b: P, c: P| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0) > 0.0;
+                for [a, b, c] in [[pi, po, pair.1], [pi, pair.1, pair.0]] {
+                    let pos = |k: u32| { let v = self.mesh.positions[k as usize]; (v.x as f64, -v.z as f64) };
+                    let turn = ccw(pos(a), pos(b), pos(c));
+                    if turn { self.mesh.triangle(a, b, c) } else { self.mesh.triangle(a, c, b) }
+                }
+            }
+            previous = Some(pair);
+        }
     }
 
     /// A triangle, wound counter-clockwise on the island like the road's.
@@ -129,6 +167,7 @@ pub fn markings(b: &Built, rows: &[Row], ring: &[V3], tris: &[[usize; 3]], top: 
     let centre = world(b.centre.0, b.centre.1, top);
     let mut paint = Painter { ring, tris, centre, mesh };
     let main = main_path(b);
+    dyke_strips(b, rows, main.as_ref(), &mut paint);
     if let Some((ia, ib, path)) = &main {
         if let Some((centre_dash, ..)) = lines(rows[*ia].look).filter(|_| lines(rows[*ib].look).is_some()) {
             if let Some((dash, gap)) = centre_dash {
@@ -198,5 +237,44 @@ pub fn markings(b: &Built, rows: &[Row], ring: &[V3], tris: &[[usize; 3]], top: 
             })
             .collect();
         paint.strip(&path, ISLAND_BAND, |_| true);
+    }
+}
+
+/// A dyke's red strips carried through its junctions: round every corner between two dyke arms from one arm's strip
+/// into the next's, and straight on along a dyke main road across its side roads' mouths, edged by block markings.
+fn dyke_strips(b: &Built, rows: &[Row], main: Option<&(usize, usize, Vec<P>)>, paint: &mut Painter) {
+    let (inner, outer) = DYKE_STRIP;
+    for c in b.corners.iter().filter(|c| is_dyke(rows[c.a].look) && is_dyke(rows[c.b].look)) {
+        let (edge_a, edge_b) = (b.arms[c.a].edge.0, b.arms[c.b].edge.1);
+        let total: f64 = c.path.windows(2).map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1)).sum::<f64>().max(1e-9);
+        let mut run = 0.0;
+        let rows: Vec<(P, P, f64)> = (0..c.path.len())
+            .map(|k| {
+                if k > 0 {
+                    run += (c.path[k].0 - c.path[k - 1].0).hypot(c.path[k].1 - c.path[k - 1].1);
+                }
+                let edge = edge_a + (edge_b - edge_a) * run / total;
+                let at = |across: f64| (c.path[k].0 - c.normals[k].0 * (edge - across), c.path[k].1 - c.normals[k].1 * (edge - across));
+                (at(inner), at(outer.min(edge)), outer.min(edge))
+            })
+            .collect();
+        paint.red_band(&rows, inner);
+    }
+    let Some((ia, ib, path)) = main.filter(|(ia, ib, _)| is_dyke(rows[*ia].look) && is_dyke(rows[*ib].look)) else { return };
+    let edge = b.arms[*ia].edge.0.min(b.arms[*ib].edge.0).min(outer);
+    let n = path.len();
+    for side in [-1.0, 1.0] {
+        let rows: Vec<(P, P, f64)> = (0..n)
+            .map(|k| {
+                let (p, q) = (path[k.saturating_sub(1)], path[(k + 1).min(n - 1)]);
+                let l = (q.0 - p.0).hypot(q.1 - p.1).max(1e-9);
+                let m = (-(q.1 - p.1) / l * side, (q.0 - p.0) / l * side);
+                let at = |o: f64| (path[k].0 + m.0 * o, path[k].1 + m.1 * o);
+                (at(inner), at(edge), edge)
+            })
+            .collect();
+        paint.red_band(&rows, inner);
+        let (on, off, width) = BLOCKS;
+        paint.line(path, side * (inner - width / 2.0), width, |s| s.rem_euclid(on + off) < on);
     }
 }

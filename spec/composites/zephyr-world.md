@@ -220,6 +220,9 @@ Zephyr World dials its look down a notch, from semi-photoreal toward the stylize
   - Rocks are outcrops of two or three flat-faced blocks, each a coarse jittered ellipsoid with its top sliced level and its sides leaning, flat shaded so lit and shadowed faces read as planes (`world/tools/scenery_nature.py` `facets`, `rock`).
   - Aeolia's own passes and coast roads take steel guard rails: on its passes, below the stone walls (about 450 m), steel in place of the timber rails' stretches where the ground falls away; on its coast roads, steel where the sea lies more than 25 m below, the low wall elsewhere. Every 3 m rail and wall piece spans from its edge point to the next one 3 m on, stretched round a bend's outside, shortened inside and pitched with the grade, so neighbouring pieces meet end to end instead of stepping at their joints (`road_edges.rs` `span`). The level is re-baked.
 
+- **Fifteenth pass (observed), the fourteenth's leftovers:**
+  - A dyke's red strips run on through its junctions, as Dutch fietsstroken do: round every corner between two dyke arms from one arm's strip into the next's, and straight on along a dyke main road across its side roads' mouths, edged on the inside by block markings (0.5 m on, 0.5 m off, 12 cm wide). They are red asphalt laid on the junction's patch with its paint, worn as the ribbon's strip by their metres from the centre line, so the two meet without a change of shade (`pieces/markings.rs` `dyke_strips`). They stop at a mini roundabout's give-way line, and a town square stays paved.
+
 - [Mac] Given a ride, when the renderer draws it, then the road, ground, grass, trees, house walls, roofs, stone and water take the painted palette while the light, fog and weather stay as Zephyr sends them. no coverage: a look, checked by `ride-viewer` stills of the built world (`--light`) and `ride-engine/tools/perf-budget.sh`
 
 ## Interactions

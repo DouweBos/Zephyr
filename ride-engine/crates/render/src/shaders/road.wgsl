@@ -360,9 +360,13 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     if (painted) {
         // Worn through in flecks where the aggregate shows, so the asphalt's grain reads under it.
         let worn = 0.86 + 0.12 * wear - 0.3 * max(fleck, 0.0) - 0.08 * max(grain, 0.0);
-        albedo = mix(albedo, LINE_COLOR, clamp(worn, 0.0, 1.0));
+        // A v of 10 and over is a dyke's red strip carried through a junction, worn as the ribbon's by its metres out.
+        let red = in.uv.y > 5.0;
+        let out = in.uv.y - 10.0;
+        let strip = red_asphalt(albedo, rp, abs(out - 2.2), min(out - 1.46, 2.9 - out));
+        albedo = select(mix(albedo, LINE_COLOR, clamp(worn, 0.0, 1.0)), strip, red);
         nmap = flat_n;
-        rough = 0.6;
+        rough = select(0.6, 0.86, red);
     }
 
     wet_ground(rp, select(0.0, 0.55, kind == 3), &albedo, &rough, &nmap);

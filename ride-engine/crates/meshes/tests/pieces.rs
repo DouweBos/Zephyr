@@ -210,3 +210,52 @@ fn a_mini_roundabouts_island_is_a_ring_round_asphalt() {
     }
     assert!(checked > 0);
 }
+
+/// A dyke's red strips run on through its junctions: round each corner between two dykes, and along a dyke main road
+/// across its side roads' mouths. They stop at a roundabout's give-way line, as Dutch strips do, and squares are paved.
+#[test]
+fn dyke_strips_run_through_their_junctions() {
+    use meshes::pieces::markings::{main_path, RED_V};
+    use world::road::RoadClass;
+    let w = world();
+    let dyke = |b: &Built, k: usize| w.map.roads[b.arms[k].arm.road].road_class == RoadClass::Dyke;
+    let mut checked = 0;
+    let through = |b: &Built| !matches!(b.piece.kind, JunctionKind::MiniRoundabout | JunctionKind::TownSquare);
+    for b in built().iter().filter(|b| through(b) && (0..b.arms.len()).filter(|&k| dyke(b, k)).count() >= 2) {
+        let mut mesh = WorldMesh::default();
+        let key = key0(b.centre.0, b.centre.1);
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                mesh.append(&tiles::roads(meshes::TileKey::new(0, key.x + dx, key.y + dy), w), &meshes::simd::M4::IDENTITY);
+            }
+        }
+        let paint = junction_mesh::paint_u();
+        let red: Vec<[(f64, f64); 3]> = mesh
+            .indices
+            .chunks(3)
+            .filter(|t| t.iter().all(|&i| (mesh.uvs[i as usize].x - paint).abs() < 1e-3 && mesh.uvs[i as usize].y >= RED_V))
+            .map(|t| [0, 1, 2].map(|k| (mesh.positions[t[k] as usize].x as f64, -mesh.positions[t[k] as usize].z as f64)))
+            .collect();
+        let covered = |p: (f64, f64)| {
+            red.iter().any(|t| {
+                let c = |a: (f64, f64), b: (f64, f64)| (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0);
+                let (d0, d1, d2) = (c(t[0], t[1]), c(t[1], t[2]), c(t[2], t[0]));
+                (d0 >= 0.0 && d1 >= 0.0 && d2 >= 0.0) || (d0 <= 0.0 && d1 <= 0.0 && d2 <= 0.0)
+            })
+        };
+        println!("dyke junction {} at ({:.0}, {:.0}): {} red triangles", b.piece.junction, b.centre.0, b.centre.1, red.len());
+        assert!(!red.is_empty(), "{}: no red strips through it", b.piece.junction);
+        if let Some((_, _, path)) = main_path(b).filter(|(ia, ib, _)| dyke(b, *ia) && dyke(b, *ib)) {
+            let mid = path.len() / 2;
+            let (p, q) = (path[mid - 1], path[mid + 1]);
+            let l = (q.0 - p.0).hypot(q.1 - p.1);
+            let n = (-(q.1 - p.1) / l, (q.0 - p.0) / l);
+            for side in [-1.0, 1.0] {
+                let at = (path[mid].0 + n.0 * 2.2 * side, path[mid].1 + n.1 * 2.2 * side);
+                assert!(covered(at), "{}: the main road's red strip stops in the junction", b.piece.junction);
+            }
+        }
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
