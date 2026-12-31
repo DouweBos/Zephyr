@@ -120,11 +120,14 @@ impl GroupRide {
         self.roll_out = Some(roll);
     }
 
-    /// Once a second: the roll-out is over once the anchor is moving and its speed has settled.
+    /// Once a second: the roll-out is over once the anchor is moving and its speed has settled (at its held speed, if it holds one).
     pub(crate) fn end_roll_out(&mut self) {
         let Some(mut roll) = self.roll_out else { return };
-        let speed = self.riders[self.anchor_index()].speed;
-        if speed > ROLL_OUT_MOVING && speed - roll.second_speed < SETTLED_GAIN {
+        let anchor = &self.riders[self.anchor_index()];
+        let speed = anchor.speed;
+        // Still riding up to a held speed it hasn't settled, however slowly it gains near the top.
+        let short = anchor.hold_speed.is_some_and(|held| speed < held - 0.5);
+        if speed > ROLL_OUT_MOVING && speed - roll.second_speed < SETTLED_GAIN && !short {
             self.roll_out = None;
             return;
         }

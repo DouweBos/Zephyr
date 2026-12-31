@@ -304,7 +304,8 @@ impl RideSession {
         // The surface under the wheels sets the rolling resistance and the vibration loss.
         let mut physics = self.physics;
         physics.roll(self.surface());
-        self.group.step(&self.route, self.distance, self.speed, power, dt);
+        // The group is spaced round where you'll be once this tick moves you, so nobody is drawn on your front wheel.
+        self.group.step(&self.route, self.distance + self.speed * dt, self.speed, power, dt);
         if let Some(world) = self.world.as_mut() {
             world.step(dt, &self.group);
         }

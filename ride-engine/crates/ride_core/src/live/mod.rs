@@ -26,6 +26,8 @@ mod posture_tests;
 mod link_tests;
 #[cfg(test)]
 mod smooth_tests;
+#[cfg(test)]
+mod spacing_tests;
 
 use camera::{CameraMode, Ground};
 use pose::Poser;

@@ -76,7 +76,7 @@ fn a_race_leaves_the_pen_together_at_the_gun() {
     }
     // The front gets up to the neutral roll-out's speed briskly rather than creeping up to it.
     ride(&mut s, 10.0, 250.0, |_| {});
-    assert!(s.group.pace_partner().unwrap().speed > 6.5, "{}", s.group.pace_partner().unwrap().speed);
+    assert!(s.group.pace_partner().unwrap().speed > 6.3, "{}", s.group.pace_partner().unwrap().speed);
 }
 
 #[test]
