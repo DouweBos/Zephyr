@@ -159,6 +159,15 @@ struct Land {
     shore: wgpu::TextureView,
 }
 
+/// A view's own frame state: its targets and temporal history. The window keeps one, gallery stills another.
+#[derive(Default)]
+pub struct View {
+    targets: Option<Targets>,
+    current: usize,
+    previous: Option<(Mat4, Vec3)>,
+    far_cascade: Option<Mat4>,
+}
+
 pub struct Renderer {
     pub format: wgpu::TextureFormat,
     pub look: Look,
@@ -231,6 +240,26 @@ impl Renderer {
     /// Drops the temporal history, as after a camera cut.
     pub fn cut(&mut self) {
         self.previous = None;
+    }
+
+    /// The output size the frame's targets are made for, and whether it has a history to resolve against.
+    pub fn view_state(&self) -> (Option<(u32, u32)>, bool) {
+        (self.targets.as_ref().map(|t| t.output), self.previous.is_some())
+    }
+
+    /// The frame count the animations' clock runs from.
+    pub fn frame(&self) -> u64 {
+        self.frame
+    }
+
+    /// Trades this renderer's frame state for `view`'s, so an offscreen still draws without touching the window's.
+    pub fn swap_view(&mut self, view: &mut View) {
+        std::mem::swap(&mut self.targets, &mut view.targets);
+        std::mem::swap(&mut self.current, &mut view.current);
+        std::mem::swap(&mut self.previous, &mut view.previous);
+        std::mem::swap(&mut self.far_cascade, &mut view.far_cascade);
+        // The world bind group points at the targets' AO.
+        self.bind_group = None;
     }
 
     fn update_land(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene) {

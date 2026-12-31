@@ -5,8 +5,8 @@ use glam::Mat4;
 
 use crate::Engine;
 
-/// Frames rendered before the still is read, for the jittered history to converge.
-const SETTLE_FRAMES: u32 = 12;
+/// Frames rendered before the still is read: one cycle of the jitter, for the history to converge.
+const SETTLE_FRAMES: u32 = 8;
 
 impl Engine {
     /// Draws the scene from `transform` (column-major camera-to-world) with `field_of_view`, at `size`, to a JPEG.
@@ -25,18 +25,21 @@ impl Engine {
             texture_binding_view_dimension: None,
         });
         let view = texture.create_view(&Default::default());
-        let camera = self.scene.camera;
-        let scale = self.renderer.render_scale;
+        let (camera, scale, frame) = (self.scene.camera, self.renderer.render_scale, self.renderer.frame());
         self.scene.camera.transform = Mat4::from_cols_slice(&transform);
         self.scene.camera.field_of_view = field_of_view;
         self.renderer.render_scale = 1.0;
+        // On its own targets and history: drawing into the window's resized them and dropped its history, a hitch
+        // and a speckled frame mid-ride.
+        self.renderer.swap_view(&mut self.still_view);
         self.renderer.cut();
         for _ in 0..SETTLE_FRAMES {
             self.renderer.render(&self.device, &self.queue, &self.scene, &view, (width, height));
         }
+        self.renderer.swap_view(&mut self.still_view);
         self.scene.camera = camera;
         self.renderer.render_scale = scale;
-        self.renderer.cut();
+        self.renderer.set_frame(frame);
         let mut pixels = read_back(&self.device, &self.queue, &texture, (width, height))?;
         if matches!(format, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb) {
             pixels.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
@@ -78,4 +81,37 @@ fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture
         pixels.extend_from_slice(&mapped[y * row as usize..y * row as usize + width as usize * 4]);
     }
     Ok(pixels)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_still_leaves_the_windows_targets_and_history_as_they_were() {
+        let instance = wgpu::Instance::default();
+        let Ok(mut engine) = pollster::block_on(Engine::new(&instance, None, (640, 360))) else { return };
+        let window = engine.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: 640, height: 360, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: engine.renderer.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let view = window.create_view(&Default::default());
+        for _ in 0..2 {
+            engine.renderer.render(&engine.device, &engine.queue, &engine.scene, &view, (640, 360));
+        }
+        let (before, frame) = (engine.renderer.view_state(), engine.renderer.frame());
+        let path = std::env::temp_dir().join(format!("still-view-{}.jpg", std::process::id()));
+        engine.still(Mat4::IDENTITY.to_cols_array(), 50.0, (320, 180), 80, path.to_str().unwrap()).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(engine.renderer.view_state(), before);
+        assert_eq!(before, (Some((640, 360)), true));
+        assert_eq!(engine.renderer.frame(), frame);
+    }
 }

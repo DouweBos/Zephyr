@@ -60,6 +60,8 @@ pub struct Engine {
     pub world: Option<world_stream::WorldStream>,
     /// Whether a frame has placed the camera yet: until then there's nowhere to build round.
     framed: bool,
+    /// Gallery stills' own targets and history, so taking one leaves the window's frame as it was.
+    still_view: render::View,
 }
 
 impl Engine {
@@ -111,7 +113,7 @@ impl Engine {
         };
         log::info!("ride engine on {:?} ({})", adapter.get_info().backend, adapter.get_info().name);
         let renderer = Renderer::new(&device, &queue, format);
-        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![], poser: None, #[cfg(not(target_arch = "wasm32"))] world: None, framed: false })
+        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![], poser: None, #[cfg(not(target_arch = "wasm32"))] world: None, framed: false, still_view: render::View::default() })
     }
 
 
