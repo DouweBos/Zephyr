@@ -11,6 +11,8 @@ struct LobbyView: View {
     @Environment(AppSession.self) private var app
     @State private var model: LobbyModel?
     @State private var showsWorkout = false
+    /// `-ZephyrLobby events` opens on All events.
+    @State private var showsEvents = LaunchOptions.lobbyMode == "events"
     @State private var width: CGFloat = 1_200
 
     /// Wide enough for the rail beside the content.
@@ -42,6 +44,7 @@ struct LobbyView: View {
                 RouteDetailView(workout: pending.template, session: pending.session)
             }
         }
+        .navigationDestination(isPresented: $showsEvents) { EventsBrowser() }
         .onAppear {
             if model == nil { model = LobbyModel(app: app) }
             showsWorkout = app.takeZephyrRideWorkoutToOpen()

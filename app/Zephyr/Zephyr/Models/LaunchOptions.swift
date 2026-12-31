@@ -28,7 +28,7 @@ enum LaunchOptions {
     static var route: String? { defaults.string(forKey: "ZephyrRoute") }
     /// `-ZephyrRouteKm <km>` starts that ride part-way along, say up a climb.
     static var routeKm: Double? { defaults.object(forKey: "ZephyrRouteKm") == nil ? nil : defaults.double(forKey: "ZephyrRouteKm") }
-    /// `-ZephyrLobby pacer|freeRide|workout` opens Zephyr Ride's lobby on that way to start.
+    /// `-ZephyrLobby pacer|freeRide|workout` opens Zephyr Ride's lobby on that way to start; `events` on All events.
     static var lobbyMode: String? { defaults.string(forKey: "ZephyrLobby") }
     /// `-ZephyrLobbyRoutes table` shows the free ride tile's routes as the table rather than cards.
     static var lobbyRouteTable: Bool { defaults.string(forKey: "ZephyrLobbyRoutes") == "table" }

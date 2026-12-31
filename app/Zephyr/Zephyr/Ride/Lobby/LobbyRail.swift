@@ -75,7 +75,7 @@ struct NextEventsCard: View {
             HStack {
                 Text("Next events").font(.cardTitle).foregroundStyle(Theme.textPrimary)
                 Spacer()
-                NavigationLink("All events") { ScrollView { EventCalendarSection().padding(Theme.Spacing.lg) }.background(Theme.background) }
+                NavigationLink("All events") { EventsBrowser() }
                     .buttonStyle(.borderless)
             }
             if events.isEmpty {

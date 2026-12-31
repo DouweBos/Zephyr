@@ -56,6 +56,8 @@ struct WorkoutBrowseTiles: View {
             .lobbySelectable(picked)
         }
         .buttonStyle(.plain)
+        .disabled(count == 0 && !picked)
+        .opacity(count == 0 && !picked ? 0.5 : 1)
         .accessibilityLabel(accessibility)
         .accessibilityValue(count == 1 ? "1 workout" : "\(count) workouts")
         .accessibilityAddTraits(picked ? .isSelected : [])

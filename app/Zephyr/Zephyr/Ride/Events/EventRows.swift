@@ -1,59 +1,11 @@
-// Ride/Events/EventCalendarSection.swift
+// Ride/Events/EventRows.swift
 // Zephyr
 //
-// Zephyr Ride's events calendar in the route picker: today's plan offers first (the session as a group workout, events
-// that can stand in for it), then what starts next, every half hour.
+// The events browser's rows: the plan's offer as a card (the session as a group workout, an event that can stand in
+// for it) and one line per event with its load, how it sits with the plan and its status.
 
 import SwiftUI
 import ZephyrKit
-
-struct EventCalendarSection: View {
-    @Environment(AppSession.self) private var app
-    @State private var showsAll = false
-    /// Refreshed each minute so countdowns and the pen opening move on.
-    @State private var now = Date.now
-
-    var body: some View {
-        let events = app.eventDay.upcoming(at: now)
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Events").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
-                Text("Group rides, workouts and races, every half hour").font(.caption).foregroundStyle(Theme.textSecondary)
-                Spacer()
-                if events.count > Self.shown {
-                    Button(showsAll ? "Fewer" : "All today") { showsAll.toggle() }.buttonStyle(.borderless)
-                }
-            }
-            ForEach(app.eventOffers, id: \.event.id) { fit in
-                NavigationLink { EventDetailView(event: fit.event) } label: { EventOfferCard(fit: fit, now: now) }.buttonStyle(.plain)
-            }
-            VStack(spacing: 0) {
-                ForEach(Array(events.prefix(showsAll ? events.count : Self.shown))) { event in
-                    NavigationLink { EventDetailView(event: event) } label: {
-                        EventRow(fit: app.eventFit(event), now: now, signedUp: app.eventDay.isSignedUp(event))
-                    }
-                        .buttonStyle(.plain)
-                    if event.id != events.prefix(showsAll ? events.count : Self.shown).last?.id { Divider() }
-                }
-                if events.isEmpty {
-                    Text(app.hasEventCalendar ? "That's all for today: the calendar starts again at 06:00."
-                         : "The calendar comes from Zephyr's server: it shows once Zephyr can reach it.")
-                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                        .padding(Theme.Spacing.md)
-                }
-            }
-            .panel()
-        }
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
-                now = .now
-            }
-        }
-    }
-
-    static let shown = 6
-}
 
 /// "Ride today's VO2 Max with 32 others at 18:30": the plan's offer, on top.
 struct EventOfferCard: View {
@@ -149,12 +101,4 @@ struct EventRow: View {
         case .closed: "Under way"
         }
     }
-}
-
-#Preview("Events calendar") {
-    NavigationStack {
-        ScrollView { EventCalendarSection().padding() }
-    }
-    .environment(AppSession.preview())
-    .frame(width: 900, height: 700)
 }
