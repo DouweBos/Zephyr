@@ -43,6 +43,8 @@ final class TrainingStore {
     /// A plan change is on its way to the backend.
     private(set) var isAsking = false
     @ObservationIgnored private(set) var pending: [PendingWrite]
+    @ObservationIgnored private var refreshing: Task<Void, Never>?
+    @ObservationIgnored private var refreshAgain = false
     /// The flush sending `pending` now, if one is.
     @ObservationIgnored private var flushing: Task<Void, Never>?
     /// Settings typed in a form: shown at once, sent once the typing stops.
@@ -157,11 +159,29 @@ final class TrainingStore {
 
     // MARK: - Asking the backend
 
-    /// Sends what waited for a connection, then takes what the changes cursor says is stale, and Today.
+    /// Sends what waited for a connection, then takes what the changes cursor says is stale, and Today. One asked for
+    /// while one runs waits for it and one more pass, since the running one asked what changed before the caller's change.
     func refresh() async {
-        guard let api, canAsk(), !isRefreshing else { return }
-        isRefreshing = true
-        defer { isRefreshing = false }
+        guard api != nil, canAsk() else { return }
+        if let refreshing {
+            refreshAgain = true
+            return await refreshing.value
+        }
+        let pass = Task {
+            isRefreshing = true
+            repeat {
+                refreshAgain = false
+                await refreshOnce()
+            } while refreshAgain && !isOffline
+            isRefreshing = false
+            refreshing = nil
+        }
+        refreshing = pass
+        await pass.value
+    }
+
+    private func refreshOnce() async {
+        guard let api else { return }
         await flushPending()
         do {
             let (parts, cursor) = try await staleParts(api)

@@ -51,6 +51,20 @@ struct SyncRaceTests {
         await accept
         #expect(app.training.profile.ftpOverride == 301 && app.training.ftp == 301)
     }
+
+    @Test func aSettingSavedDuringARefreshShowsOnceItIsDone() async throws {
+        let network = SlowTransport()
+        let app = AppSession.mock(signedIn: true) { network.forwarding($0) }
+        // A refresh asked what changed before the look was saved, and waits on Today.
+        network.hold = "/api/today"
+        async let refresh: Void = app.training.refresh()
+        await network.waitForHeld(1)
+        network.hold = nil
+        async let save: Void = app.training.updateLook(GarageTests.garageLook)
+        network.releaseOldest()
+        _ = await (refresh, save)
+        #expect(app.training.profile.look == GarageTests.garageLook)
+    }
 }
 
 /// The mock backend at network pace: every answer after `delay`, answers for one path held on request, offline on request.
