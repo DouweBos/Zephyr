@@ -78,7 +78,8 @@ struct SyncTests {
         await app.training.refresh()
         network.clearPaths()
         await app.training.refresh()
-        #expect(Set(network.paths) == ["/api/changes", "/api/today"])
+        // Today and the day's events are asked every refresh; nothing else changed.
+        #expect(Set(network.paths) == ["/api/changes", "/api/today", "/api/events"])
         await app.training.checkIn(.tired)
         network.clearPaths()
         await app.training.refresh()
