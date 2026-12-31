@@ -9,6 +9,11 @@ use crate::partner::KG;
 use crate::route::Route;
 use crate::surface::SegmentKind;
 
+/// The W/kg a lobby rider is placed at, to the quarter: their own to within a few percent, and few laps to work out.
+pub fn placing_wkg(watts_per_kg: f64) -> f64 {
+    (watts_per_kg * 4.0).round() / 4.0
+}
+
 /// At the start nobody rides closer than this to you but the pacer's group you start in.
 const START_CLEAR_M: f64 = 150.0;
 
@@ -17,7 +22,7 @@ impl WorldRiders {
         let p = PACERS[k];
         let Some(r) = self.route_index(p.route_id) else { return };
         let route = &self.routes[r];
-        let lap = Lap::ride(route, p.watts_per_kg);
+        let lap = Lap::shared(route, p.watts_per_kg);
         let distance = lap.distance(second_of_day);
         let speed = (lap.distance(second_of_day + 1.0) - distance).rem_euclid(route.length_m()).min(20.0);
         let lane = band(route, distance, 10.0).right;
@@ -101,10 +106,9 @@ impl WorldRiders {
 
     /// Where lobby rider `l` is now on route `r`, riding their own pace since logging on: the same for every client.
     fn lobby_place(&mut self, l: &LobbyRider, r: usize) -> (f64, f64) {
-        let key = (r, (l.watts_per_kg * 10.0).round() as i64);
         let now = self.now();
         let route = &self.routes[r];
-        let lap = self.laps.entry(key).or_insert_with(|| Lap::ride(route, l.watts_per_kg));
+        let lap = Lap::shared(route, placing_wkg(l.watts_per_kg));
         let t0 = lap.second_at(l.start_fraction * lap.length_m);
         let t = t0 + (now - l.on_at as f64);
         let d = lap.distance(t);
@@ -166,14 +170,29 @@ impl WorldRiders {
             }
         }
         for l in &lobby.riders {
-            let Some(route) = self.route_index(&l.route_id) else { continue };
+            let Some(route) = self.route_index(&l.route_key()) else { continue };
             if let Some(k) = self.index(l.id) {
                 self.riders[k].logs_off_at = (l.off_at as f64 - self.start_unix as f64).max(clock);
                 let far = !self.riders[k].local && self.riders[k].away_m > HIDE_M;
+                let led = self.riders.iter().any(|o| o.leader == Some(l.id));
+                // Out on another ride since: on its route from out of sight, as if they'd logged off and on again.
+                if far && self.riders[k].route != route && l.leader.is_none() && self.riders[k].leader.is_none() && !led {
+                    let (d, speed) = self.lobby_place(l, route);
+                    let p = self.routes[route].position(d);
+                    if (p.x - self.you_xy.0).hypot(p.y - self.you_xy.1) > HIDE_M {
+                        let lane = Self::own_line(&self.routes[route], &self.riders[k]);
+                        let w = &mut self.riders[k];
+                        (w.route, w.distance, w.speed, w.lane, w.lane_speed) = (route, d, speed, lane, 0.0);
+                    }
+                    continue;
+                }
+                let own = self.riders[k].route;
                 // Only out of view at both ends: nobody jumps into sight to match the server.
-                if far && self.riders[k].route == route {
+                if far && own == route {
                     match l.leader {
-                        Some(lead) if self.riders[k].leader.is_none() && self.find(lead).is_some_and(|h| !h.local && h.away_m > HIDE_M) => {
+                        Some(lead)
+                            if self.riders[k].leader.is_none() && self.find(lead).is_some_and(|h| !h.local && h.away_m > HIDE_M && h.route == own) =>
+                        {
                             let rank = self.free_rank(lead);
                             let w = &mut self.riders[k];
                             w.leader = Some(lead);

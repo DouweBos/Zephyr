@@ -144,7 +144,7 @@ impl RideEngine {
 
     /// The routes the world's riders ride, by id.
     pub fn world_rider_routes() -> js_sys::Array {
-        sim::world_riders::ROUTES.iter().map(|id| JsValue::from_str(id)).collect()
+        sim::world_riders::route_ids().iter().map(|id| JsValue::from_str(id)).collect()
     }
 
     /// The pacer ladder for a rider of `ftp` W and `kg` as JSON (as `ride_engine_pacers` gives the apps): the pacer
@@ -296,7 +296,7 @@ mod tests {
         let json: serde_json::Value = serde_json::from_str(&ride_core::route_json::route_to_json(&route)).unwrap();
         let setup = serde_json::json!({ "route": json, "ftp": 250.0, "kg": 72.0, "thresholdHR": 170.0, "day": 9000, "worldReady": false, "pacer": 902, "secondOfDay": 61_200.0, "worldRiders": true });
         let mut h = Hosted::new(&setup.to_string()).unwrap();
-        let routes: Vec<_> = sim::world_riders::ROUTES.iter().filter_map(|id| route_library::by_id(&w.map, id)).collect();
+        let routes: Vec<_> = sim::world_riders::route_ids().iter().filter_map(|id| route_library::by_id(&w.map, id)).collect();
         h.host.populate(std::sync::Arc::new(routes));
         h.host.world_loaded(1.8e9);
         h.manual = Some((210.0, 88.0));

@@ -18,7 +18,7 @@ const EVENING: f64 = 18.5 * 3600.0;
 fn routes() -> Arc<Vec<Route>> {
     static ALL: OnceLock<Arc<Vec<Route>>> = OnceLock::new();
     ALL.get_or_init(|| {
-        Arc::new(world_riders::ROUTES.iter().filter_map(|id| world::route_library::by_id(common::aeolia(), id)).collect())
+        Arc::new(world_riders::route_ids().iter().filter_map(|id| world::route_library::by_id(common::aeolia(), id)).collect())
     })
     .clone()
 }

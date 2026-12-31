@@ -119,7 +119,7 @@ pub(crate) mod tests {
 
     /// A ride on polder-ring, one of the lobby's busier routes, in the evening with the world's riders round it.
     fn lobby_ride(w: &World) -> ride_core::live::LiveRide {
-        let routes: Vec<_> = ride_core::sim::world_riders::ROUTES.iter().filter_map(|id| route_library::by_id(&w.map, id)).collect();
+        let routes: Vec<_> = ride_core::sim::world_riders::route_ids().iter().filter_map(|id| route_library::by_id(&w.map, id)).collect();
         let route = route_library::by_id(&w.map, "polder-ring").unwrap();
         let options = ride_core::RideOptions { day: 9500, ..Default::default() };
         let mut ride = ride_core::live::LiveRide::new(route, options, &[1.0; ride_core::sim::world_riders::DRAWN + 1]);

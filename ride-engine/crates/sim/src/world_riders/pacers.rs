@@ -1,6 +1,9 @@
 //! The pacers: six riders on a fixed W/kg ladder, each riding their own route all day with a group following them,
 //! where they are at any hour worked out from their pace round it, so a ride finds them where the day has taken them.
 
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
 use serde::Serialize;
 
 use crate::partner::{shape, KG};
@@ -87,23 +90,31 @@ impl Lap {
     pub fn ride(route: &Route, watts_per_kg: f64) -> Self {
         let physics = RidePhysics::new(KG);
         let length_m = route.length_m();
-        let (mut d, mut speed, mut at) = (0.0, 0.0, vec![0.0]);
-        // Rolling on from the line once, so the lap starts at speed as it does all day.
-        for pass in 0..2 {
-            if pass == 1 {
-                d = 0.0;
-                at = vec![0.0];
+        let power = |grade: f64| watts_per_kg * KG * shape(grade);
+        // From the line at the speed its road holds, as the lap starts all day.
+        let (mut d, mut at) = (0.0, vec![0.0]);
+        let mut speed = physics.steady_speed(power(route.smoothed_grade(0.0, 30.0)), route.smoothed_grade(0.0, 30.0), 0.0);
+        while d < length_m && at.len() < 40_000 {
+            let grade = route.smoothed_grade(d, 30.0);
+            for _ in 0..4 {
+                speed = physics.advance(speed, power(grade), grade, 0.0, 0.25);
             }
-            while d < length_m && at.len() < 40_000 {
-                let grade = route.smoothed_grade(d, 30.0);
-                for _ in 0..4 {
-                    speed = physics.advance(speed, watts_per_kg * KG * shape(grade), grade, 0.0, 0.25);
-                }
-                d += speed;
-                at.push(d.min(length_m));
-            }
+            d += speed;
+            at.push(d.min(length_m));
         }
         Self { at, length_m }
+    }
+
+    /// `ride`, worked out once for every world on the same route: the lobby's riders are placed from these.
+    pub fn shared(route: &Route, watts_per_kg: f64) -> Arc<Self> {
+        static LAPS: Mutex<BTreeMap<(String, u64, i64), Arc<Lap>>> = Mutex::new(BTreeMap::new());
+        let key = (route.id.clone(), route.length_m().to_bits(), (watts_per_kg * 100.0).round() as i64);
+        if let Some(lap) = LAPS.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+            return lap.clone();
+        }
+        let lap = Arc::new(Self::ride(route, watts_per_kg));
+        LAPS.lock().unwrap_or_else(|e| e.into_inner()).insert(key, lap.clone());
+        lap
     }
 
     /// The second into the lap it reaches `d` metres.

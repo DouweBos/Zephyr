@@ -3,8 +3,9 @@
 // engine draws the same roster for its offline lobby (ride-engine sim::world_riders::people); a golden keeps them equal.
 import { u64 } from "../core/swift";
 import { SeededRandom } from "../events/schedule";
+import { RIDDEN } from "./routes";
 
-export const PEOPLE = 300;
+export const PEOPLE = 3000;
 /** World riders' ids start here, pacers' at `PACER_IDS`; you're 0 and an event's field counts up from 1. */
 export const PERSON_IDS = 1000;
 const SEED = 0xae011a002026n;
@@ -27,13 +28,6 @@ export interface Person {
   minutes: number;
   hour: number;
 }
-
-/** The routes the world's riders ride: loops all over Aeolia, the pacers' among them. */
-export const WORLD_ROUTES = [
-  "polder-ring", "polder-loop", "windmill-run", "newland-ring", "harbour-crit", "harbour-loop", "lighthouse-loop",
-  "north-coast", "cliffs-and-vines", "beech-hills", "ridgeway", "valley-circuit", "pinewood-gravel", "beacon-loop",
-  "chapel-circuit", "col-du-vent", "high-passes", "old-isle", "gull-head", "tern-isle",
-] as const;
 
 const FIRST = [
   "Anna", "Bas", "Chloé", "Daan", "Emma", "Finn", "Greta", "Hugo", "Ilse", "Jonas", "Kaja", "Lars", "Mila", "Niels",
@@ -69,6 +63,17 @@ function weighted(random: SeededRandom, items: [string, number][]): string {
   return items[0]![0];
 }
 
+/** A favourite route, the island's roads evenly (`Ridden.even`). */
+function favourite(random: SeededRandom): string {
+  const total = RIDDEN.reduce((t, r) => t + r.even, 0);
+  let pick = random.below(total);
+  for (const r of RIDDEN) {
+    if (pick < r.even) return r.id;
+    pick -= r.even;
+  }
+  return RIDDEN[0]!.id;
+}
+
 let all: Person[] | undefined;
 
 /** Everyone, the same every time. */
@@ -99,7 +104,7 @@ export function people(): Person[] {
             : random.doubleClosed(0, 24);
     const build = random.below(BUILDS);
     const kit = random.below(KITS);
-    const routeID = random.pick(WORLD_ROUTES)!;
+    const routeID = favourite(random);
     const minutes = random.doubleClosed(30, 150);
     all.push({
       id: PERSON_IDS + k, name, country, kg: Math.round(kg), wattsPerKg: Math.round(wattsPerKg * 10) / 10, build, kit,

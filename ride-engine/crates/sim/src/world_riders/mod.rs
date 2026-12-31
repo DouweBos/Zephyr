@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-pub use lobby::{Lobby, LobbyRider, SLOT_S, candidates, hour_at};
+pub use lobby::{Lobby, LobbyRider, RIDDEN, Ridden, SLOT_S, Style, candidates, hour_at, popularity};
 pub use drawn::{DRAWN, DRAWN_KEEP_M, DRAWN_M, PACER_SLOTS};
 pub use pacers::{FOLLOWERS, Lap, PACER_IDS, PACERS, Pacer, PacerCard, ladder, pacer, suggested, zone, zone_for};
 pub use people::{Habit, PEOPLE, PERSON_IDS, Person, people};
@@ -31,12 +31,26 @@ use crate::physics::RidePhysics;
 use crate::rng::SeededRandom;
 use crate::route::Route;
 
-/// The routes the world's riders ride: loops all over Aeolia, the pacers' among them.
-pub const ROUTES: [&str; 20] = [
-    "polder-ring", "polder-loop", "windmill-run", "newland-ring", "harbour-crit", "harbour-loop", "lighthouse-loop",
-    "north-coast", "cliffs-and-vines", "beech-hills", "ridgeway", "valley-circuit", "pinewood-gravel", "beacon-loop",
-    "chapel-circuit", "col-du-vent", "high-passes", "old-isle", "gull-head", "tern-isle",
-];
+/// The routes the world's riders ride, by id: every one of Aeolia's (`RIDDEN`), its loops both ways round.
+pub fn route_ids() -> Vec<String> {
+    let back = RIDDEN.iter().filter(|r| r.reversible()).map(|r| format!("{}{}", r.id, world::route_library::REVERSE));
+    RIDDEN.iter().map(|r| r.id.to_string()).chain(back).collect()
+}
+/// Works out every lap the lobby's riders are placed from on `routes` (each W/kg to the quarter, and the pacers'),
+/// so a ride on the world starts without waiting for them.
+pub fn warm(routes: &[Route]) {
+    for route in routes {
+        for quarter in 6..=18 {
+            Lap::shared(route, quarter as f64 / 4.0);
+        }
+    }
+    for p in PACERS {
+        if let Some(route) = routes.iter().find(|r| r.id == p.route_id) {
+            Lap::shared(route, p.watts_per_kg);
+        }
+    }
+}
+
 /// Riders log on and off only further than this from you, past what's drawn.
 pub const HIDE_M: f64 = 800.0;
 /// Within this far of you riders ride at the ride's full step; further off once a second.
@@ -127,8 +141,6 @@ pub struct WorldRiders {
     random: SeededRandom,
     since_coarse: f64,
     you_xy: (f64, f64),
-    /// Laps ridden at a W/kg on a route, by route and tenths of a W/kg, to place the lobby's riders.
-    laps: std::collections::HashMap<(usize, i64), Lap>,
     /// Everyone riding but you, as the lobby counts them.
     riding_count: usize,
     /// The pacer whose group the ride starts in.
@@ -168,7 +180,6 @@ impl WorldRiders {
             random: SeededRandom::new(0x7a0b_b1e5 ^ (start_unix as u64 / 60)),
             since_coarse: 0.0,
             you_xy: (here.x, here.y),
-            laps: Default::default(),
             riding_count: 0,
             starts_with,
             lobby_at: 0.0,
@@ -306,7 +317,8 @@ impl WorldRiders {
     }
 
     fn follow(&mut self, k: usize, dt: f64) {
-        let Some(lead) = self.riders[k].leader.and_then(|id| self.index(id)) else {
+        // Nobody follows a rider on another route: they'd be placed along the wrong road.
+        let Some(lead) = self.riders[k].leader.and_then(|id| self.index(id)).filter(|&l| self.riders[l].route == self.riders[k].route) else {
             self.riders[k].leader = None;
             return;
         };
@@ -316,8 +328,12 @@ impl WorldRiders {
         let grade = route.smoothed_grade(lead_d, 30.0);
         let r = &mut self.riders[k];
         let error = place - r.distance;
-        // Into their place gently, never more than 0.8 m/s faster or slower than the group; far out, at once.
-        if error.abs() > 30.0 {
+        // Into their place gently, never more than 0.8 m/s faster or slower than the group; far out, at once. One
+        // dropped far behind in sight (left behind on your road) rides on alone rather than jump.
+        if error.abs() > 30.0 && r.away_m <= HIDE_M {
+            r.leader = None;
+            r.stays_until = f64::INFINITY;
+        } else if error.abs() > 30.0 {
             r.distance = place;
         } else {
             r.distance += speed * dt + (error * 0.5).clamp(-0.8, 0.8) * dt;

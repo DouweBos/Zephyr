@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use crate::rng::SeededRandom;
 
 /// How many people ride Aeolia between them.
-pub const PEOPLE: usize = 300;
+pub const PEOPLE: usize = 3000;
 /// World riders' ids start here, pacers' at `PACER_IDS`; you're 0 and an event's field counts up from 1.
 pub const PERSON_IDS: i64 = 1000;
 const SEED: u64 = 0xAE01_1A00_2026;
@@ -83,6 +83,19 @@ fn weighted<'a>(random: &mut SeededRandom, items: &'a [(&'static str, u32)]) -> 
     items[0].0
 }
 
+/// A favourite route, the island's roads evenly (`Ridden::even`).
+fn weighted_route(random: &mut SeededRandom) -> &'static str {
+    let total: u32 = super::RIDDEN.iter().map(|r| r.even).sum();
+    let mut pick = random.next_below(total as u64) as u32;
+    for r in &super::RIDDEN {
+        if pick < r.even {
+            return r.id;
+        }
+        pick -= r.even;
+    }
+    super::RIDDEN[0].id
+}
+
 /// Everyone, the same every time.
 pub fn people() -> &'static [Person] {
     static ALL: OnceLock<Vec<Person>> = OnceLock::new();
@@ -124,7 +137,7 @@ pub fn people() -> &'static [Person] {
                     build: random.next_below(BUILDS as u64) as u8,
                     kit: random.next_below(KITS as u64) as u8,
                     habit,
-                    route: random.pick(&super::ROUTES).copied().unwrap(),
+                    route: weighted_route(&mut random),
                     minutes: random.double_closed(30.0, 150.0).round(),
                     hour: (hour * 4.0).round() / 4.0,
                 }

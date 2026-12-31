@@ -67,9 +67,9 @@ fn decode(bytes: &[u8]) -> Result<zwl::Message, String> {
 fn run(job: Job) -> Done {
     match job {
         Job::World(source) => Done::World(source.world().and_then(|w| {
-            // The world riders' routes build beside the tiles, ready by the time the ride starts.
+            // The world riders' routes and laps build beside the tiles, ready by the time the ride starts.
             let riders = w.clone();
-            let _ = std::thread::Builder::new().name("world-riders".into()).spawn(move || crate::world_riders::routes(&riders));
+            let _ = std::thread::Builder::new().name("world-riders".into()).spawn(move || sim::world_riders::warm(&crate::world_riders::routes(&riders)));
             let intro = vec![decode(&link::land_cover(&meshes::land_cover::aeolia(&w)))?];
             Ok((w, intro))
         })),

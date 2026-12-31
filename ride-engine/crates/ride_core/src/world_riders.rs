@@ -17,7 +17,7 @@ pub fn routes(world: &Arc<World>) -> Arc<Vec<Route>> {
     {
         return r.clone();
     }
-    let routes: Arc<Vec<Route>> = Arc::new(sim::world_riders::ROUTES.iter().filter_map(|id| world.route(id)).collect());
+    let routes: Arc<Vec<Route>> = Arc::new(sim::world_riders::route_ids().iter().filter_map(|id| world.route(id)).collect());
     *built = Some((key, routes.clone()));
     routes
 }

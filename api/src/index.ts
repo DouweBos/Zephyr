@@ -603,6 +603,8 @@ export const LobbyRider = z.object({
   offAt: z.number().int(),
   startFraction: z.number(),
   leader: z.number().int().nullable(),
+  /** Riding their route the other way round. */
+  reverse: z.boolean(),
 });
 export type LobbyRider = z.infer<typeof LobbyRider>;
 export const LobbyPacer = z.object({

@@ -1,11 +1,12 @@
 // Aeolia's lobby: who's riding right now, the same for everyone who asks at the same moment, as if they were real
-// players. Worked out from the clock alone: the pacers' groups (8–15 each, riders joining and leaving), 60–80 others
-// on their own or with a friend or two, by the hour. The backend serves it (GET /api/world/lobby); the ride engine
+// players. Worked out from the clock alone: the pacers' groups (8–15 each, riders joining and leaving), 300–420 others
+// on their own or with a friend or two, by the hour, on every route of the island and some loops the other way round. The backend serves it (GET /api/world/lobby); the ride engine
 // moves the riders from it, and works out the same lobby itself offline (sim::world_riders::lobby; a golden keeps the
 // two equal).
 import { u64 } from "../core/swift";
 import { SeededRandom } from "../events/schedule";
 import { type Habit, type Person, euclid, likes, people } from "./people";
+import { RIDDEN, type Ridden, popularity, reversible } from "./routes";
 
 export interface Pacer {
   id: number;
@@ -45,6 +46,8 @@ export interface LobbyRider {
   startFraction: number;
   /** A pacer's id for a pacer's group, a person's for a friend riding with them. */
   leader: number | null;
+  /** Riding their route the other way round. */
+  reverse: boolean;
 }
 
 export interface Lobby {
@@ -60,15 +63,19 @@ export interface Lobby {
 export const SLOT_S = 600;
 const LOOKBACK_SLOTS = 19;
 /** How many ride besides the pacers' groups: fewest round 6:30, most round 18:30. */
-export const OTHERS: [number, number] = [60, 80];
+export const OTHERS: [number, number] = [300, 420];
 export const FOLLOWERS: [number, number] = [8, 15];
 const FOLLOWERS_MEAN = 11.5;
 /** A free ride's mean length in slots: 90 minutes on average, times 0.7–1.2. */
 const RIDE_SLOTS = 8.55;
 /** A group stint's mean length in slots: 20–120 minutes. */
 const STINT_SLOTS = 7;
-/** Calibrates the free rides' rate to `othersAt` once the pacers' groups have taken their riders and friends join in. */
-const RATE_SCALE = 1.33;
+/** Rides a slot starts for each rider `othersAt` asks for: friends add riders, a second ride of someone's takes one. */
+const RATE_SCALE = 0.86;
+/** One ride in this many is on the rider's favourite route; the rest go where the island is busy at that hour. */
+const FAVOURITE = 3;
+/** How many ride spread evenly over the roads (`Ridden.even`) for each who rides where it's popular. */
+const FLOOR = 3;
 
 const SESSIONS = 0x5e55_1015n;
 const GROUPS = 0x6a0c_e125n;
@@ -93,10 +100,22 @@ export function othersAt(hour: number): number {
   return Math.round(OTHERS[0] + (OTHERS[1] - OTHERS[0]) * busy);
 }
 
-function likesSum(hour: number): number {
-  let sum = 0;
-  for (const p of people()) sum += likes(p, hour);
-  return sum;
+/**
+ * The route a ride of `person`'s at `hour` takes: their favourite, or where it's busy, likelier in the favourite's
+ * part of the island.
+ */
+function routeFor(person: Person, hour: number, random: SeededRandom): string {
+  if (random.below(FAVOURITE) === 0) return person.routeID;
+  const near = RIDDEN.find((r) => r.id === person.routeID)?.style;
+  // Popularity by length, so a long route is as busy along its road as a short one.
+  const weight = (r: Ridden) => (r.km * popularity(r, hour) + FLOOR * r.even) * (r.style === near ? 1.5 : 1);
+  const total = RIDDEN.reduce((t, r) => t + weight(r), 0);
+  let roll = random.doubleHalfOpen(0, total);
+  for (const r of RIDDEN) {
+    roll -= weight(r);
+    if (roll < 0) return r.id;
+  }
+  return RIDDEN[RIDDEN.length - 1]!.id;
 }
 
 /** Those who hold a pacer's pace easily: a little under it (they hang on) up to well over, never a hammer. */
@@ -106,29 +125,32 @@ export function candidates(pacer: Pacer): Person[] {
 
 interface Stint { person: Person; onAt: number; offAt: number }
 
+/** A pacer's group: one or two riders join each slot, stay 20 minutes to two hours, and leave. */
 function groupAt(k: number, at: number, riding: Set<number>): Stint[] {
-  const pacer = PACERS[k]!;
-  const pool = candidates(pacer).filter((p) => !riding.has(p.id));
-  const rate = FOLLOWERS_MEAN / (Math.max(1, pool.length) * STINT_SLOTS);
+  const pool = candidates(PACERS[k]!);
+  const joins = FOLLOWERS_MEAN / STINT_SLOTS;
   const now = Math.floor(at / SLOT_S);
-  const stints: Stint[] = [];
-  for (const person of pool) {
-    let best: Stint | undefined;
-    for (let s = now - LOOKBACK_SLOTS; s <= now; s++) {
-      const random = seeded(GROUPS, k + 1, person.id, s);
-      if (random.doubleHalfOpen(0, 1) >= rate) continue;
+  let stints: Stint[] = [];
+  for (let s = now - LOOKBACK_SLOTS; s <= now; s++) {
+    const random = seeded(GROUPS, k + 1, s, 0);
+    const n = Math.floor(joins) + (random.doubleHalfOpen(0, 1) < joins - Math.trunc(joins) ? 1 : 0);
+    for (let j = 0; j < n; j++) {
+      const person = pool[random.below(pool.length)]!;
       const onAt = s * SLOT_S + random.below(SLOT_S);
       const offAt = onAt + random.closed(20, 120) * 60;
-      if (onAt <= at && at < offAt) best = { person, onAt, offAt };
+      if (onAt <= at && at < offAt && !riding.has(person.id)) {
+        // A later stint of theirs is the one they're on.
+        stints = stints.filter((x) => x.person.id !== person.id);
+        stints.push({ person, onAt, offAt });
+      }
     }
-    if (best) stints.push(best);
   }
   stints.sort((a, b) => a.onAt - b.onAt || a.person.id - b.person.id);
   const kept = stints.slice(0, FOLLOWERS[1]);
   if (kept.length < FOLLOWERS[0]) {
     // A quiet hour's regulars, the same for the whole hour.
     const hour = Math.floor(at / 3600);
-    const rest = pool.filter((p) => !kept.some((s) => s.person.id === p.id));
+    const rest = pool.filter((p) => !riding.has(p.id) && !kept.some((s) => s.person.id === p.id));
     const random = seeded(FILL, k + 1, hour, 0);
     while (kept.length < FOLLOWERS[0] && rest.length > 0) {
       const [person] = rest.splice(random.below(rest.length), 1);
@@ -138,11 +160,50 @@ function groupAt(k: number, at: number, riding: Set<number>): Stint[] {
   return kept;
 }
 
-function rider(p: Person, routeID: string, onAt: number, offAt: number, startFraction: number, leader: number | null): LobbyRider {
+function rider(p: Person, routeID: string, reverse: boolean, onAt: number, offAt: number, startFraction: number, leader: number | null): LobbyRider {
   return {
     id: p.id, name: p.name, country: p.country, kg: p.kg, wattsPerKg: p.wattsPerKg, build: p.build, kit: p.kit, habit: p.habit,
-    routeID, onAt, offAt, startFraction, leader,
+    routeID, onAt, offAt, startFraction, leader, reverse,
   };
+}
+
+interface Ride { person: Person; route: string; reverse: boolean; onAt: number; offAt: number; start: number; friends: number }
+
+/** The rides slot `s` starts: as many as its hour wants, each by someone picked by how much they like that hour. */
+function ridesFrom(s: number, out: Ride[]): void {
+  const all = people();
+  const hour = hourAt(s * SLOT_S);
+  const liked: number[] = [];
+  let total = 0;
+  for (const p of all) {
+    total += likes(p, hour);
+    liked.push(total);
+  }
+  const random = seeded(SESSIONS, s, 0, 0);
+  const wanted = (othersAt(hour) * RATE_SCALE) / RIDE_SLOTS;
+  const n = Math.floor(wanted) + (random.doubleHalfOpen(0, 1) < wanted - Math.trunc(wanted) ? 1 : 0);
+  for (let j = 0; j < n; j++) {
+    const x = random.doubleHalfOpen(0, total);
+    // The first whose running total passes x.
+    let lo = 0;
+    let hi = liked.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (liked[mid]! <= x) lo = mid + 1;
+      else hi = mid;
+    }
+    const person = all[Math.min(lo, all.length - 1)]!;
+    const onAt = s * SLOT_S + random.below(SLOT_S);
+    const offAt = onAt + Math.round(person.minutes * random.doubleClosed(0.7, 1.2)) * 60;
+    const start = random.doubleHalfOpen(0, 1);
+    const roll = random.below(20);
+    const friends = roll <= 14 ? 0 : roll <= 17 ? 1 : 2;
+    const route = routeFor(person, hour, random);
+    // Two in five ride a loop the other way round, so on most roads riders come at you too.
+    const ridden = RIDDEN.find((r) => r.id === route);
+    const reverse = ridden !== undefined && reversible(ridden) && random.below(5) < 2;
+    out.push({ person, route, reverse, onAt, offAt, start, friends });
+  }
 }
 
 /** Who's riding on Aeolia at unix second `at` (whole seconds). */
@@ -153,44 +214,28 @@ export function lobbyAt(at: number): Lobby {
   PACERS.forEach((pacer, k) => {
     for (const s of groupAt(k, at, riding)) {
       riding.add(s.person.id);
-      riders.push(rider(s.person, pacer.routeID, s.onAt, s.offAt, 0, pacer.id));
+      riders.push(rider(s.person, pacer.routeID, false, s.onAt, s.offAt, 0, pacer.id));
     }
   });
   const now = Math.floor(at / SLOT_S);
-  const rates = new Map<number, number>();
-  const rateAt = (hour: number) => {
-    let r = rates.get(hour);
-    if (r === undefined) {
-      r = (othersAt(hour) * RATE_SCALE) / (RIDE_SLOTS * likesSum(hour));
-      rates.set(hour, r);
-    }
-    return r;
-  };
+  const rides: Ride[] = [];
+  for (let s = now - LOOKBACK_SLOTS; s <= now; s++) ridesFrom(s, rides);
   const all = people();
-  for (const person of all) {
-    if (riding.has(person.id)) continue;
-    let best: { onAt: number; offAt: number; start: number; friends: number } | undefined;
-    for (let s = now - LOOKBACK_SLOTS; s <= now; s++) {
-      const hour = hourAt(s * SLOT_S);
-      const random = seeded(SESSIONS, person.id, s, 0);
-      if (random.doubleHalfOpen(0, 1) >= likes(person, hour) * rateAt(hour)) continue;
-      const onAt = s * SLOT_S + random.below(SLOT_S);
-      const offAt = onAt + Math.round(person.minutes * random.doubleClosed(0.7, 1.2)) * 60;
-      const start = random.doubleHalfOpen(0, 1);
-      const roll = random.below(20);
-      if (onAt <= at && at < offAt) best = { onAt, offAt, start, friends: roll <= 16 ? 0 : roll <= 18 ? 1 : 2 };
-    }
-    if (!best) continue;
+  // The latest ride first: someone out twice is on their second.
+  for (let i = rides.length - 1; i >= 0; i--) {
+    const ride = rides[i]!;
+    if (!(ride.onAt <= at && at < ride.offAt) || riding.has(ride.person.id)) continue;
+    const person = ride.person;
     riding.add(person.id);
-    riders.push(rider(person, person.routeID, best.onAt, best.offAt, best.start, null));
+    riders.push(rider(person, ride.route, ride.reverse, ride.onAt, ride.offAt, ride.start, null));
     // Out with a friend or two of about their level, on the same ride.
-    const random = seeded(FRIENDS, person.id, best.onAt, 0);
-    for (let f = 0; f < best.friends; f++) {
-      const pool = all.filter((p) => !riding.has(p.id) && p.wattsPerKg >= person.wattsPerKg * 0.85 && p.wattsPerKg <= person.wattsPerKg * 1.15);
-      if (pool.length === 0) break;
+    const pool = all.filter((p) => p.wattsPerKg >= person.wattsPerKg * 0.85 && p.wattsPerKg <= person.wattsPerKg * 1.15);
+    const random = seeded(FRIENDS, person.id, ride.onAt, 0);
+    for (let f = 0; f < ride.friends; f++) {
       const friend = pool[random.below(pool.length)]!;
+      if (riding.has(friend.id)) continue;
       riding.add(friend.id);
-      riders.push(rider(friend, person.routeID, best.onAt, best.offAt, best.start, person.id));
+      riders.push(rider(friend, ride.route, ride.reverse, ride.onAt, ride.offAt, ride.start, person.id));
     }
   }
   return { at, riding: PACERS.length + riders.length, pacers: PACERS, riders };
