@@ -11,7 +11,7 @@ Where the rider makes their Zephyr Ride rider their own: body, skin, hair, kit, 
 
 Status: observed
 
-1. **Entry:** from the Achievements page's Garage unlocks row on every platform (observed); on the Mac a Garage card in Zephyr Ride's route picker under Free ride ("Your rider, kit and bike: looks only, never your speed."), and a Garage row in Settings' Zephyr Ride section; on iPhone (signed in) a Garage row in Settings' Zephyr Ride section.
+1. **Entry:** from the Achievements page's Garage unlocks row on every platform (observed); on the Mac a Garage card in the rail of Zephyr Ride's lobby, under Next events (observed) ("Your rider, kit and bike: looks only, never your speed."), and a Garage row in Settings' Zephyr Ride section; on iPhone (signed in) a Garage row in Settings' Zephyr Ride section.
 2. **Stage:** the rider on their bike, lit by Zephyr Ride's sky and low sun, standing on a disc of road and turning slowly; dragging spins it. On the Mac it's drawn by the ride engine (Rust): the rider standing at the roadside on Polder Loop, 3 km in, with Zephyr Ride's body, printed kit, rims and fade, the camera circling them; on the iPhone a RealityKit turntable of Zephyr's own code-built rider and bike in the look's colours, on a disc of road (confirmed by @DouweBos (owner), 2026-12-28 scope decision; Mac stage observed, 2026-12-30). Beside the options on the Mac, above them on the iPhone (300 pt).
 3. **Unlocks** (observed), first in the form: "Level 4" with "3 of 19 unlocked", the next unlock ("Next: 80 mm rims at level 5") and a footer: "XP from training unlocks kits, paints, lenses and wheels. Riding the plan as planned earns the most."
 4. **Options**, in a grouped form, each choice taking effect on the stage at once:

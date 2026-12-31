@@ -81,6 +81,8 @@ final class AppSession {
     private(set) var lastRideRecords: [PowerRecord] = []
     /// The XP, level-up and badges the last ride earned.
     private(set) var lastRideProgress: ProgressMoment?
+    /// Who rides on Aeolia now, for Zephyr Ride's lobby.
+    let worldLobby = WorldLobbyStore()
     /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.
     let rideRemoteHost = RideRemoteHost()
     let rideRemoteClient = RideRemoteClient()
