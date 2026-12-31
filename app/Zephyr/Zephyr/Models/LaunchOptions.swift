@@ -32,6 +32,14 @@ enum LaunchOptions {
     static var lobbyMode: String? { defaults.string(forKey: "ZephyrLobby") }
     /// `-ZephyrLobbyRoutes table` shows the free ride tile's routes as the table rather than cards.
     static var lobbyRouteTable: Bool { defaults.string(forKey: "ZephyrLobbyRoutes") == "table" }
+    /// `-ZephyrGarage YES` (Debug) opens the Garage from Zephyr Ride's lobby once it shows.
+    static var garage: Bool {
+        #if DEBUG
+        defaults.bool(forKey: "ZephyrGarage")
+        #else
+        false
+        #endif
+    }
     /// `-ZephyrPacer <name|id|W/kg>` starts in that pacer's group on their route (`Marit`, `902`, `2.8`).
     static var pacer: String? { defaults.string(forKey: "ZephyrPacer") }
     /// `-ZephyrRideWorkout today|<template id>` starts that workout 30 s into a `-ZephyrRoute` ride, as from the controls.
