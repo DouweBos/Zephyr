@@ -395,6 +395,8 @@ export interface Activity {
   /** Route metres the ride started at: the device's claim, kept only when its heights agree (engine/src/ride). */
   routeStartM?: number;
   workoutID?: string;
+  /** The Garage frame and wheels it was ridden on: the device's claim, kept only for items the rider owned. */
+  bike?: { frame: string; wheels: string };
   eventResult?: EventResultRecord;
   gearChanges?: { second: number; gear: number }[];
   powerSource?: string;

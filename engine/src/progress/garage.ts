@@ -1,14 +1,14 @@
 // Which level unlocks each Garage choice (GarageUnlocks.swift). Looks only: a level never makes anyone faster.
 
 export type Paint = "salmon" | "lilac" | "mint" | "sky" | "sand" | "navy" | "white" | "black" | "red" | "yellow" | "green" | "orange";
-export type KitDesign = "sidePanels" | "sash" | "chestHoop" | "halftone" | "chevron" | "yoke";
+export type KitDesign = "sidePanels" | "sash" | "chestHoop" | "halftone" | "chevron" | "yoke" | "hoops" | "split";
 export type Sponsor = "polderwind" | "klimmer" | "noordkaap" | "dijkzicht";
 export type Lens = "smoke" | "blue" | "fire" | "gold" | "violet";
 export type Rims = "shallow" | "mid" | "deep";
 
 /** RiderLook's cases by name; Swift encodes them as their Int raw values, the index in each list. */
 export const PAINTS: readonly Paint[] = ["salmon", "lilac", "mint", "sky", "sand", "navy", "white", "black", "red", "yellow", "green", "orange"];
-export const KIT_DESIGNS: readonly KitDesign[] = ["sidePanels", "sash", "chestHoop", "halftone", "chevron", "yoke"];
+export const KIT_DESIGNS: readonly KitDesign[] = ["sidePanels", "sash", "chestHoop", "halftone", "chevron", "yoke", "hoops", "split"];
 export const SPONSORS: readonly Sponsor[] = ["polderwind", "klimmer", "noordkaap", "dijkzicht"];
 export const LENSES: readonly Lens[] = ["smoke", "blue", "fire", "gold", "violet"];
 export const RIMS: readonly Rims[] = ["shallow", "mid", "deep"];
@@ -20,6 +20,8 @@ const KIT_TITLES: Record<KitDesign, string> = {
   halftone: "Halftone",
   chevron: "Chevron",
   yoke: "Yoke",
+  hoops: "Hoops",
+  split: "Split",
 };
 const LENS_TITLES: Record<Lens, string> = {
   smoke: "Smoke",

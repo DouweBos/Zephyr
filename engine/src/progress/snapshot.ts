@@ -13,6 +13,7 @@ import {
   garageItemTitle,
   nextGarageUnlock,
 } from "./garage";
+import { garageShop, type GarageShop, type Purchase } from "./equipment";
 import { LEVEL_MAXIMUM, levelThreshold } from "./level";
 import { type EarnedItem, type Progression, progressionBadge, ROUTE_COMPLETION_SHARE } from "./progression";
 import { XP_DAILY_MINUTES_CAP, XP_PER_MINUTE } from "./xp";
@@ -23,6 +24,8 @@ export interface GarageProgress {
   total: number;
   locked: { key: string; level: number }[];
   next?: { level: number; title: string; symbol: string };
+  /** The drop balance and the shop's frames, wheels and kit (spec/engine/equipment.md). */
+  shop?: GarageShop;
 }
 
 /** Everything a ride needs to say what it earns as it goes, against the server's thresholds. */
@@ -125,6 +128,8 @@ export function progressionAnswer(
   activities: readonly Activity[],
   now: Instant,
   world: World = aeolia,
+  purchases: readonly Purchase[] = [],
 ): ProgressionAnswer {
-  return { ...p, garage: garageProgress(p.level.number), ride: rideProgressSnapshot(ctx, p, activities, now, world) };
+  const garage = { ...garageProgress(p.level.number), shop: garageShop(activities, purchases, Date.parse(now)) };
+  return { ...p, garage, ride: rideProgressSnapshot(ctx, p, activities, now, world) };
 }

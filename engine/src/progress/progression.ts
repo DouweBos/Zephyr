@@ -35,6 +35,9 @@ export interface ProgressMoment {
   unlocks: EarnedItem[];
   routeBadges: EarnedItem[];
   achievements: EarnedItem[];
+  /** Drops the ride earned and frame stages it reached, added by the server beside the progression (equipment.ts). */
+  drops?: number;
+  stages?: EarnedItem[];
 }
 
 /** A ride completes a route's badge when it covered at least a full lap of it. */
