@@ -18,6 +18,10 @@ const CELL_M: f32 = 4.0;
 const SLACK_M: f32 = 0.05;
 /// A boardwalk's deck between its rails (`road_profile::BOARDWALK_EDGE` less the rails' own width), metres.
 const BOARDWALK_M: f32 = 2.2;
+/// How far into the carriageway an edge's model (or a deck's parapet) may lean, metres.
+const EDGE_M: f32 = 0.15;
+/// A deck's part this far over the paving stands on it rather than carrying it, metres.
+const DECK_TOP_M: f32 = 0.3;
 /// A tree's trunk at scale 1 (the tree library's trunks are about this thick at the foot), metres.
 const TRUNK_M: f32 = 0.35;
 
@@ -30,6 +34,9 @@ pub enum Allowed {
     Edge(f32),
     /// Laid on the road by design (start lines, lane markings, a bridge's deck): not checked.
     OnRoad,
+    /// A bridge's built deck: its slab carries the road, but whatever of it stands over the paving (a parapet, a
+    /// covered bridge's walls) keeps to the carriageway's edge like an `Edge`.
+    Deck,
 }
 
 /// The allowlist, by kind: everything not named keeps clear.
@@ -38,12 +45,13 @@ pub fn allowed(kind: K) -> Allowed {
         // A gateway's end stone sits on the drawn kerb's raised band, which tapers into the open road across the band.
         K::KerbStone => Allowed::Edge(0.4),
         K::Bollard | K::GatewayPost | K::Railing | K::Parapet | K::SnowPole | K::KmMarker | K::HairpinSign | K::Cable => {
-            Allowed::Edge(0.15)
+            Allowed::Edge(EDGE_M)
         }
         // Painted on the road or carrying it; glyphs ride on a sign's face; boats, birds and their lanes are life.
-        K::StartLine | K::FinishLine | K::Digit | K::Deck | K::Pier | K::Quay | K::SeaLane | K::Birds | K::Boat | K::Sailboat => {
+        K::StartLine | K::FinishLine | K::Digit | K::Quay | K::SeaLane | K::Birds | K::Boat | K::Sailboat => {
             Allowed::OnRoad
         }
+        K::Deck | K::Pier => Allowed::Deck,
         _ => Allowed::Clear,
     }
 }
@@ -187,6 +195,11 @@ impl Paving {
     /// ribbon rather than a junction's patch, for a point of height `h` within a rider's reach of the paving under
     /// it; None off every road triangle.
     pub fn depth(&self, q: Vec2, h: f32) -> Option<Depth> {
+        self.depth_from(q, h, -BELOW_M)
+    }
+
+    /// As `depth`, for a point at least `above` metres over the paving under it.
+    pub fn depth_from(&self, q: Vec2, h: f32, above: f32) -> Option<Depth> {
         let list = self.cells.get(&((q.x / CELL_M).floor() as i32, (q.y / CELL_M).floor() as i32))?;
         let mut best: Option<Depth> = None;
         for &n in list {
@@ -198,7 +211,7 @@ impl Paving {
                 continue;
             }
             let road = heights[0] * a + heights[1] * b + heights[2] * (1.0 - a - b);
-            if h < road - BELOW_M || h > road + CLEARANCE_M {
+            if h < road + above || h > road + CLEARANCE_M {
                 continue;
             }
             let d = depth(*packing, u[0] * a + u[1] * b + u[2] * (1.0 - a - b));
@@ -290,6 +303,11 @@ pub fn sweep(w: &World, footprints: &Footprints, keys: &BTreeSet<TileKey>) -> Ve
                 let (deepest, slack) = match allowed(i.kind) {
                     Allowed::OnRoad => continue,
                     Allowed::Edge(m) => (depths.filter_map(|d| d.carriage).fold(f32::MIN, f32::max), m),
+                    // Its parts standing 0.3 m and more over the paving: the slab under the road lies lower.
+                    Allowed::Deck => {
+                        let over = points.iter().filter_map(|q| paving.depth_from(q.truncate(), q.z, DECK_TOP_M));
+                        (over.filter_map(|d| d.carriage).fold(f32::MIN, f32::max), EDGE_M)
+                    }
                     Allowed::Clear => (depths.map(|d| d.paving).fold(f32::MIN, f32::max), SLACK_M),
                 };
                 if deepest > slack {

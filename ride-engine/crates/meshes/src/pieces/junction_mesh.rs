@@ -151,40 +151,20 @@ fn corner_sweep(b: &Built, c: &Corner, rows: &[(Row, Vec<usize>)], hs: &[f64], m
     let (row_a, row_b) = (&rows[c.a].0, &rows[c.b].0);
     let (cols_a, cols_b) = (side(arm_a, row_a, true), side(arm_b, row_b, false));
     let m = cols_a.len().min(cols_b.len());
-    let ext = |row: &Row, cols: &[usize], j: usize| (row.cols[cols[j]].offset.abs() - row.cols[cols[0]].offset.abs(), row.cols[cols[j]].depth);
-    let widest = (0..m).map(|j| ext(row_a, &cols_a, j).0.max(ext(row_b, &cols_b, j).0)).fold(0.0, f64::max);
-    let squeeze = if widest > 0.0 { (0.8 * c.radius / widest).min(1.0) } else { 1.0 };
     let last = c.path.len() - 1;
     let total: f64 = c.path.windows(2).map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1)).sum::<f64>().max(1e-9);
-    let mut run = 0.0;
     let switch = (0..=last).min_by(|&p, &q| {
         let d = |k: usize| c.path[..=k].windows(2).map(|s| (s[1].0 - s[0].0).hypot(s[1].1 - s[0].1)).sum::<f64>() / total;
         (d(p) - 0.5).abs().total_cmp(&(d(q) - 0.5).abs())
     });
     let switch = switch.unwrap_or(last / 2).clamp(1, last.max(1));
+    let all = corner_positions(b, c, rows, hs);
+    let mut run = 0.0;
     let mut previous: Vec<u32> = vec![];
-    for k in 0..=last {
+    for (k, positions) in all.iter().enumerate() {
         if k > 0 {
             run += (c.path[k].0 - c.path[k - 1].0).hypot(c.path[k].1 - c.path[k - 1].1);
         }
-        let f = run / total;
-        let positions: Vec<V3> = if k == 0 {
-            cols_a[..m].iter().map(|&i| row_a.positions[i]).collect()
-        } else if k == last {
-            cols_b[..m].iter().map(|&i| row_b.positions[i]).collect()
-        } else {
-            let pull = if c.on_arc[k] { squeeze } else { 1.0 };
-            let (d0a, d0b) = (row_a.cols[cols_a[0]].depth, row_b.cols[cols_b[0]].depth);
-            (0..m)
-                .map(|j| {
-                    let ((ea, da), (eb, db)) = (ext(row_a, &cols_a, j), ext(row_b, &cols_b, j));
-                    let e = (ea + (eb - ea) * f) * pull;
-                    let depth = (da - d0a) + ((db - d0b) - (da - d0a)) * f;
-                    let p = (c.path[k].0 + c.normals[k].0 * e, c.path[k].1 + c.normals[k].1 * e);
-                    world(p.0, p.1, hs[k] - depth)
-                })
-                .collect()
-        };
         let lay = |use_b: bool, mesh: &mut WorldMesh| -> Vec<u32> {
             let (arm, row, cols) = if use_b { (arm_b, row_b, &cols_b) } else { (arm_a, row_a, &cols_a) };
             let toward = if arm.arm.at_start { -1.0 } else { 1.0 };
@@ -208,6 +188,65 @@ fn corner_sweep(b: &Built, c: &Corner, rows: &[(Row, Vec<usize>)], hs: &[f64], m
         }
         previous = current;
     }
+}
+
+/// A corner's swept columns at each path point, from the carriageway's edge outward.
+fn corner_positions(b: &Built, c: &Corner, rows: &[(Row, Vec<usize>)], hs: &[f64]) -> Vec<Vec<V3>> {
+    let (arm_a, arm_b) = (&b.arms[c.a], &b.arms[c.b]);
+    let (row_a, row_b) = (&rows[c.a].0, &rows[c.b].0);
+    let (cols_a, cols_b) = (side(arm_a, row_a, true), side(arm_b, row_b, false));
+    let m = cols_a.len().min(cols_b.len());
+    let ext = |row: &Row, cols: &[usize], j: usize| (row.cols[cols[j]].offset.abs() - row.cols[cols[0]].offset.abs(), row.cols[cols[j]].depth);
+    let widest = (0..m).map(|j| ext(row_a, &cols_a, j).0.max(ext(row_b, &cols_b, j).0)).fold(0.0, f64::max);
+    let squeeze = if widest > 0.0 { (0.8 * c.radius / widest).min(1.0) } else { 1.0 };
+    let last = c.path.len() - 1;
+    let total: f64 = c.path.windows(2).map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1)).sum::<f64>().max(1e-9);
+    let mut run = 0.0;
+    (0..=last)
+        .map(|k| {
+            if k > 0 {
+                run += (c.path[k].0 - c.path[k - 1].0).hypot(c.path[k].1 - c.path[k - 1].1);
+            }
+            let f = run / total;
+            if k == 0 {
+                cols_a[..m].iter().map(|&i| row_a.positions[i]).collect()
+            } else if k == last {
+                cols_b[..m].iter().map(|&i| row_b.positions[i]).collect()
+            } else {
+                let pull = if c.on_arc[k] { squeeze } else { 1.0 };
+                let (d0a, d0b) = (row_a.cols[cols_a[0]].depth, row_b.cols[cols_b[0]].depth);
+                (0..m)
+                    .map(|j| {
+                        let ((ea, da), (eb, db)) = (ext(row_a, &cols_a, j), ext(row_b, &cols_b, j));
+                        let e = (ea + (eb - ea) * f) * pull;
+                        let depth = (da - d0a) + ((db - d0b) - (da - d0a)) * f;
+                        let p = (c.path[k].0 + c.normals[k].0 * e, c.path[k].1 + c.normals[k].1 * e);
+                        world(p.0, p.1, hs[k] - depth)
+                    })
+                    .collect()
+            }
+        })
+        .collect()
+}
+
+/// Every junction piece's raised kerb and pavement points round its corners (map x, y), for the clearance sweep:
+/// each column standing 9 cm or more over the carriageway's edge beside it, with its piece's kind.
+pub fn kerbs(w: &World) -> Vec<(f64, f64, super::JunctionKind)> {
+    let mut out = vec![];
+    for b in super::built(w).iter() {
+        let rows = mouth_rows(b, w, 0.0);
+        let n = b.arms.len();
+        for k in 0..n {
+            let next = (k + 1) % n;
+            let (from, to) = (height(rows[k].0.positions[rows[k].1[4]]), height(rows[next].0.positions[rows[next].1[0]]));
+            let hs = corner_heights(&b.corners[k], from, to, w, 0.0);
+            for cols in corner_positions(b, &b.corners[k], &rows, &hs) {
+                let Some(edge) = cols.first() else { continue };
+                out.extend(cols.iter().filter(|p| p.y > edge.y + 0.09).map(|p| (p.x as f64, -p.z as f64, b.piece.kind)));
+            }
+        }
+    }
+    out
 }
 
 /// The lines the shader paints along a look, for carrying them through a junction: (centre dash and gap, or none;

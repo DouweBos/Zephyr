@@ -3,7 +3,7 @@
 
 use crate::num::{cosd, sind, stride_through, stride_to};
 use crate::place::bridges::{beam, column, in_tile};
-use crate::place::common::point;
+use crate::place::common::{drawn_point, point};
 use crate::scenery::{SceneryKind, TileScenery};
 use crate::simd::{v3, V3};
 use crate::tiles::TileKey;
@@ -21,8 +21,9 @@ pub fn aeolia_bridges(key: TileKey, w: &World, out: &mut TileScenery) {
     gallery(key, w, out);
 }
 
+/// On the curve the road is drawn along, so a parapet keeps to the deck's edge round a bend.
 fn deck_point(road: &Road, metres: f64, across: f64, lift: f64) -> V3 {
-    let p = point(road, metres);
+    let p = drawn_point(road, metres);
     v3(
         (p.x + sind(p.heading) * across) as f32,
         (p.elevation + lift) as f32,
@@ -31,8 +32,10 @@ fn deck_point(road: &Road, metres: f64, across: f64, lift: f64) -> V3 {
 }
 
 fn bridge(road: &Road, span: (f64, f64), key: TileKey, out: &mut TileScenery) {
-    let (hw, length) = (road.half_width, span.1 - span.0);
+    let length = span.1 - span.0;
     let marks: Vec<f64> = stride_through(span.0, span.1, smin(5.0, length / 2.0)).collect();
+    // The paving's half width over the span, its widest (a town's street, a paved shoulder) included.
+    let hw = marks.iter().map(|&m| road.half_width_at(m) + road.shoulder_at(m)).fold(road.half_width, f64::max);
     if !marks.iter().any(|&m| in_tile(deck_point(road, m, 0.0, 0.0), key)) {
         return;
     }
@@ -120,20 +123,21 @@ fn gallery(key: TileKey, w: &World, out: &mut TileScenery) {
     let cached = w.memo::<Option<Gallery>>("gallery", gallery_stretch);
     let Some(g) = cached.as_ref() else { return };
     let road = &w.map.roads[g.road];
-    let hw = road.half_width;
+    // From the paving's edge, its paved shoulder included.
+    let hw = road.half_width + road.shoulder_at(g.start);
     for metres in stride_to(g.start, g.end, 6.0) {
         let next = smin(g.end, metres + 6.0);
         if !in_tile(deck_point(road, metres, 0.0, 0.0), key) {
             continue;
         }
         // The roof, 5.2 m clear, from beyond the wall to past the pillars.
-        let roof = beam(deck_point(road, metres, 0.0, 5.9), deck_point(road, next, 0.0, 5.9), (hw * 2.0 + 3.4) as f32, 0.7);
+        let roof = beam(deck_point(road, metres, 0.0, 5.9), deck_point(road, next, 0.0, 5.9), (hw * 2.0 + 2.2) as f32, 0.7);
         out.place(SceneryKind::Deck, 0, roof);
         let (wall, wall_next) =
-            (deck_point(road, metres, g.uphill * (hw + 1.1), 0.0), deck_point(road, next, g.uphill * (hw + 1.1), 0.0));
+            (deck_point(road, metres, g.uphill * (hw + 0.5), 0.0), deck_point(road, next, g.uphill * (hw + 0.5), 0.0));
         let up = v3(0.0, 5.3, 0.0);
         out.place(SceneryKind::Deck, 0, beam(wall + up, wall_next + up, 0.8, 5.8));
-        let pillar = deck_point(road, metres, -g.uphill * (hw + 1.0), -0.6);
+        let pillar = deck_point(road, metres, -g.uphill * (hw + 0.5), -0.6);
         let heading = point(road, metres).heading as f32;
         out.place(SceneryKind::Pier, 0, column(pillar, pillar + v3(0.0, 5.9, 0.0), heading, 0.7, 0.7));
     }
@@ -142,7 +146,7 @@ fn gallery(key: TileKey, w: &World, out: &mut TileScenery) {
             continue;
         }
         // The portal: a deeper lintel and a thicker head over the opening.
-        let t = beam(deck_point(road, metres, -(hw + 1.6), 6.9), deck_point(road, metres, hw + 1.6, 6.9), 1.2, 1.5);
+        let t = beam(deck_point(road, metres, -(hw + 1.0), 6.9), deck_point(road, metres, hw + 1.0, 6.9), 1.2, 1.5);
         out.place(SceneryKind::Deck, 1, t);
     }
 }

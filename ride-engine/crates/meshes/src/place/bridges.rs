@@ -9,6 +9,7 @@ use crate::tiles::TileKey;
 use crate::World;
 use world::design::BridgeKind;
 use world::road::{Road, RoadClass, RoadSample};
+use world::route::SPACING;
 use world::swift::{smax, smin};
 
 pub fn bridges(key: TileKey, w: &World, out: &mut TileScenery) {
@@ -37,13 +38,15 @@ pub fn bridges(key: TileKey, w: &World, out: &mut TileScenery) {
             }
             BridgeKind::Viaduct | BridgeKind::Girder | BridgeKind::CableStayed => {
                 let stone = island.bridge == BridgeKind::Viaduct;
+                // The slab carries the paving to its edge, the pass's paved shoulder included.
+                let edge = hw + road.shoulder_at(0.0);
                 let variant = usize::from(stone);
                 let spacing = if stone { 5 } else { 6 };
                 let thickness: f32 = if stone { 2.6 } else { 1.8 };
                 // The deck: a slab under the road from each sample to the next.
                 for i in 0..s.len() - 1 {
                     if in_tile(i) && ground(i) < s[i].elevation_m - 2.0 {
-                        let t = beam(point(i, -0.05), point(i + 1, -0.05), (hw * 2.0 + 1.4) as f32, thickness);
+                        let t = beam(point(i, -0.05), point(i + 1, -0.05), (edge * 2.0 + 1.4) as f32, thickness);
                         out.place(SceneryKind::Deck, variant, t);
                     }
                 }
@@ -74,15 +77,13 @@ pub fn bridges(key: TileKey, w: &World, out: &mut TileScenery) {
 
 /// A parapet each side of a deck, a metre high, in 30 m lengths.
 pub fn parapets(road: &Road, stone: bool, key: TileKey, w: &World, out: &mut TileScenery) {
-    let (s, offset) = (&road.samples, road.half_width + 0.5);
+    let s = &road.samples;
+    // On the drawn curve, just past the paving's edge (the pass's shoulder included), round a bend too.
     let edge = |i: usize, side: f64| {
-        let (a, b) = (s[i.saturating_sub(1)], s[(s.len() - 1).min(i + 1)]);
-        let heading = (b.y - a.y).atan2(b.x - a.x);
-        v3(
-            (s[i].x + sind(heading) * side * offset) as f32,
-            (s[i].elevation_m + 1.0) as f32,
-            (-(s[i].y - cosd(heading) * side * offset)) as f32,
-        )
+        let metres = (i as f64 * SPACING).min(road.length_m());
+        let p = crate::place::common::drawn_point(road, metres);
+        let offset = road.half_width_at(metres) + road.shoulder_at(metres) + 0.2;
+        v3((p.x + sind(p.heading) * side * offset) as f32, (p.elevation + 1.0) as f32, (-(p.y - cosd(p.heading) * side * offset)) as f32)
     };
     let mut i = 0;
     while i + 3 < s.len() {

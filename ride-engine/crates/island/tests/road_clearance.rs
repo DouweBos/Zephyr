@@ -34,3 +34,24 @@ fn nothing_placed_reaches_onto_a_road() {
     let list: Vec<String> = found.iter().take(40).map(|o| o.to_string()).collect();
     assert!(found.is_empty(), "{} models reach onto a road over {} tiles ({by_model:?}):\n{}", found.len(), keys.len(), list.join("\n"));
 }
+
+/// Every junction piece's raised kerb and pavement round its corners stands outside the drawn carriageway, its own
+/// arms', its junction's and every other road's (spec `zephyr-world.md`, roads kept clear). A kerb's face may stand
+/// on the edge by its sampling; a town square's acute nose overlaps the next arm's mouth (recorded drift).
+#[test]
+fn junction_kerbs_stay_off_the_carriageway() {
+    use meshes::pieces::JunctionKind;
+    let w = world();
+    let tarmac = w.tarmac();
+    let kerbs = meshes::pieces::junction_mesh::kerbs(&w);
+    let allowed = |kind: JunctionKind| if kind == JunctionKind::TownSquare { 0.45 } else { 0.12 };
+    let mut bad: Vec<(f64, f64, f64)> =
+        kerbs.iter().map(|&(x, y, kind)| (x, y, -tarmac.beyond(x, y), allowed(kind))).filter(|k| k.2 > k.3).map(|k| (k.0, k.1, k.2)).collect();
+    bad.sort_by(|a, b| b.2.total_cmp(&a.2));
+    let list: Vec<String> = bad.iter().take(30).map(|(x, y, d)| {
+        let road = w.map.nearest_road(*x, *y).map_or(String::from("?"), |h| w.map.roads[h.road].name.clone());
+        format!("kerb by {road} at ({x:.0}, {y:.0}): {d:.2} m into the carriageway")
+    }).collect();
+    assert!(bad.is_empty(), "{} of {} kerb points on a carriageway:\n{}", bad.len(), kerbs.len(), list.join("\n"));
+    assert!(kerbs.len() > 1000, "{} kerb points", kerbs.len());
+}

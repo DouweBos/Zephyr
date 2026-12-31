@@ -264,6 +264,8 @@ fn without_sea_life(instances: &[zwl::Instance]) -> Vec<zwl::Instance> {
                 // What lines the road stands off its drawn curve and paved shoulder since its sixteenth (`road_clearance.rs`):
                 // the cut's rocks, lamps, walls, boards and their digits, arches and flags, snow poles and banks.
                 8 | 9 | 11 | 25 | 28 | 33 | 41 | 45 | 49 => false,
+                // Decks and their piers carry the paving to its drawn edge, a town street's or a shoulder's included.
+                14 | 15 => false,
                 4 => w.map.nearest_road(x, y).is_none_or(|r| r.distance_m > r.half_width + 10.0),
                 26 => !moored.iter().any(|m| (m.x - x).abs() < 0.01 && (m.y - y).abs() < 0.01),
                 40 => {
