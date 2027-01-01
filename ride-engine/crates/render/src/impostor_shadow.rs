@@ -103,21 +103,17 @@ impl ImpostorShadow {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, light, &[]);
         pass.set_bind_group(1, &self.group, &[]);
-        pass.set_index_buffer(impostors.indices.slice(..), wgpu::IndexFormat::Uint32);
-        let stride = size_of::<Instance>() as u64;
+        impostors.cards.bind(pass);
+        let mut bound = None;
         for g in groups {
-            let Some(card) = impostors.cards.get(&(g.kind, g.variant)) else { continue };
             if !sees(g.min.into(), g.max.into()) {
                 continue;
             }
-            pass.set_vertex_buffer(0, card.vertices.slice(..));
             let mut run: Option<(u32, u32)> = None;
-            let flush = |run: &mut Option<(u32, u32)>, pass: &mut wgpu::RenderPass<'_>| {
-                if let Some((first, count)) = run.take() {
-                    pass.set_vertex_buffer(1, g.instances.slice(first as u64 * stride..(first + count) as u64 * stride));
+            let mut flush = |run: &mut Option<(u32, u32)>, pass: &mut wgpu::RenderPass<'_>| {
+                if let Some(r) = run.take() {
                     // The front picture's card alone.
-                    crate::stats::count(6, count);
-                    pass.draw_indexed(0..6, 0, 0..count);
+                    impostors.cards.draw(pass, &mut bound, (g.kind, g.variant), &g.instances, r, 0..6);
                 }
             };
             for cell in &g.cells {

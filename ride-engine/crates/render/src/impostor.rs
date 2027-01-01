@@ -33,16 +33,57 @@ struct Shot {
     pixels: u32,
 }
 
-pub(crate) struct Card {
+/// Every tree's cards in one vertex buffer, each drawn by its own stretch of one index buffer (WebGL2 has no base
+/// vertex): the card's front picture its first six indices.
+pub(crate) struct Cards {
     pub vertices: wgpu::Buffer,
+    pub indices: wgpu::Buffer,
+    /// Each tree's first index.
+    pub first: HashMap<(u8, usize), u32>,
+    /// Whether draws may start at an instance (not on WebGL2), so a group's instances are bound once.
+    pub first_instance: bool,
+}
+
+impl Cards {
+    /// Binds `instances` unless they are (`bound`) and draws `count` of them from `first` with the tree's card
+    /// indices in `within` (0..12 both pictures, 0..6 the front's).
+    pub fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        bound: &mut Option<wgpu::Buffer>,
+        tree: (u8, usize),
+        instances: &wgpu::Buffer,
+        (first, count): (u32, u32),
+        within: std::ops::Range<u32>,
+    ) {
+        let Some(&at) = self.first.get(&tree) else { return };
+        let stride = size_of::<Instance>() as u64;
+        crate::stats::count(within.len() as u32, count);
+        let indices = at + within.start..at + within.end;
+        if self.first_instance {
+            if bound.as_ref() != Some(instances) {
+                pass.set_vertex_buffer(1, instances.slice(..));
+                *bound = Some(instances.clone());
+            }
+            pass.draw_indexed(indices, 0, first..first + count);
+        } else {
+            pass.set_vertex_buffer(1, instances.slice(first as u64 * stride..(first + count) as u64 * stride));
+            pass.draw_indexed(indices, 0, 0..count);
+        }
+    }
+
+    /// Binds the cards' vertices and indices.
+    pub fn bind(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+    }
 }
 
 pub struct Impostors {
     pipeline: wgpu::RenderPipeline,
     horizon_pipeline: wgpu::RenderPipeline,
     group: wgpu::BindGroup,
-    pub(crate) indices: wgpu::Buffer,
-    pub(crate) cards: HashMap<(u8, usize), Card>,
+    pub(crate) cards: Cards,
     pub horizon: Horizon,
     pub shadow: crate::impostor_shadow::ImpostorShadow,
     /// How many broadleaf and conifer models, from the first, the horizon's woods pick among.
@@ -134,7 +175,7 @@ impl Impostors {
                 cache: None,
             })
         };
-        let mut cards: HashMap<(u8, usize), Vec<Vertex>> = HashMap::new();
+        let mut cards: std::collections::BTreeMap<(u8, usize), Vec<Vertex>> = Default::default();
         for s in &shots {
             let lo = s.centre - s.across * s.width / 2.0 - Vec3::new(0.0, s.tall / 2.0, 0.0);
             let corners = [lo, lo + s.across * s.width, lo + s.across * s.width + Vec3::Y * s.tall, lo + Vec3::Y * s.tall];
@@ -157,11 +198,21 @@ impl Impostors {
             pipeline: pipeline("vs_impostor"),
             horizon_pipeline: pipeline("vs_horizon"),
             group,
-            indices: buffer(bytemuck::cast_slice(&[0u32, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]), wgpu::BufferUsages::INDEX),
-            cards: cards
-                .into_iter()
-                .map(|(key, v)| (key, Card { vertices: buffer(bytemuck::cast_slice(&v), wgpu::BufferUsages::VERTEX) }))
-                .collect(),
+            cards: {
+                let (mut vertices, mut indices, mut first) = (Vec::new(), Vec::new(), HashMap::new());
+                for (key, v) in cards {
+                    first.insert(key, indices.len() as u32);
+                    let base = vertices.len() as u32;
+                    indices.extend([0u32, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7].map(|i| base + i));
+                    vertices.extend(v);
+                }
+                Cards {
+                    vertices: buffer(bytemuck::cast_slice(&vertices), wgpu::BufferUsages::VERTEX),
+                    indices: buffer(bytemuck::cast_slice(&indices), wgpu::BufferUsages::INDEX),
+                    first,
+                    first_instance: device.adapter_info().backend != wgpu::Backend::Gl,
+                }
+            },
             horizon: Horizon::default(),
             shadow: crate::impostor_shadow::ImpostorShadow::new(device, shadow, &colour_view),
             woodland: [0, 2].map(|kind| dressing.trees.get(&kind).map_or(0, |t| crate::dressing::trees::woodland(t))),
@@ -171,16 +222,6 @@ impl Impostors {
     /// Plants the horizon's woods on the level 1 to 3 tiles that came in.
     pub fn update(&mut self, device: &wgpu::Device, ground: &crate::ground::Ground) {
         self.horizon.update(device, ground, self.woodland);
-    }
-
-    fn issue(&self, pass: &mut wgpu::RenderPass<'_>, tree: (u8, usize), instances: &wgpu::Buffer, first: u32, count: u32) {
-        let Some(card) = self.cards.get(&tree) else { return };
-        let stride = size_of::<Instance>() as u64;
-        pass.set_vertex_buffer(0, card.vertices.slice(..));
-        // An offset into the instances rather than a first instance: WebGL2 has no base instance.
-        pass.set_vertex_buffer(1, instances.slice(first as u64 * stride..(first + count) as u64 * stride));
-        crate::stats::count(12, count);
-        pass.draw_indexed(0..12, 0, 0..count);
     }
 
     /// The tiles' and the ground cover's trees past their crossover, then the horizon's woods.
@@ -193,7 +234,11 @@ impl Impostors {
     ) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.group, &[]);
-        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        self.cards.bind(pass);
+        let mut bound = None;
+        let mut issue = |pass: &mut wgpu::RenderPass<'_>, tree, instances: &wgpu::Buffer, run| {
+            self.cards.draw(pass, &mut bound, tree, instances, run, 0..12);
+        };
         for g in groups {
             if !sees(g.min.into(), g.max.into()) {
                 continue;
@@ -205,7 +250,7 @@ impl Impostors {
                     Some((first, count)) if wanted && *first + *count == cell.first => *count += cell.count,
                     _ => {
                         if let Some((first, count)) = run.take() {
-                            self.issue(pass, (g.kind, g.variant), &g.instances, first, count);
+                            issue(pass, (g.kind, g.variant), &g.instances, (first, count));
                         }
                         if wanted {
                             run = Some((cell.first, cell.count));
@@ -214,14 +259,14 @@ impl Impostors {
                 }
             }
             if let Some((first, count)) = run {
-                self.issue(pass, (g.kind, g.variant), &g.instances, first, count);
+                issue(pass, (g.kind, g.variant), &g.instances, (first, count));
             }
         }
         for level_one in [false, true] {
             pass.set_pipeline(if level_one { &self.horizon_pipeline } else { &self.pipeline });
             for w in self.horizon.tiles.values().flat_map(|(_, w)| w).filter(|w| (w.level == 1) == level_one) {
                 if sees(w.min, w.max) {
-                    self.issue(pass, (w.kind, w.variant), &w.instances, 0, w.count);
+                    issue(pass, (w.kind, w.variant), &w.instances, (0, w.count));
                 }
             }
         }
