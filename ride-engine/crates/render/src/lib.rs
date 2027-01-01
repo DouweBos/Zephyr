@@ -5,6 +5,7 @@
 
 mod ao;
 mod batch;
+mod binds;
 pub mod census;
 mod draw;
 mod frame;

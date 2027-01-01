@@ -6,6 +6,7 @@ use glam::Vec3;
 use super::material::Layouts;
 use super::rider::SkinnedVertex;
 use super::trees::{Part, TreeGroup, LOD_DISTANCE, LOD_MARGIN, LOD_NEAR};
+use crate::binds::Binds;
 use crate::mesh::{Instance, Vertex};
 use crate::scene::Scene;
 use crate::targets::{DEPTH, HDR, MOTION};
@@ -16,6 +17,7 @@ pub struct Pass {
     body: wgpu::RenderPipeline,
     tree_shadow: wgpu::RenderPipeline,
     body_shadow: wgpu::RenderPipeline,
+    first_instance: bool,
 }
 
 type Sees<'a> = &'a dyn Fn([f32; 3], [f32; 3]) -> bool;
@@ -80,6 +82,7 @@ impl Pass {
             body: pipeline(&bodies, &surfaces, "vs_skinned", "fs_body", &skinned, false),
             tree_shadow: pipeline(&tree_shadows, &shadows, "vs_tree_shadow", "fs_tree_shadow", &flat, true),
             body_shadow: pipeline(&body_shadows, &shadows, "vs_body_shadow", "fs_body_shadow", &skinned, true),
+            first_instance: Binds::new(device).first_instance,
         }
     }
 
@@ -131,15 +134,16 @@ impl Pass {
         out
     }
 
-    fn issue(pass: &mut wgpu::RenderPass<'_>, d: &TreeDraw) {
-        pass.set_bind_group(1, &d.part.material.bind_group, &[]);
-        pass.set_vertex_buffer(0, d.part.mesh.vertices.slice(..));
-        // An offset into the instances rather than a first instance: WebGL2 has no base instance.
-        let stride = size_of::<Instance>() as u64;
-        pass.set_vertex_buffer(1, d.instances.slice(d.first as u64 * stride..(d.first + d.count) as u64 * stride));
-        pass.set_index_buffer(d.part.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-        crate::stats::count(d.part.mesh.count, d.count);
-        pass.draw_indexed(0..d.part.mesh.count, 0, 0..d.count);
+    /// Issues `draws`, a part's together, so its material and mesh are bound once for every group drawing it.
+    fn issue(pass: &mut wgpu::RenderPass<'_>, binds: &mut Binds, draws: &mut [&TreeDraw]) {
+        draws.sort_by_key(|d| d.part as *const Part);
+        for d in draws {
+            binds.group(pass, 1, &d.part.material.bind_group);
+            binds.vertices(pass, 0, &d.part.mesh.vertices, 0, None);
+            binds.indices(pass, &d.part.mesh.indices);
+            crate::stats::count(d.part.mesh.count, d.count);
+            binds.instanced(pass, d.instances, size_of::<Instance>() as u64, (d.first, d.count), 0..d.part.mesh.count);
+        }
     }
 
     /// Draws the dressing into the scene pass, whose group 0 (the world) is already bound.
@@ -150,11 +154,10 @@ impl Pass {
     /// `draw` with its levels of detail picked from `eye`: a gate's window draws from a camera carried through it.
     pub fn draw_at(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], sees: Sees, eye: Vec3) {
         let draws = Self::tree_draws(scene, extra, sees, eye, None);
+        let mut binds = Binds::with(self.first_instance);
         for (pipeline, bark) in [(&self.leaves, false), (&self.bark, true)] {
             pass.set_pipeline(pipeline);
-            for d in draws.iter().filter(|d| d.part.bark == bark) {
-                Self::issue(pass, d);
-            }
+            Self::issue(pass, &mut binds, &mut draws.iter().filter(|d| d.part.bark == bark).collect::<Vec<_>>());
         }
         self.bodies(pass, scene, &self.body, None, sees, eye);
     }
@@ -180,9 +183,8 @@ impl Pass {
         pass.set_pipeline(&self.tree_shadow);
         pass.set_bind_group(0, light, &[]);
         let eye = scene.camera.transform.w_axis.truncate();
-        for d in Self::tree_draws(scene, extra, sees, eye, Some(impostors_from)) {
-            Self::issue(pass, &d);
-        }
+        let draws = Self::tree_draws(scene, extra, sees, eye, Some(impostors_from));
+        Self::issue(pass, &mut Binds::with(self.first_instance), &mut draws.iter().collect::<Vec<_>>());
         self.bodies(pass, scene, &self.body_shadow, Some(texel), sees, eye);
     }
 
