@@ -61,6 +61,8 @@ pub struct LifeMesh {
     /// Model-space bounds, for culling.
     pub min: Vec3,
     pub max: Vec3,
+    /// Coarser index lists over the same vertices (`lod`), for a crowd's people and the grazing animals further off.
+    pub lods: Vec<crate::lod::Lod>,
 }
 
 impl LifeMesh {
@@ -76,7 +78,13 @@ impl LifeMesh {
             count: indices.len() as u32,
             min,
             max,
+            lods: Vec::new(),
         })
+    }
+
+    /// The index list to draw from `distance` metres away, or into a shadow map of `texel` metre texels.
+    pub fn level(&self, distance: f32, texel: f32) -> (&wgpu::Buffer, u32) {
+        crate::lod::pick(&self.lods, (&self.indices, self.count), distance, texel)
     }
 
     /// A glb's meshes merged into one, as Godot's Look.meshes keeps the file's first (and only) mesh.
@@ -98,7 +106,11 @@ impl LifeMesh {
             }));
             indices.extend(p.indices.iter().map(|i| i + base));
         }
-        LifeMesh::new(device, &vertices, &indices)
+        let mut mesh = LifeMesh::new(device, &vertices, &indices)?;
+        // The people's and animals' moves read only their vertices, which every level keeps.
+        let positions: Vec<[f32; 3]> = vertices.iter().map(|v| v.position).collect();
+        mesh.lods = crate::lod::upload(device, &crate::lod::simplify(&positions, &indices));
+        Some(mesh)
     }
 }
 

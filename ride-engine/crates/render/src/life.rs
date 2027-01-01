@@ -230,7 +230,32 @@ impl Life {
             });
             life.by_path.insert(path.to_string(), mesh);
         }
+        life.preload(device, library);
         life
+    }
+
+    /// Loads every model the life may place up front, behind the loading card, so a tile bringing the first of a kind
+    /// doesn't stall its frame decoding it. One missing now is left to load when first wanted.
+    fn preload(&mut self, device: &wgpu::Device, library: &assets::Library) {
+        let mut names: Vec<String> = ["cow", "sheep", "horse"].iter().flat_map(|a| [a.to_string(), format!("{a}_lying")]).collect();
+        names.extend(["person_runner", "person_shoulders", "person_shoulders_far", "bird", "duck", "swan"].map(String::from));
+        for (near, far) in FLEET.iter().chain(&[("yacht_moored", "yacht_moored_far")]) {
+            names.extend([near.to_string(), far.to_string()]);
+        }
+        for build in 0..8 {
+            names.extend([format!("person_{build}"), format!("person_{build}_far")]);
+            names.extend(POSED.iter().map(|(_, pose)| format!("person_{build}_{pose}")));
+        }
+        for name in names {
+            let path = format!("{DIR}{name}.glb");
+            if self.by_path.contains_key(&name) || !library.has(&path) {
+                continue;
+            }
+            if let Some(m) = LifeMesh::load(device, library, &path) {
+                self.meshes.push(m);
+                self.by_path.insert(name, Some(self.meshes.len() - 1));
+            }
+        }
     }
 
     fn mesh(&mut self, device: &wgpu::Device, library: &assets::Library, name: &str) -> Option<usize> {
@@ -449,30 +474,33 @@ impl Life {
         })
     }
 
-    fn issue(&self, pass: &mut wgpu::RenderPass<'_>, c: &Cell) {
+    /// A cell's draw, its mesh at the level of detail for its nearest point from `eye` (`texel`: a shadow map's).
+    fn issue(&self, pass: &mut wgpu::RenderPass<'_>, c: &Cell, eye: Vec3, texel: f32) {
         let m = &self.meshes[c.mesh];
+        let nearest = Vec3::from(c.min).max(eye.min(Vec3::from(c.max)));
+        let (indices, count) = m.level(nearest.distance(eye), texel);
         pass.set_vertex_buffer(0, m.vertices.slice(..));
         pass.set_vertex_buffer(1, c.instances.slice(..));
-        pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-        crate::stats::count(m.count, c.count);
-        pass.draw_indexed(0..m.count, 0, 0..c.count);
+        pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+        crate::stats::count(count, c.count);
+        pass.draw_indexed(0..count, 0, 0..c.count);
     }
 
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, eye: Vec3, sees: &dyn Fn([f32; 3], [f32; 3]) -> bool) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, &self.group, &[]);
         for c in self.visible(eye, false, sees) {
-            self.issue(pass, c);
+            self.issue(pass, c, eye, 0.0);
         }
         self.fleet.issue(pass, &self.meshes, sees);
     }
 
-    /// The near models' shadows in their modelled pose, as a cascade's pass draws them.
-    pub fn shadow(&self, pass: &mut wgpu::RenderPass<'_>, light: &wgpu::BindGroup, eye: Vec3, sees: &dyn Fn([f32; 3], [f32; 3]) -> bool) {
+    /// The near models' shadows in their modelled pose, as a cascade's pass of `texel` metre texels draws them.
+    pub fn shadow(&self, pass: &mut wgpu::RenderPass<'_>, light: &wgpu::BindGroup, eye: Vec3, texel: f32, sees: &dyn Fn([f32; 3], [f32; 3]) -> bool) {
         pass.set_pipeline(&self.shadow);
         pass.set_bind_group(0, light, &[]);
         for c in self.visible(eye, true, sees) {
-            self.issue(pass, c);
+            self.issue(pass, c, eye, texel);
         }
     }
 }

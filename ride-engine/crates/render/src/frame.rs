@@ -210,10 +210,11 @@ impl Renderer {
             }
             if let Some(life) = self.life.as_ref().filter(|_| !far && !self.skips("life")) {
                 next!("sh life");
-                life.shadow(&mut pass, &self.shadows.bind_groups[i], eye, &|a, b| frustum.sees(a, b));
+                life.shadow(&mut pass, &self.shadows.bind_groups[i], eye, texel, &|a, b| frustum.sees(a, b));
             }
         }
 
+        stats::lap("scene");
         self.sky.march(device, &mut encoder, &bind_group, render, None, self.timer.as_ref(), "sky");
         let targets = self.targets.as_ref().unwrap();
         {
