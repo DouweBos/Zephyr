@@ -210,6 +210,19 @@ impl World {
         })
     }
 
+    /// On a dyke's grass, from its waterline to its land-side toe: metres past the toe (negative on the faces and crest).
+    /// None off every dyke, and more than 20 m past its toe.
+    pub fn dyke_face(&self, x: f64, y: f64) -> Option<f64> {
+        self.waters().0.iter().filter(|w| w.extras.banks.is_some_and(|b| b.crest > 0.0)).filter_map(|w| {
+            if w.line.is_far(x, y, w.reach() + 20.0) {
+                return None;
+            }
+            let a = w.across(x, y);
+            let past = a.d - a.section.reach();
+            (a.d >= a.section.half && past < 20.0 && a.section.banks.is_some_and(|b| b.sides.holds(a.side))).then_some(past)
+        }).reduce(f64::min)
+    }
+
     /// Within a banked river's banks, out to where its land-side slope meets the land.
     pub fn on_banks(&self, x: f64, y: f64) -> bool {
         self.waters().0.iter().filter(|w| w.extras.banks.is_some()).any(|w| {

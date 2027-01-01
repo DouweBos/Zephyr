@@ -128,7 +128,7 @@ impl<'a> Classifier<'a> {
         if map.island(x, y).is_some() {
             return Class::Rock;
         }
-        if self.glades.iter().any(|&(gx, gy, r)| (gx - x).hypot(gy - y) < r) {
+        if self.glades.iter().any(|&(gx, gy, r)| (gx - x).hypot(gy - y) < r) || self.w.dyke_face(x, y).is_some_and(|p| p < 0.0) {
             return Class::Lawn;
         }
         if crate::place::town_plan::built_up(self.w, x, y) {

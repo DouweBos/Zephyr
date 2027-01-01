@@ -198,7 +198,8 @@ fn rock(v: usize, scale: f32) -> Choice {
 pub fn choose(x: f64, y: f64, roll: f64, pick: f64, w: &World) -> Option<Choice> {
     let road = w.map.nearest_road(x, y);
     let roadside = road.as_ref().map_or(999.0, RoadHit::roadside_m);
-    if !(roadside > CLEAR_M) || w.in_glade(x, y) {
+    // Nothing woody on a dyke: roots breach it.
+    if !(roadside > CLEAR_M) || w.in_glade(x, y) || w.dyke_face(x, y).is_some_and(|p| p < 2.0) {
         return None;
     }
     let h = w.map.terrain(x, y);

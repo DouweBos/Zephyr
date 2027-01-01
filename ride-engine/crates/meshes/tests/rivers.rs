@@ -226,3 +226,25 @@ fn nothing_grows_in_raised_water() {
     let under: Vec<_> = vertices(&mesh).filter(|&(_, x, y, _)| land.water_floor(x, y).is_some()).map(|(i, ..)| mesh.uvs[i].x % 100.0).collect();
     assert!(!under.is_empty() && under.iter().all(|&r| r < 7.35), "the bed's roadside: {under:?}");
 }
+
+#[test]
+fn a_dyke_is_mown_grass_down_both_faces() {
+    let w = canal();
+    let x = -10100.0;
+    let mesh = tiles::terrain(key(0, x, CANAL_Y - 30.0), w);
+    // The south side has no road along its crest. The terrain's uv.x packs metres to the road: the faces read as a kept verge, never the polder's parcels.
+    let roadside = |d: f64| {
+        let (i, ..) = vertices(&mesh).min_by(|a, b| (a.1 - x).hypot(a.2 - CANAL_Y - d).total_cmp(&(b.1 - x).hypot(b.2 - CANAL_Y - d))).unwrap();
+        mesh.uvs[i].x % 100.0
+    };
+    for d in [-25.0, -33.0, -37.0] {
+        let r = roadside(d);
+        assert!(r >= 7.35 && r < 8.5, "{d} m out reads as {r} m from a road");
+    }
+    assert!(roadside(-120.0) > 20.0, "the polder beyond is fields again");
+    let trees = tiles::scenery(key(0, x, CANAL_Y - 30.0), w).instances.into_iter().filter(|i| matches!(i.kind, SceneryKind::Broadleaf | SceneryKind::Poplar | SceneryKind::Conifer)).filter(|i| {
+        let o = i.transform.origin();
+        w.dyke_face(o.x as f64, -o.z as f64).is_some_and(|p| p < 0.0)
+    }).count();
+    assert_eq!(trees, 0, "trees on the dyke");
+}

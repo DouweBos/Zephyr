@@ -343,6 +343,10 @@ pub fn skyline(key: TileKey, w: &World, out: &mut TileScenery) {
 }
 
 /// Everything the generator places in a tile: `placed`, then a near tile's clutter scattered from the cover classes.
+/// The roadside a dyke's faces are painted as: a kept verge, past where the renderer grows only lawn (7.35 m) and short
+/// of its ditch-side willow rows (8 m).
+pub const DYKE_VERGE_M: f64 = 7.6;
+
 pub fn scenery(key: TileKey, w: &World) -> TileScenery {
     let mut out = placed(key, w);
     clutter(key, w, &crate::clutter::DesignGround::new(w, key.min_x(), key.min_y(), key.size()), &mut out);
@@ -469,6 +473,12 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
             // So is a raised river's bed, which stands too high for the renderer's low-ground test to keep it bare.
             if built_up || (key.level < 2 && w.under_sectioned_water(x, y)) {
                 roadside = world::swift::smin(roadside, 7.0);
+            }
+            // A dyke is mown grass down both faces, a verge giving way to the polder past its toe.
+            if key.level < 2 {
+                if let Some(past) = w.dyke_face(x, y) {
+                    roadside = world::swift::smin(roadside, DYKE_VERGE_M + past.max(0.0));
+                }
             }
             roadsides[k] = roadside;
             near[k] = road.as_ref().map_or(99.0, |r| r.roadside_m()) < FINE_REACH_M || (key.level == 0 && w.on_banks(x, y));
