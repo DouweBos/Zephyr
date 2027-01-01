@@ -1,6 +1,7 @@
 //! Rides a route at speed through the engine's own world stream, as the app does, and reports the distance at which
 //! each piece of scenery first comes in (streamed, built and within its layer's reach, in view): large scenery
-//! (`--large`, 2.5 m) must come in no nearer than `--min` (100 m). Exits 3 when any does.
+//! (`--large`, 2.5 m) must come in no nearer than `--min` (100 m), and no tile's placement may overhang the box its
+//! scenery is culled by. Exits 3 when any does.
 //!
 //!     ride-popin --route <id> --from <km> --to <km> [--speed 16] [--min 100] [--large 2.5] [--level <dir>]
 //!                [--design <aeolia.json>] [--assets <world/assets>]
@@ -111,7 +112,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::thread::sleep(Duration::from_millis(20));
     };
     let route = world.route(&a.route).ok_or_else(|| format!("no route {}", a.route))?;
+    // The far side of a gate streams in ahead of it, as the app's poser asks (`Poser::through_gates`).
+    engine.poser = Some(ride_core::live::pose::Poser::new(&[]));
     let place = |engine: &mut ride_core::Engine, m: f64| {
+        let spacing = world::route::SPACING;
+        let beyond = route.gate_between(m - spacing - 40.0, m + ride_core::live::pose::GATE_PREFETCH_M).map(|g| {
+            let p = route.position(g + spacing);
+            (p.x, p.y)
+        });
+        if let Some(poser) = engine.poser.as_mut() {
+            poser.beyond = beyond;
+        }
         let p = route.position(m);
         engine.feed(&viewer::built::chase_frame((p.x, p.y, p.elevation_m, p.heading)));
     };
@@ -140,8 +151,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for (model, (count, past)) in over.iter().take(25) {
         println!("overhang {model:?} x{count}: up to {past:.1} m past its tile's box");
     }
+    let overhung = over.len();
     if std::env::var("POPIN_OVERHANG_ONLY").is_ok() {
-        return Ok(());
+        std::process::exit(if overhung > 0 { 3 } else { 0 });
     }
 
     let census = |engine: &ride_core::Engine| {
@@ -225,7 +237,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         near.len()
     };
     println!("POPIN {} {:.2}-{:.2} km at {:.0} m/s, {fps:.0} fps, peak rss {:.1} GB", a.route, a.from, a.to, a.speed, rss_peak as f64 / 1e9);
-    let bad = report("appeared", &appeared) + report("vanished", &vanished);
+    let bad = report("appeared", &appeared) + report("vanished", &vanished) + overhung;
     std::process::exit(if bad > 0 { 3 } else { 0 });
 }
 
