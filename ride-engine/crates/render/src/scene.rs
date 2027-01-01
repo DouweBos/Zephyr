@@ -94,6 +94,10 @@ pub struct Scene {
     pub ground: crate::ground::Ground,
     /// What the island editor picks and the lines it draws over the frame.
     pub editor: crate::pick::EditorLayer,
+    /// Tiles removed, freed a few a frame.
+    pub retired: crate::retire::Retired<Tile>,
+    /// The far side of a gate the camera nears (x, z): the ground cover there builds ahead of the cut.
+    pub beyond: Option<glam::Vec2>,
 }
 
 impl Default for Scene {
@@ -119,6 +123,8 @@ impl Default for Scene {
             pose_override: None,
             ground: Default::default(),
             editor: Default::default(),
+            retired: Default::default(),
+            beyond: None,
         }
     }
 }
@@ -182,11 +188,20 @@ impl Scene {
             zwl::Message::TileRemove(key) => {
                 self.ground.remove_tile(key);
                 self.editor.remove_tile(key);
-                self.tiles.remove(&key);
+                if let Some(tile) = self.tiles.remove(&key) {
+                    self.retired.push(tile);
+                }
+                // A front end that sends no frames still frees them.
+                if self.retired.len() > 512 {
+                    self.retired.tidy();
+                }
                 self.revision += 1;
             }
             zwl::Message::Rider(r) => self.add_rider(device, r),
-            zwl::Message::Frame(f) => self.frame(queue, &f),
+            zwl::Message::Frame(f) => {
+                self.frame(queue, &f);
+                self.retired.tidy();
+            }
             zwl::Message::LandCover(l) => {
                 self.ground.land = Some(l.clone());
                 self.land_cover = Some(l);

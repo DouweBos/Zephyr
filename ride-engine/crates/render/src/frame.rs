@@ -121,7 +121,7 @@ impl Renderer {
         }
         let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
         if self.ground_cover {
-            self.ground.update(device, &scene.ground, &ground::TreeModels::new(scene), eye);
+            self.ground.update(device, &scene.ground, &ground::TreeModels::new(scene), eye, scene.beyond);
             self.ground.extend_draws(scene, eye, true, &mut ground_shadows);
             self.ground.extend_draws(scene, eye, false, &mut ground_draws);
         }

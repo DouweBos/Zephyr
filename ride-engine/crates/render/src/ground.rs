@@ -39,6 +39,8 @@ const BUILDS_PER_FRAME: usize = 12;
 /// And no more once this much of the frame has gone on them.
 #[cfg(not(target_arch = "wasm32"))]
 const BUILD_TIME: std::time::Duration = std::time::Duration::from_millis(3);
+/// A camera moving further than this in a frame has cut, metres.
+const CUT_M: f32 = 500.0;
 
 struct TuftMesh {
     vertices: wgpu::Buffer,
@@ -83,6 +85,10 @@ pub struct GroundCover {
     tufts: HashMap<(i32, i32), TuftChunk>,
     chunks: HashMap<(Layer, i32, i32), PropChunk>,
     schedule: Schedule,
+    /// Where the camera was last frame.
+    eye: Option<Vec2>,
+    /// Chunks out of reach, freed a few a frame.
+    retired: crate::retire::Retired<(Option<TuftChunk>, Option<PropChunk>)>,
 }
 
 impl GroundCover {
@@ -154,17 +160,26 @@ impl GroundCover {
             tufts: HashMap::new(),
             chunks: HashMap::new(),
             schedule: Schedule::default(),
+            eye: None,
+            retired: Default::default(),
         }
     }
 
-    /// Follows the camera: chunks out of reach go, those coming into it, on finer ground or due their near detail are
-    /// built a few a frame nearest first (all at once for the first view), each drawn as it was until rebuilt.
-    pub fn update(&mut self, device: &wgpu::Device, ground: &Ground, models: &props::TreeModels, eye: Vec3) {
+    /// Follows the camera, and `beyond` a gate's far side it nears: chunks out of reach go, those coming into it, on
+    /// finer ground or due their near detail are built a few a frame nearest first (all at once for the first view),
+    /// each drawn as it was until rebuilt.
+    pub fn update(&mut self, device: &wgpu::Device, ground: &Ground, models: &props::TreeModels, eye: Vec3, beyond: Option<Vec2>) {
         let first = self.schedule.is_empty();
-        for id in self.schedule.update(Vec2::new(eye.x, eye.z), ground.revision) {
+        let at = Vec2::new(eye.x, eye.z);
+        // The frame a camera cuts through a gate builds nothing: its far side was built on the way, and the cut's
+        // own frame has the dropped tiles' work to do.
+        let cut = !first && self.eye.is_some_and(|e| e.distance(at) > CUT_M);
+        self.eye = Some(at);
+        for id in self.schedule.update(at, beyond, ground.revision) {
             self.drop_chunk(id);
         }
-        let budget = if first { usize::MAX } else { BUILDS_PER_FRAME };
+        self.retired.tidy();
+        let budget = if first { usize::MAX } else if cut { 0 } else { BUILDS_PER_FRAME };
         #[cfg(not(target_arch = "wasm32"))]
         let started = std::time::Instant::now();
         for _ in 0..budget {
@@ -179,11 +194,8 @@ impl GroundCover {
     }
 
     fn drop_chunk(&mut self, (layer, x, z): (Layer, i32, i32)) {
-        if layer == Layer::Cards {
-            self.tufts.remove(&(x, z));
-        } else {
-            self.chunks.remove(&(layer, x, z));
-        }
+        let chunk = if layer == Layer::Cards { (self.tufts.remove(&(x, z)), None) } else { (None, self.chunks.remove(&(layer, x, z))) };
+        self.retired.push(chunk);
     }
 
     fn build(&mut self, device: &wgpu::Device, ground: &Ground, models: &props::TreeModels, id: (Layer, i32, i32)) {

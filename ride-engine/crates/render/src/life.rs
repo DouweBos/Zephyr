@@ -99,6 +99,8 @@ pub struct Life {
     builds: Vec<([f32; 2], f32)>,
     /// Each tile's cells, with its life's address to spot a rebuilt tile (an address keeps the engine Send).
     tiles: HashMap<zwl::TileKey, (usize, Vec<Cell>, Vec<sea::Stretch>)>,
+    /// Cells whose tiles went, freed a few a frame.
+    retired: crate::retire::Retired<Vec<Cell>>,
     /// The lane boats this frame.
     fleet: sea::Fleet,
 }
@@ -212,6 +214,7 @@ impl Life {
             by_path: HashMap::new(),
             builds,
             tiles: HashMap::new(),
+            retired: Default::default(),
             fleet: sea::Fleet::default(),
         };
         for (path, (v, i)) in [
@@ -248,7 +251,14 @@ impl Life {
         let Some(library) = scene.dressing.as_ref().map(|d| &d.library) else { return };
         let about = scene.atmosphere.as_ref().map_or(1.0, |a| birds::presence(a.daylight, a.rain));
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&scene.focus.extend(about).to_array()));
-        self.tiles.retain(|key, (ptr, _, _)| scene.tiles.get(key).is_some_and(|t| Arc::as_ptr(&t.life).addr() == *ptr));
+        let gone: Vec<zwl::TileKey> =
+            self.tiles.iter().filter(|(key, (ptr, _, _))| scene.tiles.get(key).is_none_or(|t| Arc::as_ptr(&t.life).addr() != *ptr)).map(|(k, _)| *k).collect();
+        for key in gone {
+            if let Some((_, cells, _)) = self.tiles.remove(&key) {
+                self.retired.push(cells);
+            }
+        }
+        self.retired.tidy();
         for (key, tile) in &scene.tiles {
             if tile.life.is_empty() || self.tiles.contains_key(key) {
                 continue;

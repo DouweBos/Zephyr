@@ -23,6 +23,7 @@ mod overlay;
 pub mod pick;
 mod post;
 mod reflections;
+pub mod retire;
 pub mod scene;
 mod setpieces;
 mod shadow;

@@ -32,6 +32,8 @@ pub struct Wood {
 pub struct Horizon {
     /// Each tile's woods, with the address of the grid they were planted on (an address keeps the engine Send), to plant again when it's replaced.
     pub tiles: HashMap<zwl::TileKey, (usize, Vec<Wood>)>,
+    /// Woods whose tiles went, freed a few a frame.
+    retired: crate::retire::Retired<Vec<Wood>>,
 }
 
 impl Horizon {
@@ -40,7 +42,14 @@ impl Horizon {
         if variants.contains(&0) {
             return;
         }
-        self.tiles.retain(|key, (ptr, _)| ground.grids.get(key).is_some_and(|g| g.heights.as_ptr().addr() == *ptr));
+        let gone: Vec<zwl::TileKey> =
+            self.tiles.iter().filter(|(key, (ptr, _))| ground.grids.get(key).is_none_or(|g| g.heights.as_ptr().addr() != *ptr)).map(|(k, _)| *k).collect();
+        for key in gone {
+            if let Some((_, woods)) = self.tiles.remove(&key) {
+                self.retired.push(woods);
+            }
+        }
+        self.retired.tidy();
         for (key, grid) in &ground.grids {
             if key.level < 1 || self.tiles.contains_key(key) {
                 continue;
