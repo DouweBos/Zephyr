@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// The ride engine's quality tier (ride_core's `QualityTier`), with the frame rate the display link is capped to.
+/// The ride engine's quality tier (ride_core's `QualityTier`), with the frame rate the display link is locked to.
 enum RideQuality: UInt8, Equatable {
     case full = 0, balanced = 1, saver = 2
 
@@ -20,7 +20,7 @@ enum RideQuality: UInt8, Equatable {
         }
     }
 
-    var maxFrameRate: Int { self == .saver ? 30 : 60 }
+    var frameRate: Int { self == .saver ? 30 : 60 }
 
     /// At critical heat the ride suggests riding on with the world off.
     static func suggestsNumbersOnly(thermal: ProcessInfo.ThermalState) -> Bool { thermal == .critical }

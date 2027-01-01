@@ -29,6 +29,10 @@ Status: confirmed by @DouweBos (Douwe), 2027-01-01: iPad is supported with its o
 6. **Heat and battery:** the render quality steps down with the device's thermal state or Low Power Mode, through the engine's quality tier: Full (60 Hz, full resolution, full draw distance), Balanced (60 Hz, lower resolution, 80% of the draw distance) and Saver (30 Hz, lower resolution, no ground cover, 60% of the draw distance); at a critical thermal state a banner suggests Numbers only. Below 20% battery, not charging, a banner says so; below 10% it turns red. (observed)
    - **Draw distance** (confirmed by Douwe, 2027-01-01: thermal tiers shorten the draw distance): one scale per tier, which the stream's lead ahead and the ground cover's reach (shrubs, hedges, vines, far trees and farm props) multiply by; their grow-in band scales with it, so large scenery still grows in rather than popping at the shorter range; the grass keeps its own short radius. A tier change rebuilds the cover chunks that stay, drawn as they were until rebuilt, and drops those beyond. (observed)
 7. **Lock screen:** the iPhone and iPad show the ride's Live Activity from their own ride as they do from a Mac's: power, the interval and its time left, distance and time. (observed)
+8. **Fixed frame rate** (confirmed by Douwe, 2027-01-01: rides on iPad and iPhone run at a fixed frame rate): the display link is locked to one rate (its minimum, maximum and preferred all the same, on a ProMotion iPad too): 60 Hz at Full and Balanced, 30 Hz at Saver, never floating between them (observed):
+   - Each frame steps the ride's simulation and animation by exactly one frame of that rate, or whole frames after a missed refresh (at most six), so motion stays even. (observed)
+   - The tier changes only once the thermal state (or Low Power Mode) has held its new reading for 30 s, so the rate doesn't flip; a ride opens at the device's tier straight away, and critical heat applies at once. The switch is one clean step to the new rate. (observed)
+   - **Settings › Zephyr Ride › Frame rate:** Auto (the tiers above), 60 fps or 30 fps (battery saver). At critical heat every choice drops to 30. Not on the Mac, which follows its display. (observed)
 
 ## States
 
@@ -46,6 +50,8 @@ Status: observed
 | Thermal state nominal, not Low Power Mode | Full quality |
 | Thermal state fair | Balanced |
 | Thermal state serious, or Low Power Mode | Saver |
+| Thermal state changed for under 30 s | The tier and frame rate stay as they were |
+| Frame rate 60 fps or 30 fps | That rate whatever the tier, 30 at critical heat |
 | Thermal state critical | Saver, and a banner: "Your device is hot. Numbers only keeps riding with the world off." with a Numbers only button |
 | Battery under 20%, not charging | A quiet banner: "Battery 18%: plug in to finish the ride" |
 | Battery under 10%, not charging | The banner in red |
@@ -60,8 +66,12 @@ Status: observed
 - [iPad] [iPhone] Given the device and its window's shape, when a ride opens, then the layout is the stand, portrait, holder or holder-landscape one above. test `RideOnDeviceTests.swift#theLayoutFollowsTheDeviceAndItsShape`, preview `Ride on iPad, stand`, preview `Ride on iPad, portrait`, preview `Ride on iPhone, holder`
 - [iPad] [iPhone] Given Numbers only, when a ride opens, then the world isn't drawn. test `RideOnDeviceTests.swift#numbersOnlyTurnsTheWorldOff`
 - [Mac] Given the Mac, when a ride opens, then its layout is the Mac's. test `RideOnDeviceTests.swift#theLayoutFollowsTheDeviceAndItsShape`
-- [iPad] [iPhone] Given the thermal state and Low Power Mode, when they change, then the quality tier is Full, Balanced or Saver as above, and its frame rate cap 60 or 30 Hz. test `RideOnDeviceTests.swift#heatAndLowPowerStepTheQualityDown`, test `quality.rs#each_tier_sets_its_frame_budget_and_resolution`
+- [iPad] [iPhone] Given the thermal state and Low Power Mode, when they change, then the quality tier is Full, Balanced or Saver as above, and its frame rate 60 or 30 Hz. test `RideOnDeviceTests.swift#heatAndLowPowerStepTheQualityDown`, test `quality.rs#each_tier_sets_its_frame_budget_and_resolution`
 - [iPad] [iPhone] Given a tier, when the engine applies it, then the draw distance is full, 80% or 60%, the stream's lead and the ground cover's reach and grow-in shortening with it, and the chunks past the new reach going. test `quality.rs#warmer_tiers_draw_shorter`, test `world_stream_tests.rs#a_shorter_draw_distance_leads_less_far_ahead`, test `schedule.rs#a_shorter_draw_distance_drops_the_far_chunks_and_rebuilds_the_rest`
+- [iPad] [iPhone] Given the tier and the Frame rate setting, when the ride draws, then the display link is locked to 60 or 30 Hz as above, 30 at critical heat, and never anything between. test `RideFramePacingTests.swift#theRateFollowsTheTierOrTheRidersSetting`
+- [iPad] [iPhone] Given a fixed rate, when a refresh comes, then the ride steps by whole frames of it, jitter and all. test `RideFramePacingTests.swift#theRideStepsByWholeFramesOfTheRate`
+- [iPad] [iPhone] Given the thermal state changing, when it hasn't held for 30 s, then the tier stays; held, it changes in one step; critical applies at once. test `RideFramePacingTests.swift#aTierChangesOnlyOnceTheHeatHasHeldThirtySeconds`
+- [iPad] [iPhone] Given a ride at a fixed rate, when it runs, then its display refreshes come at even intervals, with no alternating 16 and 33 ms. no coverage: checked with the ride's debug pacing log (category WorldFrames) on the iPhone simulator: at 30 Hz every gap 33 ms (p10, p50 and p90), 0–5 of 120 frames off; at 60 Hz the simulator can't draw the ride inside 16.7 ms (20–29 ms of frame work), so 60 needs a device to check. A screen recording of the simulator doesn't show the app's own pacing (observed)
 - [iPad] [iPhone] Given the battery under 20% and not charging, when the ride shows, then it warns, red under 10%, and not at all while charging. test `RideOnDeviceTests.swift#aLowBatteryWarnsUntilPluggedIn`
 - [iPad] [iPhone] Given the device riding, when a Mac rides nearby, then the companion's banner and cover don't show; with no ride of its own, they do. test `RideOnDeviceTests.swift#theDeviceRidingIsNotTheCompanion`
 - [iPad] [iPhone] Given the touch bar, when it lays out, then every button is at least 64 pt and labelled. test `RideOnDeviceTests.swift#theTouchBarsButtonsAreBigAndLabelled`, preview `Ride touch bar`
@@ -85,7 +95,7 @@ Status: observed
 - **iPad:** the stand layout holds the Mac's HUD cards, larger to read from the bike, but moves them to the screen's edges so the road ahead stays clear, where the Mac stacks the numbers and workout over the top middle; portrait stacks it because the world is wider than it is tall.
 - **iPhone:** numbers lead, since a handlebar phone is read at a glance and the world is small; Numbers only saves battery and heat on long rides.
 - **Mac:** unchanged, and still hosts the companion; an iPad or iPhone riding hosts one too ([Ride companion](ride-companion.md)).
-- **Simulator:** its GPU isn't the device's; frame times measured there say little about a real iPad or iPhone.
+- **Simulator:** its GPU isn't the device's; frame times measured there say little about a real iPad or iPhone, and it can't hold 60 Hz with the world drawn.
 
 ## Conformance
 
@@ -100,7 +110,7 @@ Status: observed
 
 ## Open questions
 
-None.
+- Auto locked at 60 on a device that can't draw the ride inside 16.7 ms paces unevenly: should Auto also drop to 30 once frames have missed 60 for a while (held 30 s like the heat)? Owner: Douwe.
 
 ## Implementations
 

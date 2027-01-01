@@ -17,13 +17,25 @@ final class RideDeviceMonitor {
     private(set) var lowPower = false
     private(set) var batteryLevel: Float?
     private(set) var charging = false
+    /// The tier once the heat has held for 30 s, so the frame rate steps cleanly rather than flipping.
+    private(set) var held = RideTierHold()
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var recheck: Task<Void, Never>?
 
     var quality: RideQuality {
         #if os(iOS)
-        LaunchOptions.rideQuality ?? RideQuality.tier(thermal: thermal, lowPower: lowPower)
+        LaunchOptions.rideQuality ?? held.tier
         #else
         .full
+        #endif
+    }
+
+    /// The frame rate the ride is locked to on an iPad or iPhone, from the rider's setting; nil on the Mac.
+    func frameRate(_ setting: RideFrameRate) -> Int? {
+        #if os(iOS)
+        setting.rate(quality: quality, thermal: thermal)
+        #else
+        nil
         #endif
     }
 
@@ -39,6 +51,9 @@ final class RideDeviceMonitor {
 
     func start() {
         guard observers.isEmpty else { return }
+        // A ride opens straight at the tier the device is in; only later changes wait.
+        let info = ProcessInfo.processInfo
+        held = RideTierHold(tier: RideQuality.tier(thermal: info.thermalState, lowPower: info.isLowPowerModeEnabled))
         read()
         let center = NotificationCenter.default
         var names: [Notification.Name] = [ProcessInfo.thermalStateDidChangeNotification, .NSProcessInfoPowerStateDidChange]
@@ -54,6 +69,8 @@ final class RideDeviceMonitor {
     }
 
     func stop() {
+        recheck?.cancel()
+        recheck = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         #if os(iOS)
@@ -64,11 +81,24 @@ final class RideDeviceMonitor {
     private func read() {
         thermal = ProcessInfo.processInfo.thermalState
         lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        holdTier()
         #if os(iOS)
         let device = UIDevice.current
         // -1 on the simulator and before monitoring starts: no warning rather than a wrong one.
         batteryLevel = device.batteryLevel < 0 ? nil : device.batteryLevel
         charging = device.batteryState == .charging || device.batteryState == .full
         #endif
+    }
+
+    /// Steps the held tier toward the heat's, and looks again when a waiting tier falls due.
+    private func holdTier(now: Date = .now) {
+        held.update(RideQuality.tier(thermal: thermal, lowPower: lowPower), now: now, immediate: thermal == .critical)
+        recheck?.cancel()
+        guard let due = held.due else { return }
+        recheck = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow) + 0.1))
+            guard !Task.isCancelled else { return }
+            self?.holdTier()
+        }
     }
 }

@@ -20,6 +20,7 @@ struct RideScreen: View {
     @State private var showsWorld = RideScreen.opensWorld(available: RideScreen.worldAvailable,
                                                           prefersFlat: ZephyrPreferences.ridesFlat())
     @State private var monitor = RideDeviceMonitor()
+    @AppStorage(ZephyrPreferences.Key.rideFrameRate, store: .standard) private var frameRateSetting = RideFrameRate.auto
     private let device = RideDeviceKind.current
 
     var body: some View {
@@ -138,7 +139,8 @@ struct RideScreen: View {
     /// Over the whole screen (the Mac, an iPad on a stand) it runs under the safe areas; in a device's stack it keeps to its slot.
     private func world(fills: Bool) -> some View {
         ZephyrWorldView(ride: ride, look: app.training.profile.riderLook, islands: app.importedRoutes.islandFiles,
-                        title: ride.title, quality: monitor.quality, onLoad: { ride.worldLoading($0) }, onGone: worldWent)
+                        title: ride.title, quality: monitor.quality, frameRate: monitor.frameRate(frameRateSetting),
+                        onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea(edges: fills ? .all : [])
     }
 

@@ -25,6 +25,8 @@ struct ZephyrWorldView: View {
     var title = "Zephyr Ride"
     /// The device's quality tier: the engine's resolution and ground cover, and the display link's frame rate.
     var quality = RideQuality.full
+    /// The fixed rate an iPad or iPhone draws and steps the ride at; nil on the Mac, which follows its display.
+    var frameRate: Int?
     /// How far the world has got, as it changes.
     var onLoad: (WorldLoad) -> Void = { _ in }
     /// The engine couldn't start or build the world: the ride screen shows the flat ride view instead.
@@ -52,6 +54,7 @@ struct ZephyrWorldView: View {
         }
         .onChange(of: driver?.phase) { if driver?.phase == .gone { onGone() } }
         .onChange(of: quality) { driver?.setQuality(quality) }
+        .onChange(of: frameRate) { driver?.setFrameRate(frameRate) }
         .onAppear(perform: start)
         .onDisappear {
             driver?.stop()
@@ -66,6 +69,7 @@ struct ZephyrWorldView: View {
         driver.onLoad = onLoad
         driver.world.onSnapped = { [weak gallery = ride.gallery] id, ok in gallery?.written(id, ok: ok) }
         driver.setQuality(quality)
+        driver.setFrameRate(frameRate)
         driver.start(islands: islands)
         self.driver = driver
     }
@@ -85,6 +89,9 @@ final class WorldDriver: NSObject {
     @ObservationIgnored private var load: WorldLoad?
     /// How long the last frame's work took, to tell a slow frame from a main thread held elsewhere.
     @ObservationIgnored private var took: CFTimeInterval = 0
+    /// The last couple of seconds' refresh intervals, logged as a pacing line to check the rate holds steady.
+    @ObservationIgnored private var gaps: [CFTimeInterval] = []
+    @ObservationIgnored private var works: [CFTimeInterval] = []
     private static let log = Logger(subsystem: "dev.houwert.zephyr", category: "WorldFrames")
     /// Frames, the ride's advance and the engine's pose and draw as intervals in Instruments' Points of Interest.
     private static let signposter = OSSignposter(subsystem: "dev.houwert.zephyr", category: .pointsOfInterest)
@@ -103,22 +110,35 @@ final class WorldDriver: NSObject {
         #else
         let link: CADisplayLink? = CADisplayLink(target: self, selector: #selector(frame(_:)))
         #endif
-        link?.preferredFrameRateRange = Self.frameRates(quality)
+        link?.preferredFrameRateRange = frameRates
         link?.add(to: .main, forMode: .common)
         self.link = link
     }
 
     @ObservationIgnored private var quality = RideQuality.full
+    @ObservationIgnored private var frameRate: Int?
 
-    /// A hot iPad or iPhone draws at 30 Hz and lower resolution; the engine holds the same budget.
+    /// A hot iPad or iPhone draws at a lower resolution; the engine holds the tier's budget.
     func setQuality(_ quality: RideQuality) {
         self.quality = quality
         world.setQuality(quality)
-        link?.preferredFrameRateRange = Self.frameRates(quality)
+        link?.preferredFrameRateRange = frameRates
     }
 
-    private static func frameRates(_ quality: RideQuality) -> CAFrameRateRange {
-        let rate = Float(quality.maxFrameRate)
+    /// An iPad or iPhone locks the display link to one rate, ProMotion too, so pacing never wanders between 60 and 30.
+    func setFrameRate(_ rate: Int?) {
+        guard rate != frameRate else { return }
+        frameRate = rate
+        last = nil
+        link?.preferredFrameRateRange = frameRates
+    }
+
+    private var frameRates: CAFrameRateRange {
+        if let frameRate {
+            let rate = Float(frameRate)
+            return CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        }
+        let rate = Float(quality.frameRate)
         return CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
     }
 
@@ -128,15 +148,33 @@ final class WorldDriver: NSObject {
         world.stop()
     }
 
+    private func logPacing(_ gap: CFTimeInterval) {
+        gaps.append(gap)
+        works.append(took)
+        guard gaps.count >= 120 else { return }
+        let work = Int((works.sorted()[works.count / 2] * 1000).rounded())
+        works.removeAll(keepingCapacity: true)
+        let ms = gaps.map { $0 * 1000 }.sorted()
+        let pick = { (q: Double) in Int(ms[Int(Double(ms.count - 1) * q)].rounded()) }
+        let target = frameRate.map { 1000 / Double($0) } ?? 1000 / 60
+        let uneven = ms.filter { abs($0 - target) > target * 0.25 }.count
+        let rate = frameRate ?? 0, p10 = pick(0.1), p50 = pick(0.5), p90 = pick(0.9), count = ms.count
+        // swiftlint:disable:next line_length
+        Self.log.debug("pacing \(rate, privacy: .public) Hz: \(count, privacy: .public) frames, gaps p10 \(p10, privacy: .public) p50 \(p50, privacy: .public) p90 \(p90, privacy: .public) ms, \(uneven, privacy: .public) off the rate; frame work p50 \(work, privacy: .public) ms")
+        gaps.removeAll(keepingCapacity: true)
+    }
+
     /// Who the riders were last dressed for; kits go to the engine only when that changes.
     @ObservationIgnored private var dressed: RiderLook??
 
     @objc private func frame(_ link: CADisplayLink) {
-        let gap = last.map { link.timestamp - $0 } ?? 1 / 60
-        let dt = Float(min(0.1, gap))
+        let gap = last.map { link.timestamp - $0 } ?? frameRate.map(RideFrameRate.frameTime) ?? 1 / 60
+        // At a fixed rate the ride steps by whole frames of it, so motion stays even; the Mac steps by the gap.
+        let dt = Float(frameRate.map { RideFrameRate.step(gap: gap, rate: $0) } ?? min(0.1, gap))
         last = link.timestamp
+        logPacing(gap)
         // A refresh missed with our own frame short means the main thread was held elsewhere: say how long ours took.
-        if gap > 0.04, world.load == .ready {
+        if gap > (frameRate.map { 1.5 / Double($0) } ?? 0.04), world.load == .ready {
             Self.log.debug("\(Int(gap * 1000), privacy: .public) ms between frames; the last took \(Int(self.took * 1000), privacy: .public) ms")
         }
         let began = CACurrentMediaTime()

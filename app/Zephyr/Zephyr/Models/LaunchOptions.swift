@@ -171,6 +171,8 @@ enum ZephyrPreferences {
         static let ridesFullScreen = "ZephyrRidesFullScreen"
         /// Rides open in the flat ride view rather than Zephyr World (also `-ZephyrRidesFlat YES`); this Mac's choice.
         static let ridesFlat = "ZephyrRidesFlat"
+        /// An iPad's or iPhone's fixed ride frame rate: `RideFrameRate`'s raw value.
+        static let rideFrameRate = "ZephyrRideFrameRate"
         static let showsNameTags = "ZephyrShowsNameTags"
         static let rideHUDLayout = "ZephyrRideHUDLayout"
         /// Zephyr Ride's time of day and weather (`WorldClock`, `WorldWeather` raw values; also launch flags, e.g.

@@ -64,7 +64,7 @@ struct RideOnDeviceTests {
         #expect(RideQuality.tier(thermal: .serious, lowPower: false) == .saver)
         #expect(RideQuality.tier(thermal: .critical, lowPower: false) == .saver)
         #expect(RideQuality.tier(thermal: .nominal, lowPower: true) == .saver)
-        #expect(RideQuality.full.maxFrameRate == 60 && RideQuality.balanced.maxFrameRate == 60 && RideQuality.saver.maxFrameRate == 30)
+        #expect(RideQuality.full.frameRate == 60 && RideQuality.balanced.frameRate == 60 && RideQuality.saver.frameRate == 30)
         // The engine's QualityTier numbering.
         #expect(RideQuality.full.rawValue == 0 && RideQuality.balanced.rawValue == 1 && RideQuality.saver.rawValue == 2)
         #expect(RideQuality.suggestsNumbersOnly(thermal: .critical) && !RideQuality.suggestsNumbersOnly(thermal: .serious))

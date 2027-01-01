@@ -164,6 +164,7 @@ private struct RideSection: View {
     @AppStorage(ZephyrPreferences.Key.rideVolume) private var volume = RideConditions.defaultVolume
     @AppStorage(ZephyrPreferences.Key.rideSound) private var sound = RideConditions.defaultSound
     @AppStorage(ZephyrPreferences.Key.ridesStartMuted, store: .standard) private var startsMuted = false
+    @AppStorage(ZephyrPreferences.Key.rideFrameRate, store: .standard) private var frameRate = RideFrameRate.auto
 
     var body: some View {
         Section {
@@ -176,6 +177,15 @@ private struct RideSection: View {
                 Text("Ride on the numbers and a map instead of Zephyr World: for an older Mac or a smaller screen, and on an "
                     + "iPad or iPhone, Numbers only, for battery and heat.")
             }
+            #if os(iOS)
+            Picker(selection: $frameRate) {
+                ForEach(RideFrameRate.allCases) { Text($0.title).tag($0) }
+            } label: {
+                Text("Frame rate")
+                Text("Rides run at one steady rate. Auto rides at 60 fps and drops to 30 when the device runs hot or in "
+                    + "Low Power Mode.")
+            }
+            #endif
             Toggle("Names over riders", isOn: $showsNameTags)
             Picker("Ride screen", selection: $layout) {
                 ForEach(RideHUDLayout.allCases) { Text($0.title).tag($0) }
