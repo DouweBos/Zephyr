@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use meshes::place::portals::{gates, CLIMBS, HOME};
+use meshes::place::portals::{facing, gates, ways, CLIMBS, HOME};
 use meshes::scenery::SceneryKind as K;
 
 #[test]
@@ -88,5 +88,29 @@ fn each_gates_spur_runs_on_as_a_gravel_track_to_a_bench() {
             .filter(|i| i.kind == K::Bollard && r.samples.iter().any(|s| (at(i).0 - s.x).hypot(at(i).1 - s.y) < 12.0))
             .count();
         assert!(bollards >= 2, "{} has {bollards} bollards at its track's mouth", r.name);
+    }
+}
+
+#[test]
+fn each_way_leads_from_its_gate_to_the_gate_riders_come_out_of() {
+    let w = world();
+    let all = ways(w);
+    let hub = CLIMBS.len();
+    assert_eq!(all.len(), 2 * hub, "into each climb and back");
+    for way in &all {
+        assert!(gates(w).contains(&way.into) && gates(w).contains(&way.out), "both ends of {way:?} are gates");
+        // A plaza gate leads to a foot gate; a return gate leads back to the climb's gate on the plaza.
+        if way.into.variant == HOME {
+            assert_ne!(way.out.variant, HOME, "the return at ({:.0}, {:.0}) comes out on the plaza", way.into.x, way.into.y);
+        } else {
+            assert_eq!(way.out.variant, HOME, "the plaza gate {} comes out at a foot", way.into.variant);
+            assert!((way.out.x - way.into.x).hypot(way.out.y - way.into.y) > 1000.0, "its foot is on another island");
+        }
+    }
+    // From 20 m out in front of a gate, the camera looks into that gate; from behind it, into none.
+    for way in &all {
+        let (c, s) = (way.into.heading.cos(), way.into.heading.sin());
+        assert_eq!(facing(&all, way.into.x - c * 20.0, way.into.y - s * 20.0, 150.0), Some(*way));
+        assert!(facing(&all, way.into.x + c * 20.0, way.into.y + s * 20.0, 150.0).is_none_or(|f| f.into != way.into));
     }
 }

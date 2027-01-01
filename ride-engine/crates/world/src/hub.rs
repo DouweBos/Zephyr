@@ -3,7 +3,7 @@
 
 use crate::climb_island::{lay, ClimbIsland};
 use crate::design::HubPlan;
-use crate::road::{sample, Junction, Road, RoadClass};
+use crate::road::{sample, Junction, Road, RoadClass, ROAD_HALF_WIDTH};
 use crate::surface::{RoadSurface, SurfaceStretch};
 use crate::route::SPACING;
 use std::f64::consts::PI;
@@ -19,6 +19,9 @@ pub const SPUR_M: f64 = SPACING;
 /// Past the paving a gravel track runs on, bending away, to a viewpoint, so the spur ends somewhere rather than in
 /// a field.
 pub const TRACK_M: f64 = 3.0 * SPACING;
+/// The paving through a gate, either side of it: the same at both ends of a way through (`RoadClass::Gate`) over the
+/// gate's 10 m and the road mesh's blend, then tapering into the road beyond.
+pub const GATE_PAVED_M: f64 = 20.0;
 /// How much the track turns each sample, radians, one way or the other spur by spur.
 const TRACK_BEND: f64 = 0.22;
 
@@ -53,9 +56,29 @@ pub struct Built {
     pub portals: Vec<Portal>,
 }
 
+/// Lays the gate's paving over `from_m` to `to_m` of `road`: asphalt at a main road's width, drawn as the gate's
+/// (`RoadClass::Gate`), the stretches either side cut back to make room.
+pub fn pave_gate(road: &mut Road, from_m: f64, to_m: f64) {
+    let (from_m, to_m) = (from_m.max(0.0), to_m.min(road.length_m()));
+    let mut out = vec![];
+    for s in road.surfaces.drain(..) {
+        if s.start_m < from_m {
+            out.push(SurfaceStretch { end_m: s.end_m.min(from_m), ..s.clone() });
+        }
+        if s.end_m > to_m {
+            out.push(SurfaceStretch { start_m: s.start_m.max(to_m), ..s });
+        }
+    }
+    let gate = SurfaceStretch { gate: true, ..SurfaceStretch::new(from_m, to_m, RoadSurface::Asphalt, None, ROAD_HALF_WIDTH) };
+    out.push(gate);
+    out.retain(|s| s.end_m - s.start_m > 1e-6);
+    out.sort_by(|a, b| a.start_m.total_cmp(&b.start_m));
+    road.surfaces = out;
+}
+
 /// The hub's gates for those of its climbs the world has an island and a climb road for, in the hub's order, the
 /// lanes spread evenly round the plaza away from the road that arrives there; roads numbered on from `first_id`.
-pub fn build(hub: &HubPlan, junctions: &[Junction], roads: &[Road], islands: &[ClimbIsland], first_id: usize) -> Built {
+pub fn build(hub: &HubPlan, junctions: &[Junction], roads: &mut [Road], islands: &[ClimbIsland], first_id: usize) -> Built {
     let mut out = Built::default();
     let Some(plaza) = junctions.iter().find(|j| j.id == hub.plaza) else { return out };
     let away = roads
@@ -73,13 +96,15 @@ pub fn build(hub: &HubPlan, junctions: &[Junction], roads: &[Road], islands: &[C
             }
         })
         .unwrap_or(PI / 2.0);
-    let gated: Vec<(&ClimbIsland, &Road)> = hub
+    let gated: Vec<(&ClimbIsland, Road)> = hub
         .climbs
         .iter()
         .filter_map(|id| {
             let island = islands.iter().find(|i| &i.id == id)?;
-            let climb = roads.iter().find(|r| r.from == island.foot_junction() && r.to == island.top_junction())?;
-            Some((island, climb))
+            let climb = roads.iter_mut().find(|r| r.from == island.foot_junction() && r.to == island.top_junction())?;
+            // Riders come out of the foot gate onto the plaza gate's paving, which then tapers into the climb.
+            pave_gate(climb, 0.0, GATE_PAVED_M);
+            Some((island, climb.clone()))
         })
         .collect();
     let count = gated.len();
@@ -100,6 +125,7 @@ pub fn build(hub: &HubPlan, junctions: &[Junction], roads: &[Road], islands: &[C
             (0..=steps).map(|i| at(i as f64 * SPACING)).collect(),
         );
         lay(&mut lane, &[], RoadClass::Boulevard);
+        pave_gate(&mut lane, LANE_M - GATE_PAVED_M, LANE_M);
         out.roads.push(lane);
         // Straight on past the top at its height, so the summit arch stands before the return gate.
         let s = &climb.samples;
@@ -113,6 +139,7 @@ pub fn build(hub: &HubPlan, junctions: &[Junction], roads: &[Road], islands: &[C
         out.junctions.push(Junction { id: summit_id.clone(), name: format!("{} summit gate", island.climb.name), x: last.x, y: last.y, elevation_m: last.elevation_m });
         let mut run_out = Road::new(first_id + out.roads.len(), format!("{} summit", island.climb.name), island.top_junction(), summit_id.clone(), samples);
         lay(&mut run_out, &[], climb.road_class);
+        pave_gate(&mut run_out, RUN_OUT_M - GATE_PAVED_M, RUN_OUT_M);
         out.roads.push(run_out);
         let f = (s[0], s[2.min(s.len() - 1)]);
         spurs.push((gate_id.clone(), format!("{} Gate", island.climb.name), (end.x, end.y, end.elevation_m), angle, RoadClass::Boulevard, false));
@@ -149,6 +176,9 @@ pub fn build(hub: &HubPlan, junctions: &[Junction], roads: &[Road], islands: &[C
         let mut spur = Road::new(first_id + out.roads.len(), format!("{name} Spur"), from, to, samples);
         let track = if inward { (0.0, TRACK_M) } else { (SPUR_M, SPUR_M + TRACK_M) };
         lay(&mut spur, &[SurfaceStretch::new(track.0, track.1, RoadSurface::Gravel, None, class.half_width())], class);
+        // Its paving is the gate's, as the way through is on both sides.
+        let paving = if inward { (TRACK_M, TRACK_M + SPUR_M) } else { (0.0, SPUR_M) };
+        pave_gate(&mut spur, paving.0, paving.1);
         out.roads.push(spur);
     }
     out

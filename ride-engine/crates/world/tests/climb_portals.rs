@@ -133,3 +133,48 @@ fn the_summit_bridge_is_a_deck_over_the_sea() {
     assert!(m.terrain(middle.x, middle.y) < 0.0, "the sea stays under its deck");
     assert!(middle.elevation_m > 8.0);
 }
+
+#[test]
+fn the_paving_through_both_gates_of_a_way_is_the_same_and_level() {
+    use world::road::{Road, ROAD_HALF_WIDTH};
+    use world::surface::RoadSurface;
+    let m = map();
+    // A road's paving as it leaves a gate: (half width, surface, drawn as the gate's, shoulder, height) every metre
+    // of the gate's 10 m, measured from the gate on along it.
+    let paving = |road: &Road, at_end: bool| -> Vec<(f64, RoadSurface, bool, f64, f64)> {
+        (0..=10)
+            .map(|k| {
+                let d = k as f64 * 0.98;
+                let along = if at_end { road.length_m() - d - 0.01 } else { d + 0.01 };
+                let s = road.stretch(along).expect("a stretch");
+                (road.half_width_at(along), s.surface, s.gate, road.shoulder_at(along), road.elevation(along))
+            })
+            .collect()
+    };
+    let spur = |j: &str| m.roads.iter().find(|r| r.name.ends_with("Spur") && (r.from == j || r.to == j)).unwrap();
+    assert_eq!(m.portals.len(), 2 * HUB.len());
+    for p in &m.portals {
+        let into = m.roads.iter().find(|r| r.to == p.from && !r.name.ends_with("Spur")).unwrap();
+        let out_is_plaza = m.portals.iter().any(|q| q.from == p.to);
+        let out = m.roads.iter().find(|r| if out_is_plaza { r.to == p.to } else { r.from == p.to } && !r.name.ends_with("Spur")).unwrap();
+        let ends = [
+            (paving(into, true), into.name.as_str()),
+            (paving(out, out_is_plaza), out.name.as_str()),
+            (paving(spur(&p.from), spur(&p.from).from != p.from), "the near spur"),
+            (paving(spur(&p.to), spur(&p.to).from != p.to), "the far spur"),
+        ];
+        let reference = &ends[0].0;
+        // The same height at the join: each road meets its gate at the gate's own height.
+        let height = |j: &str| m.junctions.iter().find(|x| x.id == j).unwrap().elevation_m;
+        assert!((ends[0].0[0].4 - height(&p.from)).abs() < 0.01 && (ends[1].0[0].4 - height(&p.to)).abs() < 0.01, "{} meets its gates level", p.name);
+        for (ride, name) in &ends {
+            for (k, (a, b)) in ride.iter().zip(reference.iter()).enumerate() {
+                assert!((a.0 - ROAD_HALF_WIDTH).abs() < 1e-9 && a.1 == RoadSurface::Asphalt && a.2, "{}: {name} at {k} m is {a:?}", p.name);
+                assert!((a.0 - b.0).abs() < 1e-9 && a.1 == b.1 && a.2 == b.2 && (a.3 - b.3).abs() < 1e-9, "{}: {name} at {k} m differs", p.name);
+                // Level through the gate: the same height as at the frame, so the join has no step or kink.
+                // Level through the gate (the feet's real roads rise at most 6 cm in it), so the join has no step or kink.
+                assert!((a.4 - ride[0].4).abs() < 0.08, "{}: {name} climbs {:.2} m in its first {k} m", p.name, a.4 - ride[0].4);
+            }
+        }
+    }
+}

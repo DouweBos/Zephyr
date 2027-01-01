@@ -195,7 +195,7 @@ fn stem(arms: &[Arm]) -> usize {
 /// A kerb corner's radius for two roads, metres: tighter in town and on lanes.
 pub fn corner_radius(kind: JunctionKind, a: &Arm, b: &Arm) -> f64 {
     let one = |arm: &Arm| -> f64 { match arm.class {
-        RoadClass::Boulevard | RoadClass::Main => 8.0,
+        RoadClass::Boulevard | RoadClass::Main | RoadClass::Gate => 8.0,
         RoadClass::Country | RoadClass::Polder | RoadClass::Coast | RoadClass::Pass => 6.0,
         RoadClass::Lane | RoadClass::Dyke => 4.0,
     } };

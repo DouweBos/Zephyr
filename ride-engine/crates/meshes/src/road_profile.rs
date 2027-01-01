@@ -68,7 +68,7 @@ fn tarmac(class: RoadClass) -> &'static [Column; 8] {
         RoadClass::Pass => &PASS,
         RoadClass::Coast => &COAST,
         RoadClass::Dyke => &DYKE,
-        RoadClass::Main => &MAIN,
+        RoadClass::Main | RoadClass::Gate => &MAIN,
     }
 }
 
@@ -79,9 +79,12 @@ pub fn across(surface: RoadSurface, class: RoadClass) -> Vec<Column> {
 }
 
 /// The class a stretch is drawn as: a village's paving widens a narrower road to a kerbed street, and a boulevard out
-/// of town is a main road (`RoadClass::Main`).
+/// of town is a main road (`RoadClass::Main`), and the paving through a portal gate is the gate's (`RoadClass::Gate`).
 pub fn drawn_class(road: &Road, along: f64) -> RoadClass {
     let Some(stretch) = road.stretch(along) else { return road.road_class };
+    if stretch.gate {
+        return RoadClass::Gate;
+    }
     if road.road_class == RoadClass::Boulevard {
         return if stretch.town { RoadClass::Boulevard } else { RoadClass::Main };
     }

@@ -1,7 +1,8 @@
 // The road (road.gdshader): surfaces, classes, lines and verges as clean colour with soft low-frequency wear; setts,
 // bricks and planks drawn, joints fading before they could shimmer. UV.x metres across (signed) + 20 per surface (0
 // asphalt, 1 rough, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) + 160 per class (0 boulevard, 1 country, 2 lane, 3 pass,
-// 4 coast, 5 dyke, 6 polder, 7 main: a boulevard out of town); UV.y metres along.
+// 4 coast, 5 dyke, 6 polder, 7 main: a boulevard out of town, 8 gate: a main road through a portal gate, its centre line
+// solid so it runs on unbroken into the far side); UV.y metres along.
 
 const ASPHALT = vec3<f32>(0.0540, 0.0590, 0.0720);
 const ASPHALT_PATCH = vec3<f32>(0.0440, 0.0462, 0.0530);
@@ -117,7 +118,8 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         along = -in.world.z;
     }
     let lane_road = cls != 0;
-    let main_road = cls == 7;
+    let gate_road = cls == 8;
+    let main_road = cls == 7 || gate_road;
     let hw = select(select(select(select(select(select(3.0, 2.9, cls == 5), 3.3, cls == 4), 2.9, cls == 3), 2.1, cls == 2), 3.0, cls == 1), 4.6, cls == 0 || main_road);
     let kerbed = !junction_patch && !painted && select((cls == 1 || cls == 6 || main_road) && (kind == 2 || kind == 4), kind != 3 && kind != 5, cls == 0);
     let across = select(abs(x), 0.0, junction_patch || painted);
@@ -225,7 +227,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         }
     } else if (paved && lane_road) {
         let lined = select(0.0, 1.0, cls == 3 || cls == 4 || main_road);
-        let centre = smoothstep(0.07, 0.055, across) * step(fract(along / select(9.0, 6.0, cls == 1)), select(select(0.45, 0.4, main_road), 0.3, cls == 1))
+        let centre = smoothstep(0.07, 0.055, across) * max(step(fract(along / select(9.0, 6.0, cls == 1)), select(select(0.45, 0.4, main_road), 0.3, cls == 1)), select(0.0, 1.0, gate_road))
             * select(lined * (0.85 + 0.15 * wear), 0.5 + 0.3 * wear, cls == 1);
         // A crisp edge line on every lined lane, 11 cm wide, a hand's width in from the edge; a polder road's dashed
         // (3 m on, 3 m off) as Dutch 60 km/h roads are marked; none beside a dyke's red strips.

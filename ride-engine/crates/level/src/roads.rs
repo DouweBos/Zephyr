@@ -25,6 +25,9 @@ pub struct Surface {
     /// Through a town: a boulevard's red cycle lanes, kerbs and footpaths show only on these stretches.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub town: bool,
+    /// The paving through a portal gate, drawn the same at both ends of the way through.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gate: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

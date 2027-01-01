@@ -551,6 +551,7 @@ pub fn roads_file(map: &world::WorldMap) -> level::RoadsFile {
                         name: s.name.clone(),
                         half_width: s.half_width,
                         town: s.town,
+                        gate: s.gate,
                     })
                     .collect(),
                 bridges: r.bridges.iter().map(|&(a, b)| [a, b]).collect(),
@@ -584,6 +585,7 @@ pub fn roads_from(file: &level::RoadsFile) -> Result<Vec<world::road::Road>, Str
                         name: s.name.clone(),
                         half_width: s.half_width,
                         town: s.town,
+                        gate: s.gate,
                     })
                 })
                 .collect::<Result<_, String>>()?;

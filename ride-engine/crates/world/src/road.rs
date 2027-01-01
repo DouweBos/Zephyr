@@ -19,6 +19,9 @@ pub enum RoadClass {
     /// How a boulevard draws out of town (`SurfaceStretch::town`): its width, grey edge lines and a paved shoulder,
     /// no cycle lanes or kerbs. Never a design's class, so not in `ALL` or `NAMES`.
     Main,
+    /// How the paving through a portal gate draws (`SurfaceStretch::gate`), the same on both sides of the way through:
+    /// a main road's width, edge lines and shoulder with a solid centre line. Never a design's class.
+    Gate,
 }
 
 impl RoadClass {
@@ -35,12 +38,16 @@ impl RoadClass {
         Self::NAMES.iter().position(|n| *n == s).map(|i| Self::ALL[i])
     }
     pub fn name(self) -> &'static str {
-        if self == Self::Main { "main" } else { Self::NAMES[self as usize] }
+        match self {
+            Self::Main => "main",
+            Self::Gate => "gate",
+            _ => Self::NAMES[self as usize],
+        }
     }
     /// Half the carriageway's width, metres.
     pub fn half_width(self) -> f64 {
         match self {
-            Self::Boulevard | Self::Main => ROAD_HALF_WIDTH,
+            Self::Boulevard | Self::Main | Self::Gate => ROAD_HALF_WIDTH,
             Self::Country => 3.0,
             Self::Lane => 2.1,
             Self::Pass => 2.9,
@@ -138,6 +145,9 @@ impl Road {
     /// road's (render `ground::terrain::edge`); a town street's footpath isn't one.
     pub fn shoulder_at(&self, metres: f64) -> f64 {
         use crate::surface::RoadSurface as S;
+        if self.stretch(metres).is_some_and(|s| s.gate) {
+            return 1.1;
+        }
         match (self.road_class, self.surface_at(metres)) {
             (_, S::Gravel | S::Boardwalk | S::Bricks | S::Cobbles) => 0.0,
             (RoadClass::Pass | RoadClass::Coast | RoadClass::Main, _) => 1.1,

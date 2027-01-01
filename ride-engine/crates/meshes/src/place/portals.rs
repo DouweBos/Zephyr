@@ -15,6 +15,8 @@ pub const CLIMBS: [&str; 4] = ["ventoux-bedoin", "alpe-dhuez", "stelvio-prato", 
 pub const HOME: usize = CLIMBS.len();
 /// The model's half opening, from the road's middle to each pylon's inner face, metres at scale 1.
 const OPEN_HALF_M: f64 = 7.2;
+/// The opening's height over the road at scale 1 (`scenery_portals.py`'s `OPEN_H`).
+const OPEN_H_M: f64 = 8.0;
 /// What a pylon keeps clear of the paving, metres.
 const CLEAR_M: f64 = 2.6;
 /// Each pylon's width across the road with its plinth, metres at scale 1.
@@ -48,29 +50,76 @@ impl Gate {
     }
 }
 
+/// A gate at a road's end (`at_end`) or start, its heading on into its spur.
+fn gate_on(road: &Road, at_end: bool, variant: usize) -> Gate {
+    let s = &road.samples;
+    let (p, q) = if at_end { (s[s.len().saturating_sub(3)], s[s.len() - 1]) } else { (s[0], s[2.min(s.len() - 1)]) };
+    let (x, y, h) = if at_end { (q.x, q.y, q.elevation_m) } else { (p.x, p.y, p.elevation_m) };
+    // A foot's climb runs away from its spur.
+    let heading = (q.y - p.y).atan2(q.x - p.x) + if at_end { 0.0 } else { std::f64::consts::PI };
+    // The gate's own paving, the same at both ends of a way through (`world::hub::pave_gate`).
+    let half_width = road.half_width_at(if at_end { road.length_m() - 0.5 } else { 0.5 });
+    Gate { x, y, h, heading, half_width, variant }
+}
+
+/// The gate a rider rides into at the portal starting at junction `from`: the lane's end on the plaza or the
+/// run-out's past the top.
+fn entrance(w: &World, from: &str) -> Option<Gate> {
+    let variant = CLIMBS.iter().position(|c| world::hub::gate(c) == from).unwrap_or(HOME);
+    w.map.roads.iter().find(|r| r.to == from).map(|road| gate_on(road, true, variant))
+}
+
 pub fn gates(w: &World) -> Vec<Gate> {
     let m = &w.map;
     let mut out = vec![];
-    let end_of = |road: &Road, at_end: bool, variant: usize| {
-        let s = &road.samples;
-        let (p, q) = if at_end { (s[s.len().saturating_sub(3)], s[s.len() - 1]) } else { (s[0], s[2.min(s.len() - 1)]) };
-        let (x, y, h) = if at_end { (q.x, q.y, q.elevation_m) } else { (p.x, p.y, p.elevation_m) };
-        // A foot's climb runs away from its spur.
-        let heading = (q.y - p.y).atan2(q.x - p.x) + if at_end { 0.0 } else { std::f64::consts::PI };
-        Gate { x, y, h, heading, half_width: road.half_width, variant }
-    };
     for portal in &m.portals {
-        let variant = CLIMBS.iter().position(|c| world::hub::gate(c) == portal.from).unwrap_or(HOME);
-        // The gate a rider rides into: the lane's end on the plaza or the run-out's past the top.
-        if let Some(road) = m.roads.iter().find(|r| r.to == portal.from) {
-            out.push(end_of(road, true, variant));
-        }
+        out.extend(entrance(w, &portal.from));
         // The gate at a climb's foot, which riders come out of.
         if let Some(road) = m.roads.iter().find(|r| r.from == portal.to && !m.portals.iter().any(|p| p.from == portal.to)) {
-            out.push(end_of(road, false, HOME));
+            out.push(gate_on(road, false, HOME));
         }
     }
     out
+}
+
+/// A way through a portal: the gate a rider rides into and the one they come out of, each heading into its spur.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Way {
+    pub into: Gate,
+    pub out: Gate,
+}
+
+/// Every way through: a plaza gate to its climb's foot, and each return gate to its climb's gate on the plaza.
+pub fn ways(w: &World) -> Vec<Way> {
+    let m = &w.map;
+    m.portals
+        .iter()
+        .filter_map(|portal| {
+            let into = entrance(w, &portal.from)?;
+            // Out of the plaza's own gate when the far junction is one, else out of the climb's foot gate.
+            let out = match m.portals.iter().any(|p| p.from == portal.to) {
+                true => entrance(w, &portal.to)?,
+                false => m.roads.iter().find(|r| r.from == portal.to).map(|road| gate_on(road, false, HOME))?,
+            };
+            Some(Way { into, out })
+        })
+        .collect()
+}
+
+/// The way whose gate a camera at map `(x, y)` looks into from its front, nearest within `reach` metres.
+pub fn facing(ways: &[Way], x: f64, y: f64, reach: f64) -> Option<Way> {
+    ways.iter()
+        .filter(|w| {
+            let (dx, dy) = (x - w.into.x, y - w.into.y);
+            dx.hypot(dy) < reach && dx * w.into.heading.cos() + dy * w.into.heading.sin() < -0.2
+        })
+        .min_by(|a, b| (a.into.x - x).hypot(a.into.y - y).total_cmp(&(b.into.x - x).hypot(b.into.y - y)))
+        .copied()
+}
+
+/// The veil's opening at a gate's scale: its half width and its height over the road, metres.
+pub fn opening(gate: &Gate) -> (f64, f64) {
+    (OPEN_HALF_M * gate.scale(), OPEN_H_M * gate.scale())
 }
 
 /// A gate's spur as ridden away from the gate: its samples from the gate on.

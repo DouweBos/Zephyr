@@ -106,6 +106,9 @@ pub struct SurfaceStretch {
     /// Through a town: a boulevard's red cycle lanes, kerbs and footpaths show only on these stretches.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub town: bool,
+    /// The paving through a portal gate (`hub::pave_gate`), drawn the same at both ends of the way through.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gate: bool,
 }
 
 fn main_half_width() -> f64 {
@@ -114,7 +117,7 @@ fn main_half_width() -> f64 {
 
 impl SurfaceStretch {
     pub fn new(start_m: f64, end_m: f64, surface: RoadSurface, name: Option<String>, half_width: f64) -> Self {
-        Self { start_m, end_m, surface, name, half_width, town: false }
+        Self { start_m, end_m, surface, name, half_width, town: false, gate: false }
     }
     pub fn length_m(&self) -> f64 {
         self.end_m - self.start_m

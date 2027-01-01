@@ -34527,7 +34527,8 @@
         [-14516.400000000001,26823.5,1924.390000000001]
       ],
       "surfaces": [
-        {"endM":21560.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":20.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":21560.0,"halfWidth":2.9,"startM":20.0,"surface":"asphalt"}
       ],
       "to": "ventoux-bedoin-top"
     },
@@ -35887,7 +35888,8 @@
         [1348.6,23503.300000000003,1839.34]
       ],
       "surfaces": [
-        {"endM":13440.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":20.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":13440.0,"halfWidth":2.9,"startM":20.0,"surface":"asphalt"}
       ],
       "to": "alpe-dhuez-top"
     },
@@ -38477,7 +38479,8 @@
         [11586.100000000002,20120.4,2753.9900000000002]
       ],
       "surfaces": [
-        {"endM":25740.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":20.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":25740.0,"halfWidth":2.9,"startM":20.0,"surface":"asphalt"}
       ],
       "to": "stelvio-prato-top"
     },
@@ -38738,7 +38741,8 @@
         [34720.3,20177.100000000002,76.17]
       ],
       "surfaces": [
-        {"endM":341.9261739035729,"halfWidth":2.1,"startM":0.0,"surface":"asphalt"},
+        {"endM":20.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":341.9261739035729,"halfWidth":2.1,"startM":20.0,"surface":"asphalt"},
         {"endM":571.7404957505875,"halfWidth":2.1,"startM":341.9261739035729,"surface":"cobbles"},
         {"endM":1023.8817049795747,"halfWidth":2.1,"startM":571.7404957505875,"surface":"asphalt"},
         {"endM":1644.8396032803698,"halfWidth":2.1,"name":"Koppenberg","startM":1023.8817049795747,"surface":"cobbles"},
@@ -38772,7 +38776,8 @@
         [1412.8187929520623,-11272.047961919194,19.0]
       ],
       "surfaces": [
-        {"endM":140.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"}
+        {"endM":120.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":140.0,"gate":true,"halfWidth":4.6,"startM":120.0,"surface":"asphalt"}
       ],
       "to": "gate-ventoux-bedoin"
     },
@@ -38792,7 +38797,8 @@
         [-14477.208108521012,26831.49972763906,1924.390000000001]
       ],
       "surfaces": [
-        {"endM":40.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":20.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"gate":true,"halfWidth":4.6,"startM":20.0,"surface":"asphalt"}
       ],
       "to": "ventoux-bedoin-summit-gate"
     },
@@ -38822,7 +38828,8 @@
         [1481.0247077528381,-11421.829426081791,19.0]
       ],
       "surfaces": [
-        {"endM":140.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"}
+        {"endM":120.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":140.0,"gate":true,"halfWidth":4.6,"startM":120.0,"surface":"asphalt"}
       ],
       "to": "gate-alpe-dhuez"
     },
@@ -38842,7 +38849,8 @@
         [1382.6909720074507,23524.223805284586,1839.34]
       ],
       "surfaces": [
-        {"endM":40.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":20.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"gate":true,"halfWidth":4.6,"startM":20.0,"surface":"asphalt"}
       ],
       "to": "alpe-dhuez-summit-gate"
     },
@@ -38872,7 +38880,8 @@
         [1644.5521320552348,-11403.246764229245,19.0]
       ],
       "surfaces": [
-        {"endM":140.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"}
+        {"endM":120.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":140.0,"gate":true,"halfWidth":4.6,"startM":120.0,"surface":"asphalt"}
       ],
       "to": "gate-stelvio-prato"
     },
@@ -38892,7 +38901,8 @@
         [11549.576036980974,20104.09048972579,2753.9900000000002]
       ],
       "surfaces": [
-        {"endM":40.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":20.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"gate":true,"halfWidth":4.6,"startM":20.0,"surface":"asphalt"}
       ],
       "to": "stelvio-prato-summit-gate"
     },
@@ -38922,7 +38932,8 @@
         [1677.4117235660653,-11241.980583440329,19.0]
       ],
       "surfaces": [
-        {"endM":140.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"}
+        {"endM":120.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":140.0,"gate":true,"halfWidth":4.6,"startM":120.0,"surface":"asphalt"}
       ],
       "to": "gate-koppenberg"
     },
@@ -38942,7 +38953,8 @@
         [34758.674702363714,20188.38637313296,76.17]
       ],
       "surfaces": [
-        {"endM":40.0,"halfWidth":2.1,"startM":0.0,"surface":"asphalt"}
+        {"endM":20.0,"halfWidth":2.1,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"gate":true,"halfWidth":4.6,"startM":20.0,"surface":"asphalt"}
       ],
       "to": "koppenberg-summit-gate"
     },
@@ -38962,7 +38974,7 @@
         [1374.341170473972,-11277.0389687935,19.0]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":10.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
         {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "gate-ventoux-bedoin-spur"
@@ -38983,7 +38995,7 @@
         [-14438.728777946113,26826.521906861515,1924.390000000001]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"},
+        {"endM":10.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
         {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "ventoux-bedoin-summit-gate-spur"
@@ -39005,7 +39017,7 @@
       ],
       "surfaces": [
         {"endM":30.0,"halfWidth":2.1,"startM":0.0,"surface":"gravel"},
-        {"endM":40.0,"halfWidth":2.9,"startM":30.0,"surface":"asphalt"}
+        {"endM":40.0,"gate":true,"halfWidth":4.6,"startM":30.0,"surface":"asphalt"}
       ],
       "to": "ventoux-bedoin-foot"
     },
@@ -39025,7 +39037,7 @@
         [1451.9991374709964,-11447.577316306033,19.0]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":10.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
         {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "gate-alpe-dhuez-spur"
@@ -39046,7 +39058,7 @@
         [1407.398103285252,23554.14027642019,1839.34]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"},
+        {"endM":10.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
         {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "alpe-dhuez-summit-gate-spur"
@@ -39068,7 +39080,7 @@
       ],
       "surfaces": [
         {"endM":30.0,"halfWidth":2.1,"startM":0.0,"surface":"gravel"},
-        {"endM":40.0,"halfWidth":2.9,"startM":30.0,"surface":"asphalt"}
+        {"endM":40.0,"gate":true,"halfWidth":4.6,"startM":30.0,"surface":"asphalt"}
       ],
       "to": "alpe-dhuez-foot"
     },
@@ -39088,7 +39100,7 @@
         [1678.614822777961,-11421.825533884788,19.0]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":10.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
         {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "gate-stelvio-prato-spur"
@@ -39109,7 +39121,7 @@
         [11510.93301531494,20100.60416534269,2753.9900000000002]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"},
+        {"endM":10.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
         {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "stelvio-prato-summit-gate-spur"
@@ -39131,7 +39143,7 @@
       ],
       "surfaces": [
         {"endM":30.0,"halfWidth":2.1,"startM":0.0,"surface":"gravel"},
-        {"endM":40.0,"halfWidth":2.9,"startM":30.0,"surface":"asphalt"}
+        {"endM":40.0,"gate":true,"halfWidth":4.6,"startM":30.0,"surface":"asphalt"}
       ],
       "to": "stelvio-prato-foot"
     },
@@ -39151,7 +39163,7 @@
         [1716.0281333469552,-11238.210904830661,19.0]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":10.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
         {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "gate-koppenberg-spur"
@@ -39172,7 +39184,7 @@
         [34790.3420950654,20210.80542352905,76.17]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.1,"startM":0.0,"surface":"asphalt"},
+        {"endM":10.0,"gate":true,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
         {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "koppenberg-summit-gate-spur"
@@ -39194,7 +39206,7 @@
       ],
       "surfaces": [
         {"endM":30.0,"halfWidth":2.1,"startM":0.0,"surface":"gravel"},
-        {"endM":40.0,"halfWidth":2.1,"startM":30.0,"surface":"asphalt"}
+        {"endM":40.0,"gate":true,"halfWidth":4.6,"startM":30.0,"surface":"asphalt"}
       ],
       "to": "koppenberg-foot"
     }

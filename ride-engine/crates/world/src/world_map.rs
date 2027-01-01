@@ -120,7 +120,8 @@ impl WorldMap {
         roads.extend(links);
         let mut portals = vec![];
         if let Some(plan) = &design.hub {
-            let built = hub::build(plan, &junctions, &roads, &islands, roads.len());
+            let first = roads.len();
+            let built = hub::build(plan, &junctions, &mut roads, &islands, first);
             junctions.extend(built.junctions);
             roads.extend(built.roads);
             portals = built.portals;
