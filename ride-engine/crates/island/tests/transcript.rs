@@ -95,8 +95,16 @@ const NEWER: [&str; 10] = [
 /// Arguments and summary keys added since, taken out of ours.
 const NEWER_KEYS: [&str; 3] = ["deck", "sectors", "extent"];
 
+/// Wording re-decided since: walls went from 14% to 22% (aeolia-world-design.md, 2027-01-01). Ours, then Swift's.
+const REDECIDED: [(&str, &str); 3] = [
+    ("walls 22% at most, past 16% only on lanes", "walls 14% at most"),
+    ("walls stay at 22% at most: maxGrade is 0 to 0.22", "walls stay at 14% at most: maxGrade is 0 to 0.14"),
+    ("walls stay at 0.22 at most (past 0.16 only on lanes, for 1.5 km at most).", "walls stay at 0.14 at most."),
+];
+
 /// Equal once the commands and arguments added since the transcript are taken out of ours.
 fn same_but_newer(ours: &str, swift: &str) -> bool {
+    let ours = &REDECIDED.iter().fold(ours.to_string(), |s, (now, was)| s.replace(now, was));
     if ours == swift {
         return true;
     }

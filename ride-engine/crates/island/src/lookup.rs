@@ -264,7 +264,7 @@ pub fn write_road(s: &RoadSettings, road: &mut Json, renaming: bool) -> R<()> {
     }
     if let Some(v) = s.max_grade {
         if !(v > 0.0 && v <= WALL_LIMIT) {
-            return Err("walls stay at 14% at most: maxGrade is 0 to 0.14".into());
+            return Err("walls stay at 22% at most: maxGrade is 0 to 0.22".into());
         }
         road.put("maxGrade", Json::num(v));
     }

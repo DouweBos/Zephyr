@@ -13,7 +13,7 @@ fn road_settings() -> Vec<Param> {
         p("wiggle", Number, "Metres it wanders either side between corners, as lanes do."),
         p("grade", one_of(&["follow", "steady"]),
           "follow: the ground, smoothed and capped by maxGrade; steady: an even grade between its ends and pins (passes)."),
-        p("maxGrade", Number, "Steepest it may be, a fraction (0.10 = 10%); walls stay at 0.14 at most."),
+        p("maxGrade", Number, "Steepest it may be, a fraction (0.10 = 10%); walls stay at 0.22 at most (past 0.16 only on lanes, for 1.5 km at most)."),
         p("lift", Number, "Metres above the ground (dykes)."),
         p("reach", Number, "How far either side the ground is shaped to it, metres."),
         p("smoothing", Integer, "Samples (10 m) the ground under it is averaged over each way (20 if unset)."),

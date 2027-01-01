@@ -50,6 +50,8 @@ Status: observed
 - [Mac] [iPhone] Given a ramp test, when power stays under 85% of the step for 15 s or cadence under 50 rpm for 10 s, then the ride moves to the cool-down. test `director_rules.rs#a_ramp_ends_when_the_rider_cracks`
 - [Mac] [iPhone] Given a finished test, when its result points to an FTP, then the FTP is offered and never applied without a tap, and flagged as noise when within 3% of the current FTP. test `RideTests.swift#testRideOffersItsFTPAndSetsItWhenAccepted`
 
+- [Mac] [iPhone] Given a free ride or a released workout step on a wall steeper than the trainer can go, when the grade is sent in SIM mode, then it's the road's grade (22% as 2200) and the trainer clamps at its own maximum, often 16–25%, while the HUD keeps the road's grade (observed). test `sensor_rules.rs#a_22_percent_grade_is_sent_as_2200`
+
 ### Decided
 
 - An indoor ride doesn't keep running in the background on iPhone. (confirmed by Douwe, 2026-12-29)

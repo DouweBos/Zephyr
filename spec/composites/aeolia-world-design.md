@@ -293,7 +293,7 @@ Status: observed
 
 - The island may grow past 22 by 19 km of land; the bridges to the climb islands are re-anchored and lengthened to suit. (confirmed by Douwe, 2026-12-29; the bridges gave way to Summit Isle on 2026-12-31)
 - The classic climbs hang off one hub island off the coast from downtown, reached by one bridge, with a portal gate per climb on its plaza; each climb is its own island loaded on demand; a return portal past each summit arch leads back to the hub; the server owns the hub's climb list. (confirmed by Douwe, 2026-12-31)
-- Walls stay at 14% at most. (confirmed by Douwe, 2026-12-29)
+- Walls may reach 22%, on lanes and for at most 1.5 km; steeper than 16% elsewhere is a warning. This re-decides "walls stay at 14% at most" (2026-12-29), for the Limburg walls. (confirmed by Douwe, 2027-01-01)
 - The island's extent is part of its design, and the climb islands moor 5 km beyond it. (confirmed by Douwe, 2027-01-01)
 - The design is edited in an island editor that agents can drive too, every edit a CLI command and an MCP tool ([Island editor](island-editor.md)). (confirmed by Douwe, 2026-12-29)
 

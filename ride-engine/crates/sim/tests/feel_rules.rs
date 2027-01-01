@@ -91,6 +91,23 @@ fn a_virtual_gear_asks_the_power_it_would_on_the_road() {
     assert_eq!(VirtualGears::trainer_grade(-0.02, 1, Some(120.0), crr, 0.0, mass), TrainerFeel::DESCENT_FLOOR);
 }
 
+/// Walls to 22%: at full difficulty the wall is felt whole, the neutral gear passes it straight through, and no gear
+/// asks the trainer past virtual shifting's 25% cap.
+#[test]
+fn virtual_shifting_at_22_percent_stays_under_its_cap() {
+    let felt = feel(1.0, 0.5).felt_grade(0.22);
+    assert!((felt - 0.22).abs() < 1e-12);
+    assert!(VirtualGears::MAX_GRADE > 0.22);
+    let neutral = VirtualGears::trainer_grade(felt, VirtualGears::NEUTRAL, Some(70.0), 0.004, 0.0, 80.0);
+    assert!((neutral - 0.22).abs() < 1e-9);
+    for gear in 1..=VirtualGears::COUNT {
+        for cadence in [40.0, 70.0, 100.0] {
+            let grade = VirtualGears::trainer_grade(felt, gear, Some(cadence), 0.004, 0.0, 80.0);
+            assert!(grade <= VirtualGears::MAX_GRADE, "gear {gear} at {cadence} rpm asks {grade}");
+        }
+    }
+}
+
 #[test]
 fn gears_shift_one_at_a_time_within_their_range() {
     let mut gears = VirtualGears::default();

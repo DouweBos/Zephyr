@@ -270,3 +270,12 @@ fn the_simulation_command_encodes_ftms() {
     let down = Command::Simulation { wind_speed: 0.0, grade: -0.02, crr: 0.004, wind_resistance: 0.51 }.data();
     assert_eq!(down[3..5], [0x38, 0xFF]);
 }
+
+/// Walls to 22%: the road's grade goes to the trainer as it is, in 0.01% (±327% fits); the trainer clamps at its own.
+#[test]
+fn a_22_percent_grade_is_sent_as_2200() {
+    let wall = Command::Simulation { wind_speed: 0.0, grade: 0.22, crr: 0.004, wind_resistance: 0.51 }.data();
+    assert_eq!(i16::from_le_bytes([wall[3], wall[4]]), 2200);
+    let down = Command::Simulation { wind_speed: 0.0, grade: -0.22, crr: 0.004, wind_resistance: 0.51 }.data();
+    assert_eq!(i16::from_le_bytes([down[3], down[4]]), -2200);
+}

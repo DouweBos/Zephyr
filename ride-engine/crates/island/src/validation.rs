@@ -7,6 +7,7 @@ use world::AeoliaDesign;
 use world::design::TownKind;
 use world::land::SEA_LEVEL;
 use world::landmarks::LandmarkKind;
+use world::road::RoadClass;
 use world::route::SPACING;
 use world::segments::SegmentKind;
 use world::swift::smax;
@@ -26,8 +27,13 @@ impl Issue {
     }
 }
 
-/// Walls stay at 14% at most (aeolia-world-design, Decided).
-pub const WALL_LIMIT: f64 = 0.14;
+/// Walls stay at 22% at most (aeolia-world-design, Decisions, 2027-01-01).
+pub const WALL_LIMIT: f64 = 0.22;
+/// Past this only a lane may go, and for `STEEP_WALL_M` at most.
+pub const STEEP_WALL: f64 = 0.16;
+pub const STEEP_WALL_M: f64 = 1500.0;
+/// A steep stretch is measured on the grade over this much road, so one sample's kink doesn't start or end it.
+const STEEP_WINDOW_M: f64 = 50.0;
 const GRADE_TOLERANCE: f64 = 0.01;
 const CLIMB_GRADE: f64 = 0.03;
 const SPRINT_GRADE: f64 = 0.02;
@@ -113,7 +119,13 @@ fn references(d: &AeoliaDesign) -> Vec<Issue> {
             out.push(error(
                 "wall-too-steep",
                 &road.name,
-                format!("{} allows {}; walls stay at 14% at most", road.name, percent(road.max_grade)),
+                format!("{} allows {}; walls stay at 22% at most", road.name, percent(road.max_grade)),
+            ));
+        } else if road.max_grade > STEEP_WALL + 1e-9 && road.road_class != RoadClass::Lane {
+            out.push(warning(
+                "steep-wall",
+                &road.name,
+                format!("{} allows {}; past 16% only lanes may go", road.name, percent(road.max_grade)),
             ));
         }
     }
@@ -223,6 +235,14 @@ fn rideable(d: &AeoliaDesign, p: &Preview) -> Vec<Issue> {
                 format!("{} reaches {}, over its {}", road.name, percent(steepest), percent(plan.max_grade)),
             ));
         }
+        let longest = steep_run_m(&road.samples);
+        if longest > STEEP_WALL_M {
+            out.push(warning(
+                "steep-wall",
+                &road.name,
+                format!("{} runs {} km steeper than 16%; walls keep that to 1.5 km", road.name, km(longest)),
+            ));
+        }
         let wet = (0..road.samples.len()).find(|&i| {
             !road.is_bridge(i as f64 * SPACING) && p.ground(road.samples[i].x, road.samples[i].y) <= SEA_LEVEL
         });
@@ -237,6 +257,19 @@ fn rideable(d: &AeoliaDesign, p: &Preview) -> Vec<Issue> {
     }
     out.extend(crate::validation_more::crossings(p, CROSSING_M, JUNCTION_CLEAR_M));
     out
+}
+
+/// The longest stretch of a road steeper than `STEEP_WALL` either way, metres, on the grade over `STEEP_WINDOW_M`.
+pub fn steep_run_m(samples: &[world::road::RoadSample]) -> f64 {
+    let span = ((STEEP_WINDOW_M / SPACING).round() as usize).max(1);
+    let (mut run, mut longest) = (0.0, 0.0f64);
+    for i in 0..samples.len().saturating_sub(span) {
+        let (a, b) = (samples[i], samples[i + span]);
+        let grade = (b.elevation_m - a.elevation_m).abs() / smax(1.0, span as f64 * SPACING);
+        run = if grade > STEEP_WALL { run + SPACING } else { 0.0 };
+        longest = longest.max(run);
+    }
+    longest
 }
 
 /// Every route resolves and every signature climb still climbs; what an edit broke is named against the design as opened.

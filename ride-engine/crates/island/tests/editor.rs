@@ -109,7 +109,7 @@ fn renaming_a_road_takes_its_landmarks_and_streets() {
     let rename = RoadSettings { name: Some(s("Promenade Parade")), ..Default::default() };
     e.apply(&Edit::SetRoad { name: s("The Promenade"), settings: rename }).unwrap();
     assert_eq!(list(&e, "streets").first().unwrap().str_at("road"), Some("Promenade Parade"));
-    let steep = RoadSettings { max_grade: Some(0.16), ..Default::default() };
+    let steep = RoadSettings { max_grade: Some(0.23), ..Default::default() };
     assert!(e.apply(&Edit::SetRoad { name: s("Chapel Wall"), settings: steep }).is_err());
     let motorway = RoadSettings { road_class: Some(s("motorway")), ..Default::default() };
     assert!(e.apply(&Edit::SetRoad { name: s("Chapel Wall"), settings: motorway }).is_err());

@@ -106,3 +106,30 @@ fn partners_match_swift() {
         same(&name, "out", &got, &output, 0.0);
     }
 }
+
+/// Walls to 22% (spec/engine/ride-simulation.md): the physics is exact at any grade, so a steady effort up a 22% lane
+/// holds the speed the power balance gives, solved here on its own.
+#[test]
+fn steady_speed_and_power_at_22_percent_match_the_closed_form() {
+    let p = RidePhysics::new(75.0);
+    let (grade, watts) = (0.22, 300.0);
+    let (m, g) = (p.mass_kg(), RidePhysics::GRAVITY);
+    let angle = f64::atan(grade);
+    let force = |v: f64| m * g * (p.crr * angle.cos() + angle.sin()) + 0.5 * p.air_density * p.cda * v * v;
+    // Newton on v·F(v) = P·η.
+    let mut v = 2.0;
+    for _ in 0..50 {
+        let f = v * force(v) - watts * p.drivetrain_efficiency;
+        let df = force(v) + p.air_density * p.cda * v * v;
+        v -= f / df;
+    }
+    let steady = p.steady_speed(watts, grade, 0.0);
+    assert!((steady - v).abs() < 1e-6, "steady speed {steady} vs {v}");
+    assert!((5.5..6.5).contains(&(steady * 3.6)), "about 6 km/h up 22% at 300 W, not {}", steady * 3.6);
+    assert!((p.steady_power(v, grade, 0.0) - watts).abs() < 1e-6);
+    let mut speed = 0.0;
+    for _ in 0..600 {
+        speed = p.advance(speed, watts, grade, 0.0, 0.1);
+    }
+    assert!((speed - v).abs() < 1e-3, "riding it settles on the same speed, {speed} vs {v}");
+}
