@@ -96,7 +96,7 @@ fn veil_ridges(k: u32, x: f32) -> vec2<f32> {
 // Koppenberg's straight lane); negative on it.
 fn veil_road(k: u32, p: vec2<f32>, place: Place) -> f32 {
     if (p.y < place.horizon) {
-        let t = p.y / place.horizon;
+        let t = max(p.y, 0.0) / place.horizon;
         let centre = 0.5 + sin(t * 2.4) * 0.05 * t;
         return abs(p.x - centre) - mix(0.3, 0.006, pow(t, 0.45));
     }
@@ -142,7 +142,7 @@ fn fs_veil(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let n = normalize(in.normal);
     let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), n));
     let d = normalize(in.world - g.camera.xyz);
-    let tilt = vec2<f32>(dot(d, right), d.y) / max(dot(d, -n), 0.25);
+    let tilt = clamp(vec2<f32>(dot(d, right), d.y) / max(dot(d, -n), 0.25), vec2<f32>(-3.0), vec2<f32>(3.0));
     // A heat shimmer over it all.
     var uv = in.uv + vec2<f32>(sin(in.uv.y * 23.0 + t * 1.3), sin(in.uv.x * 17.0 - t * 1.1)) * 0.004 * (0.5 + awake);
     // Each layer lies further behind the opening, so it slides further as you move: sky, far range, near range.
@@ -177,7 +177,7 @@ fn fs_veil(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     // The plain runs from the gate to its horizon, sliding less the nearer it lies; the road on it leads in.
     let ground_at = uv + deep * 0.2 * smoothstep(0.0, place.horizon, in.uv.y);
     if (ground_at.y < place.horizon) {
-        let t = ground_at.y / place.horizon;
+        let t = max(ground_at.y, 0.0) / place.horizon;
         c = mix(place.ground * (0.8 + 0.3 * noise(ground_at * vec2<f32>(30.0, 120.0))), mix(place.far, place.sky_low, 0.3), t * t * 0.4);
         if (k == 4u && t > 0.55) {
             // The causeway's sea either side.
