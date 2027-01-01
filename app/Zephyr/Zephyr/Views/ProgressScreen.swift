@@ -52,6 +52,9 @@ struct ProgressScreen: View {
                         TotalsCard(totals: { training.totals(days: $0) }, streak: training.weekStreak)
                         TimeInZonesCard(seconds: training.timeInZones, heartRate: training.heartRateTimeInZones)
                         RecordsCard(records: training.records)
+                        if let strength = training.strengthProgress, !strength.recent.isEmpty {
+                            StrengthProgressCard(answer: strength)
+                        }
                         if !gallery.isEmpty { ProgressGalleryCard(stills: gallery) }
                         ActivityList(title: "Recent", activities: Array(training.activities.suffix(8).reversed()),
                                      onDelete: { activity in Task { await app.deleteActivity(activity) } },

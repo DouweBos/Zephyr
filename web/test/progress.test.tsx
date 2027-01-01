@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Achievements } from "../src/app/screens/Achievements";
+import { ActivityDetail } from "../src/app/screens/ActivityDetail";
 import { Progress } from "../src/app/screens/Progress";
 import { useAchievements, useProgress, useToday } from "../src/app/stores/views";
 import { mockApi } from "./fetch";
-import { at, todayView } from "./fixtures";
+import { at, todayView, useFixtureCatalog } from "./fixtures";
 
 const point = (fitness: number) => ({ date: at(0), tss: 50, fitness, fatigue: fitness + 5, form: -5 });
 const progress = (range = "12w", activities = 12) => ({
@@ -51,6 +52,52 @@ describe("Progress", () => {
     render(<Progress />);
     expect(await screen.findByText("No rides yet")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Connect a service/ })).toBeTruthy();
+  });
+});
+
+describe("Strength history", () => {
+  it("a strength session's detail shows its sets", async () => {
+    useFixtureCatalog();
+    window.history.replaceState(null, "", "/app/activities/z-str");
+    const set = (id: string, reps: number, weightKg: number) => ({ id, reps, weightKg, completed: true });
+    mockApi({
+      "GET /api/activities/z-str": {
+        id: "z-str",
+        source: "zephyr",
+        name: "Whole Body A",
+        sport: "strength",
+        startDate: at(7),
+        durationSec: 2400,
+        laps: [],
+        review: null,
+        zones: { power: {}, heartRate: {} },
+        strength: {
+          id: "log-1",
+          templateID: "str-a",
+          performedAt: at(7),
+          durationMinutes: 40,
+          equipment: "gym",
+          notes: "",
+          updatedAt: at(8),
+          exercises: [
+            { exerciseID: "squat", sets: [set("1", 8, 22.5), set("2", 8, 22.5), set("3", 8, 0)] },
+            { exerciseID: "plank", isTimed: true, replaces: "row", sets: [set("4", 45, 0)] },
+            { exerciseID: "calf-raise", skipped: true, sets: [] },
+          ],
+        },
+      },
+    });
+    render(<ActivityDetail />);
+    const card = await screen.findByRole("region", { name: "Sets" });
+    expect(within(card).getByText("Back Squat")).toBeTruthy();
+    expect(within(card).getAllByText("8 × 22.5 kg")).toHaveLength(2);
+    expect(within(card).getByText("8 reps")).toBeTruthy();
+    expect(within(card).getByText("Weighted Plank")).toBeTruthy();
+    expect(within(card).getByText("for Barbell Row")).toBeTruthy();
+    expect(within(card).getByText("45 s")).toBeTruthy();
+    expect(within(card).getByText("Standing Calf Raise")).toBeTruthy();
+    expect(within(card).getByText("Skipped")).toBeTruthy();
+    expect(within(card).getByText("4 sets done · 360 kg volume")).toBeTruthy();
   });
 });
 

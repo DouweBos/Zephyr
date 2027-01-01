@@ -152,7 +152,7 @@ export function strengthProgress(
         performedAt: log.performedAt,
         durationMinutes: log.durationMinutes,
         completedSets: done.length,
-        volumeKg: done.reduce((sum, s) => sum + s.reps * s.weightKg, 0),
+        volumeKg: strengthVolumeKg(log),
         tss: a.tss ?? strengthLogLoad(log, lib.strengthSession(log.templateID)),
       };
     });
@@ -163,6 +163,16 @@ export function strengthProgress(
     recent,
     last28Days: logged.filter((a) => Date.parse(a.startDate) >= cutoff).length,
   };
+}
+
+/** Reps × weight over completed sets of exercises not skipped; holds and carries (seconds, not reps) add none. */
+export function strengthVolumeKg(log: StrengthLog): number {
+  let volume = 0;
+  for (const e of log.exercises) {
+    if (e.skipped || e.isTimed) continue;
+    for (const s of e.sets) if (s.completed) volume += s.reps * s.weightKg;
+  }
+  return volume;
 }
 
 function ratingsOf(logs: StrengthLog[], exerciseID: string, last: LastSets | undefined): (number | undefined)[] {

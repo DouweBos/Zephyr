@@ -20,6 +20,7 @@ struct ActivityDetailView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                         header(activity)
+                        if let log = activity.strength { StrengthSetsCard(log: log, equipment: training.profile.equipment) }
                         if activity.strength != nil || activity.sport.isRide { effort(activity) }
                         if !stills.isEmpty { RideGalleryStrip(stills: stills).card() }
                         if let latlng = activity.streams?.latlng, latlng.count > 1 { ActivityRouteMap(latlng: latlng) }

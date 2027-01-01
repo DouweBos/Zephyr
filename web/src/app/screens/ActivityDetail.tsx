@@ -13,6 +13,7 @@ import { ActivityLaps, ActivityZones, stravaUrl } from "../ui/ActivityExtras";
 import { HowItWent } from "../ui/HowItWent";
 import { RouteMap } from "../ui/RouteMap";
 import { StreamCharts } from "../ui/StreamChart";
+import { StrengthSets } from "../ui/StrengthSets";
 import { Metric } from "../ui/TodayCards";
 
 const SOURCES: Record<string, string> = { zephyr: "Zephyr", strava: "Strava", garmin: "Garmin", zwift: "Zwift", intervals: "intervals.icu" };
@@ -53,6 +54,7 @@ export function ActivityDetail() {
         ) : null}
       </section>
       <Effort activity={a} onRated={setActivity} />
+      {a.strength ? <StrengthSets log={a.strength} /> : null}
       {a.review ? (
         <>
           <Link to={`/sessions/${encodeURIComponent(a.review.sessionId)}`} className="card row card-link">

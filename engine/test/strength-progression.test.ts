@@ -5,6 +5,7 @@ import {
   lastSets,
   nextTarget,
   strengthProgress,
+  strengthVolumeKg,
   type Activity,
   type StrengthLog,
   type StrengthPrescription,
@@ -73,5 +74,8 @@ describe("strength progression", () => {
     expect(progress.next["str-foundation-a"]!["bench-press"]!.reason).toBe("start");
     expect(progress.recent[0]).toMatchObject({ completedSets: 4, volumeKg: 1920, tss: 40 });
     expect(progress.last28Days).toBe(1);
+    const carry = log("2026-12-21T17:00:00Z", [8]);
+    carry.exercises.push({ exerciseID: "farmers-carry", isTimed: true, sets: [{ id: "c", reps: 40, weightKg: 24, completed: true }] });
+    expect(strengthVolumeKg(carry)).toBe(480);
   });
 });
