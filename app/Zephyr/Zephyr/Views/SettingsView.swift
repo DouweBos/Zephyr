@@ -52,9 +52,6 @@ struct SettingsView: View {
                         Button { app.showPhoneAssistant() } label: { Label("Assistant", systemImage: "sparkles") }
                             .accessibilityHint("Asks Claude through Zephyr on your Mac")
                     } }
-                    if app.isSignedIn { Section("Zephyr Ride") {
-                        NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
-                    } }
                     #endif
                     Section("Trainer and sensors") {
                         NavigationLink { SensorSettingsView() } label: {
@@ -71,8 +68,10 @@ struct SettingsView: View {
                     PrivacySection()
                     #if os(macOS)
                     if app.isSignedIn { ClaudeAccountsSection() }
+                    #endif
                     RideSection()
                     TrainerFeelSection()
+                    #if os(macOS)
                     UpdatesSection()
                     #endif
                     Section {
@@ -155,7 +154,6 @@ private struct PrivacySection: View {
     }
 }
 
-#if os(macOS)
 private struct RideSection: View {
     @AppStorage(ZephyrPreferences.Key.ridesFullScreen, store: .standard) private var fullScreen = true
     @AppStorage(ZephyrPreferences.Key.ridesFlat, store: .standard) private var ridesFlat = false
@@ -170,10 +168,13 @@ private struct RideSection: View {
     var body: some View {
         Section {
             NavigationLink { GarageView() } label: { Label("Garage", systemImage: "bicycle") }
+            #if os(macOS)
             Toggle("Full screen while riding", isOn: $fullScreen)
+            #endif
             Toggle(isOn: $ridesFlat) {
                 Text("Flat ride view")
-                Text("Ride on a map and numbers instead of Zephyr World, for an older Mac or a smaller screen.")
+                Text("Ride on the numbers and a map instead of Zephyr World: for an older Mac or a smaller screen, and on an "
+                    + "iPad or iPhone, Numbers only, for battery and heat.")
             }
             Toggle("Names over riders", isOn: $showsNameTags)
             Picker("Ride screen", selection: $layout) {
@@ -217,6 +218,7 @@ private struct RideSection: View {
     }
 }
 
+#if os(macOS)
 private struct UpdatesSection: View {
     @Environment(AppUpdater.self) private var updater
     @AppStorage(ZephyrPreferences.Key.receivesBetaUpdates, store: .standard) private var receivesBeta = false

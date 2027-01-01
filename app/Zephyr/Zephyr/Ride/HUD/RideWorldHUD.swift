@@ -27,7 +27,8 @@ struct RideWorldHUD<Controls: View>: View {
                     Spacer(minLength: Theme.Spacing.md)
                     if layout == .advanced { right }
                 }
-                .padding(.top, roomy ? 0 : 132)
+                // Under the strip, and under the workout bar too when there is one, as the event overlays sit.
+                .padding(.top, roomy ? 0 : ride.player == nil ? 132 : 340)
                 VStack(spacing: Theme.Spacing.md) {
                     Spacer()
                     bottom

@@ -72,6 +72,7 @@ Status: observed
 
 - **iPhone:** full screen; a rigid haptic marks each new interval.
 - **Mac:** a large sheet over the main window.
+- **iPhone, iPad:** planned rides now start in Zephyr Ride on the device ([Riding on iPad and iPhone](ride-on-device.md)); the sheet remains for a device without Metal. (observed)
 
 ## Conformance
 
@@ -81,6 +82,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
+| iPad | Matches | Replaced by Zephyr Ride on the device for planned rides ([Riding on iPad and iPhone](ride-on-device.md)); the ERG sheet remains where the world isn't available (observed) |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions

@@ -52,6 +52,8 @@ struct RideWorkoutBar: View {
     let player: WorkoutPlayer
     let ftp: Double
     let intervalAverage: Double?
+    /// In a device's panel: its width, without the countdown the panel's numbers already show.
+    var compact = false
 
     static let width: CGFloat = 660
     private var compliance: WorkoutBarCompliance? {
@@ -64,8 +66,10 @@ struct RideWorkoutBar: View {
             HStack(alignment: .center, spacing: Theme.Spacing.lg) {
                 current
                 Spacer(minLength: Theme.Spacing.md)
-                countdown
-                Spacer(minLength: Theme.Spacing.md)
+                if !compact {
+                    countdown
+                    Spacer(minLength: Theme.Spacing.md)
+                }
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("WORKOUT LEFT").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
                     Text(Format.clock(player.timeLeft)).font(.metric).foregroundStyle(Theme.textPrimary)
@@ -81,7 +85,8 @@ struct RideWorkoutBar: View {
             if let note = RideWorkoutCard.note(player.ergStatus) { Text(note).font(.caption).foregroundStyle(Theme.warning) }
         }
         .padding(Theme.Spacing.md)
-        .frame(width: Self.width)
+        .frame(width: compact ? nil : Self.width)
+        .frame(maxWidth: compact ? .infinity : nil)
         .hudPanel(in: RoundedRectangle(cornerRadius: Theme.Radius.glass, style: .continuous))
     }
 

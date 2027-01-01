@@ -28,7 +28,7 @@ Status: observed
 9. **Group ride fence** (observed): off the front of a group ride, past the fence 50 m ahead of the leader, a warning card under the top: "Ahead of the group by 6 s · ease off" with "12 m past the fence"; in the last 10 s "Ease off or you leave the event · 8". Dropping back clears it. Run out, "You left the event · riding on as a free ride" for 8 s; the ride goes on with the field still on the road, and the summary's event card says "Left the event after 24:10, off the front past the fence, and rode on free."
 10. **Sticky bottle** (observed): dropped from a group ride, a card in the right column: "Too far behind · 85 m to the group", a Sticky bottle button, and "A tow back to the group's tail; your power and the plan's load don't change." Taken, it reads "On the bottle · 34 m to go" until you're on the group's wheel; then the button reads "Again in 2:45", disabled, until it's ready. Group rides only; the summary's event card says "Caught back on once with the sticky bottle".
 11. **Summary:** above the route and trace, the event's card: a race's place, category place, gap to the winner, sprint and KOM points, a "Sprint jersey" or "KOM jersey" line when you finished with the field's most (observed), and the top ten (with you added further down); a group ride or workout says who you rode with. The activity is named for the event and keeps the result; laps mark the roll-out, each lap and the line in the FIT file.
-12. **Today:** a "Zephyr Ride events" card under today's workout with the plan's offers, or the next two starts. On the Mac each opens its detail; on the iPhone they're read-only with "Join on your Mac in Zephyr Ride."
+12. **Today:** a "Zephyr Ride events" card under today's workout with the plan's offers, or the next two starts. Each opens its detail, on the Mac, iPhone and iPad alike, since the devices ride events too (observed; the iPhone's was read-only with "Join on your Mac in Zephyr Ride." until it rode).
 
 ## States
 
@@ -118,6 +118,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Drift | Since the move to the Rust engine the world draws no arches, lines or barriers at the pen and finish (the layout reaches only the flat view and minimap) (2026-12-30). Calendar (with Aeolia's west's races, rides and workouts and the weekend's Grand Tour Weekender), joining, the pen, the race HUD with rivals, the group ride's fence and sticky bottle, finish and results, watching the rest of the race; in the flat view the arches, lines and pen on its map |
 | iPhone   | Matches    | Today's events card, read-only; the companion shows the pen, race card, lines and results of the Mac's event, and who the Mac is watching |
+| iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions

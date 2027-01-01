@@ -2,10 +2,14 @@
 // Zephyr
 //
 // The ride drawn in the ride engine: starts it with the ride, has it pose the riders and camera on every display
-// refresh, and shows the engine's layer (a dark cover until then). Says when the engine has gone.
+// refresh, and shows the engine's layer (a dark cover until then). Says when the engine has gone. The Mac, iPad and
+// iPhone alike; the devices cap the frame rate by their quality tier.
 
 #if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import OSLog
 import QuartzCore
 import SwiftUI
@@ -19,6 +23,8 @@ struct ZephyrWorldView: View {
     /// The rider's imported islands' files, moored off Aeolia in the engine's world as in ZephyrKit's.
     var islands: [Data] = []
     var title = "Zephyr Ride"
+    /// The device's quality tier: the engine's resolution and ground cover, and the display link's frame rate.
+    var quality = RideQuality.full
     /// How far the world has got, as it changes.
     var onLoad: (WorldLoad) -> Void = { _ in }
     /// The engine couldn't start or build the world: the ride screen shows the flat ride view instead.
@@ -45,6 +51,7 @@ struct ZephyrWorldView: View {
                 .accessibilityHidden(true)
         }
         .onChange(of: driver?.phase) { if driver?.phase == .gone { onGone() } }
+        .onChange(of: quality) { driver?.setQuality(quality) }
         .onAppear(perform: start)
         .onDisappear {
             driver?.stop()
@@ -58,6 +65,7 @@ struct ZephyrWorldView: View {
         let driver = WorldDriver(ride: ride, look: look)
         driver.onLoad = onLoad
         driver.world.onSnapped = { [weak gallery = ride.gallery] id, ok in gallery?.written(id, ok: ok) }
+        driver.setQuality(quality)
         driver.start(islands: islands)
         self.driver = driver
     }
@@ -90,9 +98,28 @@ final class WorldDriver: NSObject {
         // Dressed as the engine opens, off the main thread; `frame` re-dresses only when the look changes.
         dressed = .some(look)
         world.start(islands: islands, kits: RiderKits.all(look: look))
+        #if os(macOS)
         let link = NSScreen.main?.displayLink(target: self, selector: #selector(frame(_:)))
+        #else
+        let link: CADisplayLink? = CADisplayLink(target: self, selector: #selector(frame(_:)))
+        #endif
+        link?.preferredFrameRateRange = Self.frameRates(quality)
         link?.add(to: .main, forMode: .common)
         self.link = link
+    }
+
+    @ObservationIgnored private var quality = RideQuality.full
+
+    /// A hot iPad or iPhone draws at 30 Hz and lower resolution; the engine holds the same budget.
+    func setQuality(_ quality: RideQuality) {
+        self.quality = quality
+        world.setQuality(quality)
+        link?.preferredFrameRateRange = Self.frameRates(quality)
+    }
+
+    private static func frameRates(_ quality: RideQuality) -> CAFrameRateRange {
+        let rate = Float(quality.maxFrameRate)
+        return CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
     }
 
     func stop() {
@@ -148,8 +175,6 @@ struct OpeningWorldCover: View {
     OpeningWorldCover()
         .frame(width: 960, height: 540)
 }
-
-#endif
 
 extension WorldLoad {
     /// To the percent, so the loading card redraws as it moves rather than every frame.

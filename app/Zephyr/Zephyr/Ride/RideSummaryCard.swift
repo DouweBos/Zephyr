@@ -175,16 +175,25 @@ struct RideSummaryCard: View {
 
 extension RideSummaryCard {
     /// Where it went and how: the route on the island's map beside power, heart rate and elevation over the ride.
-    @ViewBuilder func routeAndTrace(_ activity: Activity) -> some View {
-        HStack(alignment: .top, spacing: Theme.Spacing.lg) {
-            RideMinimap(route: ride.route, distance: ride.distance, zoom: .route)
-                .frame(width: 170, height: 170)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile))
-                .accessibilityLabel("Map of the ride")
-            if let streams = activity.streams {
-                RideTraceChart(streams: streams, height: 140)
-                    .frame(maxWidth: .infinity)
-            }
+    func routeAndTrace(_ activity: Activity) -> some View {
+        // Side by side where the chart keeps room for its legend; stacked at a phone's width.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: Theme.Spacing.lg) { map; trace(activity, minWidth: 300) }
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) { map; trace(activity, minWidth: nil) }
+        }
+    }
+
+    private var map: some View {
+        RideMinimap(route: ride.route, distance: ride.distance, zoom: .route)
+            .frame(width: 170, height: 170)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile))
+            .accessibilityLabel("Map of the ride")
+    }
+
+    @ViewBuilder private func trace(_ activity: Activity, minWidth: CGFloat?) -> some View {
+        if let streams = activity.streams {
+            RideTraceChart(streams: streams, height: 140)
+                .frame(minWidth: minWidth, maxWidth: .infinity)
         }
     }
 

@@ -19,7 +19,7 @@ struct TodayChallengesCard: View {
                               join: { Task { await app.joinChallenge(challenge) } })
             }
             if store.challenges.contains(where: { $0.routeID != nil }) {
-                Text("Ride the Route and Climb of the Week on your Mac in Zephyr Ride.").font(.caption).foregroundStyle(Theme.textSecondary)
+                Text("Ride the Route and Climb of the Week in Zephyr Ride.").font(.caption).foregroundStyle(Theme.textSecondary)
             }
             if !app.worldClimbs.climbs.isEmpty {
                 Label("Classic climbs on Summit Isle", systemImage: RouteStyle.classic.symbol)

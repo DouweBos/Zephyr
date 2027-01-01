@@ -36,6 +36,7 @@ final class RustWorld {
     private var lit: String?
     private var litAt = Date.distantPast
     private var lastFrame: CFTimeInterval?
+    private var quality = RideQuality.full
     private var started = ContinuousClock.now
     private var progress: Float = 0
     private var isReady = false
@@ -108,6 +109,7 @@ final class RustWorld {
         // Stopped while it opened: the ride or the Garage has closed.
         guard phase == .starting else { return ride_engine_destroy(created) }
         engine = created
+        ride_engine_set_quality(created, quality.rawValue)
         self.kits = kits
         started = .now
         surface.resized = { [weak self] width, height in
@@ -181,6 +183,12 @@ final class RustWorld {
         guard let engine else { return }
         ride_engine_showcase(engine, route, distance, angle, radius, height, aim, 30)
         render()
+    }
+
+    /// The render tier from the next frame; kept for an engine still opening.
+    func setQuality(_ quality: RideQuality) {
+        self.quality = quality
+        if let engine { ride_engine_set_quality(engine, quality.rawValue) }
     }
 
     func stop() {

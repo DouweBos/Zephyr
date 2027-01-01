@@ -1,6 +1,6 @@
 # Ride companion
 
-The iPhone while Zephyr Ride rides on the Mac, as Zwift Companion is to Zwift: over the local network it shows the ride live (the map with the riders round you, the numbers, the interval and its time left, the profile ahead and the group) and drives it (lap, skip, ERG or SIM, pause and end, a workout). When the Mac isn't riding the phone is the planning app it always is.
+The iPhone (or iPad) while Zephyr Ride rides on the Mac, as Zwift Companion is to Zwift: over the local network it shows the ride live (the map with the riders round you, the numbers, the interval and its time left, the profile ahead and the group) and drives it (lap, skip, ERG or SIM, pause and end, a workout). When the Mac isn't riding the phone is the planning app it always is.
 
 **Level:** composite<br>
 **Leads:** both<br>
@@ -77,6 +77,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 - [iPhone] Given a Mac or phone from before the gear and difficulty, when they meet a newer one, then the added status fields are read past and an unknown command is skipped, so both keep working on the same protocol version. test `RideRemoteTests.swift#theGearAndDifficultyCrossAndOlderSidesReadPastThem` (observed)
 - [iPhone] Given a workout picked from the phone, when it starts, then it starts from here in ERG with the trainer easing onto its first target, and only today's planned ride completes today's session. test `RideCompanionTests.swift#workoutsFromThePhoneLeaveTheResistanceToTheWorkoutOrTheRoad`, preview `Companion workout picker`
 - [iPhone] Given the Mac opens a ride, when the phone sees its id for the first time, then the companion comes up; closed, it stays closed for that ride, and it goes when the Mac's ride does. test `RideCompanionTests.swift#thePhoneRebuildsTheRoadAndComesUpOncePerRide`
+- [iPhone] [iPad] Given the phone or iPad riding Zephyr Ride itself, when a Mac rides nearby, then no companion banner or cover shows. test `RideOnDeviceTests.swift#theDeviceRidingIsNotTheCompanion` (observed)
 - [iPhone] Given the companion, when it lays out at the largest Dynamic Type sizes, then the numbers fall to one column and nothing is cut off; every control has a label. test `RideCompanionTests.swift#theCompanionRenders`; it renders to `build/snapshots/world/companion-large-text.png`
 - [iPhone] Given a mock Mac session, when the snapshot tests run, then the companion renders riding a workout, riding free and finished to `build/snapshots/world/companion-*.png`. test `RideCompanionTests.swift#theCompanionRenders`, preview `Ride companion`, preview `Companion cards`
 - [Mac] [iPhone] Given a Mac several riders share, when a phone says hello with its account, then the Mac names the rider in its status and runs commands only from a phone signed in to that rider's account or to none; the phone signed in as someone else shows the ride without controls. Both fields are optional, so older builds read past them. test `RideRemoteSetupTests.swift`, test `RiderRosterTests.swift#onlyAPhoneSignedInAsSomeoneElseIsRefusedControl`, test `RidersTests.swift#theCompanionNamesTheRiderAndOnlyTheirPhoneDrivesTheRide`, preview `Ride companion, another rider` (observed)
@@ -125,7 +126,8 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 - **Mac:** hosts the companion whenever Zephyr is open, awake and signed in; a ride shows in Zephyr World or the [flat ride view](flat-ride-view.md) alike.
-- **iPhone:** the companion is the phone's only ride with the world; it never renders it in 3D. Riding without a Mac, the phone has the [indoor ride](indoor-ride.md).
+- **iPhone:** the companion shows a Mac ride without rendering it. Riding without a Mac, the phone rides Zephyr Ride itself through the ride engine ([Riding on iPad and iPhone](ride-on-device.md)); while it rides, it isn't the companion: no banner or cover for a Mac ride nearby. (confirmed by Douwe, 2027-01-01: iPad is supported with its own layouts, not a scaled iPhone app; riders can ride on an iPad on a stand or an iPhone in a holder, through the ride engine; the companion rule observed)
+- **iPad:** the companion as on the iPhone, full screen, when the iPad isn't riding itself. (observed)
 - **Assistant:** the same link carries the [assistant](assistant.md) on the iPhone, so the Mac advertises it whenever Zephyr is open, awake and signed in, not only while a ride shows; with no ride it says idle and the companion stays closed. Asleep it stops, and the test host never advertises. (observed)
 - **Ride On:** the riders round you are Zephyr's own, not people, so there's no Ride On or wave to give.
 
@@ -137,7 +139,8 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 | -------- | ------- | ----- |
 | Mac      | Leads   | Hosts the ride for the phone |
 | iPhone | Leads | The ride companion; view-only second phones (the Mac flags each phone's status `viewOnly`, a field an older phone reads past); Live Activity push updates are built but need APNs credentials in the Worker and the push entitlement before they reach a phone (decided 2026-12-29) |
-| Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
+| iPad | Matches | The companion to a Mac ride, as the iPhone, when the iPad isn't riding itself; no Live Activity push tested on an iPad (observed) |
+| Web | Not applicable | The companion is the Mac's and the devices'; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
 

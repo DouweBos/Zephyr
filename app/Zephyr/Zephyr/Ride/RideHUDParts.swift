@@ -105,6 +105,7 @@ struct RideSegmentCards: View {
 /// The workout under way (the bar over the world, the card in the flat view), or a line once it's done.
 struct RideWorkoutSection: View {
     let ride: ZephyrRideSession
+    var compactBar = false
     @Environment(\.floatsOverWorld) private var floats
 
     var body: some View {
@@ -115,7 +116,7 @@ struct RideWorkoutSection: View {
                 .padding(Theme.Spacing.md)
                 .rideSurface(in: Capsule())
         } else if let player = ride.player, floats {
-            RideWorkoutBar(player: player, ftp: ride.ftp, intervalAverage: ride.intervalAverage)
+            RideWorkoutBar(player: player, ftp: ride.ftp, intervalAverage: ride.intervalAverage, compact: compactBar)
         } else if let player = ride.player, let template = ride.template {
             RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: ride.ftp,
                             intervalAverage: ride.intervalAverage)

@@ -4,7 +4,7 @@ Living documents describing how Zephyr's features look and behave, state by stat
 
 ## Leading platforms
 
-Zephyr is Mac-first. **Zephyr for Mac** (desktop) leads: it plans, rides and renders the world. **The iPhone app** (phone) leads its own two roles: planning (Today, Plan, Progress, Library, Connections, Settings) and the ride companion, the live screen and controls for a ride on the Mac over the local network ([Ride companion](composites/ride-companion.md)). There is no iPad app. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
+Zephyr is Mac-first. **Zephyr for Mac** (desktop) leads: it plans, rides and renders the world. **The iPhone app** (phone) leads its own two roles: planning (Today, Plan, Progress, Library, Connections, Settings) and the ride companion, the live screen and controls for a ride on the Mac over the local network ([Ride companion](composites/ride-companion.md)). **The iPad** follows the Mac: its sidebar and keys at regular width, the iPhone's tabs at compact ([iPad](composites/ipad.md)). The iPhone and iPad also ride Zephyr Ride themselves through the ride engine, on a stand or in a holder ([Riding on iPad and iPhone](composites/ride-on-device.md)). (confirmed by Douwe, 2027-01-01: iPad is supported with its own layouts, not a scaled iPhone app; riders can ride on an iPad on a stand or an iPhone in a holder, through the ride engine; replaces the 2026-12-28 "no iPad app" scope decision)
 
 **Zephyr for web** (at zephyr.houwert.dev/app; only its scaffold is built) follows the iPhone for planning, and the Mac where its layout has a sidebar; it doesn't ride yet, and gains Zephyr Ride later through the [Ride engine](composites/ride-engine.md) ([Zephyr for web](composites/web-app.md); confirmed by @DouweBos (owner), 2026-12-29); its first Zephyr Ride is built: a route or a planned ride ridden in the island in the browser and uploaded as the apps upload theirs (observed; awaits Douwe's confirmation). Planning moves to one [backend](composites/backend.md) that every client asks (confirmed by @DouweBos (owner), 2026-12-29 backend decision).
 
@@ -50,7 +50,7 @@ Anything a test or a look at the app could check is a line tagged with the platf
 - [iPhone] Given a swap was applied, when the user taps Undo, then the original session returns. no coverage: swap undo isn't UI-tested yet
 ```
 
-The tags are `[Mac]`, `[iPhone]` and `[Web]`. The proof is a `#Preview` by name (`` preview `Name` ``), a test file with an optional test name (`` test `File#name` ``), or `no coverage: <reason>`. Untagged bullets are plain facts and need no proof. The States tables describe appearance and need none either; the previews that show them are cited from Rules or Interactions.
+The tags are `[Mac]`, `[iPhone]`, `[iPad]` and `[Web]`. The proof is a `#Preview` by name (`` preview `Name` ``), a test file with an optional test name (`` test `File#name` ``), or `no coverage: <reason>`. Untagged bullets are plain facts and need no proof. The States tables describe appearance and need none either; the previews that show them are cited from Rules or Interactions.
 
 ### Status
 
@@ -123,6 +123,8 @@ Close gaps continuously:
 - [Ride gallery](composites/ride-gallery.md)
 - [Flat ride view](composites/flat-ride-view.md)
 - [Ride companion](composites/ride-companion.md)
+- [Riding on iPad and iPhone](composites/ride-on-device.md)
+- [iPad](composites/ipad.md)
 - [Segment ghost and live results](composites/segment-ghost.md)
 - [Island life](composites/world-life.md)
 - [Garage](composites/garage.md)

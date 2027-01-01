@@ -116,6 +116,8 @@ extension AppSession {
                                      bike: training.rideBike)
         wire(ride)
         zephyrRide = ride
+        // Riding on this device, it's no Mac ride's companion.
+        showsRideRemote = false
         if startsZephyrRideWhenReady { ride.start() }
         startsZephyrRideWhenReady = false
     }

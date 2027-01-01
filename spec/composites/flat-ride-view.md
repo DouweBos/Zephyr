@@ -57,7 +57,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 - **Mac:** the only fallback: Zephyr no longer carries a world of its own, so the flat view replaces the RealityKit world that used to take over.
-- **iPhone:** not applicable; the phone shows the ride as the [ride companion](ride-companion.md).
+- **iPhone, iPad:** the devices' Numbers only: the flat view chosen in the touch bar's More or Settings, for battery and heat on a long ride, and the fallback when the engine can't draw ([Riding on iPad and iPhone](ride-on-device.md)). (observed)
 
 ## Conformance
 
@@ -66,7 +66,8 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |
 | Mac | Leads | The flat view as a choice: Settings › Zephyr Ride › "Flat ride view", this Mac's setting, also `-ZephyrRidesFlat YES` |
-| iPhone   | Not applicable | The ride companion |
+| iPhone | Matches | Numbers only on the phone ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
+| iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions

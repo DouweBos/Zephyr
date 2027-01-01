@@ -45,6 +45,19 @@ enum LaunchOptions {
     /// `-ZephyrRideWorkout today|<template id>` starts that workout 30 s into a `-ZephyrRoute` ride, as from the controls.
     /// `-ZephyrMockSensors YES`: the mock trainer, power meter and cadence sensor start paired (and every mock ride pairs them).
     static var mockSensors: Bool { defaults.bool(forKey: "ZephyrMockSensors") }
+    /// `-ZephyrRideQuality full|balanced|saver` (Debug) holds an iPad or iPhone ride at that tier, as heat would set it.
+    static var rideQuality: RideQuality? {
+        #if DEBUG
+        switch defaults.string(forKey: "ZephyrRideQuality") {
+        case "full": .full
+        case "balanced": .balanced
+        case "saver": .saver
+        default: nil
+        }
+        #else
+        nil
+        #endif
+    }
     /// `-ZephyrHealth YES` (mock only) starts with Health readings on: the fixture watch's low-HRV week.
     static var health: Bool { defaults.bool(forKey: "ZephyrHealth") }
     /// `-ZephyrCalendar YES|denied` (mock only) starts Plan in your calendar on, or with calendar access refused.
@@ -213,6 +226,7 @@ enum ZephyrPreferences {
     // bool(forKey:) also reads a launch argument, which arrives as the string "NO".
     static var ridesFullScreen: Bool { UserDefaults.standard.object(forKey: Key.ridesFullScreen) == nil || UserDefaults.standard.bool(forKey: Key.ridesFullScreen) }
     static func ridesFlat(in defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: Key.ridesFlat) }
+    static func setRidesFlat(_ flat: Bool, in defaults: UserDefaults = .standard) { defaults.set(flat, forKey: Key.ridesFlat) }
 }
 
 enum AppConfig {

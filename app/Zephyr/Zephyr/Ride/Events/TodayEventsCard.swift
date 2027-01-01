@@ -22,15 +22,8 @@ struct TodayEventsCard: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 Label("Zephyr Ride events", systemImage: "flag.checkered").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
                 ForEach(next, id: \.event.id) { fit in
-                    #if os(macOS)
                     NavigationLink { EventDetailView(event: fit.event) } label: { line(fit) }.buttonStyle(.plain)
-                    #else
-                    line(fit)
-                    #endif
                 }
-                #if os(iOS)
-                Text("Join on your Mac in Zephyr Ride.").font(.caption).foregroundStyle(Theme.textSecondary)
-                #endif
             }
             .card()
         }
