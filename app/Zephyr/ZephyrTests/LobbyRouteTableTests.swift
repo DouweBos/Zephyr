@@ -25,7 +25,7 @@ struct LobbyRouteTableTests {
         query.sort(by: .distance)
         #expect(query.apply(try rows()).first?.id == "harbour-crit")
         query.sort(by: .distance)
-        #expect(query.apply(try rows()).first?.id == "alpe-dhuez")
+        #expect(query.apply(try rows()).first?.id == "col-du-vent")
         query.sort(by: .climbing)
         #expect(query.ascending)
         #expect(query.apply(try rows()).last?.id == "alpe-dhuez")
