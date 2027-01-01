@@ -47,6 +47,8 @@ impl Edit {
             AddIslet { .. } => "add-islet",
             RemoveIslet { .. } => "remove-islet",
             SetExtent { .. } => "set-extent",
+            AddSector { .. } => "add-sector",
+            RemoveSector { .. } => "remove-sector",
         }
     }
 
@@ -85,6 +87,7 @@ impl Edit {
             put("patched", st.patched.map(Json::bool));
             put("deck", str(&st.deck));
             put("town", st.town.as_ref().map(|t| Json::array(t.iter().map(|&(a, b)| Json::numbers(&[a, b])).collect())));
+            put("sectors", st.sectors.as_ref().map(|s| crate::sectors::to_json(s)));
         };
         let region = |put: &mut dyn FnMut(&str, Option<Json>), st: &RegionSettings| {
             put("name", str(&st.name));
@@ -269,6 +272,17 @@ impl Edit {
                 put("coast", Some(Json::array(rows.collect())));
             }
             RemoveIslet { pick: p } => put("islet", pick(p)),
+            AddSector { road: r, sector } => {
+                put("road", s(r));
+                put("from", n(sector.from));
+                put("to", n(sector.to));
+                put("surface", s(&sector.surface));
+                put("name", str(&sector.name));
+            }
+            RemoveSector { road: r, index } => {
+                put("road", s(r));
+                put("index", i(*index));
+            }
             SetExtent { min_x, min_y, max_x, max_y } => {
                 put("minX", n(*min_x));
                 put("minY", n(*min_y));

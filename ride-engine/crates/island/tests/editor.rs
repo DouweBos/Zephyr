@@ -3,7 +3,7 @@
 mod common;
 use common::{bridged, changed_lines, list, preview, shipped};
 use island::commands::{self, Kind};
-use island::edit::{BridgeSettings, CoastRow, Edit, Pick, RegionSettings, RoadSettings, Spot};
+use island::edit::{BridgeSettings, CoastRow, Edit, Pick, RegionSettings, RoadSettings, SectorRow, Spot};
 use island::json::Json;
 use std::collections::BTreeSet;
 use world::design::Biome;
@@ -290,7 +290,8 @@ fn a_bridge_is_removed_and_the_hub_set() {
 
 #[test]
 fn every_edit_reads_back_from_its_command_and_arguments() {
-    let road = RoadSettings { road_class: Some(s("lane")), patched: Some(true), ..Default::default() };
+    let sectors = Some(vec![SectorRow { from: 0.2, to: 0.5, surface: s("cobbles"), name: None }]);
+    let road = RoadSettings { road_class: Some(s("lane")), patched: Some(true), sectors, ..Default::default() };
     let region = RegionSettings { biome: Some(s("dunes")), forest: Some(0.0), ..Default::default() };
     let bridge = BridgeSettings { foot: Some(vec![1.0, 2.0]), foot_elevation: Some(None), ..Default::default() };
     let row = |x, y, kind: &str, height| CoastRow { x, y, kind: s(kind), height };
@@ -339,6 +340,8 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         Edit::AddLake { name: s("L"), level: 30.0, polygon: vec![vec![0.0, 0.0], vec![1.0, 0.0], vec![0.0, 1.0]] },
         Edit::RemoveLake { pick: Pick::Index(1) },
         Edit::SetExtent { min_x: -30.0, min_y: -14.0, max_x: 20.0, max_y: 26.0 },
+        Edit::AddSector { road: s("R"), sector: SectorRow { from: 0.1, to: 0.3, surface: s("gravel"), name: Some(s("Strade")) } },
+        Edit::RemoveSector { road: s("R"), index: 0 },
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();
     let table: BTreeSet<&str> = commands::all().iter().filter(|c| c.kind == Kind::Edit).map(|c| c.name.as_str()).collect();

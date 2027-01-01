@@ -19,6 +19,7 @@ fn road_settings() -> Vec<Param> {
         p("smoothing", Integer, "Samples (10 m) the ground under it is averaged over each way (20 if unset)."),
         p("patched", Boolean, "Rough patches, for quiet roads."),
         p("deck", one_of(&["viaduct", "cableStayed", "girder", "causeway", "none"]), "Carry it across the sea on a bridge of this build, at an even grade between its ends (the Summit Bridge); none lays it on the ground."),
+        p("sectors", Sectors, "Its surfaces, [[from, to, surface, name?], …]: shares of it from its start (0 to 1), in order and apart; surface asphalt, worn, cobbles, gravel, bricks or boardwalk; a name makes it a timed sector; replaces what it had, [] for none."),
         p("town", Spans, "Shares of it from its start that run through a town, [[from, to], …] (0 to 1): a boulevard draws red cycle lanes, kerbs and footpaths there and is a main road with grey edge lines elsewhere; [] for none."),
     ]
 }
@@ -90,6 +91,17 @@ fn edits() -> Vec<Command> {
             p("from", String, "Reconnect its start to this junction."),
             p("to", String, "Reconnect its end to this junction."),
         ], road_settings())),
+        command("add-sector", E, "Lay a surface over a stretch of a road (cobbles, gravel, …); named, it's a timed sector.", vec![
+            req("road", String, "The road's name."),
+            req("from", Number, "Where it starts, a share of the road from its from end, 0 to 1."),
+            req("to", Number, "Where it ends, a share, past from."),
+            req("surface", one_of(&["asphalt", "worn", "cobbles", "gravel", "bricks", "boardwalk"]), "What it's laid with."),
+            p("name", String, "Its name, as a sector the ride times (Cobbler's Wall)."),
+        ]),
+        command("remove-sector", E, "Take a surface off a road, by its index in the road's sectors (show-road lists them).", vec![
+            req("road", String, "The road's name."),
+            req("index", Integer, "The sector's index, from 0, in order along the road."),
+        ]),
         command("move-road-point", E, "Drag one of a road's corner points.", vec![
             req("road", String, "The road's name."),
             req("index", Integer, "The point's index in its path, from 0."),

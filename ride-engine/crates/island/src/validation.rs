@@ -64,6 +64,7 @@ pub fn check(editor: &Editor) -> Vec<Issue> {
         Err(e) => return vec![error("design-unreadable", "aeolia.json", e)],
     };
     let mut issues = references(&design);
+    issues.extend(crate::sectors::issues(&design));
     let doc = &editor.document;
     for out in crate::lookup::outside_extent(doc, crate::lookup::extent(doc)) {
         issues.push(error("outside-extent", "extent", format!("{out} lies off the extent or within 1 km of its edge")));

@@ -182,6 +182,27 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
                 Ok(())
             })?;
         }
+        AddSector { road: name, sector } => {
+            let i = road(name, doc)?;
+            doc.modify(&[key("roads"), Step::Index(i)], |r| {
+                let mut rows = crate::sectors::read(r);
+                rows.push(sector.clone());
+                crate::sectors::write(&crate::sectors::checked(name, rows)?, r);
+                Ok(())
+            })?;
+        }
+        RemoveSector { road: name, index } => {
+            let i = road(name, doc)?;
+            doc.modify(&[key("roads"), Step::Index(i)], |r| {
+                let mut rows = crate::sectors::read(r);
+                if *index < 0 || *index as usize >= rows.len() {
+                    return Err(format!("{name} has {} sectors: remove 0 to {}", rows.len(), rows.len() as i64 - 1));
+                }
+                rows.remove(*index as usize);
+                crate::sectors::write(&rows, r);
+                Ok(())
+            })?;
+        }
         _ => crate::apply_more::apply(edit, doc)?,
     }
     Ok(())

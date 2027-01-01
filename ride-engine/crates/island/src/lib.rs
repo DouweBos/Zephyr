@@ -21,6 +21,7 @@ pub mod mcp;
 pub mod preview;
 pub mod queries;
 pub mod rebake;
+pub mod sectors;
 mod render;
 pub mod serve;
 pub mod shipped;

@@ -35,6 +35,8 @@ pub struct RoadSettings {
     pub smoothing: Option<f64>,
     pub patched: Option<bool>,
     pub town: Option<Vec<(f64, f64)>>,
+    /// The road's surfaces in full, replacing what it had; empty for none.
+    pub sectors: Option<Vec<SectorRow>>,
     /// A bridge kind to carry it across the sea on, or "none" to lay it on the ground again.
     pub deck: Option<String>,
 }
@@ -48,6 +50,15 @@ pub struct RegionSettings {
     pub scale: Option<f64>,
     pub forest: Option<f64>,
     pub weight: Option<f64>,
+}
+
+/// A stretch of a road's surface as `aeolia.json` writes it: shares of the road from its start, the surface, a name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SectorRow {
+    pub from: f64,
+    pub to: f64,
+    pub surface: String,
+    pub name: Option<String>,
 }
 
 /// A point of a coast ring as `aeolia.json` writes it: where, how the land meets the sea there, a cliff's height.
@@ -119,6 +130,9 @@ pub enum Edit {
     RemoveRidge { pick: Pick },
     /// The map the island is shaped on, km; everything on it must stay 1 km inside.
     SetExtent { min_x: f64, min_y: f64, max_x: f64, max_y: f64 },
+    /// A surface laid over `from`…`to`, shares of the road from its start, optionally named (a timed sector).
+    AddSector { road: String, sector: SectorRow },
+    RemoveSector { road: String, index: i64 },
 }
 
 /// Reads arguments, naming what's missing or the wrong shape.
@@ -174,6 +188,24 @@ impl Args<'_> {
             .map(|s| match s.numbers_of() {
                 Some(v) if v.len() == 2 && 0.0 <= v[0] && v[0] < v[1] && v[1] <= 1.0 => Ok((v[0], v[1])),
                 _ => Err(bad()),
+            })
+            .collect::<R<Vec<_>>>()
+            .map(Some)
+    }
+    fn sectors(&self, key: &str) -> R<Option<Vec<SectorRow>>> {
+        if !self.has(key) {
+            return Ok(None);
+        }
+        let bad = || format!("{key} is a list of [from, to, surface, name?]: shares of the road from its start, 0 to 1");
+        let list = self.node.get(key).and_then(|v| v.as_array()).ok_or_else(bad)?;
+        list.iter()
+            .map(|r| {
+                let a = r.as_array().filter(|a| (3..=4).contains(&a.len())).ok_or_else(bad)?;
+                let name = match a.get(3) {
+                    Some(n) => Some(n.as_str().ok_or_else(bad)?.to_string()),
+                    None => None,
+                };
+                Ok(SectorRow { from: a[0].as_num().ok_or_else(bad)?, to: a[1].as_num().ok_or_else(bad)?, surface: a[2].as_str().ok_or_else(bad)?.into(), name })
             })
             .collect::<R<Vec<_>>>()
             .map(Some)
@@ -236,6 +268,7 @@ impl Args<'_> {
             smoothing: self.opt_number("smoothing")?,
             patched: self.opt_bool("patched")?,
             town: self.spans("town")?,
+            sectors: self.sectors("sectors")?,
             deck: self.opt_string("deck")?,
             ..Default::default()
         })
@@ -409,6 +442,11 @@ impl Edit {
             "remove-islet" => RemoveIslet { pick: a.pick("islet")? },
             "add-ridge" => AddRidge { name: a.string("name")?, line: a.points("line", true)?, slope: a.number("slope")? },
             "remove-ridge" => RemoveRidge { pick: a.pick("ridge")? },
+            "add-sector" => AddSector {
+                road: a.string("road")?,
+                sector: SectorRow { from: a.number("from")?, to: a.number("to")?, surface: a.string("surface")?, name: a.opt_string("name")? },
+            },
+            "remove-sector" => RemoveSector { road: a.string("road")?, index: a.integer("index")? },
             "set-extent" => SetExtent { min_x: a.number("minX")?, min_y: a.number("minY")?, max_x: a.number("maxX")?, max_y: a.number("maxY")? },
             _ => return Err(format!("no edit called {command}")),
         })

@@ -287,6 +287,10 @@ pub fn write_road(s: &RoadSettings, road: &mut Json, renaming: bool) -> R<()> {
             road.put("deck", Json::str(v));
         }
     }
+    if let Some(rows) = &s.sectors {
+        let name = road.str_at("name").unwrap_or("the road").to_string();
+        crate::sectors::write(&crate::sectors::checked(&name, rows.clone())?, road);
+    }
     if let Some(t) = &s.town {
         if t.is_empty() {
             road.set("town", None);
