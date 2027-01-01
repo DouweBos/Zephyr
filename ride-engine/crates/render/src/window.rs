@@ -249,15 +249,16 @@ impl Renderer {
         if self.ground_cover && !self.skips("cover") {
             let mut draws = Vec::new();
             self.ground.extend_draws(scene, eye, false, &mut draws);
-            draws.sort_by_key(|d| d.mesh.material);
+            draws.sort_by_key(|d| d.order());
             let mut bound = None;
             pass.set_bind_group(0, far_group, &[]);
+            let mut binds = crate::binds::Binds::default();
             for d in draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
                 if bound != Some(d.mesh.material) {
                     bound = Some(d.mesh.material);
                     select(&mut pass, d.mesh.material);
                 }
-                d.issue(&mut pass);
+                d.issue(&mut pass, &mut binds);
             }
         }
         if let Some(impostors) = self.impostors.as_ref().filter(|_| !self.skips("impostors")) {

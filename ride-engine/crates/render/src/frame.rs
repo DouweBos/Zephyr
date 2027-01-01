@@ -145,7 +145,8 @@ impl Renderer {
             self.ground.extend_draws(scene, eye, true, &mut ground_shadows);
             self.ground.extend_draws(scene, eye, false, &mut ground_draws);
         }
-        ground_draws.sort_by_key(|d| d.mesh.material);
+        ground_draws.sort_by_key(|d| d.order());
+        ground_shadows.sort_by_key(|d| d.order());
         stats::lap("shadows");
         for (i, light) in cascades.iter().enumerate() {
             let far = i == shadow::FAR;
@@ -193,8 +194,9 @@ impl Renderer {
             // Grass and animals cast too small a shadow to see in the far cascade.
             if !far && !self.skips("cover") && !self.skips("cshadow") {
                 next!("sh cover");
+                let mut binds = crate::binds::Binds::default();
                 for d in ground_shadows.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
-                    d.issue(&mut pass);
+                    d.issue(&mut pass, &mut binds);
                 }
             }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dshadow")) {
@@ -255,13 +257,13 @@ impl Renderer {
             }
             if self.ground_cover && !self.skips("cover") && !self.skips("cscene") {
                 next!("cover");
-                let mut bound = None;
+                let (mut bound, mut binds) = (None, crate::binds::Binds::default());
                 for d in ground_draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
                     if bound != Some(d.mesh.material) {
                         bound = Some(d.mesh.material);
                         select(&mut pass, d.mesh.material);
                     }
-                    d.issue(&mut pass);
+                    d.issue(&mut pass, &mut binds);
                 }
                 self.ground.draw(&mut pass, scene, eye, &|min, max| frustum.sees(min, max));
             }

@@ -236,8 +236,10 @@ impl GroundCover {
         self.collect(scene, eye, false, true, &mut leaves);
         pass.set_pipeline(&self.leaves);
         pass.set_bind_group(1, &self.leaf_group, &[]);
+        leaves.sort_by_key(|d| d.order());
+        let mut binds = crate::binds::Binds::default();
         for d in leaves.iter().filter(|d| sees(d.min, d.max)) {
-            d.issue(pass);
+            d.issue(pass, &mut binds);
         }
         self.draw_tufts(pass, eye, sees);
     }
@@ -364,12 +366,17 @@ pub(crate) struct Draw<'a> {
 }
 
 impl Draw<'_> {
-    pub fn issue(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_vertex_buffer(0, self.mesh.vertices.slice(..));
-        pass.set_vertex_buffer(1, self.instances.slice(..));
-        pass.set_index_buffer(self.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+    pub fn issue(&self, pass: &mut wgpu::RenderPass<'_>, binds: &mut crate::binds::Binds) {
+        binds.vertices(pass, 0, &self.mesh.vertices, 0, None);
+        binds.vertices(pass, 1, self.instances, 0, None);
+        binds.indices(pass, &self.mesh.indices);
         crate::stats::count(self.mesh.count, self.count);
         pass.draw_indexed(0..self.mesh.count, 0, 0..self.count);
+    }
+
+    /// The order that keeps a material's draws together and, within it, a mesh's, so its buffers bind once.
+    pub fn order(&self) -> (crate::mesh::Material, *const GpuMesh) {
+        (self.mesh.material, self.mesh as *const GpuMesh)
     }
 }
 
