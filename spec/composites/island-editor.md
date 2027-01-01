@@ -39,13 +39,47 @@ The same table (`island::commands::all()`) drives the CLI's `help` and MCP's `to
 | Flats and lakes | add-flat (ground eased to a level round a point, for a town or harbour), remove-flat, add-lake (still water at a level in a polygon), remove-lake (observed) |
 | Islets | add-islet (a name and a ring of coast points of its own, each beach, cliff with its height, dyke, dune or flat), remove-islet; `list islets`. The land is the union of the coast and every islet, so an islet laid over the shore joins the island, as a causeway's strip does (observed) |
 | Ridges | add-ridge (a crest line or a knoll, with how steeply its flanks fall), remove-ridge (observed) |
+| Rivers | add-river, set-river, remove-river, move-river-point, insert-river-point, remove-river-point, set-river-point, add-structure, remove-structure, set-road-bridge, set-lake-outflow; queries show-river and `profile river=` ([Rivers](#rivers)) (observed) |
 | Placed models | add-instance, move-instance, turn-instance, scale-instance, remove-instance, duplicate-instance, lock-instance, set-junction-piece, paint-cover; queries instances, instance-at, show-instance, junction-piece, cover-at: the [Island level](island-level.md)'s step 2, by the level's ids, written into its instance files and `roads.json` (records over the generator where it isn't baked) (observed) |
-| Queries | summary, list, show-road, routes, profile, coast (the points round the island with their indexes), validate, diff, render |
+| Queries | summary, list, show-road, show-river, routes, profile, coast (the points round the island with their indexes), validate, diff, render |
 | Session | batch (several edits, all or none), undo, redo, history, save, reload |
 | Assets | assets-list, assets-show, assets-check, assets-snapshot (CLI: `assets list\|show <id>\|check [<id>]\|snapshot <id>`) |
 | Level | `bake [--out <dir>] [tiles=[[x,y],…]]` (CLI only): runs the generator over the design and writes the [Island level](island-level.md) (default `world/level/aeolia`), keeping hand-placed, brushed and locked instances; `scripts/bake-level.sh` builds the tool and runs it. With a level beside the design, every design edit, undo and redo bakes again the tiles round what it changed (`rebaked` in the answer) (observed) |
 
 Positions are kilometres (x east, y north from the island's centre), heights, widths and radii metres, as in `aeolia.json`. Landmarks and regions are picked by index or by a unique name.
+
+### Rivers
+
+Rivers and canals are edited in the tool, from a mountain brook falling through its valley to a canal raised above its polder behind dykes, as the Ronde Hoep's Amstel needs (confirmed by Douwe, 2027-01-01).
+
+- **A river** is a centreline of points, each `[x, y, level, width]` (km, then metres of water level and width), its kind (`river` or `canal`), and optionally:
+  - `valley: [floor, side]`: metres of valley floor either side and how far its sides reach, for a river cut into high ground;
+  - `banks`: `freeboard` (crest above the water, m), `crest` (width, m), `slope` (land side, 1:n), `inner` (water side, 1:n) and `sides` (`both`, `left` or `right` of the way the line runs), for water held above the land;
+  - `flow`: metres a second down the line (negative: against it), drawn on the water and read by rowing later;
+  - `structures`: `{at, kind, name, chamber?}` at a point of the line (`at` is a point index plus a share toward the next): `lock` (a chamber `[length, width]` m), `sluice`, `weir` or `pont`, where the level may step.
+- **A lake** may name its `outflow`, the river draining it, whose first point must sit at the lake's level.
+- **A road** may set `bridges: [{water, kind, clearance}]` for the rivers it crosses: `stone` (today's default), `fixed`, `bascule` or `wooden`; the list stays open for later phases (`arch`, `suspension`, `high`).
+- **Commands:**
+  - `add-river name [kind] line [valley] [banks] [flow]`; `level=ground` sets each point's level a metre under the ground (its fine detail calmed, as beside the water), adding points where the land bends more than half a metre from a straight run and never letting the level rise downstream, for sketching;
+  - `set-river river` (name, kind, valley, banks, flow; `null` clears one), `remove-river` (its lake outflows and bridges with it);
+  - `move-river-point`, `insert-river-point`, `remove-river-point` (it keeps two), `set-river-point` (level, width);
+  - `add-structure river at kind name [chamber]`, `remove-structure river index`;
+  - `set-road-bridge road water [kind] [clearance]` (`kind=none` drops it), `set-lake-outflow lake river` (`river=null` drops it).
+- **Queries:** `show-river` (length, fall, levels, width range, banks, flow, structures, the roads crossing it and their bridges) and `profile river=<name>` (water, bed, crest and ground along it every `step` metres).
+- **Validation** (each code tested):
+  - `water-spills` (error): the land just outside the waterline more than 0.3 m under the water (a raised river without banks, or a gap in them); an unbanked side keeps a natural lip over dips of up to a metre, and the ground's fine detail is calmed beside the water;
+  - `level-step-without-structure` (error): the level changing by more than 0.3 m between points with no lock, sluice or weir there;
+  - `river-runs-uphill` (error): a river's level rising downstream by more than 0.3 m without a structure (a canal may be level either way);
+  - `road-in-water` (error): a road's edge inside a waterline off its bridges;
+  - `bank-under-road` (warning): a road running along a dyke's crest more than 0.3 m under it for 50 m (not ramping onto it);
+  - `river-off-land` (error): a river point out at sea other than its mouth;
+  - `river-mouth-off-coast` (warning): a river ending neither at the sea, a lake nor another river;
+  - `rivers-cross` (error): two waters crossing away from a point they share;
+  - `bridge-clearance` (warning): a fixed bridge lower over the water than 1.5 m, too low for rowing boats;
+  - `boat-aground` (warning): a boat moored on dry land, now against a raised river's water as well as the sea;
+  - `structure-off-line` (error): a structure past its river's line (an unknown kind is refused when the design is read);
+  - `outflow-level` (error): a lake's outflow starting above or below the lake by more than 0.3 m.
+- **Render:** banks as a darker band beside the water, structures as bars across it, and `labels=levels` writes each river point's level.
 
 ### What the model needed
 
@@ -88,6 +122,13 @@ Status: observed
 - [Mac] Given a flat or a lake added, when the ground is read, then it lies at the flat's level, or under the lake's water with that level; an inside-out flat or a two-corner lake is refused and removing them gives back the file (observed). test `editor.rs#flats_and_lakes_shape_the_ground`
 - [Mac] Given open sea, when an islet is raised there, then the ground rises above the sea inside it with cliffs where it's cliffed, sea stays between it and the coast, `list islets` names it and removing it gives back the file as it was; laid over the shore as a strip, it joins the island as a causeway; a nameless, two-point, heightless-cliff, off-map or duplicate islet is refused (observed). test `islets.rs#an_islet_raises_land_out_at_sea_with_sea_round_it`, test `islets.rs#an_islet_over_the_shore_joins_the_island_as_a_causeway`, test `islets.rs#an_islet_needs_a_name_and_a_shore`
 - [Mac] Given a knoll added, when the ground is built, then it rises there, a crest without heights or a flat slope is refused, and removing it leaves the file as it was (observed). test `editor.rs#a_ridge_raises_the_ground`
+- [Mac] Given a river added, reshaped point by point, re-levelled and removed, when it's saved, then only its lines change, undo and redo step through it, a one-point or nameless river is refused and removing it gives back the file (observed). test `rivers.rs#a_river_is_added_reshaped_and_removed`
+- [Mac] Given a river with banks and flow, when the ground is built, then the water stands above the polder behind its crest and set-river clears them again (observed). test `rivers.rs#banks_raise_the_water_above_the_polder`
+- [Mac] Given a river sketched with `level=ground`, when it's added, then each point's level follows the ground under it (observed). test `rivers.rs#level_ground_snaps_to_the_land`
+- [Mac] Given structures, bridges and a lake's outflow, when they're set and removed, then the design holds them and unknown kinds, rivers and roads are refused (observed). test `rivers.rs#structures_bridges_and_outflows_are_set_and_removed`
+- [Mac] Given each river validation, when a design breaks it and when it doesn't, then the code is raised only for the broken one. test `rivers.rs#each_river_validation_fails_and_passes`
+- [Mac] Given the test designs `raised-canal.json` and `valley-river.json`, when they're validated, then the raised canal, its dyke road, lock and bascule bridge pass, the valley beck falling 300 m into its pool and the pool draining by its outflow into Stillmere pass, and a rising river, one ending inland and an outflow 2 m below its lake fail. test `rivers.rs#the_test_designs_pass_and_their_breakages_fail`
+- [Mac] Given a river, when `show-river` and `profile river=` are asked for, then they give its length, fall, levels, banks, flow, structures and crossings, and its water, bed, crest and ground along it (observed). test `rivers.rs#show_river_and_its_profile`
 - [Mac] Given any edit, when it's spelled as a command and arguments, then it reads back as the same edit, and unknown or missing arguments are named. test `editor.rs#every_edit_reads_back_from_its_command_and_arguments`
 - [Mac] Given the shipped island, when it's validated, then it has no errors, and the preview's roads, route lengths and profiles are the world's. test `validation.rs#the_shipped_island_has_no_problems`, test `validation.rs#the_preview_builds_the_same_roads_as_the_world`, test `validation.rs#route_lengths_and_climbing_match_the_route_library`, test `validation.rs#a_profile_follows_the_road_from_its_start`
 - [Mac] Given an edit that breaks the island, when it's validated, then it names the routes and segments it broke, a split network, a road out to sea, roads meeting away from a junction, a road over its grade, a flattened climb, a landmark on the road and a bridge onto land. test `validation.rs#removing_a_road_breaks_the_routes_that_ride_it`, test `validation.rs#a_road_to_nowhere_splits_the_network`, test `validation.rs#a_road_out_to_sea_is_caught`, test `validation.rs#roads_meeting_away_from_a_junction_are_caught`, test `validation.rs#a_steep_road_is_caught`, test `validation.rs#a_flattened_climb_is_caught`, test `validation.rs#a_landmark_on_the_road_is_caught`, test `validation.rs#a_bridge_from_nowhere_or_onto_land_is_caught`
@@ -139,7 +180,6 @@ Status: observed
 ## Open questions
 
 - The asset budgets are conventions from today's models; should they come from a frame-time budget once 112's files land? Owner: Douwe.
-- The coast and ridge commands came with decision 108's bigger island, flats, lakes and islets with the west's reshaping; should river and canal edits follow? Owner: Douwe.
 
 ## Implementations
 
@@ -147,4 +187,5 @@ Status: observed
 - CLI and MCP: `ride-engine/crates/island/src/cli.rs`, `ride-engine/crates/island/src/tool.rs`, `ride-engine/crates/island/src/mcp.rs`, `ride-engine/crates/island/src/render.rs`, `ride-engine/crates/island/src/main.rs`, `scripts/zephyr-island`
 - Assets: `ride-engine/crates/island/src/assets/glb.rs`, `ride-engine/crates/island/src/assets/catalog.rs`, `ride-engine/crates/island/src/assets/checks.rs`, `ride-engine/crates/island/src/assets/snapshot.rs`, `ride-engine/crates/island/src/assets/mod.rs`, `ride-engine/crates/viewer/src/stage.rs`
 - Placed models: `ride-engine/crates/island/src/instances/mod.rs`, `ride-engine/crates/island/src/instances/commands.rs`, `ride-engine/crates/island/src/instances/store.rs`, `ride-engine/crates/island/src/instances/level.rs`, `ride-engine/crates/island/src/instances/junctions.rs`, `ride-engine/crates/island/src/rebake.rs`
+- Rivers: `ride-engine/crates/island/src/river_edit.rs`, `ride-engine/crates/island/src/river_apply.rs`, `ride-engine/crates/island/src/river_checks.rs`, `ride-engine/crates/island/src/river_queries.rs`, fixtures `ride-engine/tests/fixtures/raised-canal.json` and `ride-engine/tests/fixtures/valley-river.json`, tests `ride-engine/crates/island/tests/rivers.rs`
 - Tests: `ride-engine/crates/island/tests/instances.rs`, `ride-engine/crates/island/tests/level_edits.rs`, `ride-engine/crates/island/tests/editor.rs`, `ride-engine/crates/island/tests/validation.rs`, `ride-engine/crates/island/tests/islets.rs`, `ride-engine/crates/island/tests/design_json.rs`, `ride-engine/crates/island/tests/assets.rs`, `ride-engine/crates/island/tests/transcript.rs` (replays `ride-engine/tests/golden/island/`, frozen from the Swift tool)

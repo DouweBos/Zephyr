@@ -1,0 +1,205 @@
+//! Raised and flowing water drawn inside its banks, the banks' ground and works, and the structures across it
+//! (spec/composites/zephyr-world.md), on the shipped design with the river fixtures laid in.
+#[path = "../../../tests/fixtures/fixture.rs"]
+mod fixture;
+
+use meshes::mesh::WorldMesh;
+use meshes::place::river_works::river_works;
+use meshes::scenery::{SceneryKind, TileScenery};
+use meshes::{tiles, water, TileKey, World};
+use serde_json::{json, Value};
+use std::sync::OnceLock;
+use world::land::Water;
+
+fn world_of(design: &str) -> World {
+    World::from_design(design, &[]).unwrap()
+}
+
+fn canal() -> &'static World {
+    static W: OnceLock<World> = OnceLock::new();
+    W.get_or_init(|| world_of(&fixture::design("raised-canal")))
+}
+
+fn river<'a>(w: &'a World, name: &str) -> &'a Water {
+    w.waters().0.iter().find(|r| r.name == name).unwrap()
+}
+
+fn key(level: usize, x: f64, y: f64) -> TileKey {
+    let size = tiles::SIZES[level];
+    TileKey::new(level, (x / size).floor() as i64, (y / size).floor() as i64)
+}
+
+const CANAL_Y: f64 = -2600.0;
+
+/// Map x, y of each of a mesh's vertices, with its index.
+fn vertices(mesh: &WorldMesh) -> impl Iterator<Item = (usize, f64, f64, f64)> + '_ {
+    mesh.positions.iter().enumerate().map(|(i, p)| (i, p.x as f64, -p.z as f64, p.y as f64))
+}
+
+#[test]
+fn raised_water_stays_inside_its_waterline() {
+    let w = canal();
+    let c = river(w, "Raised Canal");
+    for level in 0..=3 {
+        for x in [-10300.0, -9700.0, -9000.0] {
+            let mesh = water::water(key(level, x, CANAL_Y), w);
+            let mut near = 0;
+            for (_, vx, vy, h) in vertices(&mesh) {
+                // Its own water: up at its level and clear of the Sluice Canal it locks down into.
+                if vx > -8450.0 || h < 1.0 || c.line.is_far(vx, vy, 120.0) {
+                    continue;
+                }
+                near += 1;
+                let a = c.across(vx, vy);
+                assert!(a.d <= a.section.half + 0.45, "level {level}: water {:.1} m from the middle at {vx:.0}, {vy:.0}", a.d);
+            }
+            assert!(near > 0, "level {level} draws the canal near {x}");
+        }
+    }
+}
+
+/// The highest drawn ground straight down through a point of a mesh.
+fn top(mesh: &WorldMesh, x: f64, y: f64) -> Option<f64> {
+    let (x, z) = (x as f32, -y as f32);
+    let mut best: Option<f32> = None;
+    for t in mesh.indices.chunks_exact(3) {
+        let [a, b, c] = [0, 1, 2].map(|k| mesh.positions[t[k] as usize]);
+        let d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+        if d.abs() <= 1e-9 {
+            continue;
+        }
+        let u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+        let v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+        if u >= -1e-4 && v >= -1e-4 && u + v <= 1.0 + 1e-4 {
+            let h = u * a.y + v * b.y + (1.0 - u - v) * c.y;
+            best = Some(best.map_or(h, |m| m.max(h)));
+        }
+    }
+    best.map(f64::from)
+}
+
+#[test]
+fn the_fine_ground_holds_the_banks() {
+    let w = canal();
+    let x = -10100.0;
+    for d in [24.0, 29.0, 33.0, 40.0] {
+        assert!(w.on_banks(x, CANAL_Y + d) && w.fine_ground(x, CANAL_Y + d), "{d} m out is on the banks");
+    }
+    assert!(!w.on_banks(x, CANAL_Y + 200.0));
+    let drawn = |d: f64| top(&tiles::terrain(key(0, x, CANAL_Y + d), w), x, CANAL_Y + d).unwrap();
+    let crest = drawn(29.0);
+    assert!((crest - 6.3).abs() < 0.2, "the crest drawn at {crest}");
+    let toe = drawn(60.0);
+    assert!(toe < 3.2, "the polder drawn at {toe}");
+    let face = drawn(37.0);
+    assert!(face > toe + 0.5 && face < crest - 0.5, "the land-side face drawn at {face}");
+}
+
+#[test]
+fn banks_carry_revetment_and_reeds() {
+    let w = canal();
+    let c = river(w, "Raised Canal");
+    let (mut stone, mut reeds) = (0, 0);
+    let mut x = -10400.0;
+    while x < -8700.0 {
+        for side in [1.0, -1.0] {
+            let mut out = TileScenery::default();
+            river_works(key(0, x, CANAL_Y + side * 24.0), w, &mut out);
+            for i in &out.instances {
+                let o = i.transform.origin();
+                let (ix, iy) = (o.x as f64, -o.z as f64);
+                let d = c.across(ix, iy).d;
+                match i.kind {
+                    SceneryKind::Deck if d < 30.0 => {
+                        assert!((d - 23.3).abs() < 1.0, "revetment {d:.1} m out");
+                        stone += 1;
+                    }
+                    SceneryKind::Tussock => {
+                        assert!(d > 23.0 && d < 25.0, "reeds {d:.1} m out");
+                        reeds += 1;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        x += 256.0;
+    }
+    assert!(stone > 20 && reeds > 20, "{stone} stones, {reeds} reeds");
+}
+
+#[test]
+fn flowing_water_carries_its_current() {
+    let w = canal();
+    let mesh = water::water(key(0, -10000.0, CANAL_Y), w);
+    let c = river(w, "Raised Canal");
+    let (mut on, mut edge) = (0, 0);
+    for (i, vx, vy, h) in vertices(&mesh) {
+        if (h - 4.9).abs() > 0.01 || c.line.is_far(vx, vy, 30.0) {
+            continue;
+        }
+        on += 1;
+        // East along the line at 0.3 m/s: world +x.
+        let uv = mesh.uvs[i];
+        assert!((uv.x - 0.3).abs() < 1e-4 && uv.y.abs() < 1e-4, "its current {uv:?}");
+        let n = mesh.normals[i];
+        if n.x > 0.5 {
+            edge += 1;
+            assert!(c.across(vx, vy).d > 23.0 * 0.6, "edge closeness only toward the bank");
+        }
+    }
+    assert!(on > 10 && edge > 0);
+    // Still water keeps the wind's alone.
+    let shipped = world_of(&fixture::shipped());
+    let lake = water::water(key(0, 2600.0, 1400.0), &shipped);
+    assert!(!lake.is_empty() && lake.uvs.iter().all(|uv| uv.x == 0.0 && uv.y == 0.0));
+}
+
+#[test]
+fn locks_and_weirs_are_built_across_the_water() {
+    let w = canal();
+    let c = river(w, "Raised Canal");
+    // The lock halfway along the second stretch.
+    let (a, b) = (c.line.points[1], c.line.points[2]);
+    let (lx, ly) = ((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    let mut out = TileScenery::default();
+    river_works(key(0, lx, ly), w, &mut out);
+    let near: Vec<_> = out.instances.iter().filter(|i| i.kind == SceneryKind::Deck).map(|i| i.transform.origin()).filter(|o| (o.x as f64 - lx).hypot(-o.z as f64 - ly) < 30.0).collect();
+    assert!(near.len() >= 5, "a dam, chamber walls and gates: {}", near.len());
+    assert!(near.iter().any(|o| (o.x as f64 - lx).abs() > 15.0), "gates at the chamber's ends");
+    // A weir across a flowing beck where its level steps.
+    let mut d: Value = serde_json::from_str(&fixture::design("valley-river")).unwrap();
+    let pool = d["rivers"].as_array_mut().unwrap().iter_mut().find(|r| r["name"] == "Pool Beck").unwrap();
+    pool["structures"] = json!([{"at": 1.5, "kind": "weir", "name": "Pool Weir"}]);
+    let valley = world_of(&d.to_string());
+    let beck = river(&valley, "Pool Beck");
+    let (a, b) = (beck.line.points[1], beck.line.points[2]);
+    let (wx, wy) = ((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    let mut out = TileScenery::default();
+    river_works(key(0, wx, wy), &valley, &mut out);
+    let sill: Vec<_> = out.instances.iter().filter(|i| i.kind == SceneryKind::Deck).map(|i| i.transform.origin()).filter(|o| (o.x as f64 - wx).hypot(-o.z as f64 - wy) < 3.0).collect();
+    assert_eq!(sill.len(), 1);
+    // A beam's origin is its middle: the sill's top at the upper level, its body down into the bed.
+    let middle = sill[0].y as f64;
+    assert!(middle < beck.levels[1] && middle > beck.levels[1] - 2.0, "the sill's middle at {middle}");
+}
+
+
+#[test]
+fn the_level_carries_banks_flow_structures_and_outflows() {
+    for (name, w) in [("raised-canal", canal()), ("valley-river", &world_of(&fixture::design("valley-river")))] {
+        let text = serde_json::to_string(&meshes::baked::features::water_file(w)).unwrap();
+        let file = level::WaterFile::parse(&text).unwrap();
+        let design = &w.map.land().design;
+        let rivers = meshes::baked::features::rivers(&file);
+        assert_eq!(rivers.len(), design.rivers.len());
+        for (read, made) in rivers.iter().zip(&design.rivers) {
+            assert_eq!((&read.name, &read.extras, read.canal, &read.line), (&made.name, &made.extras, made.canal, &made.line), "{name}");
+        }
+        let outflows: Vec<_> = meshes::baked::features::lakes(&file).into_iter().map(|l| l.outflow).collect();
+        assert_eq!(outflows, design.lakes.iter().map(|l| l.outflow.clone()).collect::<Vec<_>>());
+    }
+    // A plain river writes none of them.
+    let shipped = world_of(&fixture::shipped());
+    let text = serde_json::to_string(&meshes::baked::features::water_file(&shipped)).unwrap();
+    assert!(!text.contains("banks") && !text.contains("flow") && !text.contains("structures") && !text.contains("outflow"));
+}

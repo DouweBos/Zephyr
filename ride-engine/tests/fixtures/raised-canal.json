@@ -1,12 +1,12 @@
 {
   "comment": "A canal raised 2.4 m above the Low Polder behind dykes, a road on its north crest and a bascule bridge across it, locking down into the Sluice Canal: edits applied to a copy of the shipped design (spec/composites/island-editor.md, Rivers).",
   "edits": [
-    {"command": "add-river", "args": {"name": "Raised Canal", "kind": "canal", "line": [[-10.5, -2.6, 4.9, 46], [-8.62, -2.6, 4.9, 46], [-8.335, -2.6, 1.8, 12]], "banks": {"freeboard": 1.4}, "flow": 0.3}},
+    {"command": "add-river", "args": {"name": "Raised Canal", "kind": "canal", "line": [[-10.5, -2.6, 4.9, 46], [-8.62, -2.6, 4.9, 46], [-8.335, -2.6, 1.8, 12]], "banks": {"freeboard": 1.4, "crest": 6.5}, "flow": 0.3}},
     {"command": "add-structure", "args": {"river": "Raised Canal", "at": 1.5, "kind": "lock", "name": "Polder Lock", "chamber": [40, 7]}},
-    {"command": "add-junction", "args": {"id": "canal-bridge", "name": "Canal Bridge", "x": -9.5, "y": -2.5722, "elevation": 6.3}},
-    {"command": "add-junction", "args": {"id": "canal-west", "name": "Canal West", "x": -10.4, "y": -2.5722, "elevation": 6.3}},
+    {"command": "add-junction", "args": {"id": "canal-bridge", "name": "Canal Bridge", "x": -9.5, "y": -2.571, "elevation": 6.3}},
+    {"command": "add-junction", "args": {"id": "canal-west", "name": "Canal West", "x": -10.4, "y": -2.571, "elevation": 6.3}},
     {"command": "add-junction", "args": {"id": "canal-south", "name": "Canal South", "x": -9.5, "y": -3.3}},
-    {"command": "add-road", "args": {"name": "Canal Dyke", "from": "polder-cross", "to": "canal-bridge", "path": [[-8.8, -1.2, 60], [-8.8, -2.5722, 40]], "class": "dyke"}},
+    {"command": "add-road", "args": {"name": "Canal Dyke", "from": "polder-cross", "to": "canal-bridge", "path": [[-8.8, -1.2, 60], [-8.8, -2.571, 40]], "class": "dyke"}},
     {"command": "add-road", "args": {"name": "West Crest", "from": "canal-bridge", "to": "canal-west", "class": "dyke"}},
     {"command": "add-road", "args": {"name": "Bridge Lane", "from": "canal-bridge", "to": "canal-south", "class": "lane"}},
     {"command": "add-road", "args": {"name": "Lock Lane", "from": "canal-south", "to": "sea-sluice", "path": [[-9.5, -4.4, 60], [-10.0, -4.75, 40]], "class": "polder"}},
