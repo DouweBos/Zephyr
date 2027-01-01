@@ -26,11 +26,17 @@ struct StrengthSetsCard: View {
 
     private var summary: String {
         let volume = log.totalVolumeKg
-        return "\(log.completedSets) sets done" + (volume > 0 ? " · \(Format.kg(volume.rounded())) volume" : "")
+        return "\(log.completedSets) \(log.completedSets == 1 ? "set" : "sets") done" + (volume > 0 ? " · \(Format.kg(volume.rounded())) volume" : "")
     }
 
     private func name(_ id: String) -> String {
         StrengthLibrary.exercise(id: id)?.variant(for: log.equipment ?? equipment).name ?? id
+    }
+
+    /// Logs from before `isTimed` was recorded read it from the session's prescription.
+    private func isTimed(_ entry: ExerciseLog) -> Bool {
+        entry.isTimed ?? StrengthLibrary.session(id: log.templateID)?.exercises
+            .first { $0.exerciseID == (entry.replaces ?? entry.exerciseID) }?.isTimed ?? false
     }
 
     private func row(_ entry: ExerciseLog) -> some View {
@@ -46,7 +52,7 @@ struct StrengthSetsCard: View {
             if skipped || done.isEmpty {
                 Text(skipped ? "Skipped" : "Not done").font(.caption).foregroundStyle(Theme.textSecondary)
             } else {
-                Text(done.map { Format.strengthSet(reps: $0.reps, weightKg: $0.weightKg, isTimed: entry.isTimed == true) }
+                Text(done.map { Format.strengthSet(reps: $0.reps, weightKg: $0.weightKg, isTimed: isTimed(entry)) }
                     .joined(separator: ", "))
                     .font(.monoCaption)
                     .foregroundStyle(Theme.textSecondary)
@@ -89,7 +95,7 @@ struct StrengthProgressCard: View {
     }
 
     private func detail(_ session: StrengthAnswer.SessionBrief) -> String {
-        var parts = ["\(session.completedSets) sets"]
+        var parts = ["\(session.completedSets) \(session.completedSets == 1 ? "set" : "sets")"]
         if session.volumeKg > 0 { parts.append(Format.kg(session.volumeKg.rounded())) }
         parts.append(Format.tss(session.tss))
         return parts.joined(separator: " · ")

@@ -23,6 +23,7 @@ struct StrengthPlayerHeader: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 }

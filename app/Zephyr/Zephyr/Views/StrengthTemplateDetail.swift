@@ -58,6 +58,7 @@ struct StrengthTemplateDetail: View {
                 MetricTile(label: "Sets", value: "\(template.totalSets)")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 
