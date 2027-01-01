@@ -1,10 +1,11 @@
 // What the planner allows on each planned session, worked out here so the apps and web show only what it would take.
 import type { DayString } from "../core/calendar";
 import type { EngineContext } from "../core/context";
-import type { PlannedSession, StrengthPhase, TrainingWeek } from "../core/models";
+import type { AthleteProfile, PlannedSession, StrengthPhase, TrainingWeek } from "../core/models";
 import { closestStrength, estimatedTSS } from "../library/strength";
 import { moveSession, PlanEditError } from "./edits";
 import { shuffleSession, type TrainingState } from "./orchestration";
+import { plansStrength } from "./periodization";
 import { isOutdoorRide, isRideKind, templateIdOf, weekDays } from "./plan";
 
 export interface Allowed {
@@ -17,7 +18,7 @@ export interface SessionActions {
   moveTo: (Allowed & { day: DayString })[];
   rideIndoors: Allowed;
   anotherLikeThis: Allowed;
-  /** The strength session of about its load, as a swap option id, for a ride; null otherwise. */
+  /** The strength session of about its load, as a swap option id, for a ride; null otherwise or when opted out of strength. */
   strength: { option: string; templateID: string; tss: number } | null;
 }
 
@@ -39,8 +40,8 @@ export function anotherLikeThisAllowed(ctx: EngineContext, state: TrainingState,
   return shuffleSession(ctx, state, session.id).next ? yes : no("Nothing similar fits that day.");
 }
 
-export function strengthSwap(ctx: EngineContext, session: PlannedSession, week: TrainingWeek): SessionActions["strength"] {
-  if (session.status !== "planned" || !isRideKind(session.kind)) return null;
+export function strengthSwap(ctx: EngineContext, session: PlannedSession, week: TrainingWeek, profile: AthleteProfile): SessionActions["strength"] {
+  if (!plansStrength(profile) || session.status !== "planned" || !isRideKind(session.kind)) return null;
   const phase: StrengthPhase = week.phase === "base" ? "foundation" : "maintenance";
   const strength = closestStrength(ctx.lib, session.plannedTSS, phase);
   return strength ? { option: `strength-${strength.id}`, templateID: strength.id, tss: estimatedTSS(strength) } : null;
@@ -73,7 +74,7 @@ export function sessionActions(ctx: EngineContext, state: TrainingState): Record
         moveTo: moveTargets(ctx, state, session, week),
         rideIndoors: rideIndoorsAllowed(session, state.profile.hasSmartTrainer),
         anotherLikeThis: anotherLikeThisAllowed(ctx, state, session),
-        strength: strengthSwap(ctx, session, week),
+        strength: strengthSwap(ctx, session, week, state.profile),
       };
     }
   }

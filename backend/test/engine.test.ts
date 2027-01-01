@@ -106,6 +106,29 @@ describe("engine routes", () => {
     expect(twice.json.reason).toMatch(/isn't planned any more/);
   });
 
+  it("opted out of strength through the settings op, nothing plans or offers strength; opting back in plans it", async () => {
+    const svc = makeService();
+    mockFetch({ "GET https://api.open-meteo.com/": jsonReply(openMeteo(90)) });
+    const { token } = await onboarded(svc);
+    type Row = { id: string; date: string; session: { kind: { strength?: unknown }; status: string } };
+    const strengthFrom = (rows: Row[]) => rows.filter((s) => s.date >= "2027-01-08" && s.session.kind.strength !== undefined);
+    expect((await svc.call("POST", "/api/plan/ops", { token, body: op("bad", { kind: "settings", fields: { strengthPerWeek: 3 } }) })).status).toBe(400);
+    const off = await svc.call("POST", "/api/plan/ops", { token, body: op("off", { kind: "settings", fields: { strengthPerWeek: 0 } }) });
+    expect(off.json.applied).toBe(true);
+    expect(strengthFrom(off.json.plan.sessions)).toEqual([]);
+    expect(Object.values(off.json.plan.actions).every((a) => (a as { strength: unknown }).strength === null)).toBe(true);
+    const today = await svc.call("GET", "/api/today", { token });
+    expect(today.json.unplanned.strengthTemplateId).toBeNull();
+    const offered = today.json.weather.flatMap((w: { options: { id: string }[] }) => w.options.map((o) => o.id));
+    expect(offered.length).toBeGreaterThan(0);
+    expect(offered.some((id: string) => id.startsWith("strength-"))).toBe(false);
+    const ride = off.json.plan.sessions.find((s: Row) => s.date >= "2027-01-08" && s.session.status === "planned" && s.session.kind.strength === undefined);
+    const swap = await svc.call("POST", "/api/plan/ops", { token, body: op("swap", { kind: "swap", sessionId: ride.id, option: "strength-str-maintenance" }, 2) });
+    expect(swap.json).toEqual({ applied: false, reason: "That swap isn't on offer any more." });
+    const on = await svc.call("POST", "/api/plan/ops", { token, body: op("on", { kind: "settings", fields: { strengthPerWeek: 2 } }, 2) });
+    expect(on.json.plan.sessions.some((s: Row) => s.date > "2027-01-10" && s.session.kind.strength !== undefined)).toBe(true);
+  });
+
   it("refuses a move into a day that has gone, keeping the plan", async () => {
     const svc = makeService();
     const { token, plan } = await onboarded(svc);

@@ -14,6 +14,8 @@ import {
   endPlanBreak,
   extendPlan,
   isRideKind,
+  isStrengthKind,
+  type TrainingWeek,
   NO_BIAS,
   refreshPlan,
   restoreWeeks,
@@ -35,6 +37,7 @@ import {
 import { activity, at, ctxAt, day, firstKey, hours, monday, sam } from "./support/planning";
 
 const inputs = { activities: [], fitness: 55 };
+const ctx0 = ctxAt();
 const state = (now = monday): TrainingState => ({ profile: sam, onboarded: true, plan: extendPlan(ctxAt(now), undefined, sam, 55, now) });
 
 describe("orchestration", () => {
@@ -56,6 +59,42 @@ describe("orchestration", () => {
     expect(next.plan).not.toEqual(s.plan);
     const offboarded = updateProfile(ctx, { ...s, onboarded: false }, (p) => ({ ...p, weeklyHours: 5 }), 55);
     expect(offboarded.plan).toBe(s.plan);
+  });
+
+  it("opting out of strength mid-week drops the strength left this week and after, keeping what's done", () => {
+    const s = state();
+    const week = s.plan.weeks[0]!;
+    const strengthIn = (w: TrainingWeek) => w.sessions.filter((x) => isStrengthKind(x.kind));
+    expect(strengthIn(week).length).toBe(2);
+    const first = strengthIn(week)[0]!;
+    const from = ctx0.cal.addDays(first.date, 1);
+    const done = { ...s, plan: { ...s.plan, weeks: [{ ...week, sessions: week.sessions.map((x) => (x.id === first.id ? { ...x, status: "completed" as const } : x)) }, ...s.plan.weeks.slice(1)] } };
+    const next = updateProfile(ctxAt(from), done, (p) => ({ ...p, strengthPerWeek: 0 }), 55);
+    const thisWeek = next.plan.weeks[0]!;
+    expect(strengthIn(thisWeek).map((x) => x.id)).toEqual([first.id]);
+    expect(thisWeek.sessions.filter((x) => x.date < from)).toEqual(done.plan.weeks[0]!.sessions.filter((x) => x.date < from));
+    for (const w of next.plan.weeks.slice(1)) expect(strengthIn(w)).toEqual([]);
+  });
+
+  it("opting in to strength mid-week plans it from today on, spaced, and in the weeks after", () => {
+    const off = { ...sam, strengthPerWeek: 0 };
+    const s: TrainingState = { profile: off, onboarded: true, plan: extendPlan(ctxAt(monday), undefined, off, 55, monday) };
+    expect(s.plan.weeks.flatMap((w) => w.sessions).filter((x) => isStrengthKind(x.kind))).toEqual([]);
+    for (const offset of [1, 2, 3, 4]) {
+      const today = day(offset);
+      const next = updateProfile(ctxAt(today), s, (p) => ({ ...p, strengthPerWeek: 2 }), 55);
+      const added = next.plan.weeks[0]!.sessions.filter((x) => isStrengthKind(x.kind));
+      expect(added.every((x) => x.date >= today)).toBe(true);
+      expect(added.length).toBeLessThanOrEqual(2);
+      if (added.length === 2) expect(ctx0.cal.daysBetween(added[0]!.date, added[1]!.date)).toBeGreaterThanOrEqual(2);
+      if (offset <= 2) expect(added.length).toBeGreaterThan(0);
+      for (const w of next.plan.weeks.slice(1)) expect(w.sessions.some((x) => isStrengthKind(x.kind))).toBe(true);
+    }
+    // Opted in on a Saturday, the week's strength (Tuesday and Friday afresh) moves to the days left.
+    const wide = { ...sam, weeklyHours: 11, availability: { "1": 150, "2": 90, "3": 90, "4": 90, "5": 90, "6": 90, "7": 180 } };
+    const wideOff: TrainingState = { ...s, profile: { ...wide, strengthPerWeek: 0 }, plan: extendPlan(ctxAt(monday), undefined, { ...wide, strengthPerWeek: 0 }, 55, monday) };
+    const saturday = updateProfile(ctxAt(day(5)), wideOff, (p) => ({ ...p, strengthPerWeek: 2 }), 55);
+    expect(saturday.plan.weeks[0]!.sessions.filter((x) => isStrengthKind(x.kind)).map((x) => x.date)).toEqual([day(5)]);
   });
 
   it("refreshPlan marks rides and the tired replan eases today", () => {

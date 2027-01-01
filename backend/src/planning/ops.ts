@@ -1,4 +1,4 @@
-import type { Plan, PlanOp, PlanOpRequest, PlanOpResult } from "@zephyr/api";
+import { OnboardingProfile, type Plan, type PlanOp, type PlanOpRequest, type PlanOpResult } from "@zephyr/api";
 import {
   acceptAddedLoad,
   addedLoad,
@@ -60,6 +60,13 @@ import {
 import { latestRevision, planAtRevision, planState, sessionsBetween, weeksBetween } from "./store";
 import { forecastFor } from "./weather";
 
+/** The settings the onboarding schema bounds are bounded the same way when changed later (strength: off, 1 or 2 a week). */
+function settingValid(key: string, value: unknown): boolean {
+  if (value === null) return true;
+  const field = OnboardingProfile.shape[key as keyof typeof OnboardingProfile.shape];
+  return field ? field.safeParse(value).success : true;
+}
+
 /** A refusal the rider sees as a toast, as the apps' plan commands give it. */
 export class Refusal extends Error {}
 
@@ -116,7 +123,7 @@ async function run(env: Env, rider: Rider, op: PlanOp): Promise<OpOutcome> {
       const forecast = op.option.startsWith("move-") ? await forecastFor(env, rider.area) : [];
       const options = swapOptions(ctx, session, week, state.profile, forecast, ctx.now);
       // A session's own strength swap is on offer whatever the weather, as its actions say.
-      const strength = strengthSwap(ctx, session, week);
+      const strength = strengthSwap(ctx, session, week, state.profile);
       if (strength) options.push({ kind: "strength", templateID: strength.templateID, tss: strength.tss });
       const option = options.find((o) => swapOptionId(ctx, o) === op.option);
       if (!option) throw new Refusal("That swap isn't on offer any more.");
@@ -203,6 +210,7 @@ async function run(env: Env, rider: Rider, op: PlanOp): Promise<OpOutcome> {
     case "settings": {
       const fields = Object.entries(op.fields);
       if (fields.some(([k]) => !PROFILE_KEYS.has(k) || DERIVED_FIELDS.has(k))) throw new HttpError("bad_request");
+      if (fields.some(([k, v]) => !settingValid(k, v))) throw new HttpError("bad_request");
       const next = updateProfile(ctx, state, (p) => {
         const out = p as unknown as Record<string, unknown>;
         for (const [k, v] of fields) {

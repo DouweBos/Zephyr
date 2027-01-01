@@ -56,6 +56,8 @@ export interface WeekPlanOptions {
   avoiding?: Iterable<string>;
   test?: FitnessTest;
   status?: TrainingStatus;
+  /** The rest of a week already under way: strength only on the days it allows, less what's already in the week. */
+  strengthRest?: { allows: (day: number) => boolean; already: number };
 }
 
 export function planWeek(
@@ -145,9 +147,20 @@ export function planWeek(
     }
   });
 
+  const rest = options.strengthRest;
   const strengthWanted = nudgedStrengthCount(strengthCount(position.phase, profile), bias, position.phase, profile, notes);
   sessions.push(
-    ...placeStrength(ctx, strengthWanted, strengthTemplates(ctx, position, profile), days, keyDays, longDay, minutes, seed),
+    ...placeStrength(
+      ctx,
+      Math.max(0, strengthWanted - (rest?.already ?? 0)),
+      strengthTemplates(ctx, position, profile),
+      days,
+      keyDays,
+      longDay,
+      minutes,
+      seed,
+      rest?.allows ?? (() => true),
+    ),
   );
 
   let remaining = targetTSS;
@@ -258,10 +271,13 @@ function placeStrength(
   longDay: number | undefined,
   minutes: number[],
   seed: number,
+  allows: (day: number) => boolean,
 ): PlannedSession[] {
   const sessions: PlannedSession[] = [];
   const candidates = sortedBy(
-    days.map((_, i) => i).filter((d) => !keyDays.includes(d) && !keyDays.includes(d + 1) && d !== longDay && minutes[d]! >= 40),
+    days
+      .map((_, i) => i)
+      .filter((d) => allows(d) && !keyDays.includes(d) && !keyDays.includes(d + 1) && d !== longDay && minutes[d]! >= 40),
     (a, b) => minutes[a]! > minutes[b]!,
   );
   const strengthDays: number[] = [];
@@ -272,7 +288,7 @@ function placeStrength(
   }
   const afterRide = new Set<number>();
   if (strengthDays.length < count) {
-    const fallback = keyDays.find((d) => minutes[d]! >= 40 && !keyDays.includes(d + 1) && !strengthDays.includes(d));
+    const fallback = keyDays.find((d) => allows(d) && minutes[d]! >= 40 && !keyDays.includes(d + 1) && !strengthDays.includes(d));
     if (fallback !== undefined) {
       strengthDays.push(fallback);
       afterRide.add(fallback);

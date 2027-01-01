@@ -50,6 +50,14 @@ describe("session actions", () => {
     expect(refused.reason).toMatch(/smart trainer/);
   });
 
+  it("offers no strength swap to a rider opted out of strength", () => {
+    const s = state({ ...sam, strengthPerWeek: 0 });
+    const actions = sessionActions(ctxAt(monday), s);
+    const rides = s.plan.weeks.flatMap((w) => w.sessions).filter((x) => x.status === "planned" && isRideKind(x.kind));
+    expect(rides.length).toBeGreaterThan(0);
+    for (const session of rides) expect(actions[session.id]!.strength).toBeNull();
+  });
+
   it("never offers another workout like a fitness test, and offers each ride a strength swap of about its load", () => {
     const s = state({ ...sam, plansTests: true });
     const c = ctxAt(monday);

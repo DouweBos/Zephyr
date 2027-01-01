@@ -279,25 +279,25 @@ export type FitUploadAnswer = z.infer<typeof FitUploadAnswer>;
 /** Pulls a connected provider's rides since `after` (epoch seconds) into the history, and replans. */
 export const ProviderImport = z.object({ after: z.number().int().nonnegative() });
 
+/** The profile fields onboarding and the settings op take, each bounded (strength: 0 off, 1 or 2 a week). */
+export const OnboardingProfile = z.object({
+    name: z.string().max(100),
+    focus: z.enum(["gettingStarted", "comeback", "allRound", "climbing", "sprint", "endurance"]),
+    weeklyHours: z.number().min(1).max(30),
+    availability: z.record(z.enum(["1", "2", "3", "4", "5", "6", "7"]), z.number().int().min(0).max(600)),
+    equipment: z.enum(["gym", "home", "none"]),
+    hasSmartTrainer: z.boolean(),
+    weightKg: z.number().min(30).max(200),
+    sex: z.enum(["female", "male"]),
+    ftpOverride: z.number().min(50).max(600),
+    maxHeartRate: z.number().min(100).max(230),
+    restingHeartRate: z.number().min(25).max(110),
+    strengthPerWeek: z.number().int().min(0).max(2),
+});
+
 /** Onboarding: the engine's AthleteProfile fields the rider set (defaults fill the rest), where they train and their time zone. */
 export const Onboarding = z.object({
-  profile: z
-    .object({
-      name: z.string().max(100),
-      focus: z.enum(["gettingStarted", "comeback", "allRound", "climbing", "sprint", "endurance"]),
-      weeklyHours: z.number().min(1).max(30),
-      availability: z.record(z.enum(["1", "2", "3", "4", "5", "6", "7"]), z.number().int().min(0).max(600)),
-      equipment: z.enum(["gym", "home", "none"]),
-      hasSmartTrainer: z.boolean(),
-      weightKg: z.number().min(30).max(200),
-      sex: z.enum(["female", "male"]),
-      ftpOverride: z.number().min(50).max(600),
-      maxHeartRate: z.number().min(100).max(230),
-      restingHeartRate: z.number().min(25).max(110),
-      strengthPerWeek: z.number().int().min(0).max(4),
-    })
-    .partial()
-    .catchall(z.unknown()),
+  profile: OnboardingProfile.partial().catchall(z.unknown()),
   timeZone: z.string().min(1).max(64),
   /** Where the rider rides, asked in onboarding on every client; kept only to about 11 km. */
   trainingArea: z

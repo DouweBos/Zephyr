@@ -5,6 +5,7 @@ import type { AthleteProfile, PlannedSession, SessionSwap, StrengthPhase, SwapKi
 import { isKeyCategory } from "../core/models";
 import { closestStrength, estimatedTSS, strengthMinutes } from "../library/strength";
 import { durationMinutes, tss } from "../library/workout";
+import { plansStrength } from "../planning/periodization";
 import { clone, isOutdoorRide, isRideKind, rideKind, sessionsOn, strengthKind, templateIdOf, weekDays } from "../planning/plan";
 import { evaluateSession, type WeatherVerdict, verdictPasses, type HourlyForecast } from "./forecast";
 
@@ -24,7 +25,7 @@ export function swapOptionId(ctx: EngineContext, option: SwapOption): string {
   }
 }
 
-/** In the order the card shows them: indoor first when there's a trainer, then strength, then a drier day. */
+/** In the order the card shows them: indoor first when there's a trainer, then strength when opted in, then a drier day. */
 export function swapOptions(
   ctx: EngineContext,
   session: PlannedSession,
@@ -38,7 +39,7 @@ export function swapOptions(
   const options: SwapOption[] = [];
   if (profile.hasSmartTrainer) options.push({ kind: "indoor" });
   const phase: StrengthPhase = week.phase === "base" ? "foundation" : "maintenance";
-  const strength = closestStrength(ctx.lib, session.plannedTSS, phase);
+  const strength = plansStrength(profile) ? closestStrength(ctx.lib, session.plannedTSS, phase) : undefined;
   if (strength) options.push({ kind: "strength", templateID: strength.id, tss: estimatedTSS(strength) });
   for (const day of weekDays(ctx, week)) {
     if (!(day > session.date && cal.startOfDay(day) >= cal.startOfDay(today))) continue;

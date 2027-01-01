@@ -85,8 +85,11 @@ export function keySessionCount(phase: TrainingPhase, focus: TrainingFocus, cycl
   return Math.min(wanted, Math.max(0, availableDays - 1));
 }
 
+/** Whether the rider opted in to strength: opted out (0 a week), nothing plans or offers a strength session. */
+export const plansStrength = (profile: Pick<AthleteProfile, "strengthPerWeek">): boolean => profile.strengthPerWeek > 0;
+
 export function strengthCount(phase: TrainingPhase, profile: AthleteProfile): number {
-  if (profile.strengthPerWeek <= 0) return 0;
+  if (!plansStrength(profile)) return 0;
   return phase === "base" ? Math.min(profile.strengthPerWeek, 2) : 1;
 }
 

@@ -28,7 +28,8 @@ describe("weather parity", () => {
     for (const c of file.cases) {
       const ctx = goldenContext(file);
       const week: TrainingWeek = c.input.week;
-      const profile: AthleteProfile = c.input.profile;
+      // The goldens predate the strength opt-out, so every case rides opted in; weather.test.ts proves the opt-out.
+      const profile: AthleteProfile = { ...c.input.profile, strengthPerWeek: Math.max(1, c.input.profile.strengthPerWeek) };
       const forecast: HourlyForecast[] = c.input.forecast;
       const output = c.output.map((o: { session: string }) => {
         const session = week.sessions.find((s) => s.id === o.session)!;

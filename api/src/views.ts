@@ -105,7 +105,7 @@ export interface TodayView {
   nudgeNotes: string[];
   ongoingBreak: PlanBreak | null;
   breakDays: string[];
-  /** What Start offers with nothing planned today: a ride and a strength session from the library, by template id. */
+  /** What Start offers with nothing planned today: a ride and, opted in to strength, a strength session, by template id. */
   unplanned: { rideTemplateId: string; strengthTemplateId: string | null };
   /** Each Health marker against the rider's baseline, from the daily summaries the iPhone sent; null with none on record. */
   health: Record<HealthMarkerKind, HealthReading> | null;

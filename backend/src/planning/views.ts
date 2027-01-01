@@ -4,6 +4,7 @@ import { loadPurchases } from "../garage";
 import {
   type Activity,
   closestStrength,
+  plansStrength,
   sessionOutlook,
   addedExtraMinutes,
   addedLoad,
@@ -63,7 +64,7 @@ import { derive, engineContext, loadRider, type Rider } from "./state";
 import { forecastFor } from "./weather";
 
 const RECENT = 5;
-/** An hour's endurance, and a strength session of about 35 TSS, when Start has nothing planned (convention: Zephyr). */
+/** An hour's endurance, and (opted in) a strength session of about 35 TSS, when Start has nothing planned (convention: Zephyr). */
 const UNPLANNED_RIDE = "end-60";
 const UNPLANNED_STRENGTH_TSS = 35;
 /** How far ahead Today carries the hourly forecast: a ride started late still finds its hours. */
@@ -147,7 +148,9 @@ export function todayView(rider: Rider, forecast: HourlyForecast[]) {
     breakDays: breakDays(engine, state.profile, engine.now),
     unplanned: {
       rideTemplateId: UNPLANNED_RIDE,
-      strengthTemplateId: closestStrength(engine.lib, UNPLANNED_STRENGTH_TSS, week?.phase === "build" ? "maintenance" : "foundation")?.id ?? null,
+      strengthTemplateId: plansStrength(state.profile)
+        ? (closestStrength(engine.lib, UNPLANNED_STRENGTH_TSS, week?.phase === "build" ? "maintenance" : "foundation")?.id ?? null)
+        : null,
     },
   } satisfies TodayView;
 }

@@ -6,7 +6,7 @@ import type { AthleteProfile, FitnessTest, TrainingFocus, TrainingPlan } from ".
 import { DEFAULT_AVAILABILITY } from "../core/models";
 import { round } from "../core/swift";
 import { type CyclePosition, cyclePosition, startingTSSPerHour, targetTSS, trainingStatus } from "./periodization";
-import { clone, defaultProfile, emptyPlan, templateIdOf, updatePlan, weekContaining, weekId } from "./plan";
+import { clone, defaultProfile, emptyPlan, isStrengthKind, templateIdOf, updatePlan, weekContaining, weekId } from "./plan";
 import { includesTests } from "./profile";
 import { FITNESS_DAYS } from "../metrics/fitness";
 import { planWeek } from "./weekPlanner";
@@ -74,13 +74,17 @@ export function recentTemplates(ctx: EngineContext, start: Instant, plan: Traini
   return [...ids].sort();
 }
 
-/** After onboarding or a settings change: replan the rest of this week, keeping what's done, and the weeks after. */
+/**
+ * After onboarding or a settings change: replan the rest of this week, keeping what's done, and the weeks after.
+ * `strengthFromToday` (strength turned on or its count changed) keeps the week's strength to the days left.
+ */
 export function regenerateCurrentWeek(
   ctx: EngineContext,
   existing: TrainingPlan,
   profile: AthleteProfile,
   fitness: number,
   today: Instant,
+  strengthFromToday = false,
 ): TrainingPlan {
   if (!ctx.lib.isLoaded) return existing;
   const cal = ctx.cal;
@@ -89,13 +93,24 @@ export function regenerateCurrentWeek(
   const position = cyclePosition(ctx, start, plan.anchor);
   const target = targetTSS(position, fitness, profile);
   const test = testWeek(ctx, position, fitness, profile, plan, start);
+  const todayStart = cal.startOfDay(today);
+  const kept = (weekContaining(ctx, plan, today)?.sessions ?? []).filter((s) => s.date < todayStart || s.status === "completed");
+  // Opting in mid-week puts strength on the days left, not on days already gone.
+  const strengthRest = strengthFromToday
+    ? {
+        allows: (d: number) => {
+          const day = cal.addDays(start, d);
+          return day >= todayStart && !kept.some((k) => cal.isSameDay(k.date, day));
+        },
+        already: kept.filter((s) => isStrengthKind(s.kind)).length,
+      }
+    : undefined;
   const fresh = planWeek(ctx, start, position, target, profile, {
     avoiding: recentTemplates(ctx, start, plan),
     test,
     status: trainingStatus(fitness, profile.focus),
+    strengthRest,
   });
-  const todayStart = cal.startOfDay(today);
-  const kept = (weekContaining(ctx, plan, today)?.sessions ?? []).filter((s) => s.date < todayStart || s.status === "completed");
   const week = {
     ...fresh,
     sessions: [

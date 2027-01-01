@@ -56,7 +56,8 @@ export function updateProfile(
     profile = profile.ftpOverride === undefined ? rest : { ...rest, ftpSetAt: ctx.now };
   }
   if (!state.onboarded) return { ...state, profile };
-  return { ...state, profile, plan: regenerateCurrentWeek(ctx, state.plan, profile, fitness, ctx.now) };
+  const strengthChanged = profile.strengthPerWeek !== state.profile.strengthPerWeek;
+  return { ...state, profile, plan: regenerateCurrentWeek(ctx, state.plan, profile, fitness, ctx.now, strengthChanged) };
 }
 
 /** Extends the plan ahead and reconciles this week with what was ridden; `tired` is "ease the next days". */

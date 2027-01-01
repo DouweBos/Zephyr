@@ -80,6 +80,12 @@ describe("weather", () => {
     expect(swapOptions(ctx, s, week([s]), { ...sam, hasSmartTrainer: false }, forecast, monday)[0]?.kind).toBe("strength");
   });
 
+  it("optionsOfferNoStrengthWhenOptedOut", () => {
+    const s = session(saturday);
+    const forecast = [...hours(saturday, 0.9), ...hours(sunday, 0.05)];
+    expect(swapOptions(ctx, s, week([s]), { ...sam, strengthPerWeek: 0 }, forecast, monday).map((o) => o.kind)).toEqual(["indoor", "move"]);
+  });
+
   it("swapsAreReversible", () => {
     const s = session(saturday);
     const other: PlannedSession = { ...session(sunday, "o"), kind: rideKind("end-90", "outdoor"), plannedTSS: 60, durationMinutes: 90 };
