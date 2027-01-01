@@ -81,7 +81,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      |       |
+| Mac      | Leads      | The workouts and the picked one's detail side by side from 900 points wide, one column narrower, as on iPad ([iPad](ipad.md); confirmed by Douwe, 2027-01-01; details observed) |
 | iPhone   | Leads      |       |
 | iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Drift | Built on the backend, with the strength section (observed); what differs is in [Zephyr for web](web-app.md) |

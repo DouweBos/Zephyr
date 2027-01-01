@@ -103,7 +103,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | Zephyr doesn't upload to Strava, so only rides imported from Strava link there (observed) |
+| Mac | Leads | Zephyr doesn't upload to Strava, so only rides imported from Strava link there (observed); two columns of cards from 1000 points wide, as on iPad ([iPad](ipad.md); confirmed by Douwe, 2027-01-01; details observed) |
 | iPhone | Leads | No gallery: stills stay on the Mac (observed) |
 | iPad | Matches | Two columns at regular width ([iPad](ipad.md)); the gallery shows the iPad's own rides' stills (observed) |
 | Web | Drift | Built on the backend; what differs and what's left is in [Zephyr for web](web-app.md) |

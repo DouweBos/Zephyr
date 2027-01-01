@@ -19,7 +19,8 @@ Status: confirmed by @DouweBos (Douwe), 2027-01-01: iPad is supported with its o
 6. **Progress, regular width:** the level and the range picker across the top, then two columns of cards: fitness and form, the power curve, rider profile and FTP history on the left; weekly load, totals, time in zones, records, logged strength sessions, gallery and recent rides on the right. (observed)
 7. **Keyboard:** the Mac's keys on a hardware keyboard: ⌘1 to ⌘8 the sidebar's items and the Mac's Training menu (⌘⇧R Start Today's Ride, ⌘⇧I Import Rides, ⌘⌥S Sync Now, and its other items without keys); the ride's keys as on the Mac (space to pause, arrows, C, L, W and the rest; [Zephyr Ride](zephyr-ride.md)). Holding ⌘ lists them. (observed)
 8. **Pointer:** the sidebar, cards, the lobby's tiles and the ride's glass buttons lift or highlight under the pointer. (observed)
-9. **Left out:** the [Assistant](assistant.md)'s docked panel (it runs the Claude CLI, which the iPad can't), the Edge Remote, Sparkle updates and the Zwift folder. As a companion to a Mac ride the iPad has the iPhone's assistant sheet through the Mac. (observed)
+9. **The Mac too** (confirmed by Douwe, 2027-01-01: the Mac gets the two-column Plan, Library and Progress, the same layouts as the iPad's regular width in the Mac's window, resizing down to the compact layout as on iPad): the Mac reports no size class, so its window's width alone decides: Plan and Library split from 900 points wide, Progress from 1000; narrower, the single column, pushing details. (observed)
+10. **Left out:** the [Assistant](assistant.md)'s docked panel (it runs the Claude CLI, which the iPad can't), the Edge Remote, Sparkle updates and the Zwift folder. As a companion to a Mac ride the iPad has the iPhone's assistant sheet through the Mac. (observed)
 
 ## States
 
@@ -44,6 +45,7 @@ Status: observed
 - [iPad] Given signed out, when the shell shows, then it offers Sample Plans, Library, Zephyr Ride and Settings. test `DeviceShellTests.swift#signedOutKeepsBrowsingAndZephyrRide`
 - [iPad] Given the window shrinks to compact on a screen the tab bar lacks, when the shell switches, then it lands on Today. test `DeviceShellTests.swift#aScreenTheTabsLackFallsBackToToday`
 - [Mac] Given the Mac, when the shell shows, then its sidebar is unchanged and keeps the Edge Remote. test `DeviceShellTests.swift#theMacKeepsItsSidebar`
+- [Mac] Given Plan, Library and Progress in a Mac window, when it's at least 900 points wide (Progress 1000), then they use the iPad's two columns; narrower, the single column. test `DeviceShellTests.swift#theMacSplitsPlanLibraryAndProgressByItsWindowsWidth` (observed)
 - [iPad] Given Plan, Library and Progress at regular width, when they show, then they use two columns. test `IPadSnapshotTests.swift#theIPadScreensRender`; it renders to `build/snapshots/ipad/`
 
 ## Interactions
@@ -59,7 +61,7 @@ Status: observed
 Status: observed
 
 - **iPad:** the Mac's sidebar and keys where the window is wide, because the iPad on a desk is used like the Mac; the iPhone's tabs where it's narrow, because Slide Over and a third of the screen are phone-sized.
-- **Mac:** the two-column Plan, Library and Progress are the iPad's for now; the Mac keeps its single column, pushing details. (observed; see Open questions)
+- **Mac:** takes the two-column Plan, Library and Progress by its window's width, with no size class to go by; its sidebar and Edge Remote are its own. (observed)
 - **iPhone:** unchanged, apart from Zephyr Ride joining the tabs ([Riding on iPad and iPhone](ride-on-device.md)).
 
 ## Conformance
@@ -68,14 +70,14 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Not applicable | This spec is the iPad's; the Mac leads the screens it follows |
+| Mac | Matches | The two-column Plan, Library and Progress in a wide window, resizing down to one column (observed); otherwise the Mac leads the screens the iPad follows |
 | iPhone | Not applicable | This spec is the iPad's; at compact width the iPad is the iPhone |
 | iPad | Matches | Checked on the iPad simulator in landscape, portrait and Split View; Stage Manager resizing checked by resizing the simulator's window (observed) |
 | Web | Not applicable | This spec is the iPad's |
 
 ## Open questions
 
-- Should the Mac take the two-column Plan, Library and Progress too? Owner: Douwe.
+None.
 
 ## Implementations
 

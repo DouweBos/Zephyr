@@ -62,7 +62,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | |
+| Mac | Leads | The weeks and the open session's detail side by side from 900 points wide, one column narrower, as on iPad ([iPad](ipad.md); confirmed by Douwe, 2027-01-01; details observed) |
 | iPhone | Leads | Long-press drag, or Move to from the context menu (observed) |
 | iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Missing | Not built; see [Zephyr for web](web-app.md) |

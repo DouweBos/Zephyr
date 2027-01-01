@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import ZephyrKit
 @testable import Zephyr
@@ -40,8 +41,17 @@ struct DeviceShellTests {
             == [.today, .plan, .progress, .zephyrRide, .library, .samplePlans, .connections, .remote])
         #expect(AppTab.tabs(signedIn: false, style: .macSidebar) == [.samplePlans, .library, .zephyrRide])
         #expect(AppTab.tabs(signedIn: true) == AppTab.tabs(signedIn: true, style: .macSidebar))
-        // The Mac reports no size class, so its screens never split into the iPad's columns.
-        #expect(!WideColumns.fits(regular: false, width: 1600))
+    }
+
+    @Test func theMacSplitsPlanLibraryAndProgressByItsWindowsWidth() {
+        // The Mac reports no size class: a wide window gets the iPad's columns, a narrow one the single column.
+        #expect(WideColumns.fits(sizeClass: nil, width: 1400))
+        #expect(WideColumns.fits(sizeClass: nil, width: 1100, minWidth: 1000))
+        #expect(!WideColumns.fits(sizeClass: nil, width: 880))
+        #expect(!WideColumns.fits(sizeClass: nil, width: 960, minWidth: 1000))
+        // An iPad in Split View is compact however wide its window reads.
+        #expect(!WideColumns.fits(sizeClass: .compact, width: 1400))
+        #expect(WideColumns.fits(sizeClass: .regular, width: 1180))
     }
 
     @Test func planOpensASessionBesideTheWeeks() throws {
