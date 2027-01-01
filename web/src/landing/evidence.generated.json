@@ -331,7 +331,7 @@
     },
     "periodization": {
       "title": "Periodization",
-      "lastReviewed": "2026-12-29",
+      "lastReviewed": "2027-01-01",
       "sources": {
         "E1": {
           "authors": "Mølmen KS, Øfsteng SJ, Rønnestad BR",
@@ -761,6 +761,66 @@
           "doi": "10.2165/00007256-200030030-00001",
           "url": "https://doi.org/10.2165/00007256-200030030-00001",
           "supports": "past 4 weeks off VO2max falls markedly but stays above untrained in athletes, and recently gained fitness is lost entirely.",
+          "grade": "moderate"
+        },
+        "E44": {
+          "authors": "Spiering BA, Mujika I, Sharp MA, Foulis SA",
+          "year": 2021,
+          "title": "Maintaining Physical Performance: The Minimal Dose of Exercise Needed to Preserve Endurance and Strength Over Time",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0000000000003964",
+          "url": "https://doi.org/10.1519/JSC.0000000000003964",
+          "supports": "one strength session a week and one set per exercise kept strength and muscle in younger people for up to 32 weeks if relative load was kept (narrative review).",
+          "grade": "limited"
+        },
+        "E45": {
+          "authors": "Bickel CS, Cross JM, Bamman MM",
+          "year": 2011,
+          "title": "Exercise dosing to retain resistance training adaptations in young and older adults",
+          "venue": "MSSE",
+          "doi": "10.1249/MSS.0b013e318207c15d",
+          "url": "https://doi.org/10.1249/MSS.0b013e318207c15d",
+          "supports": "a third or a ninth of the training dose kept strength and muscle in young adults for 32 weeks (70 adults).",
+          "grade": "moderate"
+        },
+        "E46": {
+          "authors": "Grgic J, Schoenfeld BJ, Davies TB et al.",
+          "year": 2018,
+          "title": "Effect of Resistance Training Frequency on Gains in Muscular Strength: A Systematic Review and Meta-Analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-018-0872-x",
+          "url": "https://doi.org/10.1007/s40279-018-0872-x",
+          "supports": "strength gains rose with frequency (ES 0.74 once to 1.08 four or more times a week) but not once weekly volume was equal (22 studies).",
+          "grade": "moderate"
+        },
+        "E47": {
+          "authors": "Bull FC, Al-Ansari SS, Biddle S et al.",
+          "year": 2020,
+          "title": "World Health Organization 2020 guidelines on physical activity and sedentary behaviour",
+          "venue": "Br J Sports Med",
+          "doi": "10.1136/bjsports-2020-102955",
+          "url": "https://doi.org/10.1136/bjsports-2020-102955",
+          "supports": "muscle-strengthening work involving all major muscle groups on 2 or more days a week for adults.",
+          "grade": "moderate"
+        },
+        "E48": {
+          "authors": "Petré H, Hemmingsson E, Rosdahl H, Psilander N",
+          "year": 2021,
+          "title": "Development of Maximal Dynamic Strength During Concurrent Resistance and Endurance Training in Untrained, Moderately Trained, and Trained Individuals: A Systematic Review and Meta-analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-021-01426-9",
+          "url": "https://doi.org/10.1007/s40279-021-01426-9",
+          "supports": "endurance training blunted lower-body 1RM gains only in resistance-trained people and only within the same session (27 studies).",
+          "grade": "moderate"
+        },
+        "E49": {
+          "authors": "Berryman N, Mujika I, Arvisais D et al.",
+          "year": 2018,
+          "title": "Strength Training for Middle- and Long-Distance Performance: A Meta-Analysis",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2017-0032",
+          "url": "https://doi.org/10.1123/ijspp.2017-0032",
+          "supports": "strength training added to running, cycling, cross-country skiing and swimming improved performance (SMD 0.52) at every level; maximal-force training did best (28 studies).",
           "grade": "moderate"
         }
       }
@@ -1467,7 +1527,7 @@
     },
     "strength-load": {
       "title": "Strength load",
-      "lastReviewed": "2026-12-24",
+      "lastReviewed": "2027-01-01",
       "sources": {
         "E1": {
           "authors": "Foster C et al.",
@@ -1547,6 +1607,56 @@
           "doi": "10.3389/fnins.2017.00612",
           "url": "https://doi.org/10.3389/fnins.2017.00612",
           "supports": "session load is RPE × minutes, rated once after the session; valid across sports.",
+          "grade": "moderate"
+        },
+        "E9": {
+          "authors": "American College of Sports Medicine",
+          "year": 2009,
+          "title": "Position stand. Progression models in resistance training for healthy adults",
+          "venue": "MSSE",
+          "doi": "10.1249/MSS.0b013e3181915670",
+          "url": "https://doi.org/10.1249/MSS.0b013e3181915670",
+          "supports": "raise the load 2–10% once the current load can be lifted for one or two reps over the target; novices at 8–12 RM.",
+          "grade": "practice"
+        },
+        "E10": {
+          "authors": "Plotkin D, Coleman M, Van Every D et al.",
+          "year": 2022,
+          "title": "Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations",
+          "venue": "PeerJ",
+          "doi": "10.7717/peerj.14142",
+          "url": "https://doi.org/10.7717/peerj.14142",
+          "supports": "adding reps at a fixed load and adding load at fixed reps gave similar strength (1RM slightly favouring load, 2 kg) and muscle gains over 8 weeks (43 resistance-trained adults, lower body).",
+          "grade": "limited"
+        },
+        "E11": {
+          "authors": "Zourdos MC, Klemp A, Dolan C et al.",
+          "year": 2016,
+          "title": "Novel Resistance Training-Specific Rating of Perceived Exertion Scale Measuring Repetitions in Reserve",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0000000000001049",
+          "url": "https://doi.org/10.1519/JSC.0000000000001049",
+          "supports": "the RIR-based RPE scale (10 = no reps left, 9 = one) tracks bar velocity; experienced lifters rate it more accurately than novices (29 adults).",
+          "grade": "limited"
+        },
+        "E12": {
+          "authors": "Hickmott LM, Chilibeck PD, Shaw KA, Butcher SJ",
+          "year": 2022,
+          "title": "The Effect of Load and Volume Autoregulation on Muscular Strength and Hypertrophy: A Systematic Review and Meta-Analysis",
+          "venue": "Sports Med Open",
+          "doi": "10.1186/s40798-021-00404-9",
+          "url": "https://doi.org/10.1186/s40798-021-00404-9",
+          "supports": "loads set by RIR-based RPE or velocity gave 1RM gains similar to percentage-based loads (15 studies, resistance-trained).",
+          "grade": "moderate"
+        },
+        "E13": {
+          "authors": "Robinson ZP, Pelland JC, Remmert JF et al.",
+          "year": 2024,
+          "title": "Exploring the Dose-Response Relationship Between Estimated Resistance Training Proximity to Failure, Strength Gain, and Muscle Hypertrophy: A Series of Meta-Regressions",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-024-02069-2",
+          "url": "https://doi.org/10.1007/s40279-024-02069-2",
+          "supports": "strength gains were similar across a wide range of reps in reserve, while muscle growth rose closer to failure (exploratory, RIR estimated).",
           "grade": "moderate"
         }
       }
@@ -1880,12 +1990,32 @@
           "url": "https://doi.org/10.3389/fphys.2019.01132",
           "supports": "short sprints added twice a week for 6 weeks raised sprint power and maximal aerobic power in well-trained cyclists (28 riders).",
           "grade": "limited"
+        },
+        "E20": {
+          "authors": "Iversen VM, Norum M, Schoenfeld BJ, Fimland MS",
+          "year": 2021,
+          "title": "No Time to Lift? Designing Time-Efficient Training Programs for Strength and Hypertrophy: A Narrative Review",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-021-01490-1",
+          "url": "https://doi.org/10.1007/s40279-021-01490-1",
+          "supports": "a time-efficient session needs at least a leg press or squat, an upper-body pull and a push; at least 4 weekly sets per muscle group at 6–15 RM, or 15–40 reps taken to failure.",
+          "grade": "limited"
+        },
+        "E21": {
+          "authors": "Petré H, Hemmingsson E, Rosdahl H, Psilander N",
+          "year": 2021,
+          "title": "Development of Maximal Dynamic Strength During Concurrent Resistance and Endurance Training in Untrained, Moderately Trained, and Trained Individuals: A Systematic Review and Meta-analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-021-01426-9",
+          "url": "https://doi.org/10.1007/s40279-021-01426-9",
+          "supports": "endurance training blunted lower-body 1RM gains only in resistance-trained people and only within the same session, not in separate sessions (27 studies).",
+          "grade": "moderate"
         }
       }
     },
     "workout-library": {
       "title": "Workout library",
-      "lastReviewed": "2026-12-24",
+      "lastReviewed": "2027-01-01",
       "sources": {
         "E1": {
           "authors": "Rønnestad BR, Hansen J, Vegge G, Tønnessen E, Slettaløkken G",
@@ -2065,6 +2195,186 @@
           "doi": "10.1249/mss.0000000000002147",
           "url": "https://doi.org/10.1249/mss.0000000000002147",
           "supports": "fixed percentages of maximum put riders in different intensity domains, as thresholds vary widely between people (100 adults; % of VO2max and HRmax, indirect for % of FTP).",
+          "grade": "limited"
+        },
+        "E19": {
+          "authors": "American College of Sports Medicine",
+          "year": 2009,
+          "title": "Position stand. Progression models in resistance training for healthy adults",
+          "venue": "MSSE",
+          "doi": "10.1249/MSS.0b013e3181915670",
+          "url": "https://doi.org/10.1249/MSS.0b013e3181915670",
+          "supports": "multi-joint before single-joint lifts; novices at 8–12 RM, experienced lifters toward 1–6 RM with 3–5 min rest; power training builds on strength with light loads lifted fast.",
+          "grade": "practice"
+        },
+        "E20": {
+          "authors": "Ralston GW, Kilgore L, Wyatt FB, Baker JS",
+          "year": 2017,
+          "title": "The Effect of Weekly Set Volume on Strength Gain: A Meta-Analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-017-0762-7",
+          "url": "https://doi.org/10.1007/s40279-017-0762-7",
+          "supports": "a graded dose response, 5–9 and 10 or more weekly sets per exercise a little better than 5 or fewer (9 studies).",
+          "grade": "moderate"
+        },
+        "E21": {
+          "authors": "Schoenfeld BJ, Grgic J, Ogborn D, Krieger JW",
+          "year": 2017,
+          "title": "Strength and Hypertrophy Adaptations Between Low- vs. High-Load Resistance Training: A Systematic Review and Meta-analysis",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0000000000002200",
+          "url": "https://doi.org/10.1519/JSC.0000000000002200",
+          "supports": "loads over 60% 1RM gave more 1RM strength than light loads, with similar muscle growth (21 studies).",
+          "grade": "moderate"
+        },
+        "E22": {
+          "authors": "Robinson ZP, Pelland JC, Remmert JF et al.",
+          "year": 2024,
+          "title": "Exploring the Dose-Response Relationship Between Estimated Resistance Training Proximity to Failure, Strength Gain, and Muscle Hypertrophy: A Series of Meta-Regressions",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-024-02069-2",
+          "url": "https://doi.org/10.1007/s40279-024-02069-2",
+          "supports": "strength gains similar across a wide range of reps in reserve (exploratory, RIR estimated).",
+          "grade": "moderate"
+        },
+        "E23": {
+          "authors": "Grgic J, Schoenfeld BJ, Skrepnik M, Davies TB, Mikulic P",
+          "year": 2018,
+          "title": "Effects of Rest Interval Duration in Resistance Training on Measures of Muscular Strength: A Systematic Review",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-017-0788-x",
+          "url": "https://doi.org/10.1007/s40279-017-0788-x",
+          "supports": "60–120 s rest maximizes strength in untrained lifters; trained lifters need over 2 min (23 studies, 491 people).",
+          "grade": "moderate"
+        },
+        "E24": {
+          "authors": "Spiering BA, Mujika I, Sharp MA, Foulis SA",
+          "year": 2021,
+          "title": "Maintaining Physical Performance: The Minimal Dose of Exercise Needed to Preserve Endurance and Strength Over Time",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0000000000003964",
+          "url": "https://doi.org/10.1519/JSC.0000000000003964",
+          "supports": "in younger people one session a week and one set per exercise kept strength and muscle for up to 32 weeks if relative load was kept; no specific data for athletes (narrative review).",
+          "grade": "limited"
+        },
+        "E25": {
+          "authors": "Bickel CS, Cross JM, Bamman MM",
+          "year": 2011,
+          "title": "Exercise dosing to retain resistance training adaptations in young and older adults",
+          "venue": "MSSE",
+          "doi": "10.1249/MSS.0b013e318207c15d",
+          "url": "https://doi.org/10.1249/MSS.0b013e318207c15d",
+          "supports": "after 16 weeks of training, a third or a ninth of the weekly dose kept strength and muscle in young adults for 32 weeks (70 adults).",
+          "grade": "moderate"
+        },
+        "E26": {
+          "authors": "Iversen VM, Norum M, Schoenfeld BJ, Fimland MS",
+          "year": 2021,
+          "title": "No Time to Lift? Designing Time-Efficient Training Programs for Strength and Hypertrophy: A Narrative Review",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-021-01490-1",
+          "url": "https://doi.org/10.1007/s40279-021-01490-1",
+          "supports": "at least one leg press or squat, one upper-body pull and one push; at least 4 weekly sets per muscle group at 6–15 RM; stretch only for flexibility.",
+          "grade": "limited"
+        },
+        "E27": {
+          "authors": "Berryman N, Mujika I, Arvisais D et al.",
+          "year": 2018,
+          "title": "Strength Training for Middle- and Long-Distance Performance: A Meta-Analysis",
+          "venue": "IJSPP",
+          "doi": "10.1123/ijspp.2017-0032",
+          "url": "https://doi.org/10.1123/ijspp.2017-0032",
+          "supports": "strength training added to running, cycling, cross-country skiing and swimming improved performance (SMD 0.52), economy and maximal force and power; maximal-force training did best, at every level (28 studies).",
+          "grade": "moderate"
+        },
+        "E28": {
+          "authors": "Wilson JM, Marin PJ, Rhea MR et al.",
+          "year": 2012,
+          "title": "Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0b013e31823a3e2d",
+          "url": "https://doi.org/10.1519/JSC.0b013e31823a3e2d",
+          "supports": "concurrent training gained nearly as much strength as strength alone (ES 1.44 vs 1.76); running, not cycling, blunted strength and muscle gains; more endurance frequency and duration blunted more (21 studies).",
+          "grade": "moderate"
+        },
+        "E29": {
+          "authors": "Petré H, Hemmingsson E, Rosdahl H, Psilander N",
+          "year": 2021,
+          "title": "Development of Maximal Dynamic Strength During Concurrent Resistance and Endurance Training in Untrained, Moderately Trained, and Trained Individuals: A Systematic Review and Meta-analysis",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-021-01426-9",
+          "url": "https://doi.org/10.1007/s40279-021-01426-9",
+          "supports": "endurance training blunted lower-body 1RM gains only in resistance-trained people and only in the same session (27 studies).",
+          "grade": "moderate"
+        },
+        "E30": {
+          "authors": "Losnegard T, Mikkelsen K, Rønnestad BR et al.",
+          "year": 2011,
+          "title": "The effect of heavy strength training on muscle mass and physical performance in elite cross country skiers",
+          "venue": "Scand J Med Sci Sports",
+          "doi": "10.1111/j.1600-0838.2009.01074.x",
+          "url": "https://doi.org/10.1111/j.1600-0838.2009.01074.x",
+          "supports": "twice-weekly heavy strength raised pull-down (19%) and half-squat (12%) 1RM and double-poling performance alongside high-volume endurance training (19 elite skiers).",
+          "grade": "limited"
+        },
+        "E31": {
+          "authors": "Mathis SL, Caputo JL",
+          "year": 2018,
+          "title": "Resistance Training Is Associated With Higher Lumbar Spine and Hip Bone Mineral Density in Competitive Male Cyclists",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0000000000002209",
+          "url": "https://doi.org/10.1519/JSC.0000000000002209",
+          "supports": "weight-training hours were the only predictor of higher spine and hip bone density (40 male cyclists, cross-sectional).",
+          "grade": "limited"
+        },
+        "E32": {
+          "authors": "Olmedillas H, González-Agüero A, Moreno LA, Casajus JA, Vicente-Rodríguez G",
+          "year": 2012,
+          "title": "Cycling and bone health: a systematic review",
+          "venue": "BMC Med",
+          "doi": "10.1186/1741-7015-10-168",
+          "url": "https://doi.org/10.1186/1741-7015-10-168",
+          "supports": "adult road cyclists have low bone density at key sites such as the lumbar spine; road cycling isn't osteogenic (31 studies, mostly observational).",
+          "grade": "limited"
+        },
+        "E33": {
+          "authors": "Bull FC, Al-Ansari SS, Biddle S et al.",
+          "year": 2020,
+          "title": "World Health Organization 2020 guidelines on physical activity and sedentary behaviour",
+          "venue": "Br J Sports Med",
+          "doi": "10.1136/bjsports-2020-102955",
+          "url": "https://doi.org/10.1136/bjsports-2020-102955",
+          "supports": "adults should do moderate or harder muscle-strengthening work involving all major muscle groups on 2 or more days a week.",
+          "grade": "moderate"
+        },
+        "E34": {
+          "authors": "Momma H, Kawakami R, Honda T, Sawada SS",
+          "year": 2022,
+          "title": "Muscle-strengthening activities are associated with lower risk and mortality in major non-communicable diseases: a systematic review and meta-analysis of cohort studies",
+          "venue": "Br J Sports Med",
+          "doi": "10.1136/bjsports-2021-105061",
+          "url": "https://doi.org/10.1136/bjsports-2021-105061",
+          "supports": "strength work was linked to 10–17% lower all-cause mortality, cardiovascular disease, cancer and diabetes, most at about 30–60 min a week (16 cohort studies).",
+          "grade": "moderate"
+        },
+        "E35": {
+          "authors": "Thiele D, Prieske O, Chaabene H, Granacher U",
+          "year": 2020,
+          "title": "Effects of strength training on physical fitness and sport-specific performance in recreational, sub-elite, and elite rowers: A systematic review with meta-analysis",
+          "venue": "J Sports Sci",
+          "doi": "10.1080/02640414.2020.1745502",
+          "url": "https://doi.org/10.1080/02640414.2020.1745502",
+          "supports": "small gains in leg maximal strength (SMD 0.42) and rowing performance (SMD 0.32); upper-limb strength, muscular endurance and jumps not significant.",
+          "grade": "moderate"
+        },
+        "E36": {
+          "authors": "Lawton TW, Cronin JB, McGuigan MR",
+          "year": 2011,
+          "title": "Strength testing and training of rowers: a review",
+          "venue": "Sports Med",
+          "doi": "10.2165/11588540-000000000-00000",
+          "url": "https://doi.org/10.2165/11588540-000000000-00000",
+          "supports": "leg press strength and power correlate with 2000-m ergometer times (r −0.54 to −0.68); strength training's ergometer benefit lacked long controlled trials.",
           "grade": "limited"
         }
       }

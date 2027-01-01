@@ -14,7 +14,7 @@ Status: observed
 - Calibrated from the rider's own rides: once 20 rides of 20 minutes or more have both a session RPE and a power-based TSS, TSS per hour = 100 × scale × (RPE/10)^exponent is fitted to them (least squares on the logs; scale 0.5–1.5, exponent 1–3, the exponent held at 2 when the ratings barely vary) and replaces the conventional mapping for strength (convention: Zephyr; session RPE tracks measured load within a person, on their own scale [E1] [E8]). Planned strength sessions keep the conventional estimate.
 - Rated 30 minutes after: a finished strength session gets a reminder 30 minutes later that opens it to rate (or confirm the rating given at Finish), as the session-RPE method takes it [E8]. Rides are rated from their detail too, for the calibration.
 - No extra for heavy weights: session RPE already rises with %1RM at less total work [E2] [E3], so an uplift would count load twice.
-- Progression, double progression from the exercise's last log with the same equipment (convention: double progression; unreviewed): every prescribed set done at the top of the range (prescribed reps + 2) adds the smallest weight step (2.5 kg in a gym, 2 kg at home) and drops back to the prescribed reps; otherwise one more rep at the same weight. Sets missed, or one rated 9.5 or more, repeat last time. Bodyweight moves climb to prescribed + 4 reps, then call for a harder variant; holds and carries add 5 s up to 15 s over. A skipped exercise leaves no last time; a substituted one keeps its own. The backend works out every session's targets (`GET /api/strength`), so the player shows them offline.
+- Progression, double progression from the exercise's last log with the same equipment: every prescribed set done at the top of the range (prescribed reps + 2) adds the smallest weight step (2.5 kg in a gym, 2 kg at home) and drops back to the prescribed reps, as ACSM adds 2–10% once the rider does one or two reps over the target [E9]; otherwise one more rep at the same weight, since adding reps at a fixed load builds strength and muscle about as well as adding load [E10]. Sets missed, or one rated 9.5 or more (half a rep or less in reserve on the RIR-based scale [E11]), repeat last time: rating effort to set the load works as well as a fixed percentage [E12], and strength gains barely depend on how close to failure sets go [E13], so nothing is gained by pushing on. Bodyweight moves climb to prescribed + 4 reps, then call for a harder variant; holds and carries add 5 s up to 15 s over (convention: Zephyr for the + 4, the seconds and the 9.5; no study found). A skipped exercise leaves no last time; a substituted one keeps its own. The backend works out every session's targets (`GET /api/strength`), so the player shows them offline.
 
 ## Parameters
 
@@ -29,10 +29,10 @@ Status: observed
 | Completed-sets share | 0.3–1.2 | convention: Zephyr |
 | RPE-to-TSS calibration | from 20 rides of ≥ 20 min with RPE and power; scale 0.5–1.5, exponent 1–3 | convention: Zephyr; [E1] [E8] support a per-person scale; 20 rides spans a few weeks of easy and hard rides; the bounds keep one odd rating from swinging load |
 | Rating reminder | 30 min after the session | [E8]: session RPE is taken about 30 minutes after |
-| Progression rep range | prescribed reps to + 2 (bodyweight + 4) | unreviewed |
-| Progression weight step | 2.5 kg gym, 2 kg home | unreviewed |
-| Progression for holds and carries | + 5 s, up to + 15 s | unreviewed |
-| Progression hold | a set at RPE 9.5 or more, or sets missed: repeat | unreviewed |
+| Progression rep range | prescribed reps to + 2 (bodyweight + 4) | [E9]: add load once 1–2 reps over the target; [E10]: reps progress strength about as well as load; convention: Zephyr for the bodyweight + 4 |
+| Progression weight step | 2.5 kg gym, 2 kg home | [E9]: 2–10% a step; convention: Zephyr for the fixed kilograms (the smallest plate or dumbbell jump), which is over 10% on light loads (see Open questions) |
+| Progression for holds and carries | + 5 s, up to + 15 s | convention: Zephyr; no study found |
+| Progression hold | a set at RPE 9.5 or more, or sets missed: repeat | [E11]: RPE 9.5 is about half a rep in reserve; [E12]: effort-rated loads work as well as percentages; [E13]: strength gains similar across reps in reserve; convention: Zephyr for 9.5 |
 
 ## Rules
 
@@ -58,7 +58,7 @@ Status: observed
 
 Status: observed
 
-Last reviewed: 2026-12-24
+Last reviewed: 2027-01-01
 
 - [E1] Foster C et al. (2001). A new approach to monitoring exercise training. J Strength Cond Res. doi:10.1519/1533-4287(2001)015<0109:anatme>2.0.co;2. Supports: session RPE × minutes tracks an HR-based load consistently in steady and interval cycling, on a higher absolute scale. Grade: moderate
 - [E2] Day ML, McGuigan MR, Brice G, Foster C (2004). Monitoring exercise intensity during resistance training using the session RPE scale. J Strength Cond Res. doi:10.1519/r-13113.1. Supports: session RPE is reliable for lifting (ICC 0.88) and higher for fewer reps at 90% 1RM than more reps at 50–70% (19 adults). Grade: limited
@@ -68,6 +68,11 @@ Last reviewed: 2026-12-24
 - [E6] Sunde A et al. (2010). Maximal strength training improves cycling economy in competitive cyclists. J Strength Cond Res. doi:10.1519/jsc.0b013e3181aeb16a. Supports: 8 weeks of 4 × 4RM half-squats improved economy 4.8% and time to exhaustion 17% (13 competitive cyclists). Grade: limited
 - [E7] Devantier-Thomas B, Deakin GB, Crowther F, Schumann M, Doma K (2024). The repeated bout effect of traditional resistance training on cycling efficiency and performance. EJAP. doi:10.1007/s00421-024-05422-5. Supports: 24–48 h after 6RM lifting, submaximal cycling felt harder and jumps were lower, while time-trial performance held (10 resistance-untrained cyclists). Grade: limited
 - [E8] Haddad M, Stylianides G, Djaoui L, Dellal A, Chamari K (2017). Session-RPE Method for Training Load Monitoring: Validity, Ecological Usefulness, and Influencing Factors. Front Neurosci. doi:10.3389/fnins.2017.00612. Supports: session load is RPE × minutes, rated once after the session; valid across sports. Grade: moderate
+- [E9] American College of Sports Medicine (2009). Position stand. Progression models in resistance training for healthy adults. MSSE. doi:10.1249/MSS.0b013e3181915670. Supports: raise the load 2–10% once the current load can be lifted for one or two reps over the target; novices at 8–12 RM. Grade: practice
+- [E10] Plotkin D, Coleman M, Van Every D et al. (2022). Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations. PeerJ. doi:10.7717/peerj.14142. Supports: adding reps at a fixed load and adding load at fixed reps gave similar strength (1RM slightly favouring load, 2 kg) and muscle gains over 8 weeks (43 resistance-trained adults, lower body). Grade: limited
+- [E11] Zourdos MC, Klemp A, Dolan C et al. (2016). Novel Resistance Training-Specific Rating of Perceived Exertion Scale Measuring Repetitions in Reserve. J Strength Cond Res. doi:10.1519/JSC.0000000000001049. Supports: the RIR-based RPE scale (10 = no reps left, 9 = one) tracks bar velocity; experienced lifters rate it more accurately than novices (29 adults). Grade: limited
+- [E12] Hickmott LM, Chilibeck PD, Shaw KA, Butcher SJ (2022). The Effect of Load and Volume Autoregulation on Muscular Strength and Hypertrophy: A Systematic Review and Meta-Analysis. Sports Med Open. doi:10.1186/s40798-021-00404-9. Supports: loads set by RIR-based RPE or velocity gave 1RM gains similar to percentage-based loads (15 studies, resistance-trained). Grade: moderate
+- [E13] Robinson ZP, Pelland JC, Remmert JF et al. (2024). Exploring the Dose-Response Relationship Between Estimated Resistance Training Proximity to Failure, Strength Gain, and Muscle Hypertrophy: A Series of Meta-Regressions. Sports Med. doi:10.1007/s40279-024-02069-2. Supports: strength gains were similar across a wide range of reps in reserve, while muscle growth rose closer to failure (exploratory, RIR estimated). Grade: moderate
 
 Disagreements and gaps:
 
@@ -76,10 +81,12 @@ Disagreements and gaps:
 - Session RPE already rises with heavier loads [E2] [E3]; the heavy-load uplift has no support.
 - Strength fatigue carries into riding for a day or two in riders new to lifting, mostly in perceived effort [E7]; nothing tests strength placement relative to hard rides directly.
 - Heavy strength helps cyclists' efficiency and performance, with low certainty [E4] [E5] [E6].
+- Double progression is practice [E9]; the one trial comparing rep and load progression used trained lifters' legs over 8 weeks [E10], and none tests the + 4 bodyweight range, the seconds added to holds and carries, or the 9.5 hold point.
+- Novices rate reps in reserve less accurately than experienced lifters [E11], so the 9.5 hold rests on ratings that are loosest in the riders who lift least.
 
 ## Open questions
 
-None.
+- Weight step: a fixed 2 kg or 2.5 kg step is 25% on an 8 kg dumbbell or kettlebell and about 3% on an 80 kg squat, while ACSM steps 2–10% [E9]; consider 5% of the last weight rounded to the equipment's smallest jump (at least one jump), or a smaller step for light accessory lifts. Owner: Douwe.
 
 ## Implementations
 
