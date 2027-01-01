@@ -10,6 +10,7 @@ mod partner;
 mod race;
 mod results;
 mod rider;
+pub(crate) use rider::legs;
 mod rivals;
 mod roster;
 mod spacing;

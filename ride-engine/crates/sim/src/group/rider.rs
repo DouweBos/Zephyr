@@ -131,12 +131,8 @@ impl GroupRider {
         self.power / self.kg
     }
 
-    /// Rpm: coasting below 15 W, spinning faster the harder they ride.
     pub fn cadence(&self) -> f64 {
-        if self.power < 15.0 || self.ftp <= 0.0 {
-            return 0.0;
-        }
-        104f64.min(70f64.max(84.0 + 22.0 * (self.power / self.ftp - 0.7)))
+        legs(self.power, self.ftp, self.speed)
     }
 
     pub fn spot(&self) -> PackSpot {
@@ -162,4 +158,31 @@ pub struct GroupStanding {
     pub is_you: bool,
     pub is_pace_partner: bool,
     pub is_rival: bool,
+}
+
+/// Metres a road bike rolls per crank turn in its lowest gear: 34×32 on a 2.105 m wheel.
+const LOWEST_GEAR_M: f64 = 2.105 * 34.0 / 32.0;
+
+/// A rider's rpm: coasting below 15 W, spinning faster the harder they ride, but never faster than the lowest gear
+/// turns at their speed, so a slow climber grinds rather than spinning in place.
+pub fn legs(power: f64, ftp: f64, speed: f64) -> f64 {
+    if power < 15.0 || ftp <= 0.0 {
+        return 0.0;
+    }
+    let spin = 104f64.min(70f64.max(84.0 + 22.0 * (power / ftp - 0.7)));
+    spin.min(speed.max(0.0) / LOWEST_GEAR_M * 60.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::legs;
+
+    #[test]
+    fn a_slow_climber_grinds_in_the_lowest_gear_rather_than_spinning_in_place() {
+        // 2.1 W/kg up 9%: about 7 km/h, where 34×32 turns at some 54 rpm, not the 87 the effort alone would spin.
+        let rpm = legs(153.0, 196.0, 2.0);
+        assert!((50.0..58.0).contains(&rpm), "{rpm}");
+        assert!((legs(153.0, 196.0, 9.0) - 85.0).abs() < 2.0, "on the flat the effort sets it");
+        assert_eq!(legs(10.0, 196.0, 9.0), 0.0, "coasting");
+    }
 }

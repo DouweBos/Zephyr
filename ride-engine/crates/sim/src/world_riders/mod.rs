@@ -109,12 +109,9 @@ impl WorldRider {
         self.watts_per_kg * self.kg / 0.75
     }
 
-    /// Rpm, as a group rider's: coasting under 15 W, spinning faster the harder they ride.
+    /// Rpm, as a group rider's.
     pub fn cadence(&self) -> f64 {
-        if self.power < 15.0 {
-            return 0.0;
-        }
-        104f64.min(70f64.max(84.0 + 22.0 * (self.power / self.ftp() - 0.7)))
+        crate::group::legs(self.power, self.ftp(), self.speed)
     }
 }
 
