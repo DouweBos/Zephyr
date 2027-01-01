@@ -6,6 +6,7 @@
 
 #if os(macOS)
 import AppKit
+import OSLog
 import QuartzCore
 import SwiftUI
 import ZephyrKit
@@ -74,6 +75,11 @@ final class WorldDriver: NSObject {
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var last: CFTimeInterval?
     @ObservationIgnored private var load: WorldLoad?
+    /// How long the last frame's work took, to tell a slow frame from a main thread held elsewhere.
+    @ObservationIgnored private var took: CFTimeInterval = 0
+    private static let log = Logger(subsystem: "dev.houwert.zephyr", category: "WorldFrames")
+    /// Frames, the ride's advance and the engine's pose and draw as intervals in Instruments' Points of Interest.
+    private static let signposter = OSSignposter(subsystem: "dev.houwert.zephyr", category: .pointsOfInterest)
 
     init(ride: ZephyrRideSession, look: RiderLook?) {
         self.ride = ride
@@ -99,13 +105,25 @@ final class WorldDriver: NSObject {
     @ObservationIgnored private var dressed: RiderLook??
 
     @objc private func frame(_ link: CADisplayLink) {
-        let dt = Float(min(0.1, last.map { link.timestamp - $0 } ?? 1 / 60))
+        let gap = last.map { link.timestamp - $0 } ?? 1 / 60
+        let dt = Float(min(0.1, gap))
         last = link.timestamp
+        // A refresh missed with our own frame short means the main thread was held elsewhere: say how long ours took.
+        if gap > 0.04, world.load == .ready {
+            Self.log.debug("A \(Int(gap * 1000), privacy: .public) ms gap between frames; the last took \(Int(self.took * 1000), privacy: .public) ms")
+        }
+        let began = CACurrentMediaTime()
+        let interval = Self.signposter.beginInterval("Frame")
+        defer {
+            Self.signposter.endInterval("Frame", interval)
+            took = CACurrentMediaTime() - began
+        }
         if dressed != .some(look), world.dress(RiderKits.all(look: look)) { dressed = .some(look) }
         world.light(ride.atmosphere)
         // The ride runs on by this frame's time before it's posed, so the riders glide between the sim's ticks.
-        if world.isConnected { ride.advanceFrame(dt: Double(dt)) }
-        if let shown = world.pose(ride.engine, dt: dt, camera: ride.worldCamera) { ride.drawn(shown) }
+        if world.isConnected { Self.signposter.withIntervalSignpost("Advance") { ride.advanceFrame(dt: Double(dt)) } }
+        let posed = Self.signposter.withIntervalSignpost("Pose") { world.pose(ride.engine, dt: dt, camera: ride.worldCamera) }
+        if let posed { ride.drawn(posed) }
         // Asked once the renderer is there to draw them; until then they wait.
         for request in world.isConnected ? ride.gallery.takeRequests() : [] {
             world.snap(request.id, moment: request.moment, to: request.file)

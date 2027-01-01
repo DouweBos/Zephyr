@@ -57,7 +57,12 @@ pub extern "C" fn ride_session_error() -> *const c_char {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ride_session_create(setup_json: *const c_char) -> *mut RideSession {
     let Some(json) = text(setup_json) else { return std::ptr::null_mut() };
-    let host = serde_json::from_str::<Setup>(&json).map_err(|e| format!("setup: {e}")).and_then(RideHost::new);
+    let host = serde_json::from_str::<Setup>(&json).map_err(|e| format!("setup: {e}")).and_then(|mut setup| {
+        if setup.scenery.is_empty() {
+            setup.scenery = scenery();
+        }
+        RideHost::new(setup)
+    });
     match host {
         Ok(host) => Box::into_raw(Box::new(RideSession { host, out: CString::default(), fit: vec![] })),
         Err(e) => {
@@ -65,6 +70,19 @@ pub unsafe extern "C" fn ride_session_create(setup_json: *const c_char) -> *mut 
             std::ptr::null_mut()
         }
     }
+}
+
+/// The landmarks a scenic still can frame (mills, lighthouse, belfry, chapels, beacon, fort, refuge, market hall and the
+/// harbour's boats), from the world the ride draws; none with no design loaded.
+fn scenery() -> Vec<ride_core::live::host::gallery::Scenic> {
+    use ride_core::world::landmarks::LandmarkKind as K;
+    let Ok(w) = crate::routes::world() else { return vec![] };
+    let kinds = [K::Windmill, K::Lighthouse, K::Belfry, K::Chapel, K::Beacon, K::Fort, K::Refuge, K::MarketHall, K::Boat];
+    w.landmarks()
+        .iter()
+        .filter(|m| kinds.contains(&m.kind))
+        .map(|m| ride_core::live::host::gallery::Scenic { name: m.name.clone(), x: m.x, y: m.y })
+        .collect()
 }
 
 /// # Safety

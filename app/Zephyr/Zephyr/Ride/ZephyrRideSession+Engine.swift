@@ -2,7 +2,8 @@
 // Zephyr
 //
 // What the ride engine starts a ride from (the route as data, the rider, the workout, a pacer, an event, the trainer
-// feel, the landmarks a scenic still can frame, a checkpoint), and what the app does with what it says happened.
+// feel, a checkpoint; the engine finds the landmarks a scenic still frames itself), and what the app does with what it
+// says happened.
 
 import Foundation
 import RideEngineC
@@ -16,7 +17,7 @@ extension ZephyrRideSession {
         var setup: [String: Any] = [
             "route": EngineRoutes.rideJSON(for: route), "startM": startM, "ftp": ftp, "kg": profile.weightKg,
             "thresholdHR": Double(profile.thresholdHeartRate ?? 0), "day": Int(day.timeIntervalSinceReferenceDate / 86400),
-            "worldReady": worldReady, "scenery": scenery
+            "worldReady": worldReady
         ]
         if let feel = json(feel) { setup["feel"] = feel }
         setup["bike"] = bike.map { ["cdaDelta": $0.cdaDelta, "kg": $0.kg] }
@@ -58,13 +59,6 @@ extension ZephyrRideSession {
     static func json<T: Encodable>(_ value: T) -> Any? {
         (try? JSONEncoder().encode(value)).flatMap { try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed) }
     }
-
-    /// The island's landmarks a scenic still can frame: the mills, lighthouse, belfry, chapels, beacon, fort, refuge,
-    /// market hall and the harbour's boats.
-    static let scenery: [[String: Any]] = {
-        let kinds: Set<Landmark.Kind> = [.windmill, .lighthouse, .belfry, .chapel, .beacon, .fort, .refuge, .marketHall, .boat]
-        return Landmark.aeolia.filter { kinds.contains($0.kind) }.map { ["name": $0.name, "x": $0.x, "y": $0.y] }
-    }()
 
     /// What happened since the last frame: the start, chimes, shifts, stills, checkpoints and the finish.
     func handle(_ events: [[String: Any]]) {
