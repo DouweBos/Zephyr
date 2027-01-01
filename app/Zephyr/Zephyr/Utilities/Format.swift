@@ -51,12 +51,12 @@ extension PlannedSession {
 
     var symbol: String {
         if let rideTemplate { return rideTemplate.category.symbol }
-        return "figure.strengthtraining.traditional"
+        return strengthTemplate?.focus.symbol ?? "figure.strengthtraining.traditional"
     }
 
     var categoryTitle: String {
         if let rideTemplate { return rideTemplate.category.title }
-        return strengthTemplate.map { "Strength · \($0.phase.title)" } ?? "Strength"
+        return strengthTemplate.map { "Strength · \($0.focus.title)" } ?? "Strength"
     }
 }
 

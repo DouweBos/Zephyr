@@ -56,9 +56,13 @@ struct SessionCard: View {
             .accessibilityHidden(true)
     }
 
-    private var subtitle: String {
+    private var subtitle: String { Self.subtitle(session) }
+
+    /// "42m · 30 TSS · Whole body": length, load, then a ride's variant or a strength session's focus.
+    static func subtitle(_ session: PlannedSession) -> String {
         var parts = [Format.minutes(session.durationMinutes), Format.tss(session.plannedTSS)]
         if let variant = session.kind.variant { parts.append(variant.title) }
+        if let strength = session.strengthTemplate { parts.append(strength.focus.title) }
         return parts.joined(separator: " · ")
     }
 

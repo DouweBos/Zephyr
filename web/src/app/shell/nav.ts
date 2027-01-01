@@ -13,7 +13,7 @@ export const SIGNED_IN: NavItem[] = [
   { path: "/today", title: "Today", icon: Sun, owns: ["/today", "/sessions/:id"] },
   { path: "/plan", title: "Plan", icon: CalendarDays, owns: ["/plan", "/plan/shape"] },
   { path: "/progress", title: "Progress", icon: TrendingUp, owns: ["/progress", "/progress/achievements", "/activities", "/activities/:id"] },
-  { path: "/library", title: "Library", icon: BookOpen, owns: ["/library", "/library/new", "/library/yours/:id", "/library/:workoutId"] },
+  { path: "/library", title: "Library", icon: BookOpen, owns: ["/library", "/library/new", "/library/yours/:id", "/library/:workoutId", "/library/strength/:sessionId", "/library/exercises/:exerciseId"] },
   // Zephyr Ride ↔ bicycle.
   { path: "/ride", title: "Zephyr Ride", icon: Bike, owns: ["/ride", "/ride/:routeId"] },
   { path: "/sample-plans", title: "Sample plans", icon: LayoutList, owns: ["/sample-plans", "/sample-plans/:id"] },
@@ -23,7 +23,7 @@ export const SIGNED_IN: NavItem[] = [
 
 export const SIGNED_OUT: NavItem[] = [
   { path: "/sample-plans", title: "Sample plans", icon: LayoutList, owns: ["/sample-plans", "/sample-plans/:id"] },
-  { path: "/library", title: "Library", icon: BookOpen, owns: ["/library", "/library/:workoutId"] },
+  { path: "/library", title: "Library", icon: BookOpen, owns: ["/library", "/library/:workoutId", "/library/strength/:sessionId", "/library/exercises/:exerciseId"] },
   { path: "/sign-in", title: "Sign in", icon: LogIn, owns: ["/sign-in"] },
 ];
 

@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { today } from "../lib/dates";
 import { usePlan } from "./plan";
 import { useProfile } from "./profile";
+import { useStrength } from "./strength";
 import { useAchievements, useActivities, useProgress, useToday } from "./views";
 import { useWorkouts } from "./workouts";
 
@@ -28,6 +29,7 @@ function reloadFor(kinds: Set<string>, all: boolean): void {
   if (has("activity", "progress") && useAchievements.getState().data) void useAchievements.getState().load(silent);
   if (has("activity") && useActivities.getState().data) void useActivities.getState().load(silent);
   if (has("profile") && useProfile.getState().profile) void useProfile.getState().load();
+  if (has("activity", "profile") && useStrength.getState().data) void useStrength.getState().load();
   if (has("workout") && useWorkouts.getState().workouts) void useWorkouts.getState().load();
 }
 

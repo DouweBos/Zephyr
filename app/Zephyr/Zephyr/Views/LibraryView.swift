@@ -25,6 +25,7 @@ struct LibraryContent: View {
     @State private var dropTargeted = false
     @State private var importError: String?
     @State private var readsFile = false
+    @State private var section = LibrarySection.rides
 
     private var templates: [WorkoutTemplate] { WorkoutLibrary.families.filter(matches) }
     private var custom: [WorkoutTemplate] { app.isSignedIn ? app.training.customTemplates.filter(matches) : [] }
@@ -35,7 +36,12 @@ struct LibraryContent: View {
     }
 
     var body: some View {
-        CatalogGate { list }
+        CatalogGate {
+            switch section {
+            case .rides: list
+            case .strength: StrengthLibraryList(section: $section, equipment: app.training.profile.equipment)
+            }
+        }
             .background(Theme.background)
             .navigationTitle("Library")
             .toolbar {
@@ -61,12 +67,9 @@ struct LibraryContent: View {
     private var list: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Theme.Spacing.sm) {
-                        chip(nil, title: "All")
-                        ForEach(WorkoutCategory.allCases) { chip($0, title: $0.title) }
-                    }
-                }
+                LibrarySectionPicker(section: $section)
+                ChipRow(options: [(WorkoutCategory?.none, "All")] + WorkoutCategory.allCases.map { (Optional($0), $0.title) },
+                        selection: $category, label: "Category")
                 if let importError {
                     Banner(symbol: "exclamationmark.triangle", message: importError, tone: .negative,
                            onDismiss: { self.importError = nil })
@@ -138,20 +141,6 @@ struct LibraryContent: View {
     private func newWorkout() {
         guard app.isSignedIn else { return app.showsSignIn = true }
         builder = WorkoutBuilderModel()
-    }
-
-    private func chip(_ value: WorkoutCategory?, title: String) -> some View {
-        let selected = category == value
-        return Button { category = value } label: {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, Theme.Spacing.md)
-                .padding(.vertical, 6)
-                .foregroundStyle(selected ? Theme.onAccent : Theme.textPrimary)
-                .background(selected ? Theme.accent : Theme.subtleFill, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

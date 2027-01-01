@@ -24,14 +24,89 @@ export const CATALOG = {
         none: { name: "Tempo Squat", cue: "Three seconds down.", isLoaded: false },
       },
     },
+    {
+      id: "row",
+      pattern: "horizontalPull",
+      variants: {
+        gym: { name: "Barbell Row", cue: "Pull to the belly.", isLoaded: true },
+        home: { name: "One-Arm Dumbbell Row", cue: "Hand on the bench.", isLoaded: true },
+        none: { name: "Towel Row", cue: "Lean back from a door.", isLoaded: false },
+      },
+    },
+    {
+      id: "plank",
+      pattern: "antiExtension",
+      variants: {
+        gym: { name: "Weighted Plank", cue: "Plate on the back.", isLoaded: true },
+        home: { name: "Plank", cue: "Ribs down, squeeze the glutes.", isLoaded: false },
+        none: { name: "Plank", cue: "Ribs down, squeeze the glutes.", isLoaded: false },
+      },
+    },
+    {
+      id: "calf-raise",
+      pattern: "calf",
+      variants: {
+        gym: { name: "Standing Calf Raise", cue: "Full range, slow down.", isLoaded: true },
+        home: { name: "Single-Leg Calf Raise", cue: "Hold a dumbbell.", isLoaded: true },
+        none: { name: "Calf Raise", cue: "Pause at the top.", isLoaded: false },
+      },
+    },
   ],
   strengthSessions: [
     {
       id: "str-a",
-      name: "Foundation A",
+      name: "Whole Body A",
       phase: "foundation",
-      summary: "Squats and hinges.",
-      exercises: [{ exerciseID: "squat", sets: 4, reps: 6, isTimed: false, rpe: 7.5, restSec: 150 }],
+      focus: "wholeBody",
+      summary: "Squat, row and plank.",
+      exercises: [
+        { exerciseID: "squat", sets: 4, reps: 6, isTimed: false, rpe: 7.5, restSec: 150 },
+        { exerciseID: "row", sets: 3, reps: 8, isTimed: false, rpe: 7, restSec: 90 },
+        { exerciseID: "plank", sets: 3, reps: 45, isTimed: true, rpe: 6, restSec: 45 },
+      ],
+    },
+    {
+      id: "str-lower",
+      name: "Lower Body",
+      phase: "foundation",
+      focus: "lowerBody",
+      summary: "Heavy squats.",
+      exercises: [{ exerciseID: "squat", sets: 8, reps: 5, isTimed: false, rpe: 8, restSec: 240 }],
+    },
+    {
+      id: "str-novice-a",
+      name: "First Strength A",
+      phase: "foundation",
+      focus: "wholeBody",
+      summary: "Learn the moves.",
+      novice: true,
+      exercises: [
+        { exerciseID: "squat", sets: 2, reps: 8, isTimed: false, rpe: 6, restSec: 60 },
+        { exerciseID: "row", sets: 2, reps: 10, isTimed: false, rpe: 6, restSec: 60 },
+      ],
+    },
+    {
+      id: "str-bodyweight-a",
+      name: "Bodyweight A",
+      phase: "foundation",
+      focus: "wholeBody",
+      summary: "No kit at all.",
+      equipment: ["none"],
+      exercises: [
+        { exerciseID: "squat", sets: 3, reps: 12, isTimed: false, rpe: 7, restSec: 60 },
+        { exerciseID: "plank", sets: 3, reps: 40, isTimed: true, rpe: 6, restSec: 40 },
+      ],
+    },
+    {
+      id: "str-core",
+      name: "Core",
+      phase: "mobility",
+      focus: "core",
+      summary: "Planks and calves.",
+      exercises: [
+        { exerciseID: "plank", sets: 3, reps: 45, isTimed: true, rpe: 6, restSec: 45 },
+        { exerciseID: "calf-raise", sets: 2, reps: 15, isTimed: false, rpe: 6, restSec: 45 },
+      ],
     },
   ],
 };

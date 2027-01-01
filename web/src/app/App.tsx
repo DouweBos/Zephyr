@@ -7,6 +7,7 @@ import { Shell } from "./shell/Shell";
 import { Failure, OfflineOverlay } from "./shell/states";
 import { useNetwork } from "./stores/network";
 import { field, useProfile } from "./stores/profile";
+import { useStrength } from "./stores/strength";
 import { useCatalog } from "./stores/catalog";
 import { useLiveRefresh } from "./stores/refresh";
 import { SCREENS } from "./screens";
@@ -49,7 +50,10 @@ export function App() {
 
   useEffect(() => {
     if (signedIn) void loadProfile();
-    else useProfile.getState().reset();
+    else {
+      useProfile.getState().reset();
+      useStrength.getState().reset();
+    }
   }, [signedIn, loadProfile]);
 
   useLiveRefresh(signedIn);

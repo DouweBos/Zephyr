@@ -15,6 +15,7 @@ import { SessionDetail } from "./SessionDetail";
 import { Shape } from "./Shape";
 import { Settings } from "./Settings";
 import { SignIn } from "./SignIn";
+import { StrengthExerciseDetail, StrengthSessionDetail } from "./StrengthDetail";
 import { Today } from "./Today";
 import { WorkoutBuilder } from "./WorkoutBuilder";
 import { WorkoutDetail } from "./WorkoutDetail";
@@ -31,6 +32,8 @@ export const SCREENS: Record<RoutePattern, ComponentType> = {
   "/library": Library,
   "/library/new": WorkoutBuilder,
   "/library/yours/:id": WorkoutBuilder,
+  "/library/strength/:sessionId": StrengthSessionDetail,
+  "/library/exercises/:exerciseId": StrengthExerciseDetail,
   "/library/:workoutId": WorkoutDetail,
   "/ride": RideRoutes,
   "/ride/:routeId": RideScreen,

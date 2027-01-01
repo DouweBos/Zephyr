@@ -1,19 +1,34 @@
 // Lucide stand-ins for the apps' SF Symbols, symbol by symbol (SF Symbols may not be used off Apple platforms).
 import {
+  Accessibility,
+  ArrowBigUp,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  BicepsFlexed,
   Bike,
   Cog,
   Crosshair,
   Dumbbell,
   Flame,
+  Footprints,
   Gauge,
+  Hand,
   Hexagon,
   Leaf,
   type LucideIcon,
+  Luggage,
   Mountain,
+  MoveLeft,
+  MoveRight,
+  PersonStanding,
+  RotateCw,
   Route,
+  Shield,
+  ShieldHalf,
   Timer,
   Undo2,
   Waves,
+  Weight,
   Wind,
   Zap,
 } from "lucide-react";
@@ -41,6 +56,40 @@ export const FOCUS_ICONS: Record<string, LucideIcon> = {
 };
 
 export const StrengthIcon = Dumbbell;
+
+/** A strength session's focus, after the apps' figure symbols. */
+export const STRENGTH_FOCUS_ICONS: Record<string, LucideIcon> = {
+  wholeBody: Dumbbell, // figure.strengthtraining.traditional
+  lowerBody: Footprints, // figure.step.training
+  upperBody: BicepsFlexed, // figure.cross.training
+  posteriorChain: PersonStanding, // figure.rower
+  power: Zap, // figure.jumprope
+  core: Shield, // figure.core.training
+  mobility: Accessibility, // figure.flexibility
+};
+
+/** An exercise's movement pattern. */
+export const PATTERN_ICONS: Record<string, LucideIcon> = {
+  squat: Dumbbell, // figure.strengthtraining.traditional
+  hinge: Weight, // figure.strengthtraining.functional
+  lunge: Footprints, // figure.step.training
+  stepUp: ArrowBigUp, // figure.stairs
+  horizontalPush: MoveRight, // figure.cross.training
+  verticalPush: ArrowUpFromLine, // dumbbell
+  horizontalPull: MoveLeft, // figure.rower
+  verticalPull: ArrowDownToLine, // figure.climbing
+  carry: Luggage, // suitcase
+  antiExtension: Shield, // figure.core.training
+  antiRotation: ShieldHalf, // figure.pilates
+  antiLateralFlexion: ShieldHalf, // figure.barre
+  rotation: RotateCw, // figure.golf
+  hip: PersonStanding, // figure.cooldown
+  calf: Footprints, // figure.walk
+  upperBack: BicepsFlexed, // figure.arms.open
+  grip: Hand, // hand.raised
+  plyometric: Zap, // figure.jumprope
+  mobility: Accessibility, // figure.flexibility
+};
 
 /** The zone a category trains, for its colour: Zone 1 recovery up to Zone 7 sprints. */
 export const CATEGORY_ZONES: Record<string, number> = {

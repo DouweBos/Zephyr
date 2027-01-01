@@ -435,6 +435,12 @@ final class AppSession {
         strength = StrengthSessionTarget(session: session, template: template)
     }
 
+    /// Any session from the Library, started by hand with nothing planned.
+    func startStrength(template: StrengthSessionTemplate) {
+        guard isSignedIn else { return showsSignIn = true }
+        strength = StrengthSessionTarget(session: nil, template: template)
+    }
+
     func closeStrength() { strength = nil }
 
     func logStrength(_ log: StrengthLog) async {

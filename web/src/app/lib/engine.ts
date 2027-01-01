@@ -26,6 +26,11 @@ export type {
   StrengthSessionTemplate,
   Equipment,
   Exercise,
+  ExerciseVariant,
+  MovementPattern,
+  StrengthFocus,
+  StrengthPhase,
+  StrengthPrescription,
   ZoneNudge,
 } from "@zephyr/engine/src/core/models";
 export { SERIES_INFO, seriesKinds, seriesPoints, seriesSummary, type SeriesKind } from "@zephyr/engine/src/metrics/activitySeries";

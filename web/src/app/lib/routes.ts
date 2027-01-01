@@ -13,6 +13,8 @@ export const ROUTES = [
   "/library",
   "/library/new",
   "/library/yours/:id",
+  "/library/strength/:sessionId",
+  "/library/exercises/:exerciseId",
   "/library/:workoutId",
   "/ride",
   "/ride/:routeId",
@@ -71,6 +73,8 @@ export function matchRoute(pathname: string): RoutePattern | null {
 const SIGNED_OUT: ReadonlySet<RoutePattern> = new Set([
   "/library",
   "/library/:workoutId",
+  "/library/strength/:sessionId",
+  "/library/exercises/:exerciseId",
   "/ride",
   "/ride/:routeId",
   "/sample-plans",

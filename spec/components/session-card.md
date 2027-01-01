@@ -12,7 +12,7 @@ One planned session as a card or a row: icon by category, name, duration · load
 Status: observed
 
 1. Category icon on a tinted tile (strength uses the info color).
-2. Optional day label ("TOMORROW"), the name, then "1h 30m · 85 TSS · Outdoor".
+2. Optional day label ("TOMORROW"), the name, then "1h 30m · 85 TSS · Outdoor"; a strength session reads its length, load and focus, "42m · 30 TSS · Whole body", with its focus's symbol. (observed)
 3. Trailing status: Key pill, green check, Missed or Skipped.
 4. Full style only: the workout profile, and a line describing a swap.
 
@@ -34,6 +34,7 @@ Status: observed
 
 - [Mac] [iPhone] Given any session, when the card shows, then duration, load and (for rides) the variant read in one line. preview `Session card`
 - [Mac] [iPhone] Given VoiceOver, when the card is focused, then it reads as one element. preview `Session card`
+- [Mac] [iPhone] Given a planned strength session, when the card shows, then it reads its length, load and focus. test `StrengthLibraryTests.swift#aPlannedStrengthSessionReadsItsLengthAndFocus` (observed)
 
 ## Interactions
 

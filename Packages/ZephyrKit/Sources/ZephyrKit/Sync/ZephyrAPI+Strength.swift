@@ -79,6 +79,19 @@ public struct StrengthAnswer: Codable, Hashable, Sendable {
   }
 
   public func target(session: String, exercise: String) -> Target? { next[session]?[exercise] }
+
+  /// The latest log with the exercise done, with `equipment` (or none recorded): the history's own answer before the
+  /// backend's, for a session logged offline.
+  public static func lastSets(in logs: [StrengthLog], exerciseID: String, equipment: Equipment) -> LastSets? {
+    for log in logs.sorted(by: { $0.performedAt > $1.performedAt }) where log.equipment == nil || log.equipment == equipment {
+      guard let entry = log.exercises.first(where: { $0.exerciseID == exerciseID && $0.skipped != true }) else { continue }
+      let done = entry.sets.filter(\.completed)
+      if done.isEmpty { continue }
+      return LastSets(performedAt: log.performedAt, templateID: log.templateID, isTimed: entry.isTimed ?? false,
+                      sets: done.map { LoggedSet(reps: $0.reps, weightKg: $0.weightKg) })
+    }
+    return nil
+  }
 }
 
 extension ZephyrAPI {

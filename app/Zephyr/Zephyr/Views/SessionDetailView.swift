@@ -32,7 +32,8 @@ struct SessionDetailView: View {
                         if let template = session.rideTemplate, let variant = session.kind.variant {
                             SessionRideDetail(session: session, template: template, variant: variant)
                         } else if let template = session.strengthTemplate {
-                            StrengthPlanList(template: template, equipment: training.profile.equipment)
+                            StrengthPlanList(template: template, equipment: training.profile.equipment,
+                                             targets: training.strengthTargets(for: template))
                         }
                     }
                     .padding(Theme.Spacing.lg)
@@ -161,45 +162,6 @@ struct SessionDetailView: View {
                 }
             }
         }
-    }
-}
-
-struct StrengthPlanList: View {
-    let template: StrengthSessionTemplate
-    let equipment: Equipment
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("EXERCISES · \(equipment.title.uppercased())")
-                .font(.sectionLabel)
-                .foregroundStyle(Theme.textSecondary)
-                .padding([.horizontal, .top], Theme.Spacing.md)
-            ForEach(template.exercises) { prescription in
-                if let exercise = StrengthLibrary.exercise(id: prescription.exerciseID) {
-                    let variant = exercise.variant(for: equipment)
-                    HStack(alignment: .top, spacing: Theme.Spacing.md) {
-                        Image(systemName: exercise.pattern.symbol)
-                            .frame(width: 28)
-                            .foregroundStyle(Theme.info)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(variant.name).font(.rowTitle)
-                            Text(variant.cue).font(.caption).foregroundStyle(Theme.textSecondary)
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text("\(prescription.sets)×\(prescription.reps)\(prescription.isTimed ? "s" : "")")
-                                .font(.metricSmall)
-                            Text("\(prescription.restSec) s rest").font(.monoCaption).foregroundStyle(Theme.textSecondary)
-                        }
-                    }
-                    .padding(Theme.Spacing.md)
-                    .accessibilityElement(children: .combine)
-                    if prescription.id != template.exercises.last?.id { Divider().padding(.leading, 56) }
-                }
-            }
-        }
-        .panel()
     }
 }
 

@@ -7,19 +7,38 @@ import { CATEGORY_TITLES, WORKOUT_CATEGORIES } from "../lib/engine";
 import type { ServedWorkout } from "../lib/library";
 import { minutes } from "../lib/format";
 import { Link } from "../lib/Link";
-import { navigate } from "../lib/router";
+import { navigate, useRoute } from "../lib/router";
 import { Failure, Page, Skeleton } from "../shell/states";
 import { useCatalog } from "../stores/catalog";
 import { useWorkouts } from "../stores/workouts";
+import { Segmented } from "../ui/fields";
 import { CATEGORY_ICONS, CATEGORY_ZONES, zoneColor } from "../ui/icons";
+import { StrengthLibrary } from "./StrengthLibrary";
 import { setImportedDraft } from "./WorkoutBuilder";
 
+/** The Rides / Strength picker; the section lives in the URL so a detail's Back returns to it. */
+function SectionPicker({ strength }: { strength: boolean }) {
+  return (
+    <Segmented
+      label="Rides or strength"
+      value={strength ? "strength" : "rides"}
+      options={[
+        { value: "rides", title: "Rides" },
+        { value: "strength", title: "Strength" },
+      ]}
+      onChange={(v) => navigate(v === "strength" ? "/library?section=strength" : "/library", { replace: true })}
+    />
+  );
+}
+
 export function Library() {
+  const { query } = useRoute();
+  const strength = query.get("section") === "strength";
   const { library, error, load } = useCatalog();
   const signedIn = useSession((s) => s.status === "signedIn");
   const { workouts, load: loadWorkouts } = useWorkouts();
   const [chip, setChip] = useState<string>("all");
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -65,12 +84,21 @@ export function Library() {
 
   if (!library) {
     return (
-      <Page title="Library" actions={actions}>
+      <Page title="Library" actions={strength ? undefined : actions}>
+        <SectionPicker strength={strength} />
         {error ? <Failure message="Workouts need a connection." retry={() => void load()} /> : <Skeleton height={64} count={6} />}
       </Page>
     );
   }
-  const q = query.trim().toLowerCase();
+  if (strength) {
+    return (
+      <Page title="Library">
+        <SectionPicker strength />
+        <StrengthLibrary library={library} />
+      </Page>
+    );
+  }
+  const q = search.trim().toLowerCase();
   const matches = (t: ServedWorkout) => (chip === "all" || t.category === chip) && (!q || t.name.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q));
   const yours = (workouts ?? []).filter((w) => !q || w.name.toLowerCase().includes(q));
   const families = library.families.filter(matches);
@@ -78,6 +106,7 @@ export function Library() {
 
   return (
     <Page title="Library" actions={actions}>
+      <SectionPicker strength={false} />
       <div onDragOver={(e) => signedIn && e.preventDefault()} onDrop={onDrop} className="stack">
         <label className="row input" style={{ padding: "6px 12px" }}>
           <Search size={16} className="secondary" aria-hidden="true" />
@@ -85,8 +114,8 @@ export function Library() {
             type="search"
             placeholder="Search workouts"
             aria-label="Search workouts"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ border: 0, background: "transparent", font: "inherit", color: "inherit", outline: "none", flex: 1, minWidth: 0 }}
           />
         </label>
