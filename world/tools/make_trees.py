@@ -28,7 +28,8 @@ class Species:
 
     defaults = dict(leader=0.0, wander=0.12, foliage="twigs", clump_level=2, clump_radius=(1.5, 2.0), clump_flat=1.0,
                     clump_cards=11.0, clump_low=-0.75, twig_levels=(), fronds=False, cone=False, face_up=0.0,
-                    taper_children=False, flare=1.6, mid_keep=0.26, clump_gap=0.82, clump_inner=1.6, whorl=0, mid_bark=2)
+                    taper_children=False, flare=1.6, mid_keep=0.26, clump_gap=0.82, clump_inner=1.6, whorl=0, mid_bark=2,
+                    hollow=0.0, holes=0.0, lift=0.0, lobes=0, spacing=0.0, grow=1.0, hang_from=0.2)
 
     def __init__(self, **kw):
         self.__dict__.update(Species.defaults)
@@ -37,25 +38,30 @@ class Species:
 
 SPECIES = {
     # An English oak in the hedgerows and woods: a short stout bole, wide crooked limbs and a broad, lumpy crown.
-    "oak": Species(height=4.2, trunk_radius=0.42, levels=3, children=(6, 5, 4), angle=(54, 46, 42),
-                   length=(5.2, 2.6, 1.2), start=(0.6, 0.25, 0.2), droop=(0.0, 0.03, 0.08, 0.12), up=(0.3, 0.2, 0.12, 0.02),
+    "oak": Species(height=3.6, trunk_radius=0.44, levels=3, children=(6, 5, 4), angle=(62, 48, 42),
+                   length=(6.2, 2.8, 1.2), start=(0.62, 0.25, 0.2), droop=(0.0, 0.05, 0.08, 0.12), up=(0.3, 0.14, 0.12, 0.02),
                    wander=0.24, leaf_size=(1.25, 1.65), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 6.5),
-                   foliage="clumps", clump_level=2, clump_radius=(1.5, 2.0), clump_cards=26.0, clump_inner=9.0, clump_gap=1.0),
+                   foliage="clumps", clump_level=2, clump_radius=(1.5, 2.0), clump_cards=26.0, clump_inner=9.0, clump_gap=1.0,
+                   hollow=0.35, spacing=0.64, grow=1.1, holes=0.08, lobes=3, lift=0.3),
     # A beech: a tall smooth grey bole and a dense, high dome.
-    "beech": Species(height=3.6, trunk_radius=0.34, levels=3, children=(8, 5, 4), angle=(42, 40, 35),
-                     length=(6.0, 2.8, 1.1), start=(0.5, 0.25, 0.2), droop=(0.0, 0.03, 0.1, 0.18), up=(0.35, 0.3, 0.12, 0.0),
+    "beech": Species(height=3.8, trunk_radius=0.34, levels=3, children=(8, 5, 4), angle=(50, 42, 35),
+                     length=(6.8, 2.8, 1.1), start=(0.5, 0.25, 0.2), droop=(0.0, 0.03, 0.1, 0.18), up=(0.35, 0.3, 0.12, 0.0),
                      leaf_size=(1.25, 1.65), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 8.0),
-                     foliage="clumps", clump_level=2, clump_radius=(1.95, 2.5), clump_cards=19.0, clump_inner=9.0, clump_gap=0.85),
+                     foliage="clumps", clump_level=2, clump_radius=(1.95, 2.5), clump_cards=19.0, clump_inner=9.0, clump_gap=0.85,
+                     hollow=0.35, spacing=0.6, grow=1.1, holes=0.08, lobes=2, lift=0.5),
     # A lime by the road or in a town square: its leader runs up through a tall, even ovoid crown.
     "lime": Species(height=2.6, leader=8.4, trunk_radius=0.32, levels=3, children=(14, 5, 3), angle=(55, 42, 35),
                     length=(4.4, 2.0, 0.9), start=(0.3, 0.25, 0.2), droop=(0.0, 0.05, 0.12, 0.2), up=(0.5, 0.2, 0.1, 0.0),
                     leaf_size=(1.2, 1.55), leaf_every=0.22, leaf_levels=(2, 3), crown=(0, 0, 7.0), taper_children=True,
-                    foliage="clumps", clump_level=2, clump_radius=(1.5, 1.95), clump_cards=20.0, clump_inner=9.0, clump_gap=0.85),
+                    foliage="clumps", clump_level=2, clump_radius=(1.5, 1.95), clump_cards=20.0, clump_inner=9.0, clump_gap=0.85,
+                    hollow=0.35, spacing=0.68, grow=1.1, holes=0.08, lobes=2, lift=0.5),
     # A silver birch on the heath and by water: a slim pale leader, drooping twigs, an airy, light crown.
     "birch": Species(height=3.0, leader=8.0, trunk_radius=0.2, levels=2, children=(18, 5), angle=(48, 45),
                      length=(3.2, 1.4), start=(0.3, 0.2), droop=(0.0, 0.12, 0.45), up=(0.6, 0.15, 0.0),
                      leaf_size=(0.95, 1.25), leaf_every=0.2, leaf_levels=(1, 2), crown=(0, 0, 7.5), taper_children=True,
-                     foliage="clumps", clump_level=2, clump_radius=(0.7, 1.0), clump_cards=14.0, flare=1.3),
+                     foliage="clumps", clump_level=2, clump_radius=(0.7, 1.0), clump_cards=14.0, flare=1.3,
+                     hollow=0.25, spacing=0.8, grow=1.0, holes=0.2, lobes=1, lift=0.5,
+                     twig_levels=(2,), hang_from=0.55),
     # A weeping willow by water: a short thick trunk, arching limbs and curtains of hanging shoots.
     "willow": Species(height=2.4, trunk_radius=0.45, levels=2, children=(7, 9), angle=(52, 35),
                       length=(4.6, 3.4), start=(0.6, 0.15), droop=(0.0, 0.1, 1.1), up=(0.25, 0.45, 0.0),
@@ -333,6 +339,38 @@ def clumps(branches, sp, rng):
             p, _, _ = b.at(t)
             r = rng.uniform(*sp.clump_radius) * (0.8 if t < 1 else 1.0) * sp.clump_gap
             out.append((p, Vector((r, r, r * sp.clump_flat))))
+    return open_crown(out, branches, sp, rng) if sp.hollow or sp.holes or sp.lift or sp.lobes or sp.spacing else out
+
+
+def open_crown(found, branches, sp, rng):
+    """Opens a crown of clumps into a few big, separate masses: hollow inside, clear of the bole, spaced so gaps open
+    between them (each grown to cover what its dropped neighbours did), the odd one left out and some broken into
+    lobes, so sky and limbs show through and the outline is ragged rather than a ball."""
+    lo = Vector((min(c.x for c, _ in found), min(c.y for c, _ in found), min(c.z for c, _ in found)))
+    hi = Vector((max(c.x for c, _ in found), max(c.y for c, _ in found), max(c.z for c, _ in found)))
+    mid, half = (lo + hi) / 2, (hi - lo) / 2
+    bole = branches[0].at(min(sp.height / max(branches[0].length(), 0.01), 1.0))[0].z if sp.height + sp.leader > 0 else 0.0
+    kept = []
+    for c, r in sorted(found, key=lambda f: -((f[0] - mid).length) + rng.uniform(-1.0, 1.0)):
+        q = c - mid
+        inside = math.sqrt(sum((q[i] / max(half[i], 0.5)) ** 2 for i in range(3)))
+        if inside < sp.hollow or c.z < bole + sp.lift:
+            continue
+        r = r * sp.grow
+        if any((c - c2).length < (r.x + r2.x) * sp.spacing for c2, r2 in kept):
+            continue
+        if kept and rng.random() < sp.holes and c.z < hi.z - half.z * 0.3:
+            continue
+        kept.append((c, r))
+    out = []
+    for c, r in kept:
+        out.append((c, r))
+        # Lobes push out and up from the crown's middle, so a mass's edge is a cluster of smaller domes.
+        away = (c - mid)
+        away = away.normalized() if away.length > 0.01 else Vector((0, 0, 1))
+        for _ in range(sp.lobes if rng.random() < 0.7 else 0):
+            d = (away + Vector((rng.uniform(-0.9, 0.9), rng.uniform(-0.9, 0.9), rng.uniform(-0.1, 1.0)))).normalized()
+            out.append((c + Vector((d.x * r.x, d.y * r.y, d.z * r.z)) * rng.uniform(0.7, 0.95), r * rng.uniform(0.42, 0.6)))
     return out
 
 
@@ -372,8 +410,13 @@ def clump_cards(branches, sp, rng):
                        base - right * size / 2 + up * size]
             half = 0.0 if rng.random() < 0.5 else 0.5
             uvs = [(half, 0.0), (half + 0.5, 0.0), (half + 0.5, 1.0), (half, 1.0)]
-            # Each clump shades as its own ball, so the crown breaks into lit masses with shade between them.
-            cards.append((corners, uvs, (out * 0.35 + d * 0.65).normalized()))
+            # Each clump shades as its own ball, so the crown breaks into lit masses with shade between them; with an
+            # open crown its underside and the side facing in sit in the hollows' shade.
+            lit = None
+            if sp.hollow or sp.lobes:
+                toward = d.z * 0.55 + d.dot(out) * 0.45
+                lit = 0.2 + 0.8 * min(max((toward + 0.45) / 1.2, 0.0), 1.0) ** 1.3
+            cards.append((corners, uvs, (out * 0.35 + d * 0.65).normalized(), lit))
     return cards
 
 
@@ -386,7 +429,7 @@ def hanging_cards(branches, sp, rng):
             continue
         n = int(b.length() / sp.leaf_every)
         for k in range(n):
-            t = 0.2 + 0.8 * (k + rng.random()) / max(n, 1)
+            t = sp.hang_from + (1 - sp.hang_from) * (k + rng.random()) / max(n, 1)
             p, _, _ = b.at(min(t, 1.0))
             size = rng.uniform(*sp.leaf_size)
             out = p - crown
@@ -406,24 +449,26 @@ def hanging_cards(branches, sp, rng):
 
 def grow_card(card, scale):
     """A leaf card scaled about its centre."""
-    corners, uvs, normal = card
+    corners, uvs, normal = card[:3]
     centre = sum(corners, Vector((0, 0, 0))) / 4
-    return [centre + (c - centre) * scale for c in corners], uvs, normal
+    return ([centre + (c - centre) * scale for c in corners], uvs, normal) + tuple(card[3:])
 
 
 def card_colours(cards, rng):
-    """Per card (depth, pick, reach): depth is how far out it hangs against the outermost cards at its height, reach
-    how far out from the trunk against the widest card."""
+    """Per card (depth, pick, reach): depth is how far out it hangs against the outermost cards at its height (or the
+    card's own light, where it carries one), reach how far out from the trunk against the widest card."""
     centres = [sum(c[0], Vector((0, 0, 0))) / 4 for c in cards]
     radius = [Vector((p.x, p.y)).length for p in centres]
     widest = max(radius, default=1.0) or 1.0
     top = max((p.z for p in centres), default=1.0)
     out = []
-    for p, r in zip(centres, radius):
+    for card, p, r in zip(cards, centres, radius):
         band = [q for q, pc in zip(radius, centres) if abs(pc.z - p.z) < 1.0]
         depth = min(r / max(max(band), 0.3), 1.0) ** 0.8
         # The crown's top is open to the sky even near the leader.
         depth = max(depth, min(1.0, (p.z - top + 1.5) / 1.5))
+        if len(card) > 3 and card[3] is not None:
+            depth = card[3]
         out.append((depth, rng.random(), r / widest, 1.0))
     return out
 
@@ -455,7 +500,7 @@ def build(name, sp, seed, mid=False):
     if sp.fronds:
         cards = frond_cards(branches, sp, random.Random(seed * 71 + 5)) + cards
     card_normals = []
-    for (corners, uvs, normal), rgba in zip(cards, card_colours(cards, random.Random(seed * 17 + 3))):
+    for (corners, uvs, normal, *_), rgba in zip(cards, card_colours(cards, random.Random(seed * 17 + 3))):
         verts = [bm.verts.new(c) for c in corners]
         f = bm.faces.new(verts)
         f.material_index = 1
