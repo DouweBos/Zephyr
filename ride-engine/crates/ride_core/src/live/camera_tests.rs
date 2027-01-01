@@ -242,3 +242,71 @@ fn the_camera_cuts_through_a_gate_and_the_far_island_streams_in_first() {
         assert!(c.abs() < 0.01, "curvature {c} at {k} m from the gate");
     }
 }
+
+/// Aeolia with the test tunnel's road (`ride-engine/tests/tunnels/ridgeway.json`), and the route along it.
+fn tunnelled() -> &'static (world::WorldMap, Route) {
+    static T: OnceLock<(world::WorldMap, Route)> = OnceLock::new();
+    T.get_or_init(|| {
+        let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let resources = repo.join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
+        let mut design: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(resources.join("Aeolia/aeolia.json")).unwrap()).unwrap();
+        let road = serde_json::from_str(&std::fs::read_to_string(repo.join("ride-engine/tests/tunnels/ridgeway.json")).unwrap()).unwrap();
+        design["roads"].as_array_mut().unwrap().push(road);
+        let mut names: Vec<_> = std::fs::read_dir(resources.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
+        names.sort();
+        let climbs = names.iter().map(|p| world::climb_data::ClimbData::read(&std::fs::read(p).unwrap()).unwrap()).collect();
+        let design = world::AeoliaDesign::parse(&design.to_string()).unwrap();
+        let map = world::WorldMap::new(std::sync::Arc::new(world::AeoliaLand::new(design)), climbs, vec![]);
+        let entry = world::route_library::Entry { id: "t".into(), name: "t".into(), style: Default::default(), stops: vec!["ridge-foot".into(), "north-bay".into()] };
+        let route = world::route_library::from_entry(&map, &entry).unwrap();
+        (map, route)
+    })
+}
+
+fn tunnel_ground(x: f32, z: f32) -> f32 {
+    tunnelled().0.height(x as f64, -z as f64) as f32
+}
+
+#[test]
+fn the_chase_camera_stays_under_a_tunnels_roof() {
+    let route = &tunnelled().1;
+    let t = route.tunnels[0].clone();
+    let mut rig = rig(CameraMode::Chase);
+    let mut d = t.start_m - 60.0;
+    while d < t.end_m {
+        let s = subject(route, d, 10.0, 85.0, 0.0, 0.0);
+        let shot = rig.shot(&s, 1.0 / 60.0, 56.0, &tunnel_ground);
+        if d > t.start_m + 10.0 {
+            let road = road(route, d - 4.4);
+            assert!(shot.from.y < road.y.max(s.position.y) + world::tunnel::CROWN_M as f32 - 0.9, "over the roof at {d}: {:.1} m up", shot.from.y - road.y);
+            assert!(shot.from.y > s.position.y + 0.5, "in the road at {d}");
+            assert!(flat(shot.from - road).length() < 3.2, "in the wall at {d}");
+            assert!(look(&shot).dot(s.forward) > 0.8);
+        }
+        d += 10.0 / 6.0;
+    }
+}
+
+#[test]
+fn outside_cameras_come_down_to_the_chase_in_a_tunnel() {
+    let route = &tunnelled().1;
+    let t = route.tunnels[0].clone();
+    for mode in [CameraMode::Drone, CameraMode::High, CameraMode::Side, CameraMode::Roadside] {
+        let mut rig = rig(mode);
+        let mut chase = super::camera::CameraRig::new();
+        for d in [t.start_m - 100.0, t.start_m - 10.0, (t.start_m + t.end_m) / 2.0, t.end_m + 100.0] {
+            let s = subject(route, d, 10.0, 85.0, 0.0, 0.0);
+            let shot = rig.shot(&s, 1.0 / 60.0, 56.0, &tunnel_ground);
+            let inside = d > t.start_m - 20.0 && d < t.end_m;
+            if inside {
+                chase.cut();
+                let expected = chase.shot(&s, 1.0 / 60.0, 56.0, &tunnel_ground);
+                assert!(shot.from.distance(s.position) < 6.0, "{mode:?} {:.1} m off at {d}", shot.from.distance(s.position));
+                assert!(shot.from.distance(expected.from) < 4.0 || shot.from.y < s.position.y + 6.0, "{mode:?} isn't the chase at {d}");
+            } else if mode != CameraMode::Roadside {
+                assert!(shot.from.distance(s.position) > 3.0, "{mode:?} still down at {d}");
+            }
+            assert_eq!(rig.mode, mode, "the chosen camera stays chosen");
+        }
+    }
+}

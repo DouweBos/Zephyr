@@ -73,6 +73,8 @@ pub struct CameraRig {
     gaze: Option<Vec3>,
     climb: Option<f32>,
     pub(super) zoom: Option<f32>,
+    /// Brought down to the chase camera by a tunnel, whatever camera was chosen.
+    tunnelled: bool,
 }
 
 pub const UP: Vec3 = Vec3::Y;
@@ -89,6 +91,13 @@ const CHASE_FIELD_OF_VIEW: f32 = 46.0;
 /// The drone's height over the rider and its lens.
 pub const DRONE_HEIGHT: f32 = 34.0;
 pub const DRONE_FIELD_OF_VIEW: f32 = 34.0;
+/// Outside cameras come down to the chase this far before a tunnel's portal, and go back out this far past its end.
+pub const TUNNEL_APPROACH_M: f64 = 20.0;
+const TUNNEL_EXIT_M: f64 = 5.0;
+/// Under a tunnel's roof the chase camera keeps this far below the crown and this far inside the walls' narrowest.
+const UNDER_CROWN_M: f32 = 1.0;
+const INSIDE_WALLS_M: f32 = 3.0;
+
 /// It aims this far down the road, so it turns into a bend before the rider does.
 const CHASE_LOOK_AHEAD_M: f64 = 16.0;
 
@@ -132,6 +141,16 @@ impl CameraRig {
     }
 
     pub fn shot(&mut self, s: &Subject, dt: f32, field_of_view: f32, ground: Ground) -> Shot {
+        let tunnel = s.route.tunnels.iter().any(|t| s.distance >= t.start_m - TUNNEL_APPROACH_M && s.distance <= t.end_m + TUNNEL_EXIT_M);
+        let outside = matches!(self.mode, CameraMode::Drone | CameraMode::High | CameraMode::Side | CameraMode::Roadside);
+        if (tunnel && outside != self.tunnelled) || (!tunnel && self.tunnelled) {
+            // A cut rather than an ease through the hill.
+            self.tunnelled = tunnel && outside;
+            self.cut();
+        }
+        if tunnel {
+            return self.in_tunnel(s, dt);
+        }
         match self.mode {
             CameraMode::Chase => self.chase(s, dt, ground),
             CameraMode::High | CameraMode::Side => self.eased(s, dt, field_of_view, ground),
@@ -139,6 +158,25 @@ impl CameraRig {
             CameraMode::Roadside => self.roadside(s, dt, ground),
             CameraMode::Drone => self.drone(s, dt, ground),
         }
+    }
+
+    /// The chase or the rider's eye through a tunnel: the hill over it is no ground to climb above, and the chase keeps
+    /// under the roof and between the walls.
+    fn in_tunnel(&mut self, s: &Subject, dt: f32) -> Shot {
+        let open: Ground = &|_, _| f32::NEG_INFINITY;
+        if self.mode == CameraMode::FirstPerson {
+            return self.first_person(s, dt);
+        }
+        let mut shot = self.chase(s, dt, open);
+        let was = shot.from;
+        let behind = s.route.position(s.distance - CHASE_BACK as f64);
+        let road = world(behind, 0.0);
+        let across = (shot.from - road).dot(right_of(behind.heading));
+        shot.from -= right_of(behind.heading) * (across - across.clamp(-INSIDE_WALLS_M, INSIDE_WALLS_M));
+        let roof = road.y.max(s.position.y) + world::tunnel::CROWN_M as f32 - UNDER_CROWN_M;
+        shot.from.y = shot.from.y.min(roof);
+        shot.look += shot.from - was;
+        shot
     }
 
     fn chase(&mut self, s: &Subject, dt: f32, ground: Ground) -> Shot {
