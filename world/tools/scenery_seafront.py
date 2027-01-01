@@ -1,6 +1,6 @@
 # The seafront's dressing for make_scenery.py: palms for the harbour towns' quays, the beach's lifeguard tower,
-# umbrellas and huts, and a harbour's turning ferris wheel. Bold, simple shapes in a few clean colours, ground at
-# y = 0.
+# umbrellas and huts, a harbour's turning ferris wheel, and the promenade's railing and benches. Bold, simple shapes in
+# a few clean colours, ground at y = 0.
 import math
 
 from mathutils import Vector
@@ -212,6 +212,39 @@ def ferris_gondola(colour):
     return m
 
 
+def promenade_railing():
+    """3 m of the promenade's sea railing along x, facing -z (the sea): white cast posts with ball finials every 1.5 m,
+    a rounded top rail, a mid rail and a row of slim balusters."""
+    m = Model()
+    for x in (-1.5, 0.0):
+        m.add("paint", cuboid((x, 0.5, 0), (0.09, 1.2, 0.09)))
+        m.add("paint", cuboid((x, 0.03, 0), (0.18, 0.12, 0.18)))
+        m.add("paint", loft([v3(x, 1.08, 0), v3(x, 1.2, 0)], [0.07, 0.03], 6))
+    m.add("paint", loft([v3(-1.5, 1.02, 0), v3(1.5, 1.02, 0)], [0.045, 0.045], 6))
+    m.add("paint", cuboid((0, 0.55, 0), (3.0, 0.04, 0.04)))
+    m.add("paint", cuboid((0, 0.12, 0), (3.0, 0.04, 0.04)))
+    for k in range(12):
+        x = -1.375 + k * 0.25
+        if abs(x) > 0.06 and abs(x + 1.5) > 0.06:
+            m.add("paint", cuboid((x, 0.57, 0), (0.025, 0.9, 0.025)))
+    return m
+
+
+def bench():
+    """A seafront bench facing -z: green cast-iron ends, timber slats for seat and back, 1.8 m long."""
+    m = Model()
+    for x in (-0.8, 0.8):
+        m.add("bench", cuboid((x, 0.22, -0.18), (0.06, 0.44, 0.06)))
+        m.add("bench", cuboid((x, 0.4, 0.14), (0.06, 0.8, 0.06)))
+        m.add("bench", cuboid((x, 0.43, -0.02), (0.06, 0.05, 0.42)))
+        m.add("bench", cuboid((x, 0.62, -0.14), (0.05, 0.05, 0.3)))
+    for k in range(4):
+        m.add("timber", cuboid((0, 0.46, -0.19 + k * 0.1), (1.8, 0.035, 0.08)))
+    for k in range(3):
+        m.add("timber", cuboid((0, 0.56 + k * 0.13, 0.16 + k * 0.02), (1.8, 0.09, 0.03)), at(turn(-0.18, (1, 0, 0)), (0, 0, 0)))
+    return m
+
+
 MODELS = [
     ("props", "palm", "harbourProp-6", "Palm", palm, {"mid": lambda: palm("mid"), "far": lambda: palm("far")}),
     ("props", "lifeguard_tower", "harbourProp-7", "Lifeguard tower", lifeguard_tower),
@@ -223,4 +256,6 @@ MODELS = [
     ("props", "ferris_gondola_red", "ferris-1", "Ferris wheel gondola, red", lambda: ferris_gondola("red"), {"pivot": "rim"}),
     ("props", "ferris_gondola_yellow", "ferris-2", "Ferris wheel gondola, yellow", lambda: ferris_gondola("paintYellow"), {"pivot": "rim"}),
     ("props", "ferris_gondola_blue", "ferris-3", "Ferris wheel gondola, blue", lambda: ferris_gondola("paintBlue"), {"pivot": "rim"}),
+    ("props", "promenade_railing", "harbourProp-12", "Promenade railing", promenade_railing),
+    ("props", "bench", "harbourProp-13", "Seafront bench", bench, {"mid": bench}),
 ]

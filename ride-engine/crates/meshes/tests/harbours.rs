@@ -180,3 +180,43 @@ fn birds_haunt_harbours_cliffs_fields_and_lakes() {
     }
 }
 
+
+#[test]
+fn harbour_fronts_have_railings_on_their_quays_and_benches_facing_the_sea() {
+    // `HarbourProp` 12 and 13: the promenade railing and the seafront bench (`world/tools/scenery_seafront.py`).
+    let w = world();
+    let s = sea(w);
+    for h in &s.harbours {
+        let (tx, ty) = h.town;
+        let mut keys = Vec::new();
+        for dx in -3..=3 {
+            for dy in -3..=3 {
+                keys.push(key0(tx + dx as f64 * 256.0, ty + dy as f64 * 256.0));
+            }
+        }
+        let all = scatter_all(keys);
+        let at = |i: &meshes::scenery::SceneryInstance| {
+            let o = i.transform.cols[3];
+            (o.x as f64, -o.z as f64, o.y as f64)
+        };
+        let railings: Vec<_> = all.iter().filter(|i| i.kind == K::HarbourProp && i.variant == 12).map(at).collect();
+        let benches: Vec<_> = all.iter().filter(|i| i.kind == K::HarbourProp && i.variant == 13).collect();
+        assert!(railings.len() >= 10, "{} has {} railing pieces", h.name, railings.len());
+        assert!(benches.len() >= 5, "{} has {} benches", h.name, benches.len());
+        for &(x, y, z) in &railings {
+            let r = w.map.nearest_road(x, y).expect("a road");
+            assert!(r.distance_m - r.half_width > 3.0, "{}'s railing at {x:.0},{y:.0} stands {:.1} m off the road", h.name, r.distance_m - r.half_width);
+            assert!(moored(w).iter().all(|m| (m.x - x).hypot(m.y - y) > 4.0), "{}'s railing at {x:.0},{y:.0} blocks a moored boat", h.name);
+            assert!(z > w.map.terrain(x, y), "{}'s railing at {x:.0},{y:.0} is sunk", h.name);
+        }
+        for b in benches {
+            let (x, y, _) = at(b);
+            // The bench's front (local -z) looks out to the water within 40 m.
+            let front = b.transform.cols[2];
+            let (fx, fy) = (-front.x as f64, front.z as f64);
+            let n = fx.hypot(fy);
+            let sea_ahead = (1..=20).any(|k| w.map.terrain(x + fx / n * k as f64 * 2.0, y + fy / n * k as f64 * 2.0) < world::land::SEA_LEVEL);
+            assert!(sea_ahead, "{}'s bench at {x:.0},{y:.0} looks away from the sea", h.name);
+        }
+    }
+}

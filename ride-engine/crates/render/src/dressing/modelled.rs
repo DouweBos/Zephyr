@@ -158,6 +158,8 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "palmTrunk" => ([142, 122, 98, 255], Material::Bark),
         "paintBlue" => ([40, 112, 196, 255], Material::Plain),
         "paintYellow" => ([238, 184, 44, 255], Material::Plain),
+        // The promenade's benches: a deep park green on their cast ends.
+        "bench" => ([34, 84, 56, 255], Material::Plain),
         // The app's lighthouse drew its lantern as "rock"; the modelled one has real stone.
         "rock" if KINDS.get(kind as usize) == Some(&"lighthouse") => part_paint(KINDS.iter().position(|k| *k == "house").unwrap() as u8, 0, "rock"),
         _ => part_paint(kind, variant, name),

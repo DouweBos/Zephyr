@@ -70,7 +70,7 @@ fn quay_at(x: f64, y: f64, tx: f64, ty: f64, reach: f64, min: (f64, f64), shore:
 }
 
 /// Where a harbour's basin comes to a street, a wall runs along it the quay's width out.
-fn street_quays(key: TileKey, w: &World, out: &mut TileScenery) {
+pub(super) fn street_quays(key: TileKey, w: &World, out: &mut TileScenery) {
     let map = &w.map;
     let settlements = crate::place::town::settlements(w);
     let towns: Vec<_> = settlements.iter().filter(|t| t.kind == TownKind::Harbour && t.core_m > 0.0).collect();

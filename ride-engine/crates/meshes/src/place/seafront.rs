@@ -18,6 +18,8 @@ pub const LIFEGUARD: usize = 7;
 pub const UMBRELLA: usize = 8;
 pub const HUT: [usize; 2] = [9, 10];
 pub const FERRIS_WHEEL: usize = 11;
+pub const RAILING: usize = 12;
+pub const BENCH: usize = 13;
 /// A seafront street's palms stand this far apart, a lamp between each pair.
 const PALM_STEP_M: f64 = 16.0;
 /// Beaches this near a harbour town are dressed.
@@ -82,6 +84,11 @@ fn promenades(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) 
                 });
                 let turn = p.heading as f32 + side as f32 * PI / 2.0;
                 if sea {
+                    // A bench looking out to sea every 32 m, behind a lamp and clear of the palms.
+                    let (x, y) = out(hw + 3.3);
+                    if k % 4 == 1 && kerbside(w, plan, road.id, x, y, hw + 2.5, p.elevation) {
+                        plan.lot(K::HarbourProp, BENCH, x, y, map.height(x, y), facing(right.0 * side, right.1 * side), 1.0);
+                    }
                     // Palms and lamps by turns down the water's side.
                     let (offset, kind, variant) = if k % 2 == 0 { (hw + 2.4, K::HarbourProp, PALM) } else { (hw + 1.2, K::LampPost, 0) };
                     let (x, y) = out(offset);

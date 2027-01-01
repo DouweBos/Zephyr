@@ -15,6 +15,8 @@ use world::land::SEA_LEVEL;
 use world::landmarks::LandmarkKind;
 use world::world_map::BASIN_RADIUS_M;
 
+/// A quay's paving stands this far over the piece's origin (`world/tools/scenery_props.py` `quay`).
+const QUAY_TOP_M: f64 = 1.45;
 /// Moored boats keep this far apart, and from the design's own.
 pub const MOORED_GAP_M: f64 = 12.0;
 /// Out at sea a yacht now and then in each 1 km square.
@@ -76,7 +78,7 @@ fn quays(w: &World) -> Arc<Vec<(f64, f64, f64, f64)>> {
 
 /// The quay paving's height where a quay is within a few metres.
 fn quay_top(w: &World, x: f64, y: f64) -> Option<f64> {
-    quays(w).iter().filter(|q| (q.0 - x).hypot(q.1 - y) < 8.0).map(|q| q.2 + 1.45).reduce(f64::max)
+    quays(w).iter().filter(|q| (q.0 - x).hypot(q.1 - y) < 8.0).map(|q| q.2 + QUAY_TOP_M).reduce(f64::max)
 }
 
 /// The boats moored along the harbour towns' quays.
@@ -100,7 +102,7 @@ pub fn moored(w: &World) -> Arc<Vec<Moored>> {
                 && theirs.iter().all(|t| (t.0 - cx).hypot(t.1 - cy) >= MOORED_GAP_M + 3.0);
             if afloat && clear {
                 let variant = usize::from(hash(&[(qx * 10.0) as i64, (qy * 10.0) as i64, 12]) < 0.4);
-                let back = (qx - seaward.cos() * 2.6, qy - seaward.sin() * 2.6, qh + 1.45);
+                let back = (qx - seaward.cos() * 2.6, qy - seaward.sin() * 2.6, qh + QUAY_TOP_M);
                 out.push(Moored { x: cx, y: cy, seaward, variant, quay: back });
             }
         }
@@ -128,6 +130,7 @@ pub fn harbour(key: TileKey, w: &World, out: &mut TileScenery) {
             out.place(K::HarbourProp, 3, place(bx, by, SEA_LEVEL, 0.0, 1.0));
         }
     }
+    railings(key, w, out);
     let s = sea(w);
     for h in &s.harbours {
         if let Some(shores) = h.mouth {
@@ -146,6 +149,27 @@ pub fn harbour(key: TileKey, w: &World, out: &mut TileScenery) {
                     out.place(K::HarbourProp, variant, place(x, y, SEA_LEVEL, 0.0, 1.0));
                 }
             }
+        }
+    }
+}
+
+/// The promenade railing along a street's quay: two 3 m pieces on each plain length's paving behind the coping, left
+/// open at the bollards, ladders and moored boats.
+fn railings(key: TileKey, w: &World, out: &mut TileScenery) {
+    let mut pieces = TileScenery::default();
+    crate::place::quays::street_quays(key, w, &mut pieces);
+    let moored = moored(w);
+    for q in pieces.instances.iter().filter(|i| i.kind == K::Quay && i.variant == 0) {
+        let (o, x) = (q.transform.cols[3], q.transform.cols[0]);
+        let (qx, qy, top) = (o.x as f64, -o.z as f64, o.y as f64 + QUAY_TOP_M);
+        let seaward = (-x.z as f64).atan2(x.x as f64);
+        if moored.iter().any(|m| (m.x - qx).hypot(m.y - qy) < 9.0) {
+            continue;
+        }
+        let (sea, along) = ((seaward.cos(), seaward.sin()), (-seaward.sin(), seaward.cos()));
+        for d in [-1.5, 1.5] {
+            let (rx, ry) = (qx - sea.0 * 1.1 + along.0 * d, qy - sea.1 * 1.1 + along.1 * d);
+            out.place(K::HarbourProp, crate::place::seafront::RAILING, place(rx, ry, top, (seaward - PI as f64 / 2.0) as f32, 1.0));
         }
     }
 }
