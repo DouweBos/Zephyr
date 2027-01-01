@@ -3,7 +3,7 @@
 The structured rides the planner chooses from: their categories, intensities, lengths and how they're ridden indoors and out.
 
 **Level:** engine<br>
-**Used by:** [Library screen](../composites/library-screen.md), [Week planner](week-planner.md), [Indoor ride](../composites/indoor-ride.md)
+**Used by:** [Library screen](../composites/library-screen.md), [Week planner](week-planner.md), [Indoor ride](../composites/indoor-ride.md), [Strength session](../composites/strength-session.md)
 
 ## Model
 
@@ -16,6 +16,9 @@ Status: observed
 - Indoors, steady endurance blocks of 20 minutes or more are trimmed by a quarter (no coasting). Outdoors, every single-value target gets a ±3% band. Both are convention: Zephyr; indoor power is far steadier than outdoor at the same mean [E14], and riders choose less power indoors at the same effort [E13].
 - Load and IF are computed from the targets as a perfect execution: fourth-power mean of the targets over time (convention: Coggan normalized power without its 30 s window; see [Training load](training-load.md)). A sprint-heavy session, one with any effort under 30 s at 150% or more, is scored as NP would score it: the targets second by second, a 30 s rolling mean, then the fourth-power mean, so a 10 s sprint at 180% counts as its 30 s average rather than as minutes at 180% (convention: Coggan NP's 30 s window [Training load](training-load.md) E11).
 - The rider can ride a VO2max workout's reps at maximal sustainable effort instead of its % [E1] [E2] [E3]: chosen per workout family in the profile (so every length and every replan keeps it), its reps of 30 s or more at 105% or more release the trainer and are ridden by feel, their watts shown only as a guide and still used for load and the plan. Shorter bursts and all-out blocks are unchanged.
+- Strength library: general, whole-body strength, not only cycling-specific (confirmed by Douwe, 2027-01-01: strength is general whole-body training, not only cycling-specific; the library offers it and riders can start any session by hand). 45 exercises across 19 movement patterns (squat, hinge, lunge, step-up, horizontal and vertical push and pull, carry, anti-extension, anti-rotation, anti-side bend, rotation, hips and glutes, calves, upper back, grip, power, mobility), each in a gym, home (dumbbells, kettlebell, bands) and bodyweight variant that is its own movement where that makes sense (bench press, floor press, push-up; lat pulldown, band pulldown, door-frame row). Pulling, the posterior chain, grip and the trunk are as present as the legs, so the work carries over to other sports such as rowing (convention: Zephyr).
+- 24 sessions, each with a phase (foundation, maintenance, mobility), a focus (whole body, lower body, upper body, posterior chain, power, core, mobility), a summary, and per exercise sets, reps (seconds for holds and carries), RPE and rest; some are novice sessions, two are written for bodyweight only. Whole Body A, B and C are the plan's staple; Maintenance A and B keep strength in hard riding weeks; Express 20 and 20 B fit a busy day; Upper Body, Lower Body, Push, Pull, Hips & Glutes, Posterior Chain & Pulling, Core, Power, Jump & Swing and the mobility sessions are there to start by hand. The backend serves each with its length (work plus rest at about 3 s a rep and a 10-minute warm-up) and load ([Strength load](strength-load.md)), so no client scores one.
+- Prescriptions by phase: foundation compound lifts 3–4 × 5–8 at RPE 7–7.5 with 90–150 s rest, accessories 2–3 × 8–15 at RPE 6–7; maintenance 2 × 4–6 at RPE 7.5–8; novice 2–3 × 10–12 at RPE 6 with no jumps; power 3 × 4–15 fast reps at RPE 7 before 4-rep lifts at RPE 8; core and mobility RPE 4–6 with 15–45 s rest (convention: Zephyr; unreviewed).
 
 ## Parameters
 
@@ -37,6 +40,12 @@ Status: observed
 | Torque | 85–95% at 60 rpm, max torque all-out at 60 rpm | [E6] [E7]: low-cadence (60–70 rpm) hard intervals helped; [E8]: 40 rpm at moderate intensity didn't |
 | Indoor endurance trim | 25% of blocks ≥ 20 min | convention: Zephyr; indoor power is steadier [E14] and lower at the same effort [E13] |
 | Outdoor band | ±3% | convention: Zephyr; outdoor within-ride power SD is about twice indoor [E14] |
+| Strength, foundation | compound 3–4 × 5–8 at RPE 7–7.5, 90–150 s rest; accessories 2–3 × 8–15 at RPE 6–7 | unreviewed |
+| Strength, maintenance | 2 × 4–6 at RPE 7.5–8 | unreviewed |
+| Strength, novice | 2–3 × 10–12 at RPE 6, no jumps | unreviewed |
+| Strength, power | jumps and swings 3 × 4–15 at RPE 7, then 4-rep lifts at RPE 8 | unreviewed |
+| Strength, core and mobility | RPE 4–6, 15–45 s rest | unreviewed |
+| Strength session length | work + rest, 3 s a rep, plus a 10-minute warm-up | convention: Zephyr |
 
 ## Rules
 
@@ -56,6 +65,11 @@ Status: observed
 - [Engine] Given the catalog, when the backend serves it, then every workout at every length comes with each variant's steps (each with its power zone, and the reps a rider may ride by feel flagged), length, TSS, IF, time in zones, folded blocks and main efforts, so no app, browser or ride parses notation or scores a workout. test `catalog.test.ts#serves every workout expanded, so no client parses notation or scores a workout`, test `workouts.test.ts#carries each variant's steps, length, load and zones as the engine scores them`, test `workouts.test.ts#folds repeats into blocks covering every step, and names the main efforts`
 - [Engine] Given a VO2max session that offers maximal sustainable effort, when it's served, then its reps that may ride by feel are flagged, and the device picks them for a rider who chose it. test `workouts.test.ts#flags the reps a rider may ride by feel, only on sessions that offer it`, test `MaxSustainableEffortTests.swift#chosenVO2RepsRideByFeelWithTheTrainerReleased`
 - [Engine] Given the torque sessions, when the catalog is read, then they're at 60 rpm near threshold and the 70 rpm, 84% low-cadence tempo is gone [E7] [E8]. test `TorqueCatalogTests.swift#torqueIsAtSixtyRpmNearThresholdWithNoSeventyRpmTempo`, test `library.test.ts#torqueIsAtSixtyRpmNearThresholdWithNoSeventyRpmTempo` (confirmed by Douwe, 2026-12-29)
+
+- [Engine] Given the strength library, when it's read, then 35–45 exercises cover every movement pattern, each with a gym, home and bodyweight variant, bodyweight its own movement in most. test `strength-catalog.test.ts#coversEveryMovementPatternWithThreeVariants`
+- [Engine] Given the strength sessions, when they're read, then 20–25 cover every focus with at least three foundation whole-body sessions and an express one, each exercise with its sets, reps, RPE and rest. test `strength-catalog.test.ts#offersSessionsForEveryFocusWithAPrescription`
+- [Engine] Given the novice sessions, when they're read, then each is whole body (a lower-body lift, a push and a pull) at 8–12 reps and RPE 6 with no jumps. test `strength-catalog.test.ts#keepsNoviceSessionsAtEightToTwelveRepsWithoutJumps`
+- [Engine] Given the catalog, when the backend serves it, then every strength session carries its length and load. test `strength-catalog.test.ts#servesEachSessionsLengthAndLoad`
 
 ## Evidence
 
@@ -108,6 +122,7 @@ Runs: on the backend's TypeScript engine, which expands every workout for the ca
 - `engine/src/library/blocks.ts`
 - `engine/src/library/breakdown.ts`
 - `engine/src/library/classify.ts`
+- `engine/catalog/catalog.json` (exercises and strength sessions), `engine/test/strength-catalog.test.ts`
 - `engine/test/library.test.ts`, `engine/test/library.golden.test.ts` (goldens frozen from the deleted Swift library), `engine/test/workouts.test.ts`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutCatalog.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutLibrary.swift`

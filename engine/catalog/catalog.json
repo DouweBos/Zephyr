@@ -22,23 +22,107 @@
       }
     },
     {
+      "id" : "front-squat",
+      "pattern" : "squat",
+      "variants" : {
+        "gym" : {
+          "cue" : "Elbows high, chest tall, sit straight down between the heels.",
+          "isLoaded" : true,
+          "name" : "Front Squat"
+        },
+        "home" : {
+          "cue" : "Dumbbells on the shoulders, elbows up, knees track the toes.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Front Squat"
+        },
+        "none" : {
+          "cue" : "Heels on a book, torso upright, sit as deep as you can control.",
+          "isLoaded" : false,
+          "name" : "Heels-Elevated Squat"
+        }
+      }
+    },
+    {
       "id" : "deadlift",
       "pattern" : "hinge",
       "variants" : {
         "gym" : {
-          "cue" : "Hips back, flat back, push the floor away.",
+          "cue" : "Push the floor away, hips and shoulders rise together.",
           "isLoaded" : true,
           "name" : "Trap-Bar Deadlift"
         },
         "home" : {
-          "cue" : "Soft knees, hinge until you feel the hamstrings.",
+          "cue" : "Soft knees, push the hips back until the hamstrings load.",
           "isLoaded" : true,
           "name" : "Kettlebell Romanian Deadlift"
         },
         "none" : {
-          "cue" : "Reach long from head to heel, hips square.",
+          "cue" : "Reach the free leg back, hips square, slow and balanced.",
           "isLoaded" : false,
           "name" : "Single-Leg Hip Hinge"
+        }
+      }
+    },
+    {
+      "id" : "romanian-deadlift",
+      "pattern" : "hinge",
+      "variants" : {
+        "gym" : {
+          "cue" : "Bar close to the legs, hips back, flat back, stop when the hamstrings pull.",
+          "isLoaded" : true,
+          "name" : "Barbell Romanian Deadlift"
+        },
+        "home" : {
+          "cue" : "Weight in the opposite hand, hips square, reach the free leg long.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Single-Leg RDL"
+        },
+        "none" : {
+          "cue" : "Hands on hips, tip forward as one piece, stand tall through the heel.",
+          "isLoaded" : false,
+          "name" : "Bodyweight Single-Leg RDL"
+        }
+      }
+    },
+    {
+      "id" : "back-extension",
+      "pattern" : "hinge",
+      "variants" : {
+        "gym" : {
+          "cue" : "Hinge at the hips, squeeze the glutes to rise, don't arch the low back.",
+          "isLoaded" : true,
+          "name" : "45° Back Extension"
+        },
+        "home" : {
+          "cue" : "Dumbbell at the chest, soft knees, hips back, flat back.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Good Morning"
+        },
+        "none" : {
+          "cue" : "Lying face down, lift chest and legs a hand's width and hold a beat.",
+          "isLoaded" : false,
+          "name" : "Prone Superman"
+        }
+      }
+    },
+    {
+      "id" : "hamstring-curl",
+      "pattern" : "hinge",
+      "variants" : {
+        "gym" : {
+          "cue" : "Hips pressed into the pad, curl fast, lower over three seconds.",
+          "isLoaded" : true,
+          "name" : "Lying Leg Curl"
+        },
+        "home" : {
+          "cue" : "Bridge up, slide the heels out slowly, pull them back in.",
+          "isLoaded" : false,
+          "name" : "Slider Hamstring Curl"
+        },
+        "none" : {
+          "cue" : "Knees anchored, lower as slowly as you can, push back up with the hands.",
+          "isLoaded" : false,
+          "name" : "Eccentric Nordic Curl"
         }
       }
     },
@@ -47,7 +131,7 @@
       "pattern" : "lunge",
       "variants" : {
         "gym" : {
-          "cue" : "Rear foot on a bench, front shin near vertical.",
+          "cue" : "Rear foot on the bench, front shin vertical, drop the back knee.",
           "isLoaded" : true,
           "name" : "Bulgarian Split Squat"
         },
@@ -57,9 +141,30 @@
           "name" : "Dumbbell Reverse Lunge"
         },
         "none" : {
-          "cue" : "Controlled down, powerful up, stay tall.",
+          "cue" : "Step back, knee an inch from the floor, stand without pushing off the back foot.",
           "isLoaded" : false,
           "name" : "Reverse Lunge"
+        }
+      }
+    },
+    {
+      "id" : "lateral-lunge",
+      "pattern" : "lunge",
+      "variants" : {
+        "gym" : {
+          "cue" : "Sit back into one hip, the other leg straight, push back to centre.",
+          "isLoaded" : true,
+          "name" : "Goblet Lateral Lunge"
+        },
+        "home" : {
+          "cue" : "Weight at the chest, toes forward, sit into the working hip.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Lateral Lunge"
+        },
+        "none" : {
+          "cue" : "Wide stance, shift side to side, keep the heel of the bent leg down.",
+          "isLoaded" : false,
+          "name" : "Lateral Lunge"
         }
       }
     },
@@ -68,19 +173,376 @@
       "pattern" : "stepUp",
       "variants" : {
         "gym" : {
-          "cue" : "Knee-height box, no push from the back leg.",
+          "cue" : "Whole foot on the box, drive through the heel, don't push off the trailing leg.",
           "isLoaded" : true,
           "name" : "Barbell Step-Up"
         },
         "home" : {
-          "cue" : "A sturdy bench or stair; finish tall at the top.",
+          "cue" : "Tall torso, all the work from the leg on the box.",
           "isLoaded" : true,
           "name" : "Dumbbell Step-Up"
         },
         "none" : {
-          "cue" : "Slow on the way down, the working leg does it all.",
+          "cue" : "Slow on the way down, the standing leg does the work.",
           "isLoaded" : false,
           "name" : "Chair Step-Up"
+        }
+      }
+    },
+    {
+      "id" : "bench-press",
+      "pattern" : "horizontalPush",
+      "variants" : {
+        "gym" : {
+          "cue" : "Shoulder blades pinched, bar to the lower chest, feet planted.",
+          "isLoaded" : true,
+          "name" : "Bench Press"
+        },
+        "home" : {
+          "cue" : "Elbows at 45°, pause with the upper arms on the floor, press up.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Floor Press"
+        },
+        "none" : {
+          "cue" : "Body in one line, chest to a fist's height from the floor, elbows at 45°.",
+          "isLoaded" : false,
+          "name" : "Push-Up"
+        }
+      }
+    },
+    {
+      "id" : "incline-press",
+      "pattern" : "horizontalPush",
+      "variants" : {
+        "gym" : {
+          "cue" : "Bench at 30°, lower to the upper chest, press up and slightly in.",
+          "isLoaded" : true,
+          "name" : "Incline Dumbbell Press"
+        },
+        "home" : {
+          "cue" : "Three seconds down, brief pause, press up in one line.",
+          "isLoaded" : false,
+          "name" : "Tempo Push-Up"
+        },
+        "none" : {
+          "cue" : "Hands on a table or counter, body straight, chest to the edge.",
+          "isLoaded" : false,
+          "name" : "Incline Push-Up"
+        }
+      }
+    },
+    {
+      "id" : "overhead-press",
+      "pattern" : "verticalPush",
+      "variants" : {
+        "gym" : {
+          "cue" : "Squeeze glutes and abs, press the bar past the face, finish over the ears.",
+          "isLoaded" : true,
+          "name" : "Standing Overhead Press"
+        },
+        "home" : {
+          "cue" : "Ribs down, press up and slightly in, no leaning back.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Overhead Press"
+        },
+        "none" : {
+          "cue" : "Hips high, lower the head between the hands, press back up.",
+          "isLoaded" : false,
+          "name" : "Pike Push-Up"
+        }
+      }
+    },
+    {
+      "id" : "half-kneeling-press",
+      "pattern" : "verticalPush",
+      "variants" : {
+        "gym" : {
+          "cue" : "Down knee under the hip, glute tight, press up and forward.",
+          "isLoaded" : true,
+          "name" : "Half-Kneeling Landmine Press"
+        },
+        "home" : {
+          "cue" : "One arm, glute of the down knee squeezed, don't lean away.",
+          "isLoaded" : true,
+          "name" : "Half-Kneeling Dumbbell Press"
+        },
+        "none" : {
+          "cue" : "Feet on a chair, hips over the shoulders, head to the floor and back.",
+          "isLoaded" : false,
+          "name" : "Elevated Pike Push-Up"
+        }
+      }
+    },
+    {
+      "id" : "row",
+      "pattern" : "horizontalPull",
+      "variants" : {
+        "gym" : {
+          "cue" : "Hinged at 45°, pull the bar to the belly button, lower under control.",
+          "isLoaded" : true,
+          "name" : "Barbell Row"
+        },
+        "home" : {
+          "cue" : "Flat back, pull the elbows past the ribs, pause at the top.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Bent-Over Row"
+        },
+        "none" : {
+          "cue" : "Under a sturdy table, body straight, pull the chest to the edge.",
+          "isLoaded" : false,
+          "name" : "Table Inverted Row"
+        }
+      }
+    },
+    {
+      "id" : "one-arm-row",
+      "pattern" : "horizontalPull",
+      "variants" : {
+        "gym" : {
+          "cue" : "Tall, pull the elbow back and down, let the shoulder blade reach forward.",
+          "isLoaded" : true,
+          "name" : "Single-Arm Cable Row"
+        },
+        "home" : {
+          "cue" : "Hand and knee on a bench, pull the weight to the hip.",
+          "isLoaded" : true,
+          "name" : "Single-Arm Dumbbell Row"
+        },
+        "none" : {
+          "cue" : "Towel round a door handle, lean back, pull the chest to your hands.",
+          "isLoaded" : false,
+          "name" : "Towel Door Row"
+        }
+      }
+    },
+    {
+      "id" : "pulldown",
+      "pattern" : "verticalPull",
+      "variants" : {
+        "gym" : {
+          "cue" : "Chest up, pull the bar to the collarbone, elbows down to the pockets.",
+          "isLoaded" : true,
+          "name" : "Lat Pulldown"
+        },
+        "home" : {
+          "cue" : "Band anchored high, kneel, pull the elbows down to the ribs.",
+          "isLoaded" : false,
+          "name" : "Band Lat Pulldown"
+        },
+        "none" : {
+          "cue" : "Hold the frame, lean back, pull up and in with the elbows low.",
+          "isLoaded" : false,
+          "name" : "Door-Frame Row"
+        }
+      }
+    },
+    {
+      "id" : "pull-up",
+      "pattern" : "verticalPull",
+      "variants" : {
+        "gym" : {
+          "cue" : "Dead hang, pull the chest to the bar, use the assisted machine if needed.",
+          "isLoaded" : false,
+          "name" : "Pull-Up"
+        },
+        "home" : {
+          "cue" : "Bar in the doorway, band under the knee, full hang to chin over bar.",
+          "isLoaded" : false,
+          "name" : "Band-Assisted Pull-Up"
+        },
+        "none" : {
+          "cue" : "Face down on a smooth floor, hands on towels, pull yourself forward.",
+          "isLoaded" : false,
+          "name" : "Sliding Floor Pulldown"
+        }
+      }
+    },
+    {
+      "id" : "farmers-carry",
+      "pattern" : "carry",
+      "variants" : {
+        "gym" : {
+          "cue" : "Heavy, tall, short quick steps, shoulders down.",
+          "isLoaded" : true,
+          "name" : "Trap-Bar Farmer's Carry"
+        },
+        "home" : {
+          "cue" : "A heavy dumbbell in each hand, walk tall, don't let them swing.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Farmer's Carry"
+        },
+        "none" : {
+          "cue" : "Knees an inch off the floor, opposite hand and foot move together.",
+          "isLoaded" : false,
+          "name" : "Bear Crawl"
+        }
+      }
+    },
+    {
+      "id" : "suitcase-carry",
+      "pattern" : "carry",
+      "variants" : {
+        "gym" : {
+          "cue" : "Weight on one side only, stay perfectly upright.",
+          "isLoaded" : true,
+          "name" : "Single-Arm Trap-Bar Carry"
+        },
+        "home" : {
+          "cue" : "One heavy dumbbell, ribs level, don't lean away from it.",
+          "isLoaded" : true,
+          "name" : "Suitcase Carry"
+        },
+        "none" : {
+          "cue" : "Knees hovering, crawl sideways, hips level.",
+          "isLoaded" : false,
+          "name" : "Lateral Bear Crawl"
+        }
+      }
+    },
+    {
+      "id" : "plank",
+      "pattern" : "antiExtension",
+      "variants" : {
+        "gym" : {
+          "cue" : "Plate on the upper back, squeeze glutes, ribs down.",
+          "isLoaded" : true,
+          "name" : "Weighted Plank"
+        },
+        "home" : {
+          "cue" : "Elbows under shoulders, squeeze glutes, don't let the hips sag.",
+          "isLoaded" : false,
+          "name" : "Plank"
+        },
+        "none" : {
+          "cue" : "Elbows under shoulders, squeeze glutes, don't let the hips sag.",
+          "isLoaded" : false,
+          "name" : "Plank"
+        }
+      }
+    },
+    {
+      "id" : "dead-bug",
+      "pattern" : "antiExtension",
+      "variants" : {
+        "gym" : {
+          "cue" : "Low back pressed down, reach opposite arm and leg, breathe out.",
+          "isLoaded" : false,
+          "name" : "Dead Bug"
+        },
+        "home" : {
+          "cue" : "Low back pressed down, reach opposite arm and leg, breathe out.",
+          "isLoaded" : false,
+          "name" : "Dead Bug"
+        },
+        "none" : {
+          "cue" : "Low back pressed down, reach opposite arm and leg, breathe out.",
+          "isLoaded" : false,
+          "name" : "Dead Bug"
+        }
+      }
+    },
+    {
+      "id" : "ab-rollout",
+      "pattern" : "antiExtension",
+      "variants" : {
+        "gym" : {
+          "cue" : "From the knees, roll out as far as the back stays flat, pull back with the abs.",
+          "isLoaded" : false,
+          "name" : "Ab Wheel Rollout"
+        },
+        "home" : {
+          "cue" : "Plank with feet on a towel, rock forward and back from the shoulders.",
+          "isLoaded" : false,
+          "name" : "Towel Body Saw"
+        },
+        "none" : {
+          "cue" : "Walk the hands out to a long plank, hold a beat, walk back.",
+          "isLoaded" : false,
+          "name" : "Inchworm Walkout"
+        }
+      }
+    },
+    {
+      "id" : "anti-rotation",
+      "pattern" : "antiRotation",
+      "variants" : {
+        "gym" : {
+          "cue" : "Press straight out, resist the twist, two breaths at the end.",
+          "isLoaded" : true,
+          "name" : "Cable Pallof Press"
+        },
+        "home" : {
+          "cue" : "Band at chest height, press out, don't rotate.",
+          "isLoaded" : false,
+          "name" : "Band Pallof Press"
+        },
+        "none" : {
+          "cue" : "Opposite arm and leg, hips level, pause at full reach.",
+          "isLoaded" : false,
+          "name" : "Bird Dog"
+        }
+      }
+    },
+    {
+      "id" : "side-plank",
+      "pattern" : "antiLateralFlexion",
+      "variants" : {
+        "gym" : {
+          "cue" : "Elbow under shoulder, hips high, body in a straight line.",
+          "isLoaded" : false,
+          "name" : "Side Plank"
+        },
+        "home" : {
+          "cue" : "Elbow under shoulder, hips high, body in a straight line.",
+          "isLoaded" : false,
+          "name" : "Side Plank"
+        },
+        "none" : {
+          "cue" : "Elbow under shoulder, hips high, body in a straight line.",
+          "isLoaded" : false,
+          "name" : "Side Plank"
+        }
+      }
+    },
+    {
+      "id" : "copenhagen",
+      "pattern" : "antiLateralFlexion",
+      "variants" : {
+        "gym" : {
+          "cue" : "Top leg on a bench, lift the hips, the inner thigh holds you.",
+          "isLoaded" : false,
+          "name" : "Copenhagen Plank"
+        },
+        "home" : {
+          "cue" : "Top leg on a chair, lift the hips, the inner thigh holds you.",
+          "isLoaded" : false,
+          "name" : "Copenhagen Plank"
+        },
+        "none" : {
+          "cue" : "Top knee on a chair, lift the hips, hold a straight line.",
+          "isLoaded" : false,
+          "name" : "Short-Lever Copenhagen Plank"
+        }
+      }
+    },
+    {
+      "id" : "woodchop",
+      "pattern" : "rotation",
+      "variants" : {
+        "gym" : {
+          "cue" : "Rotate from the hips and trunk, arms long, high to low.",
+          "isLoaded" : true,
+          "name" : "Cable Woodchop"
+        },
+        "home" : {
+          "cue" : "Band anchored high, pivot the back foot, chop across the body.",
+          "isLoaded" : false,
+          "name" : "Band Woodchop"
+        },
+        "none" : {
+          "cue" : "Lean back a little, rotate the ribs, not just the arms.",
+          "isLoaded" : false,
+          "name" : "Seated Russian Twist"
         }
       }
     },
@@ -89,19 +551,40 @@
       "pattern" : "hip",
       "variants" : {
         "gym" : {
-          "cue" : "Shoulders on the bench, ribs down, squeeze at the top.",
+          "cue" : "Chin tucked, ribs down, squeeze the glutes at the top.",
           "isLoaded" : true,
           "name" : "Barbell Hip Thrust"
         },
         "home" : {
-          "cue" : "Weight on the hips, pause for a second at the top.",
+          "cue" : "Upper back on the couch, dumbbell on the hips, pause at the top.",
           "isLoaded" : true,
           "name" : "Dumbbell Hip Thrust"
         },
         "none" : {
-          "cue" : "Push through the heel, keep the hips level.",
+          "cue" : "Push through the heel, hips level, hold one second.",
           "isLoaded" : false,
           "name" : "Single-Leg Glute Bridge"
+        }
+      }
+    },
+    {
+      "id" : "lateral-band-walk",
+      "pattern" : "hip",
+      "variants" : {
+        "gym" : {
+          "cue" : "Stand tall, lift the leg out to the side without leaning.",
+          "isLoaded" : true,
+          "name" : "Cable Hip Abduction"
+        },
+        "home" : {
+          "cue" : "Band above the knees, half squat, step wide and keep tension.",
+          "isLoaded" : false,
+          "name" : "Banded Lateral Walk"
+        },
+        "none" : {
+          "cue" : "Top leg slightly back, toes forward, lift slowly.",
+          "isLoaded" : false,
+          "name" : "Side-Lying Leg Raise"
         }
       }
     },
@@ -110,103 +593,124 @@
       "pattern" : "calf",
       "variants" : {
         "gym" : {
-          "cue" : "Full range, pause at the top.",
+          "cue" : "Full range, pause at the bottom, rise onto the big toe.",
           "isLoaded" : true,
           "name" : "Standing Calf Raise"
         },
         "home" : {
-          "cue" : "Hold a dumbbell, heel below the step.",
+          "cue" : "Hold a dumbbell, heel below the step, slow down.",
           "isLoaded" : true,
           "name" : "Single-Leg Calf Raise"
         },
         "none" : {
-          "cue" : "On a step, slow on the way down.",
+          "cue" : "Off a step, full range, three seconds down.",
           "isLoaded" : false,
           "name" : "Single-Leg Calf Raise"
         }
       }
     },
     {
-      "id" : "plank",
-      "pattern" : "core",
+      "id" : "seated-calf-raise",
+      "pattern" : "calf",
       "variants" : {
         "gym" : {
-          "cue" : "Plate on the back, straight line from head to heel.",
+          "cue" : "Knees bent under the pad, full stretch, pause at the top.",
           "isLoaded" : true,
-          "name" : "Weighted Plank"
+          "name" : "Seated Calf Raise"
         },
         "home" : {
-          "cue" : "Elbows under shoulders, squeeze glutes and quads.",
-          "isLoaded" : false,
-          "name" : "Plank"
-        },
-        "none" : {
-          "cue" : "Elbows under shoulders, squeeze glutes and quads.",
-          "isLoaded" : false,
-          "name" : "Plank"
-        }
-      }
-    },
-    {
-      "id" : "side-plank",
-      "pattern" : "core",
-      "variants" : {
-        "gym" : {
-          "cue" : "Hips high, top arm to the ceiling.",
-          "isLoaded" : false,
-          "name" : "Side Plank"
-        },
-        "home" : {
-          "cue" : "Hips high, top arm to the ceiling.",
-          "isLoaded" : false,
-          "name" : "Side Plank"
-        },
-        "none" : {
-          "cue" : "Hips high, top arm to the ceiling.",
-          "isLoaded" : false,
-          "name" : "Side Plank"
-        }
-      }
-    },
-    {
-      "id" : "anti-rotation",
-      "pattern" : "core",
-      "variants" : {
-        "gym" : {
-          "cue" : "Press out and hold; don't let the cable turn you.",
+          "cue" : "Knees bent, dumbbell on the thigh, rise high.",
           "isLoaded" : true,
-          "name" : "Cable Pallof Press"
-        },
-        "home" : {
-          "cue" : "Press out and hold; don't let the band turn you.",
-          "isLoaded" : false,
-          "name" : "Band Pallof Press"
+          "name" : "Bent-Knee Dumbbell Calf Raise"
         },
         "none" : {
-          "cue" : "Opposite arm and leg long, hips still.",
+          "cue" : "Knees bent, off a step, slow down, fast up.",
           "isLoaded" : false,
-          "name" : "Bird Dog"
+          "name" : "Bent-Knee Calf Raise"
         }
       }
     },
     {
-      "id" : "dead-bug",
-      "pattern" : "core",
+      "id" : "face-pull",
+      "pattern" : "upperBack",
       "variants" : {
         "gym" : {
-          "cue" : "Lower back pressed down, breathe out as you extend.",
-          "isLoaded" : false,
-          "name" : "Dead Bug"
+          "cue" : "Rope to the eyes, elbows high, rotate the hands back.",
+          "isLoaded" : true,
+          "name" : "Cable Face Pull"
         },
         "home" : {
-          "cue" : "Lower back pressed down, breathe out as you extend.",
+          "cue" : "Band at face height, pull apart to the ears, thumbs back.",
           "isLoaded" : false,
-          "name" : "Dead Bug"
+          "name" : "Band Face Pull"
         },
         "none" : {
-          "cue" : "Lower back pressed down, breathe out as you extend.",
+          "cue" : "Face down, arms in a W, lift the elbows and squeeze the shoulder blades.",
           "isLoaded" : false,
-          "name" : "Dead Bug"
+          "name" : "Prone W Raise"
+        }
+      }
+    },
+    {
+      "id" : "band-pull-apart",
+      "pattern" : "upperBack",
+      "variants" : {
+        "gym" : {
+          "cue" : "Arms nearly straight, open wide, shoulder blades together.",
+          "isLoaded" : true,
+          "name" : "Reverse Cable Fly"
+        },
+        "home" : {
+          "cue" : "Arms straight at chest height, pull the band to the chest.",
+          "isLoaded" : false,
+          "name" : "Band Pull-Apart"
+        },
+        "none" : {
+          "cue" : "Face down, arms out in a T, thumbs up, lift and hold a beat.",
+          "isLoaded" : false,
+          "name" : "Prone T Raise"
+        }
+      }
+    },
+    {
+      "id" : "ytw-raise",
+      "pattern" : "upperBack",
+      "variants" : {
+        "gym" : {
+          "cue" : "Chest on an incline bench, light dumbbells, Y, then T, then W.",
+          "isLoaded" : true,
+          "name" : "Incline Y-T-W Raise"
+        },
+        "home" : {
+          "cue" : "Hinged over, light dumbbells, Y, then T, then W.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Y-T-W Raise"
+        },
+        "none" : {
+          "cue" : "Face down, thumbs up, lift the arms through Y, T and W.",
+          "isLoaded" : false,
+          "name" : "Prone Y-T-W Raise"
+        }
+      }
+    },
+    {
+      "id" : "dead-hang",
+      "pattern" : "grip",
+      "variants" : {
+        "gym" : {
+          "cue" : "Full grip, shoulders active, breathe steadily.",
+          "isLoaded" : false,
+          "name" : "Dead Hang"
+        },
+        "home" : {
+          "cue" : "Heaviest dumbbells you can hold, stand tall, crush the handles.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Hold"
+        },
+        "none" : {
+          "cue" : "Wring a rolled towel as hard as you can, hands apart.",
+          "isLoaded" : false,
+          "name" : "Towel Squeeze Hold"
         }
       }
     },
@@ -215,17 +719,17 @@
       "pattern" : "plyometric",
       "variants" : {
         "gym" : {
-          "cue" : "Jump up, land soft, step down. Quality over height.",
+          "cue" : "Swing the arms, land soft, step down.",
           "isLoaded" : false,
           "name" : "Box Jump"
         },
         "home" : {
-          "cue" : "Quarter squat, explode, land quietly.",
+          "cue" : "Quarter squat, jump high, land quietly.",
           "isLoaded" : false,
           "name" : "Squat Jump"
         },
         "none" : {
-          "cue" : "Quarter squat, explode, land quietly.",
+          "cue" : "Quarter squat, jump high, land quietly.",
           "isLoaded" : false,
           "name" : "Squat Jump"
         }
@@ -236,17 +740,17 @@
       "pattern" : "plyometric",
       "variants" : {
         "gym" : {
-          "cue" : "Bound sideways, stick each landing for a second.",
+          "cue" : "Leap sideways, stick the landing on one leg.",
           "isLoaded" : false,
           "name" : "Skater Bound"
         },
         "home" : {
-          "cue" : "Bound sideways, stick each landing for a second.",
+          "cue" : "Leap sideways, stick the landing on one leg.",
           "isLoaded" : false,
           "name" : "Skater Bound"
         },
         "none" : {
-          "cue" : "Bound sideways, stick each landing for a second.",
+          "cue" : "Leap sideways, stick the landing on one leg.",
           "isLoaded" : false,
           "name" : "Skater Bound"
         }
@@ -257,19 +761,187 @@
       "pattern" : "plyometric",
       "variants" : {
         "gym" : {
-          "cue" : "Stiff ankles, quick contacts.",
+          "cue" : "Stiff ankles, quick ground contact.",
           "isLoaded" : false,
           "name" : "Pogo Hops"
         },
         "home" : {
-          "cue" : "Stiff ankles, quick contacts.",
+          "cue" : "Stiff ankles, quick ground contact.",
           "isLoaded" : false,
           "name" : "Pogo Hops"
         },
         "none" : {
-          "cue" : "Stiff ankles, quick contacts.",
+          "cue" : "Stiff ankles, quick ground contact.",
           "isLoaded" : false,
           "name" : "Pogo Hops"
+        }
+      }
+    },
+    {
+      "id" : "broad-jump",
+      "pattern" : "plyometric",
+      "variants" : {
+        "gym" : {
+          "cue" : "Swing the arms, jump forward as far as you can, land soft and hold it.",
+          "isLoaded" : false,
+          "name" : "Broad Jump"
+        },
+        "home" : {
+          "cue" : "Swing the arms, jump forward as far as you can, land soft and hold it.",
+          "isLoaded" : false,
+          "name" : "Broad Jump"
+        },
+        "none" : {
+          "cue" : "Swing the arms, jump forward as far as you can, land soft and hold it.",
+          "isLoaded" : false,
+          "name" : "Broad Jump"
+        }
+      }
+    },
+    {
+      "id" : "kettlebell-swing",
+      "pattern" : "plyometric",
+      "variants" : {
+        "gym" : {
+          "cue" : "Hike the bell back, snap the hips, let it float to chest height.",
+          "isLoaded" : true,
+          "name" : "Kettlebell Swing"
+        },
+        "home" : {
+          "cue" : "Hike the bell back, snap the hips, let it float to chest height.",
+          "isLoaded" : true,
+          "name" : "Kettlebell Swing"
+        },
+        "none" : {
+          "cue" : "Hinge back with the arms, snap the hips through into a small jump.",
+          "isLoaded" : false,
+          "name" : "Hip Snap Jump"
+        }
+      }
+    },
+    {
+      "id" : "med-ball-slam",
+      "pattern" : "plyometric",
+      "variants" : {
+        "gym" : {
+          "cue" : "Reach tall, slam the ball with the whole body, catch and repeat.",
+          "isLoaded" : true,
+          "name" : "Med-Ball Slam"
+        },
+        "home" : {
+          "cue" : "Front squat into a press in one drive from the legs.",
+          "isLoaded" : true,
+          "name" : "Dumbbell Thruster"
+        },
+        "none" : {
+          "cue" : "Chest to the floor, jump the feet in, jump up tall.",
+          "isLoaded" : false,
+          "name" : "Burpee"
+        }
+      }
+    },
+    {
+      "id" : "hip-flexor-stretch",
+      "pattern" : "mobility",
+      "variants" : {
+        "gym" : {
+          "cue" : "Tuck the pelvis, squeeze the back glute, lean forward gently.",
+          "isLoaded" : false,
+          "name" : "Half-Kneeling Hip Flexor Stretch"
+        },
+        "home" : {
+          "cue" : "Tuck the pelvis, squeeze the back glute, lean forward gently.",
+          "isLoaded" : false,
+          "name" : "Half-Kneeling Hip Flexor Stretch"
+        },
+        "none" : {
+          "cue" : "Tuck the pelvis, squeeze the back glute, lean forward gently.",
+          "isLoaded" : false,
+          "name" : "Half-Kneeling Hip Flexor Stretch"
+        }
+      }
+    },
+    {
+      "id" : "thoracic-rotation",
+      "pattern" : "mobility",
+      "variants" : {
+        "gym" : {
+          "cue" : "Roller under the upper back, hands behind the head, open over it.",
+          "isLoaded" : false,
+          "name" : "Foam Roller Thoracic Extension"
+        },
+        "home" : {
+          "cue" : "On your side, knees bent, rotate the top arm open and follow it with your eyes.",
+          "isLoaded" : false,
+          "name" : "Open Book"
+        },
+        "none" : {
+          "cue" : "On your side, knees bent, rotate the top arm open and follow it with your eyes.",
+          "isLoaded" : false,
+          "name" : "Open Book"
+        }
+      }
+    },
+    {
+      "id" : "hamstring-floss",
+      "pattern" : "mobility",
+      "variants" : {
+        "gym" : {
+          "cue" : "On your back, band round the foot, straight leg up, breathe.",
+          "isLoaded" : false,
+          "name" : "Band Hamstring Stretch"
+        },
+        "home" : {
+          "cue" : "On your back, band round the foot, straight leg up, breathe.",
+          "isLoaded" : false,
+          "name" : "Band Hamstring Stretch"
+        },
+        "none" : {
+          "cue" : "Heel on a step, flat back, tip forward, bend and straighten the knee.",
+          "isLoaded" : false,
+          "name" : "Hamstring Floss"
+        }
+      }
+    },
+    {
+      "id" : "ankle-mobility",
+      "pattern" : "mobility",
+      "variants" : {
+        "gym" : {
+          "cue" : "Heel down, drive the knee over the toes to the wall.",
+          "isLoaded" : false,
+          "name" : "Knee-to-Wall Ankle Rock"
+        },
+        "home" : {
+          "cue" : "Heel down, drive the knee over the toes to the wall.",
+          "isLoaded" : false,
+          "name" : "Knee-to-Wall Ankle Rock"
+        },
+        "none" : {
+          "cue" : "Heel down, drive the knee over the toes to the wall.",
+          "isLoaded" : false,
+          "name" : "Knee-to-Wall Ankle Rock"
+        }
+      }
+    },
+    {
+      "id" : "worlds-greatest-stretch",
+      "pattern" : "mobility",
+      "variants" : {
+        "gym" : {
+          "cue" : "Long lunge, elbow to the instep, rotate the arm to the sky.",
+          "isLoaded" : false,
+          "name" : "World's Greatest Stretch"
+        },
+        "home" : {
+          "cue" : "Long lunge, elbow to the instep, rotate the arm to the sky.",
+          "isLoaded" : false,
+          "name" : "World's Greatest Stretch"
+        },
+        "none" : {
+          "cue" : "Long lunge, elbow to the instep, rotate the arm to the sky.",
+          "isLoaded" : false,
+          "name" : "World's Greatest Stretch"
         }
       }
     }
@@ -286,18 +958,26 @@
           "sets" : 4
         },
         {
-          "exerciseID" : "deadlift",
+          "exerciseID" : "bench-press",
           "isTimed" : false,
           "reps" : 6,
-          "restSec" : 150,
+          "restSec" : 120,
           "rpe" : 7.5,
           "sets" : 3
         },
         {
-          "exerciseID" : "step-up",
+          "exerciseID" : "row",
           "isTimed" : false,
           "reps" : 8,
           "restSec" : 90,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "farmers-carry",
+          "isTimed" : true,
+          "reps" : 40,
+          "restSec" : 60,
           "rpe" : 7,
           "sets" : 3
         },
@@ -307,55 +987,48 @@
           "reps" : 45,
           "restSec" : 45,
           "rpe" : 6,
-          "sets" : 3
-        },
-        {
-          "exerciseID" : "anti-rotation",
-          "isTimed" : false,
-          "reps" : 10,
-          "restSec" : 45,
-          "rpe" : 6,
           "sets" : 2
         }
       ],
+      "focus" : "wholeBody",
       "id" : "str-foundation-a",
-      "name" : "Foundation A",
+      "name" : "Whole Body A",
       "phase" : "foundation",
-      "summary" : "Heavy squats and hinges with core: the base-phase staple."
+      "summary" : "Squat, bench and row heavy, with a carry: the base-phase staple."
     },
     {
       "exercises" : [
         {
-          "exerciseID" : "box-jump",
+          "exerciseID" : "deadlift",
           "isTimed" : false,
           "reps" : 5,
+          "restSec" : 150,
+          "rpe" : 7.5,
+          "sets" : 4
+        },
+        {
+          "exerciseID" : "overhead-press",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 120,
+          "rpe" : 7.5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "pulldown",
+          "isTimed" : false,
+          "reps" : 8,
           "restSec" : 90,
-          "rpe" : 6,
+          "rpe" : 7,
           "sets" : 3
         },
         {
           "exerciseID" : "split-squat",
           "isTimed" : false,
           "reps" : 8,
-          "restSec" : 120,
-          "rpe" : 7.5,
-          "sets" : 3
-        },
-        {
-          "exerciseID" : "hip-thrust",
-          "isTimed" : false,
-          "reps" : 8,
-          "restSec" : 90,
+          "restSec" : 75,
           "rpe" : 7,
-          "sets" : 3
-        },
-        {
-          "exerciseID" : "calf-raise",
-          "isTimed" : false,
-          "reps" : 12,
-          "restSec" : 60,
-          "rpe" : 7,
-          "sets" : 3
+          "sets" : 2
         },
         {
           "exerciseID" : "side-plank",
@@ -364,20 +1037,62 @@
           "restSec" : 30,
           "rpe" : 6,
           "sets" : 2
+        }
+      ],
+      "focus" : "wholeBody",
+      "id" : "str-foundation-b",
+      "name" : "Whole Body B",
+      "phase" : "foundation",
+      "summary" : "Deadlift, press overhead and pull down, with single-leg work and the side plank."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "front-squat",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 150,
+          "rpe" : 7.5,
+          "sets" : 3
         },
         {
-          "exerciseID" : "dead-bug",
+          "exerciseID" : "romanian-deadlift",
           "isTimed" : false,
-          "reps" : 10,
-          "restSec" : 30,
-          "rpe" : 5,
+          "reps" : 8,
+          "restSec" : 105,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "incline-press",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "one-arm-row",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "suitcase-carry",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 60,
+          "rpe" : 7,
           "sets" : 2
         }
       ],
-      "id" : "str-foundation-b",
-      "name" : "Foundation B",
+      "focus" : "wholeBody",
+      "id" : "str-whole-body-c",
+      "name" : "Whole Body C",
       "phase" : "foundation",
-      "summary" : "Single-leg strength and power for climbing and sprinting."
+      "summary" : "Front squat and Romanian deadlift with an incline press, one-arm rows and a suitcase carry."
     },
     {
       "exercises" : [
@@ -386,7 +1101,15 @@
           "isTimed" : false,
           "reps" : 15,
           "restSec" : 60,
-          "rpe" : 5,
+          "rpe" : 6,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "kettlebell-swing",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 7,
           "sets" : 3
         },
         {
@@ -394,14 +1117,14 @@
           "isTimed" : false,
           "reps" : 6,
           "restSec" : 60,
-          "rpe" : 6,
+          "rpe" : 7,
           "sets" : 3
         },
         {
           "exerciseID" : "squat",
           "isTimed" : false,
           "reps" : 4,
-          "restSec" : 180,
+          "restSec" : 150,
           "rpe" : 8,
           "sets" : 4
         },
@@ -409,7 +1132,7 @@
           "exerciseID" : "deadlift",
           "isTimed" : false,
           "reps" : 4,
-          "restSec" : 180,
+          "restSec" : 150,
           "rpe" : 8,
           "sets" : 3
         },
@@ -422,10 +1145,60 @@
           "sets" : 2
         }
       ],
+      "focus" : "power",
       "id" : "str-power",
       "name" : "Power",
       "phase" : "foundation",
-      "summary" : "Plyometrics into heavy lifts: turns strength into watts."
+      "summary" : "Jumps and fast hips before short, heavy lifts."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "box-jump",
+          "isTimed" : false,
+          "reps" : 5,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "broad-jump",
+          "isTimed" : false,
+          "reps" : 4,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "kettlebell-swing",
+          "isTimed" : false,
+          "reps" : 12,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "med-ball-slam",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "anti-rotation",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 45,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "focus" : "power",
+      "id" : "str-jump-swing",
+      "name" : "Jump & Swing",
+      "phase" : "foundation",
+      "summary" : "Box jumps, broad jumps, swings and slams: power with little load."
     },
     {
       "exercises" : [
@@ -438,6 +1211,47 @@
           "sets" : 2
         },
         {
+          "exerciseID" : "bench-press",
+          "isTimed" : false,
+          "reps" : 5,
+          "restSec" : 120,
+          "rpe" : 7.5,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "row",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 90,
+          "rpe" : 7.5,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "box-jump",
+          "isTimed" : false,
+          "reps" : 4,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "plank",
+          "isTimed" : true,
+          "reps" : 40,
+          "restSec" : 40,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "focus" : "wholeBody",
+      "id" : "str-maintenance",
+      "name" : "Maintenance A",
+      "phase" : "maintenance",
+      "summary" : "Two heavy sets each of squat, bench and row, and a few jumps: keeps strength in hard weeks."
+    },
+    {
+      "exercises" : [
+        {
           "exerciseID" : "deadlift",
           "isTimed" : false,
           "reps" : 4,
@@ -446,26 +1260,43 @@
           "sets" : 2
         },
         {
-          "exerciseID" : "box-jump",
+          "exerciseID" : "overhead-press",
           "isTimed" : false,
-          "reps" : 4,
-          "restSec" : 90,
-          "rpe" : 6,
+          "reps" : 5,
+          "restSec" : 120,
+          "rpe" : 7.5,
           "sets" : 2
         },
         {
-          "exerciseID" : "plank",
+          "exerciseID" : "pull-up",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 90,
+          "rpe" : 7.5,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "farmers-carry",
           "isTimed" : true,
           "reps" : 40,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "side-plank",
+          "isTimed" : true,
+          "reps" : 30,
           "restSec" : 30,
           "rpe" : 6,
           "sets" : 2
         }
       ],
-      "id" : "str-maintenance",
-      "name" : "Maintenance",
+      "focus" : "wholeBody",
+      "id" : "str-maintenance-b",
+      "name" : "Maintenance B",
       "phase" : "maintenance",
-      "summary" : "Short and heavy: keeps the strength without tiring your legs for the bike."
+      "summary" : "Deadlift, press and pull-ups at low volume, with a heavy carry."
     },
     {
       "exercises" : [
@@ -473,8 +1304,8 @@
           "exerciseID" : "split-squat",
           "isTimed" : false,
           "reps" : 6,
-          "restSec" : 120,
-          "rpe" : 8,
+          "restSec" : 90,
+          "rpe" : 7.5,
           "sets" : 2
         },
         {
@@ -489,7 +1320,7 @@
           "exerciseID" : "hip-thrust",
           "isTimed" : false,
           "reps" : 8,
-          "restSec" : 90,
+          "restSec" : 75,
           "rpe" : 7,
           "sets" : 2
         },
@@ -502,50 +1333,93 @@
           "sets" : 2
         }
       ],
+      "focus" : "lowerBody",
       "id" : "str-maintenance-single-leg",
       "name" : "Single-Leg Maintenance",
       "phase" : "maintenance",
-      "summary" : "Single-leg work at low volume for balance between the legs."
+      "summary" : "One leg at a time, for balance and the hips."
     },
     {
       "exercises" : [
         {
-          "exerciseID" : "dead-bug",
+          "exerciseID" : "squat",
           "isTimed" : false,
-          "reps" : 10,
-          "restSec" : 30,
-          "rpe" : 4,
-          "sets" : 3
+          "reps" : 8,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
         },
         {
-          "exerciseID" : "anti-rotation",
+          "exerciseID" : "bench-press",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "one-arm-row",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 45,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "plank",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "focus" : "wholeBody",
+      "id" : "str-express",
+      "name" : "Express 20",
+      "phase" : "maintenance",
+      "summary" : "Twenty minutes: squat, push, row and a plank with short rests, for a busy day."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "romanian-deadlift",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "overhead-press",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "pulldown",
           "isTimed" : false,
           "reps" : 10,
-          "restSec" : 30,
-          "rpe" : 4,
+          "restSec" : 45,
+          "rpe" : 7,
           "sets" : 2
         },
         {
           "exerciseID" : "side-plank",
           "isTimed" : true,
-          "reps" : 30,
-          "restSec" : 30,
-          "rpe" : 4,
-          "sets" : 2
-        },
-        {
-          "exerciseID" : "hip-thrust",
-          "isTimed" : false,
-          "reps" : 12,
-          "restSec" : 45,
-          "rpe" : 4,
+          "reps" : 25,
+          "restSec" : 25,
+          "rpe" : 6,
           "sets" : 2
         }
       ],
-      "id" : "str-mobility",
-      "name" : "Core & Mobility",
-      "phase" : "mobility",
-      "summary" : "Easy core work for recovery weeks."
+      "focus" : "wholeBody",
+      "id" : "str-express-b",
+      "name" : "Express 20 B",
+      "phase" : "maintenance",
+      "summary" : "Twenty minutes: hinge, press, pull down and a side plank."
     },
     {
       "exercises" : [
@@ -558,6 +1432,14 @@
           "sets" : 3
         },
         {
+          "exerciseID" : "incline-press",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
           "exerciseID" : "deadlift",
           "isTimed" : false,
           "reps" : 10,
@@ -566,35 +1448,28 @@
           "sets" : 3
         },
         {
-          "exerciseID" : "step-up",
+          "exerciseID" : "row",
           "isTimed" : false,
           "reps" : 10,
-          "restSec" : 60,
+          "restSec" : 75,
           "rpe" : 6,
           "sets" : 2
-        },
-        {
-          "exerciseID" : "plank",
-          "isTimed" : true,
-          "reps" : 30,
-          "restSec" : 30,
-          "rpe" : 5,
-          "sets" : 3
         },
         {
           "exerciseID" : "dead-bug",
           "isTimed" : false,
           "reps" : 10,
-          "restSec" : 30,
+          "restSec" : 45,
           "rpe" : 5,
           "sets" : 2
         }
       ],
+      "focus" : "wholeBody",
       "id" : "str-novice-a",
       "name" : "First Strength A",
       "novice" : true,
       "phase" : "foundation",
-      "summary" : "Squats, hinges and step-ups at a weight you could lift a few more times: learn the moves before loading them."
+      "summary" : "Your first sessions: squat, push, hinge and row at 10 reps, learning each lift."
     },
     {
       "exercises" : [
@@ -602,7 +1477,7 @@
           "exerciseID" : "split-squat",
           "isTimed" : false,
           "reps" : 10,
-          "restSec" : 90,
+          "restSec" : 75,
           "rpe" : 6,
           "sets" : 3
         },
@@ -610,16 +1485,488 @@
           "exerciseID" : "hip-thrust",
           "isTimed" : false,
           "reps" : 12,
-          "restSec" : 60,
+          "restSec" : 75,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "pulldown",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
           "rpe" : 6,
           "sets" : 3
+        },
+        {
+          "exerciseID" : "overhead-press",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "side-plank",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 30,
+          "rpe" : 5,
+          "sets" : 2
+        }
+      ],
+      "focus" : "wholeBody",
+      "id" : "str-novice-b",
+      "name" : "First Strength B",
+      "novice" : true,
+      "phase" : "foundation",
+      "summary" : "Lunges, glute bridges, pulldowns and overhead presses at 10–12 reps."
+    },
+    {
+      "equipment" : [
+        "none"
+      ],
+      "exercises" : [
+        {
+          "exerciseID" : "squat",
+          "isTimed" : false,
+          "reps" : 12,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "bench-press",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "row",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "romanian-deadlift",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "plank",
+          "isTimed" : true,
+          "reps" : 45,
+          "restSec" : 45,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "focus" : "wholeBody",
+      "id" : "str-bodyweight-a",
+      "name" : "Bodyweight A",
+      "phase" : "foundation",
+      "summary" : "No equipment: tempo squats, push-ups, table rows and single-leg hinges."
+    },
+    {
+      "equipment" : [
+        "none"
+      ],
+      "exercises" : [
+        {
+          "exerciseID" : "split-squat",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "overhead-press",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "one-arm-row",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "hip-thrust",
+          "isTimed" : false,
+          "reps" : 12,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "farmers-carry",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 45,
+          "rpe" : 7,
+          "sets" : 2
+        }
+      ],
+      "focus" : "wholeBody",
+      "id" : "str-bodyweight-b",
+      "name" : "Bodyweight B",
+      "phase" : "foundation",
+      "summary" : "No equipment: lunges, pike push-ups, door rows, bridges and crawls."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "bench-press",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 105,
+          "rpe" : 7.5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "row",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7.5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "overhead-press",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "pulldown",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "face-pull",
+          "isTimed" : false,
+          "reps" : 15,
+          "restSec" : 45,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "dead-hang",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        }
+      ],
+      "focus" : "upperBody",
+      "id" : "str-upper",
+      "name" : "Upper Body",
+      "phase" : "foundation",
+      "summary" : "Press and pull in both planes, then the upper back and grip. Legs stay fresh."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "squat",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 150,
+          "rpe" : 7.5,
+          "sets" : 4
+        },
+        {
+          "exerciseID" : "romanian-deadlift",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 105,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "split-squat",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "hamstring-curl",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 2
         },
         {
           "exerciseID" : "calf-raise",
           "isTimed" : false,
           "reps" : 12,
           "restSec" : 45,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "copenhagen",
+          "isTimed" : true,
+          "reps" : 20,
+          "restSec" : 30,
           "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "focus" : "lowerBody",
+      "id" : "str-lower",
+      "name" : "Lower Body",
+      "phase" : "foundation",
+      "summary" : "Squat, hinge, lunge and curl, with calves and the inner thigh."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "bench-press",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 120,
+          "rpe" : 7.5,
+          "sets" : 4
+        },
+        {
+          "exerciseID" : "overhead-press",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "incline-press",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "half-kneeling-press",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "ab-rollout",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        }
+      ],
+      "focus" : "upperBody",
+      "id" : "str-push",
+      "name" : "Push",
+      "phase" : "foundation",
+      "summary" : "Bench, overhead and incline presses with a half-kneeling press and rollouts."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "pull-up",
+          "isTimed" : false,
+          "reps" : 6,
+          "restSec" : 120,
+          "rpe" : 7.5,
+          "sets" : 4
+        },
+        {
+          "exerciseID" : "row",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7.5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "one-arm-row",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "face-pull",
+          "isTimed" : false,
+          "reps" : 15,
+          "restSec" : 45,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "band-pull-apart",
+          "isTimed" : false,
+          "reps" : 15,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "dead-hang",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        }
+      ],
+      "focus" : "upperBody",
+      "id" : "str-pull",
+      "name" : "Pull",
+      "phase" : "foundation",
+      "summary" : "Pull-ups, rows, face pulls and hangs for the back, shoulders and grip."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "deadlift",
+          "isTimed" : false,
+          "reps" : 5,
+          "restSec" : 150,
+          "rpe" : 7.5,
+          "sets" : 4
+        },
+        {
+          "exerciseID" : "row",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 90,
+          "rpe" : 7.5,
+          "sets" : 4
+        },
+        {
+          "exerciseID" : "back-extension",
+          "isTimed" : false,
+          "reps" : 12,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "pulldown",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "farmers-carry",
+          "isTimed" : true,
+          "reps" : 40,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "dead-hang",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        }
+      ],
+      "focus" : "posteriorChain",
+      "id" : "str-posterior-chain",
+      "name" : "Posterior Chain & Pulling",
+      "phase" : "foundation",
+      "summary" : "Deadlifts, rows, back extensions, carries and hangs: hips, back and grip, as rowing uses them."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "hip-thrust",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "romanian-deadlift",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 75,
+          "rpe" : 7,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "lateral-lunge",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 60,
+          "rpe" : 7,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "lateral-band-walk",
+          "isTimed" : false,
+          "reps" : 15,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "copenhagen",
+          "isTimed" : true,
+          "reps" : 20,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "focus" : "lowerBody",
+      "id" : "str-hips-glutes",
+      "name" : "Hips & Glutes",
+      "phase" : "maintenance",
+      "summary" : "Hip thrusts, single-leg hinges, lateral work and the inner thigh: steady hips on the bike."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "dead-bug",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 30,
+          "rpe" : 5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "anti-rotation",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 30,
+          "rpe" : 5,
           "sets" : 2
         },
         {
@@ -631,7 +1978,178 @@
           "sets" : 2
         },
         {
+          "exerciseID" : "hip-thrust",
+          "isTimed" : false,
+          "reps" : 12,
+          "restSec" : 45,
+          "rpe" : 5,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "hip-flexor-stretch",
+          "isTimed" : true,
+          "reps" : 45,
+          "restSec" : 15,
+          "rpe" : 4,
+          "sets" : 2
+        }
+      ],
+      "focus" : "core",
+      "id" : "str-mobility",
+      "name" : "Core & Mobility",
+      "phase" : "mobility",
+      "summary" : "Core control and glutes, light: for recovery weeks."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "plank",
+          "isTimed" : true,
+          "reps" : 45,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "ab-rollout",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 45,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
           "exerciseID" : "anti-rotation",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "side-plank",
+          "isTimed" : true,
+          "reps" : 30,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "woodchop",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "copenhagen",
+          "isTimed" : true,
+          "reps" : 20,
+          "restSec" : 30,
+          "rpe" : 6,
+          "sets" : 2
+        }
+      ],
+      "focus" : "core",
+      "id" : "str-core",
+      "name" : "Core",
+      "phase" : "mobility",
+      "summary" : "Every direction the trunk resists: extension, rotation, side bending, and a chop."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "worlds-greatest-stretch",
+          "isTimed" : false,
+          "reps" : 5,
+          "restSec" : 15,
+          "rpe" : 4,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "hip-flexor-stretch",
+          "isTimed" : true,
+          "reps" : 45,
+          "restSec" : 15,
+          "rpe" : 4,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "thoracic-rotation",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 15,
+          "rpe" : 4,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "hamstring-floss",
+          "isTimed" : true,
+          "reps" : 45,
+          "restSec" : 15,
+          "rpe" : 4,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "ankle-mobility",
+          "isTimed" : false,
+          "reps" : 10,
+          "restSec" : 15,
+          "rpe" : 4,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "band-pull-apart",
+          "isTimed" : false,
+          "reps" : 15,
+          "restSec" : 30,
+          "rpe" : 4,
+          "sets" : 2
+        }
+      ],
+      "focus" : "mobility",
+      "id" : "str-recovery-mobility",
+      "name" : "Recovery Mobility",
+      "phase" : "mobility",
+      "summary" : "Hips, upper back, hamstrings and ankles, easy: loosen up after hard riding."
+    },
+    {
+      "exercises" : [
+        {
+          "exerciseID" : "face-pull",
+          "isTimed" : false,
+          "reps" : 15,
+          "restSec" : 30,
+          "rpe" : 5,
+          "sets" : 3
+        },
+        {
+          "exerciseID" : "ytw-raise",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 30,
+          "rpe" : 5,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "thoracic-rotation",
+          "isTimed" : false,
+          "reps" : 8,
+          "restSec" : 15,
+          "rpe" : 4,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "hip-flexor-stretch",
+          "isTimed" : true,
+          "reps" : 45,
+          "restSec" : 15,
+          "rpe" : 4,
+          "sets" : 2
+        },
+        {
+          "exerciseID" : "dead-bug",
           "isTimed" : false,
           "reps" : 10,
           "restSec" : 30,
@@ -639,11 +2157,11 @@
           "sets" : 2
         }
       ],
-      "id" : "str-novice-b",
-      "name" : "First Strength B",
-      "novice" : true,
-      "phase" : "foundation",
-      "summary" : "Single-leg strength and core at 10 to 12 easy reps, for riders new to lifting."
+      "focus" : "mobility",
+      "id" : "str-posture",
+      "name" : "Posture & Shoulders",
+      "phase" : "mobility",
+      "summary" : "Face pulls, Y-T-W raises, thoracic opening and hip flexors: undo hours on the bike."
     }
   ],
   "version" : "1",

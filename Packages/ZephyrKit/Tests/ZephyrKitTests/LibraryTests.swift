@@ -42,7 +42,7 @@ struct LibraryTests {
       }
     }
     let patterns = Set(StrengthLibrary.exercises.map(\.pattern))
-    for pattern in [MovementPattern.squat, .hinge, .lunge, .stepUp, .core, .plyometric] { #expect(patterns.contains(pattern)) }
+    for pattern in MovementPattern.allCases { #expect(patterns.contains(pattern), "\(pattern)") }
   }
 
   @Test func strengthLogLoadCountsCompletedSetsAndRPE() {

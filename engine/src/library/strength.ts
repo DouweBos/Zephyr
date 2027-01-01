@@ -67,9 +67,11 @@ export function strengthLogLoad(
   return strengthLoad(log.durationMinutes, rpe, calibration) * Math.max(completion, 0.3);
 }
 
-/** The session whose load is closest to `tss`, for weather swaps that should keep the week's load. */
+/** The whole-body session whose load is closest to `tss`, for weather swaps that should keep the week's load. */
 export function closestStrength(lib: Library, tss: number, preferring: StrengthPhase): StrengthSessionTemplate | undefined {
-  const pool = lib.strengthSessions.filter((s) => s.phase !== "mobility" && !(s.novice ?? false));
+  const pool = lib.strengthSessions.filter(
+    (s) => s.phase !== "mobility" && s.focus === "wholeBody" && !(s.novice ?? false) && s.equipment === undefined,
+  );
   const score = (s: StrengthSessionTemplate) => Math.abs(estimatedTSS(s) - tss) - (s.phase === preferring ? 5 : 0);
   return sortedBy(pool, (a, b) => score(a) < score(b))[0];
 }

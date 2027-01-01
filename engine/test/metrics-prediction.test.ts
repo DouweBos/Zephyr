@@ -266,7 +266,7 @@ describe("strength load", () => {
       }
     }
     const patterns = new Set(lib.catalog.exercises.map((e) => e.pattern));
-    for (const pattern of ["squat", "hinge", "lunge", "stepUp", "core", "plyometric"] as const) expect(patterns.has(pattern)).toBe(true);
+    for (const pattern of ["squat", "hinge", "lunge", "stepUp", "antiExtension", "plyometric"] as const) expect(patterns.has(pattern)).toBe(true);
   });
 
   it("strengthLogLoadCountsCompletedSetsAndRPE", () => {

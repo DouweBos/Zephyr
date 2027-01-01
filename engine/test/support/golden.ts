@@ -2,9 +2,9 @@ import bridgedJson from "../golden/world/world-bridged.json";
 import type { World } from "../../src/events/world";
 // Loads the Swift engine's goldens (written by scripts/write-goldens.sh) and compares the TypeScript engine's answers
 // with them (spec/composites/backend.md, Parity).
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 import { TrainingCalendar } from "../../src/core/calendar";
 import { counterIds, type EngineContext } from "../../src/core/context";
 import { bundledLibrary } from "../../src/index";
@@ -24,9 +24,32 @@ export interface GoldenFile<I = any, O = any> {
 
 export const NOW_SENTINEL = "2001-01-01T00:00:00Z";
 
+/**
+ * `ZEPHYR_REWRITE_GOLDENS=1 npx vitest run` writes the TypeScript answer over each case that differs, for a deliberate
+ * change to frozen behaviour (their Swift is gone); review the diff before committing it.
+ */
+const REWRITE = process.env.ZEPHYR_REWRITE_GOLDENS === "1";
+const owners = new WeakMap<GoldenCase, { path: string; file: GoldenFile; original: GoldenCase }>();
+// A test may compare against a copy of the case (`{ ...c, output }`); its input is still the original's.
+const byInput = new WeakMap<object, { path: string; file: GoldenFile; original: GoldenCase }>();
+const dirty = new Map<string, GoldenFile>();
+if (REWRITE) {
+  afterAll(() => {
+    for (const [path, file] of dirty) writeFileSync(path, JSON.stringify(file));
+    dirty.clear();
+  });
+}
+
 export function loadGolden<I = any, O = any>(name: string): GoldenFile<I, O> {
-  const url = new URL(`../golden/${name}.json`, import.meta.url);
-  return JSON.parse(readFileSync(fileURLToPath(url), "utf8")) as GoldenFile<I, O>;
+  const path = fileURLToPath(new URL(`../golden/${name}.json`, import.meta.url));
+  const file = JSON.parse(readFileSync(path, "utf8")) as GoldenFile<I, O>;
+  if (REWRITE) {
+    for (const c of file.cases) {
+      owners.set(c, { path, file, original: c });
+      if (c.input && typeof c.input === "object") byInput.set(c.input, { path, file, original: c });
+    }
+  }
+  return file;
 }
 
 /** A context in the goldens' time zone, with ids the comparison relabels. */
@@ -124,6 +147,15 @@ export function expectParity(actual: unknown, golden: GoldenCase): void {
   const a = normalize(JSON.parse(JSON.stringify(actual ?? null)), golden.input);
   const e = normalize(golden.output, golden.input);
   const diffs = differences(a, e);
+  const owner =
+    REWRITE && diffs.length > 0
+      ? (owners.get(golden) ?? (golden.input && typeof golden.input === "object" ? byInput.get(golden.input) : undefined))
+      : undefined;
+  if (owner) {
+    owner.original.output = normalize(JSON.parse(JSON.stringify(actual ?? null)), golden.input);
+    dirty.set(owner.path, owner.file);
+    return;
+  }
   expect(diffs, `case ${golden.name}`).toEqual([]);
 }
 

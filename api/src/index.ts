@@ -314,10 +314,16 @@ export const StrengthUpload = z.object({
     durationMinutes: z.number().int().nonnegative(),
     exercises: z.array(z.object({
       exerciseID: z.string(),
+      /** Holds and carries: each set's reps are seconds. */
+      isTimed: z.boolean().optional(),
+      skipped: z.boolean().optional(),
+      /** The session's exercise this one was swapped in for. */
+      replaces: z.string().optional(),
       sets: z.array(z.object({ id: z.string(), reps: z.number(), weightKg: z.number(), rpe: z.number().optional(), completed: z.boolean() })),
     })),
     notes: z.string().max(5_000),
     sessionRPE: z.number().min(1).max(10).optional(),
+    equipment: z.enum(["gym", "home", "none"]).optional(),
   }),
   sessionId: z.string().optional(),
 });

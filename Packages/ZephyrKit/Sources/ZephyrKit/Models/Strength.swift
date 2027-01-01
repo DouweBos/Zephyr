@@ -1,19 +1,31 @@
 import Foundation
 
-/// The movement patterns a cyclist's strength work covers.
+/// What a movement trains: the library groups exercises by it and offers substitutes of the same pattern.
 public enum MovementPattern: String, Codable, CaseIterable, Sendable {
-  case squat, hinge, lunge, stepUp, core, plyometric, calf, hip
+  case squat, hinge, lunge, stepUp, horizontalPush, verticalPush, horizontalPull, verticalPull, carry
+  case antiExtension, antiRotation, antiLateralFlexion, rotation, hip, calf, upperBack, grip, plyometric, mobility
 
   public var title: String {
     switch self {
     case .squat: "Squat"
-    case .hinge: "Deadlift"
+    case .hinge: "Hinge"
     case .lunge: "Lunge"
     case .stepUp: "Step-up"
-    case .core: "Core"
-    case .plyometric: "Plyometrics"
+    case .horizontalPush: "Horizontal push"
+    case .verticalPush: "Vertical push"
+    case .horizontalPull: "Horizontal pull"
+    case .verticalPull: "Vertical pull"
+    case .carry: "Carry"
+    case .antiExtension: "Anti-extension"
+    case .antiRotation: "Anti-rotation"
+    case .antiLateralFlexion: "Anti-side bend"
+    case .rotation: "Rotation"
+    case .hip: "Hips & glutes"
     case .calf: "Calves"
-    case .hip: "Hips"
+    case .upperBack: "Upper back"
+    case .grip: "Grip"
+    case .plyometric: "Power"
+    case .mobility: "Mobility"
     }
   }
 
@@ -23,10 +35,52 @@ public enum MovementPattern: String, Codable, CaseIterable, Sendable {
     case .hinge: "figure.strengthtraining.functional"
     case .lunge: "figure.step.training"
     case .stepUp: "figure.stairs"
-    case .core: "figure.core.training"
-    case .plyometric: "figure.jumprope"
-    case .calf: "figure.walk"
+    case .horizontalPush: "figure.cross.training"
+    case .verticalPush: "dumbbell"
+    case .horizontalPull: "figure.rower"
+    case .verticalPull: "figure.climbing"
+    case .carry: "suitcase"
+    case .antiExtension: "figure.core.training"
+    case .antiRotation: "figure.pilates"
+    case .antiLateralFlexion: "figure.barre"
+    case .rotation: "figure.golf"
     case .hip: "figure.cooldown"
+    case .calf: "figure.walk"
+    case .upperBack: "figure.arms.open"
+    case .grip: "hand.raised"
+    case .plyometric: "figure.jumprope"
+    case .mobility: "figure.flexibility"
+    }
+  }
+}
+
+/// What a session works, as the library filters it; the plan's staple is whole body.
+public enum StrengthFocus: String, Codable, CaseIterable, Sendable, Identifiable {
+  case wholeBody, lowerBody, upperBody, posteriorChain, power, core, mobility
+
+  public var id: String { rawValue }
+
+  public var title: String {
+    switch self {
+    case .wholeBody: "Whole body"
+    case .lowerBody: "Lower body"
+    case .upperBody: "Upper body"
+    case .posteriorChain: "Posterior chain"
+    case .power: "Power"
+    case .core: "Core"
+    case .mobility: "Mobility"
+    }
+  }
+
+  public var symbol: String {
+    switch self {
+    case .wholeBody: "figure.strengthtraining.traditional"
+    case .lowerBody: "figure.step.training"
+    case .upperBody: "figure.cross.training"
+    case .posteriorChain: "figure.rower"
+    case .power: "figure.jumprope"
+    case .core: "figure.core.training"
+    case .mobility: "figure.flexibility"
     }
   }
 }
@@ -105,26 +159,42 @@ public struct StrengthSessionTemplate: Codable, Hashable, Sendable, Identifiable
   public var id: String
   public var name: String
   public var phase: StrengthPhase
+  public var focus: StrengthFocus
   public var summary: String
   public var exercises: [StrengthPrescription]
   /// A first-cycles session for riders new to lifting (8–12 reps, no jumps); the on-ramps plan these before the rest.
   public var novice: Bool?
+  /// Written for this equipment only (the bodyweight sessions); nil suits any.
+  public var equipment: [Equipment]?
+  /// Length and load as the backend serves them, so the app doesn't score the session itself.
+  public var servedMinutes: Int?
+  public var servedTSS: Double?
+
+  enum CodingKeys: String, CodingKey {
+    case id, name, phase, focus, summary, exercises, novice, equipment
+    case servedMinutes = "durationMinutes", servedTSS = "tss"
+  }
 
   public init(
-    id: String, name: String, phase: StrengthPhase, summary: String, exercises: [StrengthPrescription], novice: Bool? = nil
+    id: String, name: String, phase: StrengthPhase, focus: StrengthFocus = .wholeBody, summary: String,
+    exercises: [StrengthPrescription], novice: Bool? = nil, equipment: [Equipment]? = nil
   ) {
     self.id = id
     self.name = name
     self.phase = phase
+    self.focus = focus
     self.summary = summary
     self.exercises = exercises
     self.novice = novice
+    self.equipment = equipment
   }
 
   public var isNovice: Bool { novice ?? false }
+  public var totalSets: Int { exercises.reduce(0) { $0 + $1.sets } }
 
   /// Work plus rest, with ~3 s a rep and a 10-minute warm-up.
   public var durationMinutes: Int {
+    if let servedMinutes { return servedMinutes }
     let seconds = exercises.reduce(0) { total, item in
       let work = item.isTimed ? item.reps : item.reps * 3
       return total + item.sets * (work + item.restSec)
@@ -133,7 +203,7 @@ public struct StrengthSessionTemplate: Codable, Hashable, Sendable, Identifiable
   }
 
   public var estimatedTSS: Double {
-    StrengthLoad.estimate(minutes: durationMinutes, rpe: averageRPE)
+    servedTSS ?? StrengthLoad.estimate(minutes: durationMinutes, rpe: averageRPE)
   }
 
   public var averageRPE: Double {
@@ -164,13 +234,22 @@ public struct SetLog: Codable, Hashable, Sendable, Identifiable {
 
 public struct ExerciseLog: Codable, Hashable, Sendable, Identifiable {
   public var exerciseID: String
+  /// Holds and carries: each set's reps are seconds.
+  public var isTimed: Bool?
+  /// Skipped in the session: none of its sets count.
+  public var skipped: Bool?
+  /// The session's exercise this one stood in for.
+  public var replaces: String?
   public var sets: [SetLog]
 
   public var id: String { exerciseID }
 
-  public init(exerciseID: String, sets: [SetLog]) {
+  public init(exerciseID: String, sets: [SetLog], isTimed: Bool? = nil, skipped: Bool? = nil, replaces: String? = nil) {
     self.exerciseID = exerciseID
     self.sets = sets
+    self.isTimed = isTimed
+    self.skipped = skipped
+    self.replaces = replaces
   }
 }
 
@@ -184,12 +263,16 @@ public struct StrengthLog: Codable, Hashable, Sendable, Identifiable {
   public var notes: String
   /// One effort rating (1–10) for the whole session, the session-RPE method.
   public var sessionRPE: Double?
+  /// Where it was done, so progression compares like with like.
+  public var equipment: Equipment?
   public var updatedAt: Date
 
   public init(
     id: String = UUID().uuidString, templateID: String, performedAt: Date, durationMinutes: Int,
-    exercises: [ExerciseLog], notes: String = "", sessionRPE: Double? = nil, updatedAt: Date = .now
+    exercises: [ExerciseLog], notes: String = "", sessionRPE: Double? = nil, equipment: Equipment? = nil,
+    updatedAt: Date = .now
   ) {
+    self.equipment = equipment
     self.id = id
     self.templateID = templateID
     self.performedAt = performedAt

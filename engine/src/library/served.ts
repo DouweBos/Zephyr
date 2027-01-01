@@ -1,12 +1,22 @@
 // Workouts as the server hands them to every client: each variant's steps already expanded, with its length, load,
 // zones, folded blocks and main efforts, so no app, browser or ride parses notation or scores a workout itself.
-import type { FitnessTest, RideVariant, StepKind, WorkoutCategory, WorkoutCue, WorkoutStep, WorkoutTemplate } from "../core/models";
+import type {
+  FitnessTest,
+  RideVariant,
+  StepKind,
+  StrengthSessionTemplate,
+  WorkoutCategory,
+  WorkoutCue,
+  WorkoutStep,
+  WorkoutTemplate,
+} from "../core/models";
 import { POWER_ZONES } from "../metrics/zones";
 import { breakdown, HEART_RATE_BY_ZONE, RPE_BY_ZONE } from "./breakdown";
 import { blockFromStep, blocksNotation } from "./blocks";
 import { kindTitle } from "./classify";
 import type { Library } from "./library";
 import { templateZoneSeconds } from "./preview";
+import { estimatedTSS, strengthMinutes } from "./strength";
 import { durationSec, intensityFactor, offersMaxSustainableEffort, peakTarget, ridesByFeel, stepsFor } from "./workout";
 
 /** A step as served: defaults left out, its power zone, and whether the rider may ride it by feel. */
@@ -143,8 +153,15 @@ export interface ServedCatalog {
   /** One workout per family, the length closest to an hour, in library order. */
   families: string[];
   exercises: Library["catalog"]["exercises"];
-  strengthSessions: Library["catalog"]["strengthSessions"];
+  strengthSessions: ServedStrengthSession[];
   zones: readonly ServedZone[];
+}
+
+/** A strength session with its length and load worked out, so no client scores it. */
+export type ServedStrengthSession = StrengthSessionTemplate & { durationMinutes: number; tss: number };
+
+export function servedStrengthSession(template: StrengthSessionTemplate): ServedStrengthSession {
+  return { ...template, durationMinutes: strengthMinutes(template), tss: estimatedTSS(template) };
 }
 
 /** `GET /api/catalog`: the library with every workout expanded. */
@@ -155,7 +172,7 @@ export function servedCatalog(lib: Library): ServedCatalog {
     workouts: lib.all.map((t) => servedWorkout(t, notation.get(t.id))),
     families: lib.families.map((t) => t.id),
     exercises: lib.catalog.exercises,
-    strengthSessions: lib.catalog.strengthSessions,
+    strengthSessions: lib.catalog.strengthSessions.map(servedStrengthSession),
     zones: SERVED_ZONES,
   };
 }

@@ -138,9 +138,31 @@ export interface TrainingPlan {
   updatedAt: Instant;
 }
 
-export type MovementPattern = "squat" | "hinge" | "lunge" | "stepUp" | "core" | "plyometric" | "calf" | "hip";
+/** What a movement trains, grouping the library's exercises and offering substitutes of the same pattern. */
+export type MovementPattern =
+  | "squat"
+  | "hinge"
+  | "lunge"
+  | "stepUp"
+  | "horizontalPush"
+  | "verticalPush"
+  | "horizontalPull"
+  | "verticalPull"
+  | "carry"
+  | "antiExtension"
+  | "antiRotation"
+  | "antiLateralFlexion"
+  | "rotation"
+  | "hip"
+  | "calf"
+  | "upperBack"
+  | "grip"
+  | "plyometric"
+  | "mobility";
 export type Equipment = "gym" | "home" | "none";
 export type StrengthPhase = "foundation" | "maintenance" | "mobility";
+/** What a session works, as the library filters it; the planner's staple is `wholeBody`. */
+export type StrengthFocus = "wholeBody" | "lowerBody" | "upperBody" | "posteriorChain" | "power" | "core" | "mobility";
 
 export interface ExerciseVariant {
   name: string;
@@ -167,9 +189,12 @@ export interface StrengthSessionTemplate {
   id: string;
   name: string;
   phase: StrengthPhase;
+  focus: StrengthFocus;
   summary: string;
   exercises: StrengthPrescription[];
   novice?: boolean;
+  /** Written for this equipment only (bodyweight sessions); absent, it suits any. */
+  equipment?: Equipment[];
 }
 
 export interface SetLog {
@@ -182,6 +207,12 @@ export interface SetLog {
 
 export interface ExerciseLog {
   exerciseID: string;
+  /** For holds and carries each set's `reps` is seconds. */
+  isTimed?: boolean;
+  /** The rider skipped it: none of its sets count. */
+  skipped?: boolean;
+  /** The session's exercise this one stood in for. */
+  replaces?: string;
   sets: SetLog[];
 }
 
@@ -193,6 +224,8 @@ export interface StrengthLog {
   exercises: ExerciseLog[];
   notes: string;
   sessionRPE?: number;
+  /** Where it was done, so progression compares like with like. */
+  equipment?: Equipment;
   updatedAt: Instant;
 }
 
