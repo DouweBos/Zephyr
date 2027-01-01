@@ -162,7 +162,7 @@ impl Ghost {
                 pass.set_bind_group(2, &body.joints_group, &[]);
                 let distance = (body.centre - into.eye).length();
                 for part in &body.parts {
-                    let (indices, count) = part.level(distance);
+                    let (indices, count) = part.level(distance, 0.0);
                     pass.set_bind_group(1, &part.material.bind_group, &[]);
                     pass.set_vertex_buffer(0, part.vertices.slice(..));
                     pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -173,7 +173,7 @@ impl Ghost {
             for piece in &rider.pieces {
                 let distance = (piece.place.w_axis.truncate() - into.eye).length();
                 for mesh in &piece.parts {
-                    let (indices, count) = mesh.level(distance);
+                    let (indices, count) = mesh.level(distance, 0.0);
                     pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                     pass.set_vertex_buffer(1, piece.instance.slice(..));
                     pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);

@@ -172,12 +172,50 @@ pub struct BodyPart {
     pub count: u32,
     pub lods: Vec<crate::lod::Lod>,
     pub material: MaterialGpu,
+    /// Hair and brows, cut out by their texture, cast alone; the rest cast in the rider's `ShadowBody`.
+    pub cutout: bool,
 }
 
 impl BodyPart {
-    /// The indices to draw at `distance` metres: a crowd of riders far down the road costs little.
-    pub fn level(&self, distance: f32) -> (&wgpu::Buffer, u32) {
-        self.lods.iter().rev().find(|l| distance >= l.from).map_or((&self.indices, self.count), |l| (&l.indices, l.count))
+    /// The indices to draw at `distance` metres (`lod::pick`): a crowd of riders far down the road costs little.
+    pub fn level(&self, distance: f32, texel: f32) -> (&wgpu::Buffer, u32) {
+        crate::lod::pick(&self.lods, (&self.indices, self.count), distance, texel)
+    }
+}
+
+/// Metres a body part's shadow caster may stray from it: a fifth of the finest texel the bodies cast into.
+const SHADOW_ERROR: f32 = 0.005;
+
+/// A build's opaque parts at their shadow levels in one mesh, so a rider casts in one draw rather than a dozen.
+pub struct ShadowBody {
+    pub vertices: wgpu::Buffer,
+    pub indices: wgpu::Buffer,
+    pub count: u32,
+}
+
+impl ShadowBody {
+    /// `parts`' vertices and shadow indices, only the vertices those use, renumbered.
+    fn new(device: &wgpu::Device, parts: &[(&[SkinnedVertex], &[u32])]) -> Option<ShadowBody> {
+        let (mut vertices, mut indices) = (Vec::new(), Vec::new());
+        for (v, i) in parts {
+            let mut remap = vec![u32::MAX; v.len()];
+            for &k in i.iter() {
+                if remap[k as usize] == u32::MAX {
+                    remap[k as usize] = vertices.len() as u32;
+                    vertices.push(v[k as usize]);
+                }
+                indices.push(remap[k as usize]);
+            }
+        }
+        if indices.is_empty() {
+            return None;
+        }
+        let buffer = |contents: &[u8], usage| device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("body shadow"), contents, usage });
+        Some(ShadowBody {
+            vertices: buffer(bytemuck::cast_slice(&vertices), wgpu::BufferUsages::VERTEX),
+            indices: buffer(bytemuck::cast_slice(&indices), wgpu::BufferUsages::INDEX),
+            count: indices.len() as u32,
+        })
     }
 }
 
@@ -185,6 +223,8 @@ pub struct DressedRider {
     skeleton: Skeleton,
     pose: RiderPose,
     pub parts: Vec<BodyPart>,
+    /// The opaque parts' one shadow caster, drawn with the first opaque part's material (which cuts nothing out).
+    pub shadow: Option<(std::sync::Arc<ShadowBody>, usize)>,
     joints: wgpu::Buffer,
     /// Last frame's joints, drawn beside this frame's so the body's motion vectors carry its own movement.
     before: Option<[[[f32; 4]; 4]; MAX_JOINTS]>,
@@ -371,11 +411,13 @@ pub fn dress(
         }
     };
     let mut parts = Vec::new();
+    let mut casters: Vec<(usize, Vec<SkinnedVertex>, std::sync::Arc<Vec<u32>>)> = Vec::new();
     for (k, p) in model.merged().into_iter().enumerate() {
         if p.joints.is_empty() || p.indices.is_empty() {
             continue;
         }
         let Some((params, t0, t1)) = material_for(&p.material, textures) else { continue };
+        let cutout = [Mode::Hair, Mode::Cutout].iter().any(|m| params.base[3] == *m as u32 as f32);
         let vertices: Vec<SkinnedVertex> = (0..p.positions.len())
             .map(|i| SkinnedVertex {
                 position: p.positions[i],
@@ -386,6 +428,18 @@ pub fn dress(
                 weights: p.weights.get(i).copied().unwrap_or([1.0, 0.0, 0.0, 0.0]),
             })
             .collect();
+        let (lods, shadow) = textures
+            .body_lods
+            .entry((build, k))
+            .or_insert_with(|| {
+                let levels = crate::lod::simplify(&p.positions, &p.indices);
+                let shadow = levels.iter().rev().find(|l| l.error <= SHADOW_ERROR).map_or_else(|| p.indices.clone(), |l| l.indices.clone());
+                (crate::lod::upload(device, &levels), std::sync::Arc::new(shadow))
+            })
+            .clone();
+        if !cutout {
+            casters.push((k, vertices.clone(), shadow));
+        }
         parts.push(BodyPart {
             vertices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("body"),
@@ -398,10 +452,21 @@ pub fn dress(
                 usage: wgpu::BufferUsages::INDEX,
             }),
             count: p.indices.len() as u32,
-            lods: textures.body_lods.entry((build, k)).or_insert_with(|| crate::lod::upload(device, &crate::lod::simplify(&p.positions, &p.indices))).clone(),
+            lods,
             material: material::material(device, layouts, &textures.sampler, params, &t0, &t1),
+            cutout,
         });
     }
+    let worn: Vec<usize> = casters.iter().map(|c| c.0).collect();
+    let first_opaque = parts.iter().position(|p| !p.cutout);
+    let shadow = match textures.body_shadows.get(&(build, worn.clone())) {
+        Some(s) => Some(s.clone()),
+        None => {
+            let list: Vec<(&[SkinnedVertex], &[u32])> = casters.iter().map(|(_, v, i)| (v.as_slice(), i.as_slice())).collect();
+            ShadowBody::new(device, &list).map(|s| textures.body_shadows.entry((build, worn)).or_insert(std::sync::Arc::new(s)).clone())
+        }
+    }
+    .zip(first_opaque);
     let joints = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("joints"),
         size: (2 * MAX_JOINTS * 64) as u64,
@@ -413,7 +478,7 @@ pub fn dress(
         layout: &layouts.joints,
         entries: &[wgpu::BindGroupEntry { binding: 0, resource: joints.as_entire_binding() }],
     });
-    Some(DressedRider { skeleton, pose, parts, joints, before: None, joints_group, centre: glam::Vec3::ZERO })
+    Some(DressedRider { skeleton, pose, parts, shadow, joints, before: None, joints_group, centre: glam::Vec3::ZERO })
 }
 
 impl DressedRider {

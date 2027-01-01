@@ -7,7 +7,13 @@ use ride_core::dress::Kit;
 use ride_core::live::avatar::Avatar;
 
 /// Metres from you along the road and metres right of the middle, for rider `k` (you are 0).
-fn spot(k: usize) -> (f64, f64) {
+fn spot(k: usize, bunch: bool) -> (f64, f64) {
+    if bunch && k > 0 {
+        // A race bunch: rows of four, staggered, from 8 m behind you forward, you in a gap between two rows.
+        let (row, file) = ((k - 1) / 4, (k - 1) % 4);
+        let stagger = if row % 2 == 0 { 0.0 } else { 0.3 };
+        return (-6.65 + row as f64 * 1.9, -1.8 + file as f64 * 1.2 + stagger);
+    }
     match k {
         0 => (0.0, 0.0),
         // The group: pairs from 2 m to 30 m ahead.
@@ -64,8 +70,9 @@ fn transform(m: Mat4) -> zwl::Transform {
     zwl::Transform { basis: [[c[0][0], c[0][1], c[0][2]], [c[1][0], c[1][1], c[1][2]], [c[2][0], c[2][1], c[2][2]]], origin: [c[3][0], c[3][1], c[3][2]] }
 }
 
-/// Dresses `n` others and you into `scene` and poses everyone `km` along route `id`, keeping the scene's camera.
-pub fn add(scene: &mut render::Scene, device: &wgpu::Device, queue: &wgpu::Queue, w: &World, id: &str, km: f64, n: usize) -> Result<(), String> {
+/// Dresses `n` others and you into `scene` and poses everyone `km` along route `id` (`bunch`: all in one race bunch
+/// round you), keeping the scene's camera.
+pub fn add(scene: &mut render::Scene, device: &wgpu::Device, queue: &wgpu::Queue, w: &World, id: &str, km: f64, n: usize, bunch: bool) -> Result<(), String> {
     let route = w.route(id).ok_or_else(|| format!("no route {id}"))?;
     let mut riders = Vec::new();
     for k in 0..=n {
@@ -74,7 +81,7 @@ pub fn add(scene: &mut render::Scene, device: &wgpu::Device, queue: &wgpu::Queue
             scene.apply(device, queue, zwl::Message::Other(8, look));
         }
         scene.apply(device, queue, zwl::Message::Rider(kit.rider()));
-        let (along, right) = spot(k);
+        let (along, right) = spot(k, bunch);
         let p = route.position((km * 1000.0 + along).max(0.0));
         let (x, y) = (p.x + right * p.heading.sin(), p.y - right * p.heading.cos());
         let at = Vec3::new(x as f32, p.elevation_m as f32 + 0.08, -y as f32);
@@ -94,4 +101,33 @@ pub fn add(scene: &mut render::Scene, device: &wgpu::Device, queue: &wgpu::Queue
     let field_of_view = scene.camera.field_of_view;
     scene.apply(device, queue, zwl::Message::Frame(zwl::Frame { camera, field_of_view, riders, view: 0 }));
     Ok(())
+}
+
+/// `--crowd` on a route: fans two deep along both verges from 20 m behind you to 80 m ahead, as on a summit finish.
+pub fn fans(scene: &mut render::Scene, w: &World, id: &str, km: f64) -> Result<usize, String> {
+    let route = w.route(id).ok_or_else(|| format!("no route {id}"))?;
+    // Life draws by its instances' own cells, so any near tile can carry them.
+    let Some(&key) = scene.tiles.keys().find(|k| k.level == 0) else { return Ok(0) };
+    let mut placed = Vec::new();
+    for (i, along) in (-20..80).step_by(2).enumerate() {
+        for (j, side) in [-1.0f64, 1.0].into_iter().enumerate() {
+            for deep in 0..2 {
+                let h = (i * 7 + j * 3 + deep * 5) as u8;
+                let p = route.position(km * 1000.0 + along as f64 + deep as f64 * 0.9);
+                let right = side * (4.6 + deep as f64 * 1.0 + (h % 3) as f64 * 0.15);
+                let (x, y) = (p.x + right * p.heading.sin(), p.y - right * p.heading.cos());
+                let at = Vec3::new(x as f32, p.elevation_m as f32, -y as f32);
+                // Facing the road, a quarter turn from the heading.
+                let facing = glam::Mat3::from_rotation_y(p.heading as f32 + if side > 0.0 { 0.0 } else { std::f32::consts::PI });
+                let basis = [facing.x_axis.to_array(), facing.y_axis.to_array(), facing.z_axis.to_array()];
+                // Every pose but the runner's (8), every build.
+                let variant = (h % 8) * 8 + (h / 3) % 8;
+                placed.push(zwl::Instance { kind: 37, variant, transform: zwl::Transform { basis, origin: at.to_array() } });
+            }
+        }
+    }
+    let n = placed.len();
+    let tile = scene.tiles.get_mut(&key).ok_or("no tile")?;
+    std::sync::Arc::make_mut(&mut tile.life).extend(placed);
+    Ok(n)
 }

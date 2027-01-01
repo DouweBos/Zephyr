@@ -130,9 +130,9 @@ pub struct GpuMesh {
 }
 
 impl GpuMesh {
-    /// The index list to draw from `distance` metres away.
-    pub fn level(&self, distance: f32) -> (&wgpu::Buffer, u32) {
-        self.lods.iter().rev().find(|l| distance >= l.from).map_or((&self.indices, self.count), |l| (&l.indices, l.count))
+    /// The index list to draw from `distance` metres away (`lod::pick`; `texel` 0 outside shadow maps).
+    pub fn level(&self, distance: f32, texel: f32) -> (&wgpu::Buffer, u32) {
+        crate::lod::pick(&self.lods, (&self.indices, self.count), distance, texel)
     }
 
     pub fn new(device: &wgpu::Device, mesh: &zwl::Mesh, color: [u8; 3], material: Material) -> Option<Self> {

@@ -92,6 +92,11 @@ pub fn holds(light: Mat4, at: Vec3) -> bool {
     p.x.abs() < 0.75 && p.y.abs() < 0.75
 }
 
+/// The width in metres of one of cascade `light`'s texels: its box is 2 / (the clip x row's length) across.
+pub fn texel(light: Mat4) -> f32 {
+    2.0 / (light.row(0).truncate().length() * SIZE as f32)
+}
+
 /// Each cascade's light-from-world matrix: an orthographic box round the slice of the view it covers (the riders' round
 /// `focus`, the nearest rider, when there is one), snapped to whole texels so shadow edges don't crawl as the camera moves.
 /// `start` metres of empty air come first (the drone's view down to the ground), so the splits begin past it.
@@ -129,4 +134,16 @@ pub fn cascades(camera: Mat4, fov_y: f32, aspect: f32, sun: Vec3, start: f32, fo
         let projection = glam::camera::rh::proj::directx::orthographic(-radius, radius, -radius, radius, 0.0, radius * 8.0);
         projection * view
     })
+}
+
+#[cfg(test)]
+mod texel_tests {
+    use super::*;
+
+    #[test]
+    fn the_riders_cascade_texel_spans_its_box_over_the_map() {
+        let c = cascades(Mat4::IDENTITY, 0.8, 1.7, Vec3::new(0.3, 0.8, 0.2).normalize(), 0.0, Some(Vec3::new(0.0, 0.0, -5.0)));
+        assert!((texel(c[RIDERS]) - RIDERS_RADIUS_M * 2.0 / SIZE as f32).abs() < 1e-5);
+        assert!(texel(c[FAR]) > texel(c[SCENE]));
+    }
 }

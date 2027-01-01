@@ -20,7 +20,7 @@ pub struct Shared {
 }
 
 /// Each primitive's coarser index lists (`lod::simplify`).
-type Levels = Arc<Vec<Vec<(Vec<u32>, f32)>>>;
+type Levels = Arc<Vec<Vec<lod::Level>>>;
 
 /// Each bike file's levels, simplified once per process (a tenth of a second for them all): every engine shares them.
 static SIMPLIFIED: LazyLock<Mutex<HashMap<PathBuf, Arc<OnceLock<Levels>>>>> = LazyLock::new(Default::default);
@@ -47,7 +47,7 @@ pub fn prepare(library: &assets::Library) {
     });
 }
 
-fn share(device: &wgpu::Device, p: &assets::Primitive, levels: &[(Vec<u32>, f32)]) -> Shared {
+fn share(device: &wgpu::Device, p: &assets::Primitive, levels: &[lod::Level]) -> Shared {
     use wgpu::util::DeviceExt;
     Shared {
         indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

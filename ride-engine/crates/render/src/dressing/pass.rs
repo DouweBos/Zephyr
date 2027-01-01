@@ -151,22 +151,33 @@ impl Pass {
                 Self::issue(pass, d);
             }
         }
-        self.bodies(pass, scene, &self.body, sees);
+        self.bodies(pass, scene, &self.body, None, sees);
     }
 
     /// Draws the dressing's shadow casters into one cascade, whose group 0 is `light`: the trees' mid models nearer
-    /// than `impostors_from`, where their impostors' shadows take over.
-    pub fn shadow(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], light: &wgpu::BindGroup, impostors_from: f32, sees: Sees) {
+    /// than `impostors_from`, where their impostors' shadows take over, and the bodies as coarse as its `texel` allows.
+    #[allow(clippy::too_many_arguments)]
+    pub fn shadow(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        scene: &Scene,
+        extra: &[&TreeGroup],
+        light: &wgpu::BindGroup,
+        impostors_from: f32,
+        texel: f32,
+        sees: Sees,
+    ) {
         pass.set_pipeline(&self.tree_shadow);
         pass.set_bind_group(0, light, &[]);
         let eye = scene.camera.transform.w_axis.truncate();
         for d in Self::tree_draws(scene, extra, sees, eye, Some(impostors_from)) {
             Self::issue(pass, &d);
         }
-        self.bodies(pass, scene, &self.body_shadow, sees);
+        self.bodies(pass, scene, &self.body_shadow, Some(texel), sees);
     }
 
-    fn bodies(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, pipeline: &wgpu::RenderPipeline, sees: Sees) {
+    /// Every body, or (`shadow` a cascade's texel) its merged opaque caster and its cut-out parts.
+    fn bodies(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, pipeline: &wgpu::RenderPipeline, shadow: Option<f32>, sees: Sees) {
         pass.set_pipeline(pipeline);
         let eye = scene.camera.transform.w_axis.truncate();
         for rider in scene.riders.iter().flatten() {
@@ -177,8 +188,15 @@ impl Pass {
             }
             pass.set_bind_group(2, &body.joints_group, &[]);
             let distance = (c - eye).length();
-            for part in &body.parts {
-                let (indices, count) = part.level(distance);
+            let merged = shadow.and(body.shadow.as_ref());
+            if let Some((caster, material)) = merged {
+                pass.set_bind_group(1, &body.parts[*material].material.bind_group, &[]);
+                pass.set_vertex_buffer(0, caster.vertices.slice(..));
+                pass.set_index_buffer(caster.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..caster.count, 0, 0..1);
+            }
+            for part in body.parts.iter().filter(|p| merged.is_none() || p.cutout) {
+                let (indices, count) = part.level(distance, shadow.unwrap_or(0.0));
                 pass.set_bind_group(1, &part.material.bind_group, &[]);
                 pass.set_vertex_buffer(0, part.vertices.slice(..));
                 pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);

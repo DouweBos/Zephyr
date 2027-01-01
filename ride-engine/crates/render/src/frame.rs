@@ -132,6 +132,7 @@ impl Renderer {
                 continue;
             }
             let frustum = Frustum::new(*light);
+            let texel = shadow::texel(*light);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("shadow"),
                 color_attachments: &[],
@@ -153,7 +154,7 @@ impl Renderer {
             if !self.skips("riders") {
                 // A rider the riders' cascade holds casts only there: the far cascade is reused every other frame.
                 let held = (i != shadow::RIDERS && focus.is_some()).then_some(cascades[shadow::RIDERS]);
-                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), held, casts);
+                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), texel, held, casts);
             }
             if i == shadow::RIDERS {
                 continue;
@@ -168,7 +169,7 @@ impl Renderer {
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dshadow")) {
                 let woods = self.ground.trees(eye, true);
                 let from = if far { dressing::trees::SHADOW_IMPOSTOR_FROM } else { dressing::trees::SCENE_SHADOW_IMPOSTOR_FROM };
-                dressing.shadow(&mut pass, scene, &woods, &self.shadows.bind_groups[i], from, &|a, b| frustum.sees(a, b));
+                dressing.shadow(&mut pass, scene, &woods, &self.shadows.bind_groups[i], from, texel, &|a, b| frustum.sees(a, b));
                 if let Some(impostors) = self.impostors.as_ref().filter(|_| !self.skips("impostors") && !self.skips("ishadow")) {
                     let groups = scene.tiles.values().flat_map(|t| &t.trees).chain(woods.into_iter());
                     impostors.shadow.draw(&mut pass, impostors, groups, &self.shadows.bind_groups[i], eye, from, &|a, b| frustum.sees(a, b));
@@ -214,7 +215,7 @@ impl Renderer {
             let scenery = draw::Parts { ground: false, scenery: parts.scenery };
             draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, scenery, select);
             if !self.skips("riders") {
-                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), None, select);
+                draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), 0.0, None, select);
             }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dscene")) {
                 dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| frustum.sees(a, b));
