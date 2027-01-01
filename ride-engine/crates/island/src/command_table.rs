@@ -227,6 +227,9 @@ fn edits() -> Vec<Command> {
             req("maxY", Number, "North edge, km north."),
         ]),
     ]
+    .into_iter()
+    .chain(crate::river_edit::commands())
+    .collect()
 }
 
 fn queries() -> Vec<Command> {
@@ -242,6 +245,7 @@ fn queries() -> Vec<Command> {
         command("routes", Q, "Every route's length and climbing, and what changed since the design was opened.", vec![]),
         command("profile", Q, "Elevation profile of a road or route: [distance m, road m, ground m] every step metres.", vec![
             p("road", String, "A road's name."), p("route", String, "Or a route's id."),
+            p("river", String, "Or a river's name: [distance m, water m, bed m, crest m, ground m] along it."),
             p("step", Number, "Metres between points (100 if unset)."),
         ]),
         command("coast", Q, "The coast's points in order round the island: index, [x, y] km, kind and cliff height.", vec![]),
@@ -253,6 +257,10 @@ fn queries() -> Vec<Command> {
             p("span", Number, "Width of the view, km."),
             p("size", Integer, "Width in pixels (800 if unset)."),
             p("highlight", String, "A road or route id to draw over the rest."),
+            p("labels", one_of(&["levels"]), "levels: write each river point's water level beside it."),
+        ]),
+        command("show-river", Q, "A river's length, fall, levels, width range, banks, flow, structures and the roads crossing it; every river in brief if unset.", vec![
+            p("river", String, "The river's name."),
         ]),
     ]
 }

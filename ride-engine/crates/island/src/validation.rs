@@ -75,6 +75,7 @@ pub fn check(editor: &Editor) -> Vec<Issue> {
     issues.extend(portfolio(&preview, crate::preview::make(&editor.baseline).ok().as_deref()));
     issues.extend(landmarks(&design, &preview));
     issues.extend(bridges(&design, &preview));
+    issues.extend(crate::river_checks::check(&preview));
     issues
 }
 
@@ -326,7 +327,10 @@ fn landmarks(d: &AeoliaDesign, p: &Preview) -> Vec<Issue> {
         let Some(kind) = LandmarkKind::named(&mark.kind) else { continue };
         let subject = format!("landmark {k}");
         if let Some(m) = &mark.moored {
-            if p.ground(m[0] * 1000.0, m[1] * 1000.0) > -1.0 {
+            let (x, y) = (m[0] * 1000.0, m[1] * 1000.0);
+            // A raised river's surface stands above the sea; elsewhere boats float at sea level.
+            let surface = if p.land.water_floor(x, y).is_some() { p.land.water_level(x, y).unwrap_or(0.0) } else { 0.0 };
+            if p.ground(x, y) > surface - 1.0 {
                 out.push(warning("boat-aground", &subject, format!("{} is moored on dry land", mark.name)));
             }
             continue;

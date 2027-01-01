@@ -5,6 +5,7 @@ use common::{bridged, changed_lines, list, preview, shipped};
 use island::commands::{self, Kind};
 use island::edit::{BridgeSettings, CoastRow, Edit, Pick, RegionSettings, RoadSettings, SectorRow, Spot};
 use island::json::Json;
+use island::river_edit::{BankArgs, RiverEdit, RiverSettings};
 use std::collections::BTreeSet;
 use world::design::Biome;
 use world::road::RoadClass;
@@ -342,6 +343,30 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         Edit::SetExtent { min_x: -30.0, min_y: -14.0, max_x: 20.0, max_y: 26.0 },
         Edit::AddSector { road: s("R"), sector: SectorRow { from: 0.1, to: 0.3, surface: s("gravel"), name: Some(s("Strade")) } },
         Edit::RemoveSector { road: s("R"), index: 0 },
+        Edit::River(RiverEdit::Add {
+            name: s("W"),
+            line: vec![vec![1.0, 2.0, 30.0], vec![2.0, 2.0, 30.0]],
+            level_ground: true,
+            settings: RiverSettings { kind: Some(s("canal")), flow: Some(Some(0.3)), ..Default::default() },
+        }),
+        Edit::River(RiverEdit::Set {
+            river: s("W"),
+            settings: RiverSettings {
+                name: Some(s("V")),
+                valley: Some(None),
+                banks: Some(Some(BankArgs { freeboard: Some(2.0), sides: Some(s("left")), ..Default::default() })),
+                ..Default::default()
+            },
+        }),
+        Edit::River(RiverEdit::Remove { river: s("W") }),
+        Edit::River(RiverEdit::MovePoint { river: s("W"), index: 0, x: 1.0, y: 2.0 }),
+        Edit::River(RiverEdit::InsertPoint { river: s("W"), index: 1, x: 1.5, y: 2.0, level: Some(4.0), width: None }),
+        Edit::River(RiverEdit::RemovePoint { river: s("W"), index: 1 }),
+        Edit::River(RiverEdit::SetPoint { river: s("W"), index: 0, level: Some(3.0), width: Some(20.0) }),
+        Edit::River(RiverEdit::AddStructure { river: s("W"), at: 0.5, kind: s("lock"), name: s("Sluis"), chamber: Some(vec![40.0, 7.0]) }),
+        Edit::River(RiverEdit::RemoveStructure { river: s("W"), index: 0 }),
+        Edit::River(RiverEdit::SetRoadBridge { road: s("R"), water: s("W"), kind: Some(s("bascule")), clearance: Some(2.0) }),
+        Edit::River(RiverEdit::SetLakeOutflow { lake: Pick::Name(s("L")), river: None }),
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();
     let table: BTreeSet<&str> = commands::all().iter().filter(|c| c.kind == Kind::Edit).map(|c| c.name.as_str()).collect();

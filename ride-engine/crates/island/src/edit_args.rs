@@ -49,11 +49,15 @@ impl Edit {
             SetExtent { .. } => "set-extent",
             AddSector { .. } => "add-sector",
             RemoveSector { .. } => "remove-sector",
+            River(r) => r.command(),
         }
     }
 
     /// Its arguments, read back by `Edit::new`.
     pub fn args(&self) -> Json {
+        if let Edit::River(r) = self {
+            return r.args();
+        }
         let mut o = Json::object(vec![]);
         let mut put = |key: &str, value: Option<Json>| {
             if let Some(v) = value {
@@ -289,6 +293,7 @@ impl Edit {
                 put("maxX", n(*max_x));
                 put("maxY", n(*max_y));
             }
+            River(_) => unreachable!("written by RiverEdit::args"),
         }
         o
     }

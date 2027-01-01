@@ -203,6 +203,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
                 Ok(())
             })?;
         }
+        River(r) => crate::river_apply::apply(r, doc)?,
         _ => crate::apply_more::apply(edit, doc)?,
     }
     Ok(())

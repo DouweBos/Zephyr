@@ -33,6 +33,12 @@ pub enum Shape {
     /// A coast ring: `[[x, y, kind], [x, y, "cliff", height], …]`, at least three.
     Coast,
     Sectors,
+    /// A list of numbers, or null to clear it.
+    NullableNumbers,
+    /// A string, or null to clear it.
+    NullableString,
+    /// A river's banks: `{freeboard, crest, slope, inner, sides}`, or null for none.
+    Banks,
 }
 
 #[derive(Clone, Debug)]
@@ -113,6 +119,19 @@ fn schema(shape: &Shape) -> Json {
             Json::object(vec![("type", Json::str("array")), ("items", row)])
         }
         Shape::NullableNumber => Json::object(vec![("type", Json::array(vec![Json::str("number"), Json::str("null")]))]),
+        Shape::NullableNumbers => Json::object(vec![("type", Json::array(vec![Json::str("array"), Json::str("null")])), ("items", ty("number"))]),
+        Shape::NullableString => Json::object(vec![("type", Json::array(vec![Json::str("string"), Json::str("null")]))]),
+        Shape::Banks => {
+            let n = |d: &str| Json::object(vec![("type", Json::str("number")), ("description", Json::str(d))]);
+            let props = Json::object(vec![
+                ("freeboard", n("Crest above the water, metres.")),
+                ("crest", n("Crest width, metres.")),
+                ("slope", n("Land side, 1:n.")),
+                ("inner", n("Water side, 1:n.")),
+                ("sides", Json::object(vec![("type", Json::str("string")), ("enum", Json::array(["both", "left", "right"].map(Json::str).to_vec()))])),
+            ]);
+            Json::object(vec![("type", Json::array(vec![Json::str("object"), Json::str("null")])), ("properties", props), ("additionalProperties", Json::bool(false))])
+        }
         Shape::Pick => Json::object(vec![("type", Json::array(vec![Json::str("integer"), Json::str("string")]))]),
         Shape::Edits => {
             let edit = Json::object(vec![

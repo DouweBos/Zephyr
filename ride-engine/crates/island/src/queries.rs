@@ -15,6 +15,7 @@ pub fn run(command: &str, args: &Json, editor: &Editor) -> R<Json> {
         "profile" => profile(args, editor),
         "validate" => Ok(validate(editor)),
         "coast" => coast(editor),
+        "show-river" => crate::river_queries::show(args.str_at("river"), editor),
         _ => Err(format!("no query called {command}")),
     }
 }
@@ -297,6 +298,9 @@ fn routes(editor: &Editor) -> R<Json> {
 fn profile(args: &Json, editor: &Editor) -> R<Json> {
     let p = make(&editor.document)?;
     let step = profile_step(args);
+    if let Some(river) = args.str_at("river") {
+        return crate::river_queries::profile(river, step, editor);
+    }
     let points = if let Some(road) = args.str_at("road") {
         p.profile_road(road, step).ok_or_else(|| format!("no road called {road}"))?
     } else if let Some(route) = args.str_at("route") {

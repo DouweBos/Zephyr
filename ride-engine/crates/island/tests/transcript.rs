@@ -85,15 +85,47 @@ fn the_tool_answers_as_swift_did() {
     assert!(failures.is_empty(), "{} of {} steps differ:\n{}", failures.len(), script["steps"].as_array().unwrap().len(), failures.join("\n"));
 }
 
-/// Commands added since Swift's tool (Summit Isle's hub, road decks, the extent and surfaces), left out of listings
+/// Commands added since Swift's tool (Summit Isle's hub, road decks, the extent and surfaces, rivers), left out of listings
 /// before comparing.
-const NEWER: [&str; 10] = [
-    "remove-bridge", "set-hub", "remove_bridge", "set_hub", "set-extent", "set_extent", "add-sector", "add_sector", "remove-sector",
+const NEWER: [&str; 34] = [
+    "remove-bridge",
+    "set-hub",
+    "remove_bridge",
+    "set_hub",
+    "set-extent",
+    "set_extent",
+    "add-sector",
+    "add_sector",
+    "remove-sector",
     "remove_sector",
+    "add-river",
+    "set-river",
+    "remove-river",
+    "move-river-point",
+    "insert-river-point",
+    "remove-river-point",
+    "set-river-point",
+    "add-structure",
+    "remove-structure",
+    "set-road-bridge",
+    "set-lake-outflow",
+    "show-river",
+    "add_river",
+    "set_river",
+    "remove_river",
+    "move_river_point",
+    "insert_river_point",
+    "remove_river_point",
+    "set_river_point",
+    "add_structure",
+    "remove_structure",
+    "set_road_bridge",
+    "set_lake_outflow",
+    "show_river",
 ];
 
 /// Arguments and summary keys added since, taken out of ours.
-const NEWER_KEYS: [&str; 3] = ["deck", "sectors", "extent"];
+const NEWER_KEYS: [&str; 5] = ["deck", "sectors", "extent", "river", "labels"];
 
 /// Wording re-decided since: walls went from 14% to 22% (aeolia-world-design.md, 2027-01-01). Ours, then Swift's.
 const REDECIDED: [(&str, &str); 3] = [

@@ -133,6 +133,8 @@ pub enum Edit {
     /// A surface laid over `from`…`to`, shares of the road from its start, optionally named (a timed sector).
     AddSector { road: String, sector: SectorRow },
     RemoveSector { road: String, index: i64 },
+    /// Rivers, their structures, a road's bridges and a lake's outflow (`river_edit.rs`).
+    River(crate::river_edit::RiverEdit),
 }
 
 /// Reads arguments, naming what's missing or the wrong shape.
@@ -330,6 +332,9 @@ impl Edit {
         let names: Vec<&str> = spec.params.iter().map(|p| p.name.as_str()).collect();
         a.check_keys(&names)?;
         use Edit::*;
+        if crate::river_edit::NAMES.contains(&spec.name.as_str()) {
+            return crate::river_edit::RiverEdit::new(&spec.name, node).map(River);
+        }
         Ok(match spec.name.as_str() {
             "add-junction" => AddJunction {
                 id: a.string("id")?,

@@ -54,6 +54,7 @@ pub fn render(editor: &Editor, args: &Json) -> R<(Vec<u8>, Json)> {
     let (w, h) = (view.width, view.height());
     let mut canvas = Canvas::new(w, h);
     ground(&preview, &view, &mut canvas);
+    rivers(&preview, &view, args.str_at("labels") == Some("levels"), &mut canvas);
     overlay(&preview, &view, args.str_at("highlight"), &mut canvas);
     let mut image = image::RgbaImage::new(w as u32, h as u32);
     for (k, px) in image.pixels_mut().enumerate() {
@@ -102,6 +103,7 @@ fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
     let (w, mpp) = (view.width, view.mpp());
     let (sea, shallow, water) = ([0.20, 0.45, 0.62], [0.36, 0.62, 0.72], [0.26, 0.56, 0.72]);
     let (rock, snow, woods) = ([0.55, 0.53, 0.50], [0.95, 0.96, 0.97], [0.22, 0.38, 0.20]);
+    let dyke = [0.33, 0.45, 0.22];
     let l = [-0.6f64, 0.55, 0.6];
     let ln = (l[0] * l[0] + l[1] * l[1] + l[2] * l[2]).sqrt();
     let light = [l[0] / ln, l[1] / ln, l[2] / ln];
@@ -114,6 +116,8 @@ fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
             let c = match p.water_level(x, y) {
                 Some(level) if level >= g - 0.05 && g > SEA_LEVEL - 0.5 => water,
                 _ if g < SEA_LEVEL => mix(shallow, sea, (-g / 25.0).min(1.0)),
+                // A dyke's crest, as a darker band beside its water.
+                _ if p.land.crest_at(x, y).is_some() => dyke,
                 _ => {
                     let (biome, forest) = p.cover(x, y);
                     let mut c = biome_color(biome);
@@ -142,6 +146,30 @@ fn road_style(c: RoadClass) -> (Rgba, f64) {
         RoadClass::Pass => ([0.55, 0.24, 0.16, 1.0], 2.0),
         RoadClass::Coast => ([0.20, 0.30, 0.45, 1.0], 2.0),
         RoadClass::Dyke => ([0.30, 0.45, 0.22, 1.0], 1.6),
+    }
+}
+
+/// Each river's structures as bars across it, and with `levels` each point's water level.
+fn rivers(p: &Preview, view: &View, levels: bool, c: &mut Canvas) {
+    let scale = 1f64.max(view.width as f64 / 900.0);
+    for w in &p.land.waters {
+        let pts = &w.line.points;
+        for s in &w.extras.structures {
+            let k = (s.at.floor() as usize).min(pts.len().saturating_sub(2));
+            let t = s.at - k as f64;
+            let (x, y) = (pts[k].x + (pts[k + 1].x - pts[k].x) * t, pts[k].y + (pts[k + 1].y - pts[k].y) * t);
+            let (tx, ty) = w.tangent(k);
+            let half = w.width(k, t) / 2.0 + 6.0;
+            let (a, b) = (view.pixel(x - ty * half, y + tx * half), view.pixel(x + ty * half, y - tx * half));
+            c.stroke(&[a, b], 2.5 * scale, [0.15, 0.13, 0.12, 1.0], None, false);
+        }
+        if levels {
+            for (q, level) in pts.iter().zip(&w.levels) {
+                let (x, y) = view.pixel(q.x, q.y);
+                c.disc(x, y, 2.0 * scale, [0.1, 0.25, 0.45, 1.0]);
+                c.label(&format!("{level:.1}"), x + 4.0 * scale, y - 4.0 * scale, 9.0 * scale, [0.05, 0.15, 0.35, 1.0]);
+            }
+        }
     }
 }
 
