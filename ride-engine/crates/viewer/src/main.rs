@@ -324,6 +324,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let passes: Vec<String> = sums.iter().map(|(l, ms)| format!("{l} {:.2}", ms / 20.0)).collect();
         eprintln!("gpu {total:.2} ms: {}", passes.join(", "));
         eprintln!("gpu frame {frame:.2} ms, first pass's start to last pass's end");
+        for (part, c) in render::stats::take() {
+            eprintln!("draws {part}: {} calls, {} instances, {:.1}k triangles", c.draws, c.instances, c.triangles as f32 / 1000.0);
+        }
     }
 
     let image = gpu.read_back(&target, args.size)?;

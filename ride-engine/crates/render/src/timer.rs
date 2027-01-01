@@ -2,7 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 
-const CAPACITY: u32 = 32;
+const CAPACITY: u32 = 96;
 /// The label `read` gives the whole frame, first pass's start to last pass's end.
 pub const FRAME: &str = "frame";
 

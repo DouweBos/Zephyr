@@ -138,6 +138,7 @@ impl Pass {
         let stride = size_of::<Instance>() as u64;
         pass.set_vertex_buffer(1, d.instances.slice(d.first as u64 * stride..(d.first + d.count) as u64 * stride));
         pass.set_index_buffer(d.part.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+        crate::stats::count(d.part.mesh.count, d.count);
         pass.draw_indexed(0..d.part.mesh.count, 0, 0..d.count);
     }
 
@@ -201,6 +202,7 @@ impl Pass {
                 pass.set_bind_group(1, &body.parts[*material].material.bind_group, &[]);
                 pass.set_vertex_buffer(0, caster.vertices.slice(..));
                 pass.set_index_buffer(caster.indices.slice(..), wgpu::IndexFormat::Uint32);
+                crate::stats::count(caster.count, 1);
                 pass.draw_indexed(0..caster.count, 0, 0..1);
             }
             for part in body.parts.iter().filter(|p| merged.is_none() || p.cutout) {
@@ -208,6 +210,7 @@ impl Pass {
                 pass.set_bind_group(1, &part.material.bind_group, &[]);
                 pass.set_vertex_buffer(0, part.vertices.slice(..));
                 pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+                crate::stats::count(count, 1);
                 pass.draw_indexed(0..count, 0, 0..1);
             }
         }

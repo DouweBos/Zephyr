@@ -454,6 +454,7 @@ impl Life {
         pass.set_vertex_buffer(0, m.vertices.slice(..));
         pass.set_vertex_buffer(1, c.instances.slice(..));
         pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+        crate::stats::count(m.count, c.count);
         pass.draw_indexed(0..m.count, 0, 0..c.count);
     }
 

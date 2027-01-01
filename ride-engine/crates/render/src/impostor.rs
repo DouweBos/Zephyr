@@ -179,6 +179,7 @@ impl Impostors {
         pass.set_vertex_buffer(0, card.vertices.slice(..));
         // An offset into the instances rather than a first instance: WebGL2 has no base instance.
         pass.set_vertex_buffer(1, instances.slice(first as u64 * stride..(first + count) as u64 * stride));
+        crate::stats::count(12, count);
         pass.draw_indexed(0..12, 0, 0..count);
     }
 

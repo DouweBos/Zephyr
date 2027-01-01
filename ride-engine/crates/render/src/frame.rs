@@ -98,6 +98,7 @@ impl Renderer {
         }
 
         let mut encoder = device.create_command_encoder(&Default::default());
+        stats::reset();
         if let Some(t) = self.targets.as_mut().filter(|t| t.fresh) {
             ao::Ao::clear(&mut encoder, &t.ao.view);
             t.fresh = false;
@@ -146,20 +147,28 @@ impl Renderer {
             }
             let frustum = Frustum::new(*light);
             let texel = shadow::texel(*light);
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("shadow"),
-                color_attachments: &[],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.shadows.layers[i],
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
-                    stencil_ops: None,
-                }),
-                timestamp_writes: self.timer.as_ref().and_then(|t| t.span("shadows", i == 0, i == shadow::FAR || (!refresh_far && i + 1 == shadow::FAR))),
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
+            let layer = &self.shadows.layers[i];
+            let timer = self.timer.as_ref();
+            let stamps = |label: &'static str| match self.split {
+                0 => timer.and_then(|t| t.span("shadows", i == 0, i == shadow::FAR || (!refresh_far && i + 1 == shadow::FAR))),
+                1 => timer.and_then(|t| t.pass(["shadow riders", "shadow scene", "shadow far"][i])),
+                _ => timer.and_then(|t| t.pass(label)),
+            };
+            let mut pass = depth_pass(&mut encoder, layer, true, stamps("sh riders"));
+            stats::part(["shadow riders", "shadow scene", "shadow far"][i]);
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_bind_group(0, &self.shadows.bind_groups[i], &[]);
+            // Split at 2: each caster in a pass of its own, timed apart.
+            macro_rules! next {
+                ($label:expr) => {
+                    if self.split >= 2 {
+                        drop(pass);
+                        pass = depth_pass(&mut encoder, layer, false, stamps($label));
+                        pass.set_pipeline(&self.shadow_pipeline);
+                        pass.set_bind_group(0, &self.shadows.bind_groups[i], &[]);
+                    }
+                };
+            }
             if self.skips("shadows") {
                 continue;
             }
@@ -172,23 +181,28 @@ impl Renderer {
             if i == shadow::RIDERS {
                 continue;
             }
+            next!("sh scenery");
             draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, self.parts(), casts);
             // Grass and animals cast too small a shadow to see in the far cascade.
             if !far && !self.skips("cover") && !self.skips("cshadow") {
+                next!("sh cover");
                 for d in ground_shadows.iter().filter(|d| d.mesh.material.casts() && frustum.sees(d.min, d.max)) {
                     d.issue(&mut pass);
                 }
             }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dshadow")) {
+                next!("sh trees");
                 let woods = self.ground.trees(eye, true);
                 let from = if far { dressing::trees::SHADOW_IMPOSTOR_FROM } else { dressing::trees::SCENE_SHADOW_IMPOSTOR_FROM };
                 dressing.shadow(&mut pass, scene, &woods, &self.shadows.bind_groups[i], from, texel, &|a, b| frustum.sees(a, b));
                 if let Some(impostors) = self.impostors.as_ref().filter(|_| !self.skips("impostors") && !self.skips("ishadow")) {
+                    next!("sh impostors");
                     let groups = scene.tiles.values().flat_map(|t| &t.trees).chain(woods.into_iter());
                     impostors.shadow.draw(&mut pass, impostors, groups, &self.shadows.bind_groups[i], eye, from, &|a, b| frustum.sees(a, b));
                 }
             }
             if let Some(life) = self.life.as_ref().filter(|_| !far && !self.skips("life")) {
+                next!("sh life");
                 life.shadow(&mut pass, &self.shadows.bind_groups[i], eye, &|a, b| frustum.sees(a, b));
             }
         }
@@ -197,26 +211,21 @@ impl Renderer {
         let targets = self.targets.as_ref().unwrap();
         {
             let frustum = Frustum::new(clip_from_world);
-            let attachment = |view| {
-                Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
-                })
-            };
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("scene"),
-                color_attachments: &[attachment(&targets.color.view), attachment(&targets.motion.view)],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &targets.depth.view,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Store }),
-                    stencil_ops: None,
-                }),
-                timestamp_writes: self.timer.as_ref().and_then(|t| t.pass("scene")),
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
+            let timer = self.timer.as_ref();
+            let split = self.split > 0;
+            let mut pass = scene_pass(&mut encoder, targets, true, timer.and_then(|t| t.pass(if split { "scenery" } else { "scene" })));
+            stats::part("scenery");
+            // Split: each part of the scene in a pass of its own, timed apart.
+            macro_rules! next {
+                ($label:expr) => {
+                    stats::part($label);
+                    if split {
+                        drop(pass);
+                        pass = scene_pass(&mut encoder, targets, false, timer.and_then(|t| t.pass($label)));
+                        pass.set_bind_group(0, &bind_group, &[]);
+                    }
+                };
+            }
             pass.set_bind_group(0, &bind_group, &[]);
             let surfaces = &self.surfaces;
             let sighted = if scene.view == HIGH && !self.skips("sight") { self.sighted.as_slice() } else { &[] };
@@ -229,12 +238,15 @@ impl Renderer {
             let scenery = draw::Parts { ground: false, scenery: parts.scenery, without_gate: None };
             draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, scenery, select);
             if !self.skips("riders") {
+                next!("riders");
                 draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), 0.0, None, select);
             }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dscene")) {
+                next!("trees");
                 dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| frustum.sees(a, b));
             }
             if self.ground_cover && !self.skips("cover") && !self.skips("cscene") {
+                next!("cover");
                 let mut bound = None;
                 for d in ground_draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
                     if bound != Some(d.mesh.material) {
@@ -246,17 +258,20 @@ impl Renderer {
                 self.ground.draw(&mut pass, scene, eye, &|min, max| frustum.sees(min, max));
             }
             if let Some(impostors) = self.impostors.as_ref().filter(|_| !self.skips("impostors")) {
+                next!("impostors");
                 let woods = self.ground.trees(eye, false);
                 let groups = scene.tiles.values().flat_map(|t| &t.trees).chain(woods.into_iter());
                 impostors.draw(&mut pass, groups, eye, &|min, max| frustum.sees(min, max));
             }
             if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
+                next!("life");
                 pass.set_bind_group(0, &bind_group, &[]);
                 life.draw(&mut pass, eye, &|min, max| frustum.sees(min, max));
             }
             // The ground after the cut-out trees, grass and life, so depth rejects its costly shading wherever they
             // cover it: the GPU's hidden surface removal can't see through their discards.
             if parts.ground && !self.skips("gscene") {
+                next!("ground");
                 pass.set_bind_group(0, &bind_group, &[]);
                 draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, draw::Parts { ground: true, scenery: false, without_gate: None }, select);
             }
@@ -266,10 +281,12 @@ impl Renderer {
             }
             // The sky last, only where nothing was drawn, so its cloud march runs on sky pixels alone.
             if !self.skips("sky") {
+                next!("sky draw");
                 self.sky.draw(&mut pass);
             }
         }
 
+        stats::part("other");
         let view_projection = Mat4::from_translation(offset) * projection;
         if !self.skips("ao") {
             self.ao.run(
@@ -357,4 +374,40 @@ fn halton(i: u64) -> (f32, f32) {
         r
     };
     (radical(i, 2) - 0.5, radical(i, 3) - 0.5)
+}
+
+/// A pass into a shadow cascade's layer, cleared or carrying on from the last.
+fn depth_pass<'e>(encoder: &'e mut wgpu::CommandEncoder, layer: &wgpu::TextureView, clear: bool, stamps: Option<wgpu::RenderPassTimestampWrites<'_>>) -> wgpu::RenderPass<'e> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("shadow"),
+        color_attachments: &[],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: layer,
+            depth_ops: Some(wgpu::Operations { load: if clear { wgpu::LoadOp::Clear(1.0) } else { wgpu::LoadOp::Load }, store: wgpu::StoreOp::Store }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: stamps,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}
+
+/// The scene pass into the colour, motion and depth targets, cleared or carrying on from the last.
+fn scene_pass<'e>(encoder: &'e mut wgpu::CommandEncoder, targets: &Targets, clear: bool, stamps: Option<wgpu::RenderPassTimestampWrites<'_>>) -> wgpu::RenderPass<'e> {
+    let attachment = |view| {
+        let load = if clear { wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT) } else { wgpu::LoadOp::Load };
+        Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: None, ops: wgpu::Operations { load, store: wgpu::StoreOp::Store } })
+    };
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("scene"),
+        color_attachments: &[attachment(&targets.color.view), attachment(&targets.motion.view)],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: &targets.depth.view,
+            depth_ops: Some(wgpu::Operations { load: if clear { wgpu::LoadOp::Clear(0.0) } else { wgpu::LoadOp::Load }, store: wgpu::StoreOp::Store }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: stamps,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
 }

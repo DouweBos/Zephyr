@@ -207,6 +207,7 @@ impl Renderer {
             batches: batch::Batches::default(),
             timer: None,
             skip: std::env::var("RIDE_SKIP").map(|s| s.split(',').map(str::to_owned).collect()).unwrap_or_default(),
+            split: std::env::var("RIDE_SPLIT").ok().and_then(|s| s.parse().ok()).unwrap_or(0),
             dressing: None,
             life: None,
             impostors: None,

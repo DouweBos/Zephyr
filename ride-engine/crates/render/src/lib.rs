@@ -28,6 +28,7 @@ pub mod retire;
 pub mod scene;
 mod setpieces;
 mod shadow;
+pub mod stats;
 mod sky;
 mod targets;
 mod textures;
@@ -210,6 +211,9 @@ pub struct Renderer {
     /// impostors, life, ssr, lod; dshadow, dscene, cshadow and cscene for the dressing's or cover's shadows or scene
     /// alone, gscene for the ground in the scene alone, ishadow for the impostors' shadows): for measuring what each costs.
     skip: Vec<String>,
+    /// From `RIDE_SPLIT`: 1 times each shadow cascade and each part of the scene pass on its own, 2 also each caster
+    /// in the cascades; each part's draws are counted (`stats`). Splitting costs a little: for measuring only.
+    split: u8,
     /// Zephyr World's models' pipelines, made once a scene with its assets is drawn.
     dressing: Option<dressing::Pass>,
     ground: ground::GroundCover,

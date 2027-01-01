@@ -62,11 +62,13 @@ pub fn batches(
             }
             for item in g.items.iter().filter(|i| frustum.sees(i.min, i.max)) {
                 if batches.base_vertex {
+                    crate::stats::count(item.count, 1);
                     pass.draw_indexed(item.first..item.first + item.count, item.base_vertex, 0..1);
                 } else {
                     // WebGL2 has no base vertex: the vertex buffer starts at the item instead.
                     let at = item.base_vertex as u64 * size_of::<crate::mesh::Vertex>() as u64;
                     pass.set_vertex_buffer(0, g.vertices.slice(at..));
+                    crate::stats::count(item.count, 1);
                     pass.draw_indexed(item.first..item.first + item.count, 0, 0..1);
                 }
             }
@@ -91,6 +93,7 @@ pub fn batches(
                     pass.set_vertex_buffer(1, placed.instances.slice(..));
                     pass.set_index_buffer(part.indices.slice(..), wgpu::IndexFormat::Uint32);
                     for &(a, b) in ranges {
+                        crate::stats::count(part.count, b - a);
                         pass.draw_indexed(0..part.count, 0, a..b);
                     }
                 }
@@ -144,6 +147,7 @@ pub fn riders(
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
             pass.set_vertex_buffer(1, instance.slice(..));
             pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+            crate::stats::count(count, 1);
             pass.draw_indexed(0..count, 0, 0..1);
         }
     }

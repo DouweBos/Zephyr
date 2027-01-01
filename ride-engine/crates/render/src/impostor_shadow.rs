@@ -116,6 +116,7 @@ impl ImpostorShadow {
                 if let Some((first, count)) = run.take() {
                     pass.set_vertex_buffer(1, g.instances.slice(first as u64 * stride..(first + count) as u64 * stride));
                     // The front picture's card alone.
+                    crate::stats::count(6, count);
                     pass.draw_indexed(0..6, 0, 0..count);
                 }
             };

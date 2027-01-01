@@ -256,6 +256,7 @@ impl GroundCover {
                         continue;
                     }
                     pass.set_vertex_buffer(1, buffer.slice(offset..offset + count as u64 * stride));
+                    crate::stats::count(mesh.count, count);
                     pass.draw_indexed(0..mesh.count, 0, 0..count);
                 }
             }
@@ -326,6 +327,7 @@ impl Draw<'_> {
         pass.set_vertex_buffer(0, self.mesh.vertices.slice(..));
         pass.set_vertex_buffer(1, self.instances.slice(..));
         pass.set_index_buffer(self.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+        crate::stats::count(self.mesh.count, self.count);
         pass.draw_indexed(0..self.mesh.count, 0, 0..self.count);
     }
 }
