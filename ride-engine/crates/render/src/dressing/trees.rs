@@ -46,11 +46,12 @@ pub struct Species {
     foliage: &'static str,
     /// Weights in open country, by water (lakeshores, marsh) and on the heath; all nought for one placed by hand
     /// (the farms' apple trees).
-    habitat: [f32; 3],
+    pub habitat: [f32; 3],
 }
 
-/// Within a kind, the woodland species come first: the horizon's woods draw only those (`woodland`).
-pub const SPECIES: [Species; 16] = [
+/// Within a kind, the woodland species come first: the horizon's woods draw only those (`woodland`). The climates' own
+/// species come last, with no habitat, so only a climate naming them grows them (aeolia-climates.md).
+pub const SPECIES: [Species; 20] = [
     Species { kind: 0, file: "oak_0", height: 10.5, bark: [0.38, 0.33, 0.28], tint: [0.62, 0.74, 0.34], foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
     Species { kind: 0, file: "oak_1", height: 11.0, bark: [0.38, 0.33, 0.28], tint: [0.6, 0.72, 0.33], foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
     Species { kind: 0, file: "beech_0", height: 11.5, bark: [0.52, 0.52, 0.49], tint: [0.5, 0.74, 0.36], foliage: "broadleaf", habitat: [0.17, 0.0, 0.04] },
@@ -67,7 +68,14 @@ pub const SPECIES: [Species; 16] = [
     Species { kind: 2, file: "conifer_1", height: 17.4, bark: [0.34, 0.27, 0.22], tint: [0.48, 0.64, 0.4], foliage: "conifer", habitat: [0.32, 0.3, 0.3] },
     Species { kind: 2, file: "fir_0", height: 16.0, bark: [0.4, 0.36, 0.33], tint: [0.44, 0.62, 0.42], foliage: "conifer", habitat: [0.22, 0.2, 0.1] },
     Species { kind: 2, file: "pine_0", height: 16.5, bark: [0.55, 0.36, 0.25], tint: [0.54, 0.68, 0.4], foliage: "conifer", habitat: [0.14, 0.2, 0.3] },
+    Species { kind: 0, file: "olive_0", height: 5.8, bark: [0.56, 0.54, 0.5], tint: [0.7, 0.76, 0.78], foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 0, file: "olive_1", height: 6.4, bark: [0.56, 0.54, 0.5], tint: [0.68, 0.75, 0.76], foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 2, file: "cypress_0", height: 18.0, bark: [0.42, 0.34, 0.28], tint: [0.38, 0.5, 0.3], foliage: "conifer", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 2, file: "stone_pine_0", height: 14.5, bark: [0.52, 0.34, 0.24], tint: [0.5, 0.64, 0.38], foliage: "conifer", habitat: [0.0, 0.0, 0.0] },
 ];
+
+/// SPECIES before the climates' own: today's trees, whose places in the impostor atlas stay put.
+pub const TEMPERATE_SPECIES: usize = 16;
 
 /// A tree file's stem (`oak_1`) as its kind and its model's place among that kind's.
 pub fn by_file(stem: &str) -> Option<(u8, u8)> {

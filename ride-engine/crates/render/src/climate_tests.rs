@@ -126,3 +126,18 @@ fn a_climate_picks_its_own_species() {
     ground.land = Some(land(unknown));
     assert_eq!(climate_picks(&ground, 2000.0, -80.0), [ClimatePick::Keep; 3], "a model not built yet leaves today's tree");
 }
+
+#[test]
+fn the_climates_trees_grow_only_where_a_climate_names_them() {
+    use crate::dressing::trees::{by_file, pick, Habitat, SPECIES, TEMPERATE_SPECIES};
+    for s in &SPECIES[TEMPERATE_SPECIES..] {
+        assert_eq!(s.habitat, [0.0; 3], "{} has no habitat of its own", s.file);
+    }
+    // Today's trees keep their places among their kind, so pinned trees and the impostor atlas don't move.
+    assert_eq!(by_file("pine_0"), Some((2, 3)));
+    assert_eq!(by_file("apple_0"), Some((0, 7)));
+    let conifers: Vec<usize> = (0..SPECIES.len()).filter(|&i| SPECIES[i].kind == 2).collect();
+    for roll in [0.0, 0.3, 0.6, 0.99] {
+        assert!(conifers[pick(&conifers, Habitat::default(), roll)] < TEMPERATE_SPECIES, "temperate never picks a climate's tree");
+    }
+}

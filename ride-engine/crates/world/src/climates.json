@@ -88,7 +88,7 @@
       "name": "volcanic", "label": "Volcano",
       "grass": "#7c8442", "dry": "#9c8a58", "soil": "#2e2b2a", "rock": "#3a3836", "sand": "#2c2b2b",
       "aridity": 0.6, "snowline": null,
-      "species": { "broadleaf": [], "conifer": ["canary_pine_0"], "shrub": ["shrub_0"] },
+      "species": { "broadleaf": [], "conifer": ["pine_0"], "shrub": ["shrub_0"] },
       "air": { "haze": 1.5, "clouds": -0.1, "sun": 1.12, "shimmer": 0.3, "gust": 1.2 },
       "grade": { "warmth": 0.06, "saturation": 0.95, "contrast": 1.08 },
       "ambience": { "birds": 0.1, "insects": 0.1, "frogs": 0, "water": 0, "wind": 0.7 },

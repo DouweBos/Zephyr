@@ -46,12 +46,22 @@ The art direction's base stays everywhere: slightly saturated, teal-leaning wate
 | lakes (the Italian lakes) | a warm green, pale limestone | olive, lime, cypress | soft warm haze, calm, a warm grade; birds and water |
 | canyon (red rock and the Pan) | khaki scrub on red sand, red sandstone, no snow | no trees, scrub only | clear and dry, rain mostly held off, a hard sun, heat shimmer, gusts; silence, the odd insect |
 | mediterranean (the Riviera) | dusty olive-green on terra rossa, pale limestone, pale sand, no snow | olive, stone pine, cypress | less cloud and rain, a strong sun, summer haze, a warm grade; cicadas |
-| volcanic (Fire Mountain) | sparse yellow-green on black cinder, basalt, black sand, no snow | Canary pine | haze (vog), a hard sun, shimmer on the cinder; wind |
+| volcanic (Fire Mountain) | sparse yellow-green on black cinder, basalt, black sand, no snow | pines (Scots pine until the Canary pine's model exists) | haze (vog), a hard sun, shimmer on the cinder; wind |
 | jungle (the Jungle Coast) | a deep lush green on red-brown earth, mossy basalt, no snow | today's broadleaf until the jungle's models exist | steam and fog, showers under cloud, humid haze, a warm wet grade; frogs, insects and birds |
 | atlantic (Cork's coast) | a saturated wet green on dark earth, grey stone, no snow | today's species | soft drizzle under cloud, a soft sun, gusts off the sea; a saturated, cool grade; birds, sea and wind |
 | coastfog (San Francisco's bay) | golden dry grass hills, tan rock, no snow | oak, pine, cypress | advection fog banks lying low (below about 280 m) and clearing higher up, otherwise clear; cool sea air; birds, sea and wind |
 | aegean (Athens, Nafplio) | sparse olive-green on pale earth, pale limestone and marble, pale sand, no snow | olive, cypress | almost cloudless and dry, a hard bright sun, crisp air (less haze than the Riviera's), shimmer, high contrast; cicadas |
 | urban (New York's riverside) | a tired park green, concrete grey, no snow | limes in streets and parks, no conifers | street-level haze, a slightly dimmed sun, calm, a muted grade; the city's hum, the river |
+
+### The climates' trees
+
+Modelled for the climates from photographs of the real trees (observed), drawn only where a climate names them; today's trees keep their places and picks:
+
+| Model | The real tree | Drawn as |
+| --- | --- | --- |
+| olive_0, olive_1 | a grove olive: a squat, gnarled pale bole forking low into three or four scaffold limbs, an open crown wider than tall (5–7 m) of small grey-green masses with sky between | a pale, tapering-little bole with stout limbs, a broad open crown, a cool grey-green tint |
+| cypress_0 | an Italian cypress: a narrow dark flame 15–20 m tall and 2–3 m wide, widest low down, drawn to a sharp point | a flame-profiled column of scale-leaf clumps, near-black green |
+| stone_pine_0 | a stone pine: a tall orange-brown bole forking high into stout rising limbs under a broad, flat-topped dome with a flat underside | a stout bole, visible forking limbs, a flat, open dome about as wide as the tree is tall |
 
 ### How it's drawn
 
@@ -125,6 +135,7 @@ Status: observed
 - How sharply should each border blend? The rain shadow over the Divide should be quick, the dunes into the polder gradual: each profile's border width is a first guess until the reshape puts them side by side (awaits confirmation).
 - Water tint per climate (a glacier lake's milky turquoise, a Riviera's clear blue) waits for the rivers' water work (phase 2) to settle the water shader (awaits confirmation).
 - The app's soundscape should read the climate's ambient bed at the rider (`Soundscape`'s `Ambience`): a Swift change through the FFI, not built yet (awaits confirmation).
+- The Canary pine needs a long-needle leaf atlas before its model reads as a pine rather than a broadleaf; the volcano grows the Scots pine until then (awaits confirmation).
 - The jungle's palms, tree ferns and canopy trees, the canyon's juniper and sage, and the alpine larch and dwarf pine are still to model, in phases 8–10 (awaits confirmation).
 
 ## Implementations

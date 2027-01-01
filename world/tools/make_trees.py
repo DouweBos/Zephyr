@@ -24,12 +24,15 @@ class Species:
 
     `foliage` is how the leaves hang: "twigs" (cards along the outer twigs), "clumps" (cards over round clumps at the
     `clump_level` branches' ends, so the crown reads as full, rounded masses) or "column" (clumps stacked up the leader
-    into a Lombardy poplar's spindle). `leader` metres of trunk carry on up through the crown."""
+    into a Lombardy poplar's spindle, or with `profile="flame"` an Italian cypress's). `leader` metres of trunk carry on
+    up through the crown. `taper` is how much of its girth the trunk loses up its length, `limb` a child's girth against
+    its parent's where it leaves."""
 
     defaults = dict(leader=0.0, wander=0.12, foliage="twigs", clump_level=2, clump_radius=(1.5, 2.0), clump_flat=1.0,
                     clump_cards=11.0, clump_low=-0.75, twig_levels=(), fronds=False, cone=False, face_up=0.0,
                     taper_children=False, flare=1.6, mid_keep=0.26, clump_gap=0.82, clump_inner=1.6, whorl=0, mid_bark=2,
-                    hollow=0.0, holes=0.0, lift=0.0, lobes=0, spacing=0.0, grow=1.0, hang_from=0.2)
+                    hollow=0.0, holes=0.0, lift=0.0, lobes=0, spacing=0.0, grow=1.0, hang_from=0.2, profile="spindle",
+                    taper=0.85, limb=0.55)
 
     def __init__(self, **kw):
         self.__dict__.update(Species.defaults)
@@ -94,6 +97,29 @@ SPECIES = {
                     leaf_size=(1.25, 1.6), leaf_every=0.28, leaf_levels=(1, 2), crown=(0, 0, 11), face_up=0.3,
                     foliage="clumps", clump_level=2, clump_radius=(1.0, 1.35), clump_flat=0.45, clump_cards=24.0, clump_inner=9.0, clump_gap=1.0,
                     clump_low=-0.5, flare=1.4),
+    # The climates' species (spec/composites/aeolia-climates.md), drawn only where a climate names them.
+    # An olive in a grove: a short gnarled bole forking low into three or four leaning scaffold limbs, an open crown
+    # wider than tall of small silver-green masses with sky between.
+    "olive": Species(height=1.3, trunk_radius=0.34, taper=0.3, limb=0.72, levels=3, children=(4, 4, 5), angle=(40, 44, 40),
+                     length=(2.6, 1.9, 1.0), start=(0.9, 0.3, 0.25), droop=(0.0, 0.04, 0.06, 0.1), up=(0.2, 0.1, 0.08, 0.04),
+                     wander=0.28, leaf_size=(0.5, 0.68), leaf_every=0.2, leaf_levels=(2, 3), crown=(0, 0, 3.6), flare=1.4,
+                     foliage="clumps", clump_level=3, clump_radius=(0.7, 0.95), clump_flat=0.72, clump_cards=70.0,
+                     clump_inner=9.0, clump_gap=1.0, hollow=0.3, spacing=0.66, grow=1.15, holes=0.14, lobes=2, lift=1.0,
+                     bark_levels=2),
+    # An Italian cypress: a dark flame, widest low down and drawn to a sharp point, its shoots hugging the leader.
+    "cypress": Species(height=0.8, leader=17.0, trunk_radius=0.26, levels=1, children=(72,), angle=(16,),
+                       length=(2.0,), start=(0.03,), droop=(0.0, 0.0), up=(0.6, 0.6), wander=0.05,
+                       leaf_size=(0.9, 1.2), leaf_every=0.2, leaf_levels=(1,), crown=(0, 0, 8.0), taper_children=True,
+                       foliage="column", profile="flame", clump_radius=(1.05, 1.3), clump_cards=30.0, mid_keep=0.3,
+                       bark_levels=0),
+    # A stone pine: a tall bare bole forking high into stout rising limbs under a broad, flat-topped dome of needle
+    # masses, gaps between them and a flat underside.
+    "stone_pine": Species(height=6.2, leader=0.3, trunk_radius=0.5, taper=0.45, limb=0.7, levels=3, children=(6, 5, 3),
+                          angle=(56, 52, 44), length=(6.0, 3.0, 1.4), start=(0.9, 0.35, 0.3), droop=(0.0, 0.0, 0.1, 0.14),
+                          up=(0.4, 0.06, 0.04, 0.03), wander=0.18, leaf_size=(1.2, 1.55), leaf_every=0.28, leaf_levels=(2, 3),
+                          crown=(0, 0, 9.0), face_up=0.45, foliage="clumps", clump_level=3, clump_radius=(1.3, 1.6),
+                          clump_flat=0.42, clump_low=-0.3, clump_cards=22.0, clump_inner=9.0, clump_gap=1.0, hollow=0.2,
+                          spacing=0.66, grow=1.2, holes=0.06, lobes=2, lift=0.8, flare=1.35),
     # Undergrowth: several stems from the ground, leafy throughout.
     "shrub": Species(height=0.0, trunk_radius=0.05, levels=2, children=(7, 5), angle=(40, 45),
                      length=(1.8, 0.8), start=(0.0, 0.2), droop=(0.0, 0.08, 0.15), up=(0.3, 0.3, 0.1),
@@ -108,6 +134,7 @@ PLAN = [
     ("poplar_0", "poplar", 1), ("poplar_1", "poplar", 2),
     ("shrub_0", "shrub", 1), ("shrub_1", "shrub", 2),
     ("conifer_0", "conifer", 1), ("conifer_1", "conifer", 2), ("fir_0", "fir", 1), ("pine_0", "pine", 1),
+    ("olive_0", "olive", 1), ("olive_1", "olive", 4), ("cypress_0", "cypress", 1), ("stone_pine_0", "stone_pine", 1),
 ]
 
 
@@ -153,7 +180,7 @@ def grow(origin, direction, length, radius, level, sp, rng, step=0.35):
         wander = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * (sp.wander if level > 0 else 0.12)
         d = (d + wander + Vector((0, 0, sp.up[level] - sp.droop[level] * t))).normalized()
         points.append(points[-1] + d * (length / n))
-        radii.append(radius * (1 - t * 0.85) + 0.004)
+        radii.append(radius * (1 - t * (sp.taper if level == 0 else 0.85)) + 0.004)
     return Branch(points, radii, level)
 
 
@@ -194,11 +221,11 @@ def tree(sp, seed):
                 cd = (d * math.cos(a) + side * math.sin(a)).normalized()
                 scale = 1.0 - 0.55 * t if sp.taper_children or level > 1 else 1.0 - 0.3 * t
                 if sp.foliage == "column" and level == 1:
-                    scale = column_profile(t) / column_profile(0.3)
+                    scale = spread(sp, t)
                 if sp.cone and level == 1:
                     scale = max(0.06, 1.05 - t)
                 length = sp.length[level - 1] * scale * rng.uniform(0.8, 1.2)
-                child = grow(p, cd, length, max(r * 0.55, 0.012), level, sp, rng, step=0.25 if level > 1 else 0.35)
+                child = grow(p, cd, length, max(r * sp.limb, 0.012), level, sp, rng, step=0.25 if level > 1 else 0.35)
                 nxt.append(child)
         branches.extend(nxt)
         parents = nxt
@@ -312,6 +339,18 @@ def column_profile(t):
     return math.sqrt(min(t / 0.12, 1.0)) * max(1.0 - t ** 2.2, 0.0) ** 0.7
 
 
+def flame_profile(t):
+    """An Italian cypress's flame: full a tenth of the way up, then drawn in steadily to a sharp point."""
+    return math.sqrt(min(t / 0.1, 1.0)) * max(1.0 - t, 0.0) ** 0.85
+
+
+def spread(sp, t):
+    """A column's width a fraction t up its leader against its width a third of the way up."""
+    if sp.profile == "flame":
+        return flame_profile(t) / flame_profile(0.3)
+    return column_profile(t) / column_profile(0.3)
+
+
 def clumps(branches, sp, rng):
     """Round clumps of leaves as (centre, radii): at the ends of the `clump_level` branches and part way along them, or
     for a column stacked up the leader, wide as its spindle."""
@@ -321,14 +360,15 @@ def clumps(branches, sp, rng):
         for b in branches:
             if b.level == 1:
                 t = (b.points[0].z + 0.3) / trunk.length()
-                r = rng.uniform(*sp.clump_radius) * (0.55 + 0.45 * column_profile(t) / column_profile(0.3))
+                floor = 0.55 if sp.profile == "spindle" else 0.2
+                r = rng.uniform(*sp.clump_radius) * (floor + (1 - floor) * spread(sp, t))
                 out.append((b.at(0.75)[0], Vector((r, r, r * 1.25))))
         # The leader itself is wrapped all the way up, so no bare pole shows between the shoots.
         z = 1.4
         while z < trunk.length() - 0.8:
             p, _, _ = trunk.at(z / trunk.length())
             t = z / trunk.length()
-            r = sp.clump_radius[1] * max(0.35, column_profile(t) / column_profile(0.3)) * 0.95
+            r = sp.clump_radius[1] * max(0.35 if sp.profile == "spindle" else 0.12, spread(sp, t)) * 0.95
             out.append((p, Vector((r, r, r * 1.3))))
             z += 1.1
         return out

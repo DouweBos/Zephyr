@@ -282,8 +282,13 @@ fn plan(dressing: &Dressing) -> Vec<Shot> {
     keys.sort();
     let (mut x, mut y) = (0, 0);
     let mut shots = Vec::new();
-    for kind in keys {
+    // Today's trees first, then the climates' own, so adding a climate's species moves no picture of today's.
+    let order = [false, true].into_iter().flat_map(|late| keys.iter().map(move |&k| (k, late)));
+    for (kind, late) in order {
         for (variant, tree) in dressing.trees[&kind].iter().enumerate() {
+            if (tree.species >= crate::dressing::trees::TEMPERATE_SPECIES) != late {
+                continue;
+            }
             let (lo, hi) = tree.bounds;
             let (centre, size) = ((lo + hi) * 0.5, hi - lo);
             let width = size.x.max(size.z) * 1.04;
