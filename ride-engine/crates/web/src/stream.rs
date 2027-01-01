@@ -104,7 +104,7 @@ impl WebStream {
     pub fn plan_toward(&mut self, (x, y): (f64, f64), beyond: Option<(f64, f64)>, now_s: f64, free: usize, apply: &mut dyn FnMut(zwl::Message)) -> Vec<TileKey> {
         self.track(x, y, now_s);
         // As far ahead as on the Mac.
-        let (rx, ry) = TileKey::lead(self.velocity);
+        let (rx, ry) = TileKey::lead(self.velocity, None);
         self.wanted = TileKey::wanted_ahead_among(&self.sight.in_sight(x, y), x, y, (x + rx, y + ry));
         if let Some((bx, by)) = beyond {
             self.wanted.extend(TileKey::wanted_among(&self.sight.in_sight(bx, by), bx, by));

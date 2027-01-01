@@ -53,6 +53,8 @@ pub struct WorldStream {
     wanted: BTreeSet<TileKey>,
     last: Option<((f64, f64), Instant)>,
     velocity: (f64, f64),
+    /// Where the camera looks over the ground (a unit vector), for the lead while it stands.
+    facing: Option<(f64, f64)>,
     /// Why the world couldn't be built, if it couldn't.
     pub error: Option<String>,
     /// The ways through Summit Isle's gates, once the world is in.
@@ -121,6 +123,7 @@ impl WorldStream {
             wanted: BTreeSet::new(),
             last: None,
             velocity: (0.0, 0.0),
+            facing: None,
             error: None,
             ways: None,
         }
@@ -203,7 +206,7 @@ impl WorldStream {
 
     fn stream(&mut self, world: &Arc<World>, (x, y): (f64, f64), beyond: Option<(f64, f64)>, apply: &mut dyn FnMut(zwl::Message)) {
         self.track(x, y, Instant::now());
-        let (rx, ry) = TileKey::lead(self.velocity);
+        let (rx, ry) = TileKey::lead(self.velocity, self.facing);
         self.wanted = TileKey::wanted_ahead(world, x, y, (x + rx, y + ry));
         if let Some((bx, by)) = beyond {
             self.wanted.extend(TileKey::wanted(world, bx, by));
@@ -239,6 +242,12 @@ impl WorldStream {
             let k = zwl::TileKey { level: key.level as u8, x: key.x as i32, y: key.y as i32 };
             apply(zwl::Message::TileRemove(k));
         }
+    }
+
+    /// Where the camera looks, `forward` in map axes (x east, y north), to lead the build that way while it stands.
+    pub fn face(&mut self, forward: (f64, f64)) {
+        let length = forward.0.hypot(forward.1);
+        self.facing = (length > 1e-3).then(|| (forward.0 / length, forward.1 / length));
     }
 
     /// The camera's speed over the ground, smoothed over half a second; a jump (a new lap, a restart) isn't speed.

@@ -193,6 +193,8 @@ impl Engine {
             // The app's hosted ride poses through `poser`, the engine's own ride through its `LiveRide`.
             let beyond = self.poser.as_ref().and_then(|p| p.beyond).or_else(|| self.ride.as_ref().and_then(|r| r.poser.beyond));
             scene.beyond = beyond.map(|(x, y)| glam::Vec2::new(x as f32, -y as f32));
+            let z = scene.camera.transform.z_axis;
+            stream.face((-z.x as f64, z.z as f64));
             stream.update_toward(at, beyond, budget, &mut |m| scene.apply(device, queue, m));
             scene.portal = at.and_then(|(x, y)| stream.portal(x, y));
         }
