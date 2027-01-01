@@ -1616,7 +1616,7 @@
           "venue": "MSSE",
           "doi": "10.1249/MSS.0b013e3181915670",
           "url": "https://doi.org/10.1249/MSS.0b013e3181915670",
-          "supports": "raise the load 2–10% once the current load can be lifted for one or two reps over the target; novices at 8–12 RM.",
+          "supports": "raise the load 2–10% once the current load can be lifted for one or two reps over the target, the lower share for small-muscle exercises and the higher for large-muscle ones; novices at 8–12 RM.",
           "grade": "practice"
         },
         "E10": {
@@ -1657,6 +1657,16 @@
           "doi": "10.1007/s40279-024-02069-2",
           "url": "https://doi.org/10.1007/s40279-024-02069-2",
           "supports": "strength gains were similar across a wide range of reps in reserve, while muscle growth rose closer to failure (exploratory, RIR estimated).",
+          "grade": "moderate"
+        },
+        "E14": {
+          "authors": "Nuzzo JL, Pinto MD, Nosaka K, Steele J",
+          "year": 2024,
+          "title": "Maximal Number of Repetitions at Percentages of the One Repetition Maximum: A Meta-Regression and Moderator Analysis of Sex, Age, Training Status, and Exercise",
+          "venue": "Sports Med",
+          "doi": "10.1007/s40279-023-01937-7",
+          "url": "https://doi.org/10.1007/s40279-023-01937-7",
+          "supports": "at 80% 1RM about 9 reps on the bench press and 13 on the leg press, about one rep per 2% 1RM between 70% and 80%; reps at a given %1RM vary with the exercise and between people (about 7000 adults).",
           "grade": "moderate"
         }
       }

@@ -168,6 +168,8 @@ export interface ExerciseVariant {
   name: string;
   cue: string;
   isLoaded: boolean;
+  /** Lifted with kettlebells, which come in 4 kg steps; absent, plates in a gym and dumbbells at home. */
+  implement?: "kettlebell";
 }
 
 export interface Exercise {

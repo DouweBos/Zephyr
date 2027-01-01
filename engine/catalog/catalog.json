@@ -53,6 +53,7 @@
         },
         "home" : {
           "cue" : "Soft knees, push the hips back until the hamstrings load.",
+          "implement" : "kettlebell",
           "isLoaded" : true,
           "name" : "Kettlebell Romanian Deadlift"
         },
@@ -804,11 +805,13 @@
       "variants" : {
         "gym" : {
           "cue" : "Hike the bell back, snap the hips, let it float to chest height.",
+          "implement" : "kettlebell",
           "isLoaded" : true,
           "name" : "Kettlebell Swing"
         },
         "home" : {
           "cue" : "Hike the bell back, snap the hips, let it float to chest height.",
+          "implement" : "kettlebell",
           "isLoaded" : true,
           "name" : "Kettlebell Swing"
         },

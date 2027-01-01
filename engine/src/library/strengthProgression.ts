@@ -1,6 +1,13 @@
 // What to lift next time (spec/engine/strength-load.md, Progression): double progression from the last log of an exercise.
 import type { Instant } from "../core/calendar";
-import type { Activity, Equipment, StrengthLog, StrengthPrescription } from "../core/models";
+import type {
+  Activity,
+  Equipment,
+  Exercise,
+  MovementPattern,
+  StrengthLog,
+  StrengthPrescription,
+} from "../core/models";
 import type { Library } from "./library";
 import { strengthLogLoad } from "./strength";
 
@@ -11,8 +18,52 @@ export const BODYWEIGHT_REP_RANGE = 4;
 /** Holds and carries: 5 s more each time, up to 15 s over the prescription. */
 export const TIMED_STEP_SEC = 5;
 export const TIMED_RANGE_SEC = 15;
-/** The smallest jump a barbell (2.5 kg) or a pair of dumbbells (2 kg) usually allows. */
-export const WEIGHT_STEP_KG: Record<Equipment, number> = { gym: 2.5, home: 2, none: 0 };
+/** A step of the last weight: large-muscle (lower-body) lifts 5%, small-muscle (upper-body and trunk) ones 2.5% [ACSM]. */
+export const STEP_FRACTION = { lowerBody: 0.05, upperBody: 0.025 };
+/** A jump the equipment forces above this waits for more reps first. */
+export const MAX_STEP_FRACTION = 0.1;
+/** Reps (or seconds) above the prescription before such a jump: about 2–2.5% 1RM a rep pays for 10%. */
+export const WIDE_REP_RANGE = 4;
+export const WIDE_TIMED_RANGE_SEC = 30;
+const LOWER_BODY: ReadonlySet<MovementPattern> = new Set([
+  "squat", "hinge", "lunge", "stepUp", "hip", "calf", "plyometric", "carry",
+]);
+
+/** What weights there are: gym plates in 2.5 kg steps, dumbbells 2 kg to 20 kg then 2.5 kg, kettlebells 4 kg. */
+export type Implement = "plates" | "dumbbells" | "kettlebell";
+
+/** How a loaded variant steps its weight. */
+export interface Loading {
+  implement: Implement;
+  lowerBody: boolean;
+}
+
+/** The loading of an exercise's variant for the equipment, or nothing for a bodyweight one. */
+export function loadingOf(exercise: Exercise | undefined, equipment: Equipment): Loading | undefined {
+  const variant = exercise?.variants[equipment] ?? exercise?.variants.none;
+  if (!exercise || !variant?.isLoaded || equipment === "none") return undefined;
+  const implement: Implement = variant.implement ?? (equipment === "gym" ? "plates" : "dumbbells");
+  return { implement, lowerBody: LOWER_BODY.has(exercise.pattern) };
+}
+
+/** The next weight the implement comes in above `kg`. */
+export function sizeAbove(kg: number, implement: Implement): number {
+  const eps = 1e-9;
+  if (implement === "kettlebell") return (Math.floor(kg / 4 + eps) + 1) * 4;
+  if (implement === "dumbbells" && kg < 20 - eps) return (Math.floor(kg / 2 + eps) + 1) * 2;
+  return (Math.floor(kg / 2.5 + eps) + 1) * 2.5;
+}
+
+/** The size nearest to the last weight plus its step, and at least the next size up. */
+export function steppedWeight(lastKg: number, loading: Loading): number {
+  const target = lastKg * (1 + (loading.lowerBody ? STEP_FRACTION.lowerBody : STEP_FRACTION.upperBody));
+  let weight = sizeAbove(lastKg, loading.implement);
+  for (;;) {
+    const next = sizeAbove(weight, loading.implement);
+    if (Math.abs(next - target) >= Math.abs(weight - target)) return weight;
+    weight = next;
+  }
+}
 /** A set rated this hard holds the load where it is. */
 export const HOLD_RPE = 9.5;
 
@@ -59,31 +110,34 @@ export function lastSets(logs: StrengthLog[], exerciseID: string, equipment: Equ
 }
 
 /**
- * Double progression: every prescribed set done at the top of the range adds weight and drops back to the prescribed
- * reps; otherwise one more rep (5 s for a hold) at the same weight. Sets missed, or one rated 9.5 or more, repeat last
- * time. Bodyweight moves add reps until they call for a harder variant.
+ * Double progression: every prescribed set done at the top of the range steps the weight up (a share of the last
+ * weight, rounded to what the equipment comes in) and drops back to the prescribed reps; otherwise one more rep (5 s
+ * for a hold) at the same weight. A jump over 10% widens the range first. Sets missed, or one rated 9.5 or more,
+ * repeat last time. Bodyweight moves add reps until they call for a harder variant.
  */
 export function nextTarget(
   prescription: StrengthPrescription,
   last: LastSets | undefined,
-  loaded: boolean,
-  equipment: Equipment,
+  loading: Loading | undefined,
   ratings: (number | undefined)[] = [],
 ): StrengthTarget {
   if (!last || last.sets.length === 0) return { reps: prescription.reps, reason: "start" };
   const timed = prescription.isTimed;
   const step = timed ? TIMED_STEP_SEC : 1;
-  const top = prescription.reps + (timed ? TIMED_RANGE_SEC : loaded ? REP_RANGE : BODYWEIGHT_REP_RANGE);
-  const weight = loaded ? Math.max(...last.sets.map((s) => s.weightKg)) : undefined;
+  const weight = loading ? Math.max(...last.sets.map((s) => s.weightKg)) : undefined;
+  const stepped = loading && weight !== undefined ? steppedWeight(weight, loading) : undefined;
+  const wide = stepped !== undefined && weight !== undefined && stepped - weight > weight * MAX_STEP_FRACTION + 1e-9;
+  const range = timed
+    ? wide ? WIDE_TIMED_RANGE_SEC : TIMED_RANGE_SEC
+    : !loading ? BODYWEIGHT_REP_RANGE : wide ? WIDE_REP_RANGE : REP_RANGE;
+  const top = prescription.reps + range;
   const fewest = Math.min(...last.sets.map((s) => s.reps));
   const missed = last.sets.length < prescription.sets;
   if (missed || ratings.some((r) => r !== undefined && r >= HOLD_RPE)) {
     return { reps: Math.max(Math.min(fewest, top), prescription.reps), weightKg: weight, reason: "repeat" };
   }
   if (fewest >= top) {
-    if (loaded && weight !== undefined && WEIGHT_STEP_KG[equipment] > 0) {
-      return { reps: prescription.reps, weightKg: weight + WEIGHT_STEP_KG[equipment], reason: "addWeight" };
-    }
+    if (stepped !== undefined) return { reps: prescription.reps, weightKg: stepped, reason: "addWeight" };
     return { reps: top, weightKg: weight, reason: "harderVariant" };
   }
   return { reps: Math.min(Math.max(fewest + step, prescription.reps), top), weightKg: weight, reason: "addRep" };
@@ -132,9 +186,8 @@ export function strengthProgress(
   for (const session of lib.strengthSessions) {
     const targets: Record<string, StrengthTarget> = {};
     for (const p of session.exercises) {
-      const variant = lib.exercise(p.exerciseID)?.variants[equipment] ?? lib.exercise(p.exerciseID)?.variants.none;
       const ratings = ratingsOf(logs, p.exerciseID, last[p.exerciseID]);
-      targets[p.exerciseID] = nextTarget(p, last[p.exerciseID], variant?.isLoaded ?? false, equipment, ratings);
+      targets[p.exerciseID] = nextTarget(p, last[p.exerciseID], loadingOf(lib.exercise(p.exerciseID), equipment), ratings);
     }
     next[session.id] = targets;
   }
