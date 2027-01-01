@@ -51,11 +51,13 @@ impl Gpu {
     }
 
     /// One frame rendered alone and timed by the GPU timer: its passes' milliseconds, summed (the whole frame's span
-    /// left out of the sum but kept in the list), or None without a timer.
-    pub fn timed_frame(&self, renderer: &mut render::Renderer, scene: &render::Scene, view: &wgpu::TextureView, size: (u32, u32)) -> Option<(f32, Vec<(&'static str, f32)>)> {
+    /// left out of the sum but kept in the list), and the CPU's milliseconds encoding and submitting it; None without a timer.
+    pub fn timed_frame(&self, renderer: &mut render::Renderer, scene: &render::Scene, view: &wgpu::TextureView, size: (u32, u32)) -> Option<(f32, Vec<(&'static str, f32)>, f32)> {
+        let started = std::time::Instant::now();
         renderer.render(&self.device, &self.queue, scene, view, size);
+        let cpu = started.elapsed().as_secs_f32() * 1000.0;
         let passes = renderer.timer.as_ref()?.read(&self.device);
-        Some((passes.iter().filter(|p| p.0 != render::timer::FRAME).map(|p| p.1).sum(), passes))
+        Some((passes.iter().filter(|p| p.0 != render::timer::FRAME).map(|p| p.1).sum(), passes, cpu))
     }
 
     pub fn read_back(&self, texture: &wgpu::Texture, (width, height): (u32, u32)) -> Result<image::RgbaImage, String> {

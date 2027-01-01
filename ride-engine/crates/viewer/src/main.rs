@@ -309,8 +309,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if renderer.timer.is_some() {
         // A few frames' passes, timed alone, so the numbers are the GPU's own.
         let mut sums: Vec<(&str, f32)> = Vec::new();
+        render::stats::laps();
+        let mut laps: Vec<(&str, f32)> = Vec::new();
         for _ in 0..20 {
             renderer.render(device, queue, &scene, &view, args.size);
+            for (label, ms) in render::stats::laps() {
+                match laps.iter_mut().find(|s| s.0 == label) {
+                    Some(s) => s.1 += ms,
+                    None => laps.push((label, ms)),
+                }
+            }
             for (label, ms) in renderer.timer.as_ref().unwrap().read(device) {
                 match sums.iter_mut().find(|s| s.0 == label) {
                     Some(s) => s.1 += ms,
@@ -324,6 +332,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let passes: Vec<String> = sums.iter().map(|(l, ms)| format!("{l} {:.2}", ms / 20.0)).collect();
         eprintln!("gpu {total:.2} ms: {}", passes.join(", "));
         eprintln!("gpu frame {frame:.2} ms, first pass's start to last pass's end");
+        let cpu: Vec<String> = laps.iter().filter(|l| l.1 / 20.0 >= 0.05).map(|(l, ms)| format!("{l} {:.2}", ms / 20.0)).collect();
+        eprintln!("cpu {:.2} ms: {}", laps.iter().map(|l| l.1).sum::<f32>() / 20.0, cpu.join(", "));
         for (part, c) in render::stats::take() {
             eprintln!("draws {part}: {} calls, {} instances, {:.1}k triangles", c.draws, c.instances, c.triangles as f32 / 1000.0);
         }
@@ -336,8 +346,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// Each light's GPU frame time: settled over 90 frames, then `rounds` rounds of 20 frames each timed alone, a
-/// round's median taken; prints `PERF <light> <median of rounds> <fastest round> <slowest round> <median frame span>`
-/// (the passes' sum, which counts their overlap on the GPU, then the first pass's start to the last's end) and writes each
+/// round's median taken; prints `PERF <light> <median of rounds> <fastest round> <slowest round> <median frame span>
+/// <median cpu ms> <slowest frame span>` (the passes' sum, which counts their overlap on the GPU, then the first pass's
+/// start to the last's end, the CPU's time encoding a frame, and the longest span of any timed frame) and writes each
 /// light's still beside `out` (`<out>-<light>.png`).
 fn perf(
     gpu: &gpu::Gpu,
@@ -360,17 +371,21 @@ fn perf(
             renderer.render(&gpu.device, &gpu.queue, scene, view, args.size);
         }
         gpu.wait();
-        let (mut medians, mut spans) = (Vec::new(), Vec::new());
+        let (mut medians, mut spans, mut cpus, mut worst) = (Vec::new(), Vec::new(), Vec::new(), 0.0f32);
         for _ in 0..rounds.max(1) {
             std::thread::sleep(std::time::Duration::from_millis(150));
             let timed: Vec<_> = (0..20).filter_map(|_| gpu.timed_frame(renderer, scene, view, args.size)).collect();
             let mut ms: Vec<f32> = timed.iter().map(|t| t.0).collect();
             let mut span: Vec<f32> = timed.iter().filter_map(|t| t.1.iter().find(|p| p.0 == render::timer::FRAME).map(|p| p.1)).collect();
+            let mut cpu: Vec<f32> = timed.iter().map(|t| t.2).collect();
+            worst = span.iter().fold(worst, |w, &s| w.max(s));
             medians.push(gpu::median(&mut ms));
             spans.push(gpu::median(&mut span));
+            cpus.push(gpu::median(&mut cpu));
         }
         let (fastest, slowest) = medians.iter().fold((f32::MAX, 0.0f32), |(a, b), &m| (a.min(m), b.max(m)));
-        println!("PERF {name} {:.2} {fastest:.2} {slowest:.2} {:.2}", gpu::median(&mut medians), gpu::median(&mut spans));
+        let (median, span, cpu) = (gpu::median(&mut medians), gpu::median(&mut spans), gpu::median(&mut cpus));
+        println!("PERF {name} {median:.2} {fastest:.2} {slowest:.2} {span:.2} {cpu:.2} {worst:.2}");
         let stem = args.out.with_extension("");
         let out = PathBuf::from(format!("{}-{name}.png", stem.display()));
         gpu.read_back(target, args.size)?.save(&out)?;

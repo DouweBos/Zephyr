@@ -12,7 +12,9 @@ impl Renderer {
             self.previous = None;
             self.bind_group = None;
         }
+        stats::lap("land");
         self.update_land(device, queue, scene);
+        stats::lap("setup");
         if scene.portal.is_some() && !self.skips("window") && self.window.ensure(device, render) {
             self.bind_group = None;
         }
@@ -112,6 +114,7 @@ impl Renderer {
             let common = include_str!("shaders/common.wgsl");
             self.life = Some(life::Life::new(device, &self.layout, &self.shadows.layout, common, &targets, &d.library));
         }
+        stats::lap("life");
         if let Some(life) = &mut self.life {
             life.update(device, queue, scene, self.frame as f32 / 60.0);
         }
@@ -120,15 +123,18 @@ impl Renderer {
             let common = include_str!("shaders/common.wgsl");
             self.impostors = Some(impostor::Impostors::new(device, queue, d, &self.layout, &self.shadows.layout, common, &targets));
         }
+        stats::lap("horizon");
         if let Some(impostors) = &mut self.impostors {
             impostors.update(device, &scene.ground);
         }
+        stats::lap("batches");
         self.batches.update(device, &mut encoder, scene);
         self.batches.turn(device, &mut encoder, self.frame as f32 / 60.0);
         if let Some(t) = &self.timer {
             t.reset();
         }
         let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
+        stats::lap("cover");
         if self.ground_cover {
             self.ground.update(device, &scene.ground, &ground::TreeModels::new(scene), eye, scene.beyond);
         }
@@ -140,6 +146,7 @@ impl Renderer {
             self.ground.extend_draws(scene, eye, false, &mut ground_draws);
         }
         ground_draws.sort_by_key(|d| d.mesh.material);
+        stats::lap("shadows");
         for (i, light) in cascades.iter().enumerate() {
             let far = i == shadow::FAR;
             if far && !refresh_far {
@@ -287,6 +294,7 @@ impl Renderer {
         }
 
         stats::part("other");
+        stats::lap("post");
         let view_projection = Mat4::from_translation(offset) * projection;
         if !self.skips("ao") {
             self.ao.run(
@@ -327,7 +335,11 @@ impl Renderer {
         if let Some(t) = &self.timer {
             t.resolve(&mut encoder);
         }
-        queue.submit([encoder.finish()]);
+        stats::lap("finish");
+        let commands = encoder.finish();
+        stats::lap("submit");
+        queue.submit([commands]);
+        stats::lap("");
         self.current = 1 - self.current;
         self.frame += 1;
     }

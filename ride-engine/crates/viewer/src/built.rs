@@ -66,10 +66,15 @@ pub fn wanted(w: &World, x: f64, y: f64) -> Vec<TileKey> {
 
 /// A chase camera 7 m behind and 2.6 m above the rider on the road, looking a little ahead down it. The road's own
 /// height, not the design's ground, so a world from the level alone frames it the same.
-pub fn chase_frame((x, y, elevation, heading): (f64, f64, f64, f64)) -> Vec<u8> {
+pub fn chase_frame(spot: (f64, f64, f64, f64)) -> Vec<u8> {
+    camera_frame(spot, 7.0, 2.6)
+}
+
+/// A frame whose camera stands `back` metres behind the spot and `rise` above it, looking down the road ahead.
+pub fn camera_frame((x, y, elevation, heading): (f64, f64, f64, f64), back: f32, rise: f32) -> Vec<u8> {
     let at = tiles::world(x, y, elevation);
     let ahead = v3(heading.cos() as f32, 0.0, -(heading.sin() as f32));
-    let eye = at - ahead * 7.0 + v3(0.0, 2.6, 0.0);
+    let eye = at - ahead * back + v3(0.0, rise, 0.0);
     let back = normalize(eye - (at + ahead * 6.0 + v3(0.0, 1.0, 0.0)));
     let right = normalize(cross(v3(0.0, 1.0, 0.0), back));
     let up = cross(back, right);
