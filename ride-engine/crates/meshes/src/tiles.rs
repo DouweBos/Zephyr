@@ -91,6 +91,18 @@ impl TileKey {
         out
     }
 
+    /// How far ahead of a camera moving at `velocity` (metres a second) level 0 is built: 12 s of travel, at least
+    /// 200 m once it moves, at most 900 m (inside level 1's ring), so the ground cover out to 400 m ahead is built on
+    /// level 0's ground and not rebuilt, its placements shifting, as that ground comes in.
+    pub fn lead(velocity: (f64, f64)) -> (f64, f64) {
+        let speed = velocity.0.hypot(velocity.1);
+        if speed < 1.0 {
+            return (velocity.0 * 12.0, velocity.1 * 12.0);
+        }
+        let reach = (speed * 12.0).clamp(200.0, 900.0);
+        (velocity.0 / speed * reach, velocity.1 / speed * reach)
+    }
+
     /// `wanted` with level 0 along the way to `ahead` in place of the level 1 under it, so a fast rider arrives on
     /// road that's already built. `ahead` stays within level 1's ring.
     pub fn wanted_ahead(w: &World, x: f64, y: f64, ahead: (f64, f64)) -> BTreeSet<TileKey> {

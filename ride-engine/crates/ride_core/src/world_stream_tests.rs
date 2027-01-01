@@ -9,7 +9,7 @@ fn source() -> WorldSource {
 #[test]
 fn tiles_ahead_stay_inside_the_near_ring() {
     let w = source().world().unwrap();
-    let wanted = TileKey::wanted_ahead(&w, 100.0, -3600.0, (100.0 + MAX_LEAD, -3600.0));
+    let wanted = TileKey::wanted_ahead(&w, 100.0, -3600.0, (100.0 + 900.0, -3600.0));
     let plain = TileKey::wanted(&w, 100.0, -3600.0);
     let near = |set: &BTreeSet<TileKey>| set.iter().filter(|k| k.level == 0).count();
     assert!(near(&wanted) > near(&plain));

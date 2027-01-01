@@ -16,9 +16,6 @@ use crate::world_source::WorldSource;
 #[path = "world_stream_tests.rs"]
 mod tests;
 
-/// Seconds of travel built ahead, up to `MAX_LEAD` metres (inside level 1's ring).
-const LEAD: f64 = 2.5;
-const MAX_LEAD: f64 = 900.0;
 /// Level 0 tiles may build beyond the pool's share, this many at a time, so the far rings never hold up the road.
 const NEAR_BUILDS: usize = 4;
 
@@ -206,11 +203,7 @@ impl WorldStream {
 
     fn stream(&mut self, world: &Arc<World>, (x, y): (f64, f64), beyond: Option<(f64, f64)>, apply: &mut dyn FnMut(zwl::Message)) {
         self.track(x, y, Instant::now());
-        let (mut rx, mut ry) = (self.velocity.0 * LEAD, self.velocity.1 * LEAD);
-        let reach = rx.hypot(ry);
-        if reach > MAX_LEAD {
-            (rx, ry) = (rx * MAX_LEAD / reach, ry * MAX_LEAD / reach);
-        }
+        let (rx, ry) = TileKey::lead(self.velocity);
         self.wanted = TileKey::wanted_ahead(world, x, y, (x + rx, y + ry));
         if let Some((bx, by)) = beyond {
             self.wanted.extend(TileKey::wanted(world, bx, by));

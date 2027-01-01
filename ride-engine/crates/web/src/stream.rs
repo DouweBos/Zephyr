@@ -13,9 +13,6 @@ use ride_core::zwl;
 #[path = "stream_tests.rs"]
 mod tests;
 
-/// Seconds of travel built ahead, up to `MAX_LEAD` metres (inside level 1's ring), as on the Mac.
-const LEAD: f64 = 2.5;
-const MAX_LEAD: f64 = 900.0;
 
 pub struct WebStream {
     /// The world's far tiles and islands, from the worker that built it: all `wanted` needs of the world.
@@ -106,11 +103,8 @@ impl WebStream {
     /// `plan`, also wanting the tiles round `beyond`, the far side of a gate the rider nears, as on the Mac.
     pub fn plan_toward(&mut self, (x, y): (f64, f64), beyond: Option<(f64, f64)>, now_s: f64, free: usize, apply: &mut dyn FnMut(zwl::Message)) -> Vec<TileKey> {
         self.track(x, y, now_s);
-        let (mut rx, mut ry) = (self.velocity.0 * LEAD, self.velocity.1 * LEAD);
-        let reach = rx.hypot(ry);
-        if reach > MAX_LEAD {
-            (rx, ry) = (rx * MAX_LEAD / reach, ry * MAX_LEAD / reach);
-        }
+        // As far ahead as on the Mac.
+        let (rx, ry) = TileKey::lead(self.velocity);
         self.wanted = TileKey::wanted_ahead_among(&self.sight.in_sight(x, y), x, y, (x + rx, y + ry));
         if let Some((bx, by)) = beyond {
             self.wanted.extend(TileKey::wanted_among(&self.sight.in_sight(bx, by), bx, by));
