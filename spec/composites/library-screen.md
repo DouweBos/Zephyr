@@ -73,7 +73,7 @@ Status: observed
 Status: observed
 
 - **iPhone:** reached from Plan's toolbar rather than a tab when signed in; a tab when signed out.
-- **Web:** no Start in Zephyr Ride or Ride it now; a workout file dropped on the list imports. See [Zephyr for web](web-app.md). (proposed) The strength section is there too, its detail saying to start the session in Zephyr on the Mac or iPhone in place of Start session, signed in or out; a session card reads its length alone ("42 min") and exercise rows leave out the cue (observed).
+- **Web:** no Start in Zephyr Ride or Ride it now; a workout file dropped on the list imports. See [Zephyr for web](web-app.md). (proposed) The strength section is there too, its detail saying to start the session in Zephyr on the Mac or iPhone in place of Start session, signed in or out; a session card reads "42 min · 15 sets · Whole body" under its name, and a next target for a hold or carry gives only its seconds (observed).
 
 ## Conformance
 
