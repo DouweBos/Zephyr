@@ -189,6 +189,8 @@ pub struct Renderer {
     pub air_scale: f32,
     /// Whether the ground cover (grass, shrubs, farms, woods) draws; off to measure what it costs.
     pub ground_cover: bool,
+    /// The draw distance's share of full, 0–1 (ride_core's `DrawDistance`): the ground cover's reach multiplies by it.
+    pub draw_distance: f32,
     surfaces: Vec<(Material, wgpu::RenderPipeline)>,
     /// The occluders' pipelines that dissolve out of the high camera's sight line (`common.wgsl`'s `sighted`).
     sighted: Vec<(Material, wgpu::RenderPipeline)>,

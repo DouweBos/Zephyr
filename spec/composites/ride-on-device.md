@@ -26,7 +26,8 @@ Status: confirmed by @DouweBos (Douwe), 2027-01-01: iPad is supported with its o
    - **Numbers only:** the [flat ride view](flat-ride-view.md)'s numbers with no world, for battery and heat; a button in the touch bar's More and Settings › Zephyr Ride's "Flat ride view" turn it on. It stays chosen for the next ride.
 4. **Touch bar:** at least 64 pt a button: Pause or Resume, Lap, Skip interval (in a workout), shift down and up (with virtual gears; otherwise easier and harder on a workout's target), ERG/SIM (in a workout) and More (workout picker, camera, numbers only, trainer feel, fan, sound, End). Ready, it's Start riding and Close. (observed)
 5. **Staying on:** the screen stays awake while the ride is open; the Bluetooth background mode keeps the trainer and sensors connected while the app is briefly in the background (the Control Centre, a notification, another app for a moment), and the ride checkpoints as it goes there, as on a crash. No audio background mode: the ride's sound stops in the background rather than keeping the app alive. (observed)
-6. **Heat and battery:** the render quality steps down with the device's thermal state or Low Power Mode, through the engine's quality tier: Full (60 Hz, full resolution), Balanced (60 Hz, lower resolution) and Saver (30 Hz, lower resolution, no ground cover); at a critical thermal state a banner suggests Numbers only. Below 20% battery, not charging, a banner says so; below 10% it turns red. (observed)
+6. **Heat and battery:** the render quality steps down with the device's thermal state or Low Power Mode, through the engine's quality tier: Full (60 Hz, full resolution, full draw distance), Balanced (60 Hz, lower resolution, 80% of the draw distance) and Saver (30 Hz, lower resolution, no ground cover, 60% of the draw distance); at a critical thermal state a banner suggests Numbers only. Below 20% battery, not charging, a banner says so; below 10% it turns red. (observed)
+   - **Draw distance** (confirmed by Douwe, 2027-01-01: thermal tiers shorten the draw distance): one scale per tier, which the stream's lead ahead and the ground cover's reach (shrubs, hedges, vines, far trees and farm props) multiply by; their grow-in band scales with it, so large scenery still grows in rather than popping at the shorter range; the grass keeps its own short radius. A tier change rebuilds the cover chunks that stay, drawn as they were until rebuilt, and drops those beyond. (observed)
 7. **Lock screen:** the iPhone and iPad show the ride's Live Activity from their own ride as they do from a Mac's: power, the interval and its time left, distance and time. (observed)
 
 ## States
@@ -60,6 +61,7 @@ Status: observed
 - [iPad] [iPhone] Given Numbers only, when a ride opens, then the world isn't drawn. test `RideOnDeviceTests.swift#numbersOnlyTurnsTheWorldOff`
 - [Mac] Given the Mac, when a ride opens, then its layout is the Mac's. test `RideOnDeviceTests.swift#theLayoutFollowsTheDeviceAndItsShape`
 - [iPad] [iPhone] Given the thermal state and Low Power Mode, when they change, then the quality tier is Full, Balanced or Saver as above, and its frame rate cap 60 or 30 Hz. test `RideOnDeviceTests.swift#heatAndLowPowerStepTheQualityDown`, test `quality.rs#each_tier_sets_its_frame_budget_and_resolution`
+- [iPad] [iPhone] Given a tier, when the engine applies it, then the draw distance is full, 80% or 60%, the stream's lead and the ground cover's reach and grow-in shortening with it, and the chunks past the new reach going. test `quality.rs#warmer_tiers_draw_shorter`, test `world_stream_tests.rs#a_shorter_draw_distance_leads_less_far_ahead`, test `schedule.rs#a_shorter_draw_distance_drops_the_far_chunks_and_rebuilds_the_rest`
 - [iPad] [iPhone] Given the battery under 20% and not charging, when the ride shows, then it warns, red under 10%, and not at all while charging. test `RideOnDeviceTests.swift#aLowBatteryWarnsUntilPluggedIn`
 - [iPad] [iPhone] Given the device riding, when a Mac rides nearby, then the companion's banner and cover don't show; with no ride of its own, they do. test `RideOnDeviceTests.swift#theDeviceRidingIsNotTheCompanion`
 - [iPad] [iPhone] Given the touch bar, when it lays out, then every button is at least 64 pt and labelled. test `RideOnDeviceTests.swift#theTouchBarsButtonsAreBigAndLabelled`, preview `Ride touch bar`
@@ -99,8 +101,7 @@ Status: observed
 ## Open questions
 
 - Should an iPad ride host an iPhone companion, as the Mac does? Owner: Douwe.
-- A real draw-distance setting for Saver waits for the renderer's rework; for now Saver drops the ground cover. Owner: Douwe.
 
 ## Implementations
 
-- iPad, iPhone: `app/Zephyr/Zephyr/Ride/RideScreen.swift`, `app/Zephyr/Zephyr/Ride/Device/`, `app/Zephyr/Zephyr/Ride/RustWorld/ZephyrWorldView.swift`, `ride-engine/crates/ride_core/src/quality.rs`, `ride-engine/crates/ffi/src/lib.rs`
+- iPad, iPhone: `app/Zephyr/Zephyr/Ride/RideScreen.swift`, `app/Zephyr/Zephyr/Ride/Device/`, `app/Zephyr/Zephyr/Ride/RustWorld/ZephyrWorldView.swift`, `ride-engine/crates/ride_core/src/quality.rs`, `ride-engine/crates/ride_core/src/world_stream.rs`, `ride-engine/crates/render/src/ground/schedule.rs`, `ride-engine/crates/ffi/src/lib.rs`

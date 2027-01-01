@@ -71,15 +71,44 @@ pub(super) struct Schedule {
     /// The far side of a gate the camera nears, whose chunks build after the camera's own, ready for the cut.
     also: Option<Vec2>,
     revision: u64,
+    /// The draw distance's share of full (ride_core's `DrawDistance`): every layer but the grass reaches this far.
+    scale: f32,
 }
 
 impl Default for Schedule {
     fn default() -> Self {
-        Self { built: HashMap::new(), queue: Vec::new(), centre: Vec2::splat(f32::INFINITY), also: None, revision: 0 }
+        Self { built: HashMap::new(), queue: Vec::new(), centre: Vec2::splat(f32::INFINITY), also: None, revision: 0, scale: 1.0 }
     }
 }
 
 impl Schedule {
+    pub fn scale(&self) -> f32 {
+        self.scale
+    }
+
+    /// A new draw distance: the next update follows at once, and chunks built for the old one are rebuilt (drawn as
+    /// they were meanwhile) so their grow-in matches the new range.
+    pub fn set_scale(&mut self, scale: f32) {
+        if scale == self.scale {
+            return;
+        }
+        self.scale = scale;
+        self.centre = Vec2::splat(f32::INFINITY);
+        self.built.values_mut().for_each(|b| b.stale = true);
+    }
+
+    /// Where `layer`'s placements have grown out at this draw distance: their grow-in band (the last fifth) scales
+    /// with it, so they still grow in at a shorter range rather than pop.
+    pub fn gone(&self, layer: Layer) -> f32 {
+        self.scale
+            * match layer {
+                Layer::Big => big::BIG_GONE,
+                Layer::Vines => big::VINE_GONE,
+                Layer::Farm => props::FARM_RADIUS,
+                Layer::Far | Layer::Cards => far::FAR_RADIUS,
+            }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.built.is_empty()
     }
@@ -105,7 +134,9 @@ impl Schedule {
         }
         self.centre = at;
         self.also = also;
-        let near = |c: Vec2, (l, x, z): ChunkId| chunk_distance(c, x, z, l.size()) <= l.radius() + l.size();
+        let scale = self.scale;
+        let radius = move |l: Layer| if l == Layer::Cards { l.radius() } else { l.radius() * scale };
+        let near = |c: Vec2, (l, x, z): ChunkId| chunk_distance(c, x, z, l.size()) <= radius(l) + l.size();
         let wanted = |id: ChunkId| near(at, id) || also.is_some_and(|c| near(c, id));
         let gone: Vec<ChunkId> = self.built.keys().copied().filter(|&id| !wanted(id)).collect();
         for id in &gone {
@@ -119,7 +150,7 @@ impl Schedule {
             for layer in Layer::ALL {
                 let size = layer.size();
                 let (hx, hz) = ((centre.x / size).floor() as i32, (centre.y / size).floor() as i32);
-                let reach = (layer.radius() / size).ceil() as i32;
+                let reach = (radius(layer) / size).ceil() as i32;
                 for dz in -reach..=reach {
                     for dx in -reach..=reach {
                         let id = (layer, hx + dx, hz + dz);
@@ -145,7 +176,7 @@ impl Schedule {
     /// Whether `id` built now gets its near-only detail: a chunk's move further in before the next follow counted, so
     /// it's rebuilt with it before it comes inside the radius.
     pub fn detailed(&self, (l, x, z): ChunkId) -> bool {
-        let near = |c: Vec2| chunk_distance(c, x, z, l.size()) < l.detail_radius() + CHUNK;
+        let near = |c: Vec2| chunk_distance(c, x, z, l.size()) < l.detail_radius() * self.scale + CHUNK;
         near(self.centre) || self.also.is_some_and(near)
     }
 
@@ -175,6 +206,28 @@ mod tests {
     }
 
     const FINE: fn(ChunkId) -> u8 = |_| 0;
+
+    #[test]
+    fn a_shorter_draw_distance_drops_the_far_chunks_and_rebuilds_the_rest() {
+        let mut s = Schedule::default();
+        s.update(Vec2::ZERO, None, 1, FINE);
+        let full = build_all(&mut s, FINE);
+        let far = |ids: &[ChunkId], l: Layer| ids.iter().filter(|id| id.0 == l).map(|&(l, x, z)| chunk_distance(Vec2::ZERO, x, z, l.size())).fold(0.0, f32::max);
+        let full_gone = s.gone(Layer::Big);
+        s.set_scale(0.6);
+        assert!((s.gone(Layer::Big) - full_gone * 0.6).abs() < 1e-3, "the grow-in band shortens with the range");
+        let gone = s.update(Vec2::ZERO, None, 1, FINE);
+        assert!(!gone.is_empty() && gone.iter().all(|id| id.0 != Layer::Cards), "the grass keeps its own radius");
+        let rebuilt = build_all(&mut s, FINE);
+        for layer in [Layer::Big, Layer::Far, Layer::Farm] {
+            assert!(far(&rebuilt, layer) <= layer.radius() * 0.6 + layer.size(), "{layer:?} out to {}", far(&rebuilt, layer));
+            assert!(far(&rebuilt, layer) < far(&full, layer));
+        }
+        // What stays is rebuilt for the new grow-in and what's beyond goes, bar a few corner chunks outside the queue's grid.
+        assert!(rebuilt.len() + gone.len() >= full.len() * 97 / 100, "{} + {} of {}", rebuilt.len(), gone.len(), full.len());
+        s.set_scale(0.6);
+        assert!(s.update(Vec2::ZERO, None, 1, FINE).is_empty() && s.next().is_none(), "the same scale changes nothing");
+    }
 
     #[test]
     fn finer_ground_rebuilds_coarse_chunks_without_dropping_them() {

@@ -136,6 +136,7 @@ impl Renderer {
         let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
         stats::lap("cover");
         if self.ground_cover {
+            self.ground.set_draw_distance(self.draw_distance);
             self.ground.update(device, &scene.ground, &ground::TreeModels::new(scene), eye, scene.beyond);
         }
         if let Some(w) = &window {

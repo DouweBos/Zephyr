@@ -39,6 +39,12 @@ struct Pool {
     wake: Condvar,
 }
 
+/// Level 0's lead ahead (`TileKey::lead`) at a draw distance: the cover it's built for reaches that much less far.
+pub(crate) fn lead(velocity: (f64, f64), facing: Option<(f64, f64)>, draw_distance: f64) -> (f64, f64) {
+    let (x, y) = TileKey::lead(velocity, facing);
+    (x * draw_distance, y * draw_distance)
+}
+
 pub struct WorldStream {
     pool: Arc<Pool>,
     workers: Vec<JoinHandle<()>>,
@@ -55,6 +61,8 @@ pub struct WorldStream {
     velocity: (f64, f64),
     /// Where the camera looks over the ground (a unit vector), for the lead while it stands.
     facing: Option<(f64, f64)>,
+    /// The draw distance's share of full (`DrawDistance`): the lead ahead shortens with it.
+    pub draw_distance: f64,
     /// Why the world couldn't be built, if it couldn't.
     pub error: Option<String>,
     /// The ways through Summit Isle's gates, once the world is in.
@@ -123,6 +131,7 @@ impl WorldStream {
             wanted: BTreeSet::new(),
             last: None,
             velocity: (0.0, 0.0),
+            draw_distance: 1.0,
             facing: None,
             error: None,
             ways: None,
@@ -206,7 +215,7 @@ impl WorldStream {
 
     fn stream(&mut self, world: &Arc<World>, (x, y): (f64, f64), beyond: Option<(f64, f64)>, apply: &mut dyn FnMut(zwl::Message)) {
         self.track(x, y, Instant::now());
-        let (rx, ry) = TileKey::lead(self.velocity, self.facing);
+        let (rx, ry) = lead(self.velocity, self.facing, self.draw_distance);
         self.wanted = TileKey::wanted_ahead(world, x, y, (x + rx, y + ry));
         if let Some((bx, by)) = beyond {
             self.wanted.extend(TileKey::wanted(world, bx, by));

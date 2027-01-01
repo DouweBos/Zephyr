@@ -1,6 +1,6 @@
 //! Quality tiers for an iPad or iPhone running hot or saving power: each sets the frame rate dynamic resolution holds
-//! to, the render scale's range and whether the ground cover draws. The Mac stays on Full. Only engine settings the
-//! renderer already exposes, so the passes themselves are untouched.
+//! to, the render scale's range, whether the ground cover draws and how far the world draws. The Mac stays on Full.
+//! The draw distance is one scale: the stream's lead ahead and the ground cover's reach and grow-in multiply by it.
 
 use crate::{DynamicResolution, Engine};
 
@@ -43,6 +43,17 @@ impl QualityTier {
         }
     }
 
+    /// The share of full draw distance: Balanced somewhat shorter, Saver clearly.
+    pub fn draw_distance(self) -> DrawDistance {
+        DrawDistance {
+            scale: match self {
+                Self::Full => 1.0,
+                Self::Balanced => 0.8,
+                Self::Saver => 0.6,
+            },
+        }
+    }
+
     pub fn ground_cover(self) -> bool {
         self != Self::Saver
     }
@@ -53,6 +64,27 @@ impl QualityTier {
         let mut resolution = DynamicResolution::default();
         (resolution.budget_ms, resolution.scale, resolution.min, resolution.max) = (self.frame_budget_ms(), max, min, max);
         resolution
+    }
+}
+
+/// One scale the stream's lead and the ground cover's ranges (shrubs, hedges, vines, far trees, farms) multiply by.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawDistance {
+    pub scale: f32,
+}
+
+impl DrawDistance {
+    pub const FULL: Self = Self { scale: 1.0 };
+
+    /// A cut-off or radius at this draw distance.
+    pub fn metres(self, full: f32) -> f32 {
+        full * self.scale
+    }
+}
+
+impl Default for DrawDistance {
+    fn default() -> Self {
+        Self::FULL
     }
 }
 
@@ -68,6 +100,12 @@ impl Engine {
             self.renderer.render_scale = resolution.scale;
         }
         self.renderer.ground_cover = tier.ground_cover();
+        self.draw_distance = tier.draw_distance();
+        self.renderer.draw_distance = self.draw_distance.scale;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(world) = &mut self.world {
+            world.draw_distance = self.draw_distance.scale as f64;
+        }
     }
 }
 
@@ -102,6 +140,17 @@ mod tests {
             saver.update(33.0);
         }
         assert_eq!(saver.scale, 0.75);
+    }
+
+    #[test]
+    fn warmer_tiers_draw_shorter() {
+        assert_eq!(QualityTier::Full.draw_distance(), DrawDistance::FULL, "Full is the Mac's draw distance");
+        let (full, balanced, saver) = (QualityTier::Full.draw_distance(), QualityTier::Balanced.draw_distance(), QualityTier::Saver.draw_distance());
+        assert!(saver.scale < balanced.scale && balanced.scale < full.scale);
+        assert!(balanced.scale >= 0.75, "Balanced is only somewhat shorter");
+        assert!(saver.scale <= 0.65, "Saver is clearly shorter");
+        assert_eq!(saver.metres(720.0), 720.0 * saver.scale);
+        assert_eq!(full.metres(720.0), 720.0);
     }
 
     #[test]

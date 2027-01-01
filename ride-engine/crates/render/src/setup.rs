@@ -188,6 +188,7 @@ impl Renderer {
             render_scale: 1.0,
             air_scale: 1.0,
             ground_cover: true,
+            draw_distance: 1.0,
             surfaces,
             sighted,
             sky,

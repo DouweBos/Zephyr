@@ -20,7 +20,7 @@ pub mod world_source;
 pub mod world_stream;
 
 pub use live::{LiveRide, RideOptions, RideState};
-pub use quality::QualityTier;
+pub use quality::{DrawDistance, QualityTier};
 pub use resolution::DynamicResolution;
 use render::{Renderer, Scene};
 
@@ -46,6 +46,8 @@ pub struct Engine {
     pub scene: Scene,
     pub renderer: Renderer,
     pub resolution: Option<DynamicResolution>,
+    /// How far the world draws, as a share of full: the quality tier's `DrawDistance`.
+    pub draw_distance: quality::DrawDistance,
     reader: zwl::Reader,
     surface: Option<(wgpu::Surface<'static>, wgpu::SurfaceConfiguration)>,
     /// The graphics backend in use: Metal, BrowserWebGpu, Gl (WebGL2 on the web), …
@@ -120,7 +122,7 @@ impl Engine {
         };
         log::info!("ride engine on {:?} ({})", adapter.get_info().backend, adapter.get_info().name);
         let renderer = Renderer::new(&device, &queue, format);
-        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![], poser: None,
+        Ok(Self { device, queue, scene: Scene::default(), renderer, resolution: Some(DynamicResolution::default()), draw_distance: quality::DrawDistance::FULL, reader: zwl::Reader::new(), surface, backend, errors: vec![], assets: assets::Library::new(), ride: None, frame_scales: vec![], poser: None,
             ghost: None, #[cfg(not(target_arch = "wasm32"))] world: None, framed: false, still_view: render::View::default() })
     }
 
@@ -180,7 +182,9 @@ impl Engine {
         if let Ok(hello) = zwl::decode(1, &meshes::link::hello()[5..], zwl::VERSION) {
             self.scene.apply(&self.device, &self.queue, hello);
         }
-        self.world = Some(world_stream::WorldStream::new(source));
+        let mut world = world_stream::WorldStream::new(source);
+        world.draw_distance = self.draw_distance.scale as f64;
+        self.world = Some(world);
     }
 
     /// Applies the tiles built since the last frame and asks for those the camera now wants (`render` does it too).

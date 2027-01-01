@@ -198,6 +198,11 @@ impl GroundCover {
         }
     }
 
+    /// The draw distance's share of full, from the next update: the cover's reach and grow-in shorten with it.
+    pub fn set_draw_distance(&mut self, scale: f32) {
+        self.schedule.set_scale(scale);
+    }
+
     fn drop_chunk(&mut self, (layer, x, z): (Layer, i32, i32)) {
         let chunk = if layer == Layer::Cards { (self.tufts.remove(&(x, z)), None) } else { (None, self.chunks.remove(&(layer, x, z))) };
         self.retired.push(chunk);
@@ -221,12 +226,7 @@ impl GroundCover {
             Layer::Far => self.cover.far(ground, origin, &mut rng, detailed, models),
             Layer::Farm => props::farm(&self.cover, ground, origin, far::FAR_CHUNK, models),
         };
-        let gone = match layer {
-            Layer::Big => big::BIG_GONE,
-            Layer::Vines => big::VINE_GONE,
-            Layer::Farm => props::FARM_RADIUS,
-            _ => far::FAR_RADIUS,
-        };
+        let gone = self.schedule.gone(layer);
         self.chunks.insert((layer, x, z), prop_chunk(device, origin, size, placed, models.own && matches!(layer, Layer::Far | Layer::Farm), gone));
     }
 
@@ -289,8 +289,8 @@ impl GroundCover {
         for (&(layer, x, z), chunk) in &self.chunks {
             let d = chunk_distance(at, x, z, layer.size());
             let reach = match (layer, shadow) {
-                (Layer::Big, false) => big::BIG_REACH,
-                (Layer::Vines, false) => big::VINE_REACH,
+                (Layer::Big, false) => big::BIG_REACH * self.schedule.scale(),
+                (Layer::Vines, false) => big::VINE_REACH * self.schedule.scale(),
                 (Layer::Big | Layer::Vines, true) => BIG_SHADOW_RADIUS,
                 (_, true) => TREE_SHADOW_RADIUS,
                 _ => f32::MAX,
@@ -322,8 +322,8 @@ impl GroundCover {
         use crate::census::{Seen, Source};
         for (&(layer, x, z), chunk) in &self.chunks {
             let reach = match layer {
-                Layer::Big => big::BIG_REACH,
-                Layer::Vines => big::VINE_REACH,
+                Layer::Big => big::BIG_REACH * self.schedule.scale(),
+                Layer::Vines => big::VINE_REACH * self.schedule.scale(),
                 _ => f32::MAX,
             };
             if chunk_distance(at, x, z, layer.size()) > reach {

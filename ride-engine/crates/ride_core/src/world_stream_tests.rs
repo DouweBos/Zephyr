@@ -107,3 +107,10 @@ fn the_level_alone_holds_every_tile_wanted_on_summit_isle() {
         assert!(missing.is_empty(), "{}: the level lacks {missing:?}", j.id);
     }
 }
+
+#[test]
+fn a_shorter_draw_distance_leads_less_far_ahead() {
+    let (full, saver) = (super::lead((10.0, 0.0), None, 1.0), super::lead((10.0, 0.0), None, 0.6));
+    assert_eq!(full, meshes::TileKey::lead((10.0, 0.0), None));
+    assert!((saver.0 - full.0 * 0.6).abs() < 1e-9 && saver.1 == 0.0, "{saver:?}");
+}
