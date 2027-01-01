@@ -31,7 +31,9 @@ const BENCH: usize = 13;
 const BOLLARDS_IN_M: f64 = 6.0;
 const BOLLARD_M: f64 = 0.8;
 
-/// A gate: its middle on the road, its heading on into its spur (so its veil faces the road riders come and go by),
+/// A gate: its middle on the road, half the gate's ridden metres out onto its spur from where its road ends, so a
+/// rider passes its veil at the gate's middle, the instant the route carries them to the far side; its heading on
+/// into its spur (so its veil faces the road riders come and go by),
 /// the paving's half width, and which model: a climb's by `CLIMBS`, or `HOME`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Gate {
@@ -48,7 +50,15 @@ impl Gate {
     pub fn scale(&self) -> f64 {
         (self.half_width + CLEAR_M) / OPEN_HALF_M
     }
+
+    /// Where its road ends and its spur begins.
+    pub fn root(&self) -> (f64, f64) {
+        (self.x - self.heading.cos() * OUT_M, self.y - self.heading.sin() * OUT_M)
+    }
 }
+
+/// How far out onto its spur a gate stands: half the gate's ridden metres (`world::route::Route::position`).
+const OUT_M: f64 = world::hub::GATE_M / 2.0;
 
 /// A gate at a road's end (`at_end`) or start, its heading on into its spur.
 fn gate_on(road: &Road, at_end: bool, variant: usize) -> Gate {
@@ -60,7 +70,7 @@ fn gate_on(road: &Road, at_end: bool, variant: usize) -> Gate {
     let heading = (q.y - p.y).atan2(q.x - p.x) + if at_end { 0.0 } else { std::f64::consts::PI };
     // The gate's own paving, the same at both ends of a way through (`world::hub::pave_gate`).
     let half_width = road.half_width_at(if at_end { road.length_m() - 0.5 } else { 0.5 });
-    Gate { x, y, h, heading, half_width, variant }
+    Gate { x: x + heading.cos() * OUT_M, y: y + heading.sin() * OUT_M, h, heading, half_width, variant }
 }
 
 /// The gate a rider rides into at the portal starting at junction `from`: the lane's end on the plaza or the
@@ -125,12 +135,12 @@ pub fn opening(gate: &Gate) -> (f64, f64) {
 
 /// A gate's spur as ridden away from the gate: its samples from the gate on.
 fn spur(w: &World, gate: &Gate) -> Option<Vec<(f64, f64)>> {
+    let (x, y) = gate.root();
     let road = w.map.roads.iter().find(|r| {
-        r.name.ends_with("Spur")
-            && [r.samples[0], r.samples[r.samples.len() - 1]].iter().any(|s| (s.x - gate.x).hypot(s.y - gate.y) < 1.0)
+        r.name.ends_with("Spur") && [r.samples[0], r.samples[r.samples.len() - 1]].iter().any(|s| (s.x - x).hypot(s.y - y) < 1.0)
     })?;
     let mut points: Vec<(f64, f64)> = road.samples.iter().map(|s| (s.x, s.y)).collect();
-    if (points[0].0 - gate.x).hypot(points[0].1 - gate.y) > 1.0 {
+    if (points[0].0 - x).hypot(points[0].1 - y) > 1.0 {
         points.reverse();
     }
     Some(points)

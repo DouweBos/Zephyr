@@ -237,7 +237,7 @@ impl Renderer {
         let sees = |a: [f32; 3], b: [f32; 3]| frustum.sees(a, b);
         let eye = plan.eye;
         let parts = self.parts();
-        draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, draw::Parts { ground: false, scenery: parts.scenery, without_gate: Some(plan.portal.far_gate) }, select);
+        draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, draw::Parts { ground: false, scenery: parts.scenery, without_gate: Some(plan.portal.out.0) }, select);
         if !self.skips("riders") {
             draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), 0.0, None, select);
         }

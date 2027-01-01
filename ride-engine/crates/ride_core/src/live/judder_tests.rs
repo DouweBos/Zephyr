@@ -181,7 +181,7 @@ fn through_a_gate_you_ride_on_without_a_pause() {
 fn the_camera_never_stands_past_a_veil_it_wasnt_carried_through() {
     let route = super::camera_tests::route("market-to-the-alpe");
     let gate = route.portals_m[0];
-    let near = route.position(gate);
+    let near = route.position(gate + 5.0 - 1e-6);
     let (veil, forward) = (glam::Vec3::new(near.x as f32, near.elevation_m as f32, -near.y as f32), glam::Vec3::new(near.heading.cos() as f32, 0.0, -near.heading.sin() as f32));
     let mut ride = LiveRide::new(route, RideOptions { start_m: gate - 80.0, day: 9500, ..Default::default() }, &[1.0]);
     let (mut last, mut jumps) = (None::<glam::Vec3>, 0);

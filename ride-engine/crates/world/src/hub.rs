@@ -14,8 +14,9 @@ pub const LANE_M: f64 = 140.0;
 pub const RUN_OUT_M: f64 = 40.0;
 /// A portal counts as this much ridden road, level: the gate itself.
 pub const GATE_M: f64 = SPACING;
-/// Paving on past each gate, no route's, so the ground and grass keep off the threshold riders carry on over.
-pub const SPUR_M: f64 = SPACING;
+/// Paving on past where each gate's road ends, no route's, so the ground and grass keep off the threshold riders carry
+/// on over: the gate stands half `GATE_M` out on it, and it runs on 15 m past the gate.
+pub const SPUR_M: f64 = 2.0 * SPACING;
 /// Past the paving a gravel track runs on, bending away, to a viewpoint, so the spur ends somewhere rather than in
 /// a field.
 pub const TRACK_M: f64 = 3.0 * SPACING;
@@ -141,11 +142,13 @@ pub fn build(hub: &HubPlan, junctions: &[Junction], roads: &mut [Road], islands:
         lay(&mut run_out, &[], climb.road_class);
         pave_gate(&mut run_out, RUN_OUT_M - GATE_PAVED_M, RUN_OUT_M);
         out.roads.push(run_out);
-        let f = (s[0], s[2.min(s.len() - 1)]);
+        let f = s[0];
         spurs.push((gate_id.clone(), format!("{} Gate", island.climb.name), (end.x, end.y, end.elevation_m), angle, RoadClass::Boulevard, false));
         spurs.push((summit_id.clone(), format!("{} Summit Gate", island.climb.name), (last.x, last.y, last.elevation_m), heading, climb.road_class, false));
-        let foot_heading = (f.0.y - f.1.y).atan2(f.0.x - f.1.x);
-        spurs.push((island.foot_junction(), format!("{} Foot Gate", island.climb.name), (f.0.x, f.0.y, f.0.elevation_m), foot_heading, climb.road_class, true));
+        // Square to the climb as it's drawn, as its foot gate stands (`meshes::place::portals`).
+        let d = crate::road_curve::dense(s, crate::road_curve::ROUTE_STEPS);
+        let foot_heading = (d[0].y - d[2.min(d.len() - 1)].y).atan2(d[0].x - d[2.min(d.len() - 1)].x);
+        spurs.push((island.foot_junction(), format!("{} Foot Gate", island.climb.name), (f.x, f.y, f.elevation_m), foot_heading, climb.road_class, true));
         out.portals.push(Portal { id: 0, name: format!("{} gate", island.climb.name), from: gate_id.clone(), to: island.foot_junction() });
         out.portals.push(Portal { id: 0, name: format!("{} return gate", island.climb.name), from: summit_id, to: gate_id });
     }
