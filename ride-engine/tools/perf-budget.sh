@@ -9,6 +9,7 @@
 #
 # A view's third field packs that many others into one race bunch round you with fans along both verges (the crowded
 # views: a summit finish and a town). RIDERS poses that many others round you in the rest (the app draws up to 45).
+# market-to-the-alpe:9.63 looks into a plaza gate about 20 m off, its window drawn.
 # BUDGET_MS, ROUNDS (5) and OUT override; run it with nothing else rendering, and compare changes back to back.
 set -u
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +17,7 @@ repo="$here/.."
 budget=${BUDGET_MS:-14.5}
 rounds=${ROUNDS:-5}
 riders=${RIDERS:-0}
-views=${1:-"alpe-dhuez:4.13 harbour-crit:1.5 stelvio-prato:25.56 ventoux-bedoin:0.67 newland-ring:6.25 north-coast:23.5 beech-hills:6.6 ventoux-bedoin:8.5 pinewood-gravel:6 alpe-dhuez:4.13:50 harbour-crit:1.5:50 market-to-the-alpe:9.62"}
+views=${1:-"alpe-dhuez:4.13 harbour-crit:1.5 stelvio-prato:25.56 ventoux-bedoin:0.67 newland-ring:6.25 north-coast:23.5 beech-hills:6.6 ventoux-bedoin:8.5 pinewood-gravel:6 alpe-dhuez:4.13:50 harbour-crit:1.5:50 market-to-the-alpe:9.62 market-to-the-alpe:9.63"}
 lights=$(echo "${2:-midday cloudy}" | tr ' ' ',')
 out=${OUT:-$(mktemp -d)}
 mkdir -p "$out"
