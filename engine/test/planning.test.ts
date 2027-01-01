@@ -155,6 +155,14 @@ function onRampWeek(profile: AthleteProfile, cycle: number, weekInCycle: number,
 }
 
 describe("week planner", () => {
+  it("keepsOneStrengthSessionInBuildForRidersWhoChoseTwo", () => {
+    const two = { ...sam, strengthPerWeek: 2 };
+    expect(PHASES.map((phase) => strengthCount(phase, two))).toEqual([2, 1, 1]);
+    const strength = (week: TrainingWeek) => week.sessions.filter((s) => isStrengthKind(s.kind)).length;
+    expect(strength(plan(1, "base", 450, two))).toBe(2);
+    expect(strength(plan(3, "build", 450, two))).toBe(1);
+  });
+
   it("weekPlanKeepsHardDaysApartAndFitsAvailability", () => {
     for (const phase of PHASES) {
       const week = plan(phase === "recovery" ? 4 : phase === "build" ? 3 : 1, phase, 450);

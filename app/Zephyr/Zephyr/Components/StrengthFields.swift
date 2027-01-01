@@ -40,7 +40,8 @@ struct StrengthFields: View {
             return "Off: Zephyr plans and offers rides only. The library still has every strength session to do by hand."
         }
         return "On easy days, with sets, reps and rest for where you train: up to two a week in base, one in build and "
-            + "recovery. \(profile.equipment.title): \(profile.equipment.detail)"
+            + "recovery, since one a week keeps the strength while the riding is hardest. "
+            + "\(profile.equipment.title): \(profile.equipment.detail)"
     }
 }
 

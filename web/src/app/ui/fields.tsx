@@ -151,7 +151,7 @@ export const MAX_STRENGTH_PER_WEEK = 2;
 /** What the strength choice means, under its rows. */
 export function strengthExplanation(perWeek: number, equipment: Equipment): string {
   if (perWeek <= 0) return "Off: Zephyr plans and offers rides only. The library still has every strength session to do by hand.";
-  return `On easy days, with sets, reps and rest for where you train: up to two a week in base, one in build and recovery. ${EQUIPMENT_TITLES[equipment]}: ${EQUIPMENT_DETAILS[equipment]}`;
+  return `On easy days, with sets, reps and rest for where you train: up to two a week in base, one in build and recovery, since one a week keeps the strength while the riding is hardest. ${EQUIPMENT_TITLES[equipment]}: ${EQUIPMENT_DETAILS[equipment]}`;
 }
 
 /** Strength training as a clear choice: on or off (0 a week), then how many a week and where. */

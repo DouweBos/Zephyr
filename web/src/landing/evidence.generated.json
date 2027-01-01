@@ -822,6 +822,26 @@
           "url": "https://doi.org/10.1123/ijspp.2017-0032",
           "supports": "strength training added to running, cycling, cross-country skiing and swimming improved performance (SMD 0.52) at every level; maximal-force training did best (28 studies).",
           "grade": "moderate"
+        },
+        "E50": {
+          "authors": "Rønnestad BR, Nymark BS, Raastad T",
+          "year": 2011,
+          "title": "Effects of in-season strength maintenance training frequency in professional soccer players",
+          "venue": "J Strength Cond Res",
+          "doi": "10.1519/JSC.0b013e31822dcd96",
+          "url": "https://doi.org/10.1519/JSC.0b013e31822dcd96",
+          "supports": "after 10 weeks at twice a week, one session a week kept strength and 40-m sprint gains for 12 weeks of the season, while one every second week lost them (14 players).",
+          "grade": "limited"
+        },
+        "E51": {
+          "authors": "Momma H, Kawakami R, Honda T, Sawada SS",
+          "year": 2022,
+          "title": "Muscle-strengthening activities are associated with lower risk and mortality in major non-communicable diseases: a systematic review and meta-analysis of cohort studies",
+          "venue": "Br J Sports Med",
+          "doi": "10.1136/bjsports-2021-105061",
+          "url": "https://doi.org/10.1136/bjsports-2021-105061",
+          "supports": "strength work went with 10–17% lower mortality and disease risk, most at about 30–60 minutes a week (16 cohort studies).",
+          "grade": "moderate"
         }
       }
     },

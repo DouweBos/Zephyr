@@ -60,7 +60,7 @@ Status: observed
 | Onboarding, connect step, connected | "Connected · N rides · FTP 262 W" in green and a check (confirmed by Douwe, 2026-12-29) |
 | Health synced to the Mac | Each marker's latest value and normal, "Yesterday" or the weekday when it isn't today's, and seven dots for the week (strain side in warning, hollow for a day with nothing); a line saying it's today's, or when it last came and to open Zephyr on the iPhone (confirmed by Douwe, 2026-12-29) |
 | Onboarding, last step | "Build my plan" |
-| Strength on | Strength training on, Sessions a week (1 or 2) and Where (Gym, Home, Bodyweight), and a line: on easy days with sets, reps and rest for where you train, up to two a week in base and one in build and recovery, then where ("Gym: Barbell, machines and cables.") (observed) |
+| Strength on | Strength training on, Sessions a week (1 or 2) and Where (Gym, Home, Bodyweight), and a line: on easy days with sets, reps and rest for where you train, up to two a week in base and one in build and recovery, since one a week keeps the strength while the riding is hardest, then where ("Gym: Barbell, machines and cables.") (observed) |
 | Strength off | The switch alone and "Off: Zephyr plans and offers rides only. The library still has every strength session to do by hand." (observed; drift: the library has no strength sessions yet, see Open questions) |
 
 ## Rules
