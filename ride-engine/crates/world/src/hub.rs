@@ -4,6 +4,7 @@
 use crate::climb_island::{lay, ClimbIsland};
 use crate::design::HubPlan;
 use crate::road::{sample, Junction, Road, RoadClass};
+use crate::surface::{RoadSurface, SurfaceStretch};
 use crate::route::SPACING;
 use std::f64::consts::PI;
 
@@ -15,6 +16,11 @@ pub const RUN_OUT_M: f64 = 40.0;
 pub const GATE_M: f64 = SPACING;
 /// Paving on past each gate, no route's, so the ground and grass keep off the threshold riders carry on over.
 pub const SPUR_M: f64 = SPACING;
+/// Past the paving a gravel track runs on, bending away, to a viewpoint, so the spur ends somewhere rather than in
+/// a field.
+pub const TRACK_M: f64 = 3.0 * SPACING;
+/// How much the track turns each sample, radians, one way or the other spur by spur.
+const TRACK_BEND: f64 = 0.22;
 
 /// A way through a gate: from the gate a rider rides into to the gate they come out of, far away.
 #[derive(Clone, Debug, PartialEq)]
@@ -118,10 +124,20 @@ pub fn build(hub: &HubPlan, junctions: &[Junction], roads: &[Road], islands: &[C
     }
     // After the lanes and run-outs, so their ids stay put. A foot's spur runs in to it, so the climb is still the only
     // road out of its foot.
-    let run = (SPUR_M / SPACING).round() as usize;
-    for (gate, name, (x, y, h), heading, class, inward) in spurs {
+    let paved = (SPUR_M / SPACING).round() as usize;
+    let run = paved + (TRACK_M / SPACING).round() as usize;
+    for (k, (gate, name, (x, y, h), heading, class, inward)) in spurs.into_iter().enumerate() {
         let id = format!("{gate}-spur");
-        let mut samples: Vec<_> = (0..=run).map(|i| sample(x + heading.cos() * i as f64 * SPACING, y + heading.sin() * i as f64 * SPACING, h)).collect();
+        let bend = if k % 2 == 0 { TRACK_BEND } else { -TRACK_BEND };
+        let mut samples = vec![sample(x, y, h)];
+        let mut way = heading;
+        for i in 1..=run {
+            if i > paved {
+                way += bend;
+            }
+            let last = samples[i - 1];
+            samples.push(sample(last.x + way.cos() * SPACING, last.y + way.sin() * SPACING, h));
+        }
         let far = samples[run];
         out.junctions.push(Junction { id: id.clone(), name: format!("{name} spur"), x: far.x, y: far.y, elevation_m: h });
         let (from, to) = if inward {
@@ -131,7 +147,8 @@ pub fn build(hub: &HubPlan, junctions: &[Junction], roads: &[Road], islands: &[C
             (gate, id)
         };
         let mut spur = Road::new(first_id + out.roads.len(), format!("{name} Spur"), from, to, samples);
-        lay(&mut spur, &[], class);
+        let track = if inward { (0.0, TRACK_M) } else { (SPUR_M, SPUR_M + TRACK_M) };
+        lay(&mut spur, &[SurfaceStretch::new(track.0, track.1, RoadSurface::Gravel, None, class.half_width())], class);
         out.roads.push(spur);
     }
     out

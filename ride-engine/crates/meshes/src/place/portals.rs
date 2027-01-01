@@ -23,6 +23,11 @@ const PYLON_M: f32 = 2.35;
 const THRESHOLD_M: f32 = 8.0;
 /// The stone viaduct's variant of the deck block.
 const STONE: usize = 1;
+/// The seafront's bench, set at each spur's viewpoint (`harbourProp-13`).
+const BENCH: usize = 13;
+/// A bollard either side of the track's mouth, past the asphalt's taper into it, this far off the gravel, metres.
+const BOLLARDS_IN_M: f64 = 6.0;
+const BOLLARD_M: f64 = 0.8;
 
 /// A gate: its middle on the road, its heading on into its spur (so its veil faces the road riders come and go by),
 /// the paving's half width, and which model: a climb's by `CLIMBS`, or `HOME`.
@@ -68,8 +73,47 @@ pub fn gates(w: &World) -> Vec<Gate> {
     out
 }
 
+/// A gate's spur as ridden away from the gate: its samples from the gate on.
+fn spur(w: &World, gate: &Gate) -> Option<Vec<(f64, f64)>> {
+    let road = w.map.roads.iter().find(|r| {
+        r.name.ends_with("Spur")
+            && [r.samples[0], r.samples[r.samples.len() - 1]].iter().any(|s| (s.x - gate.x).hypot(s.y - gate.y) < 1.0)
+    })?;
+    let mut points: Vec<(f64, f64)> = road.samples.iter().map(|s| (s.x, s.y)).collect();
+    if (points[0].0 - gate.x).hypot(points[0].1 - gate.y) > 1.0 {
+        points.reverse();
+    }
+    Some(points)
+}
+
+/// Where each spur's asphalt gives way to its gravel track, a bollard either side of the track's mouth, and where the
+/// track ends, a bench looking out on.
+fn spur_end(key: TileKey, w: &World, gate: &Gate, out: &mut TileScenery) {
+    let Some(points) = spur(w, gate) else { return };
+    let paved = (world::hub::SPUR_M / world::route::SPACING).round() as usize;
+    let (Some(&a), Some(&b)) = (points.get(paved), points.get(paved + 1)) else { return };
+    let way = (b.1 - a.1).atan2(b.0 - a.0);
+    let (ux, uy) = (way.cos(), way.sin());
+    let track = world::surface::RoadSurface::Gravel.narrow_half_width().unwrap_or(2.1).min(gate.half_width);
+    for side in [-1.0, 1.0] {
+        let out_m = side * (track + BOLLARD_M);
+        let (x, y) = (a.0 + ux * BOLLARDS_IN_M - uy * out_m, a.1 + uy * BOLLARDS_IN_M + ux * out_m);
+        if key.contains(x, y) {
+            out.place(SceneryKind::Bollard, 0, place(x, y, gate.h, way as f32, 1.0));
+        }
+    }
+    let (p, q) = (points[points.len() - 2], points[points.len() - 1]);
+    let last = (q.1 - p.1).atan2(q.0 - p.0);
+    let (x, y) = (q.0 + last.cos() * 1.6, q.1 + last.sin() * 1.6);
+    if key.contains(x, y) {
+        let ground = w.map.height(x, y);
+        out.place(SceneryKind::HarbourProp, BENCH, place(x, y, ground, (last - std::f64::consts::FRAC_PI_2) as f32, 1.0));
+    }
+}
+
 pub fn portals(key: TileKey, w: &World, out: &mut TileScenery) {
     for gate in gates(w) {
+        spur_end(key, w, &gate, out);
         if !key.contains(gate.x, gate.y) {
             continue;
         }

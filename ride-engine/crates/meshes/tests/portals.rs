@@ -62,3 +62,31 @@ fn every_gate_model_ships() {
         }
     }
 }
+
+#[test]
+fn each_gates_spur_runs_on_as_a_gravel_track_to_a_bench() {
+    use world::surface::RoadSurface;
+    let w = world();
+    let spurs: Vec<_> = w.map.roads.iter().filter(|r| r.name.ends_with("Spur")).collect();
+    assert_eq!(spurs.len(), gates(w).len(), "a spur behind every gate");
+    for r in spurs {
+        let gravel: f64 = r.surfaces.iter().filter(|s| s.surface == RoadSurface::Gravel).map(|s| s.length_m()).sum();
+        assert!((gravel - world::hub::TRACK_M).abs() < 0.5, "{} runs on {gravel} m of gravel", r.name);
+        // Its far end: the end away from the gate, where the gravel lies.
+        let far = if r.surfaces[0].surface == RoadSurface::Gravel { r.samples[0] } else { r.samples[r.samples.len() - 1] };
+        let near = scatter_all([key0(far.x, far.y), key0(far.x + 3.0, far.y), key0(far.x - 3.0, far.y), key0(far.x, far.y + 3.0), key0(far.x, far.y - 3.0)]);
+        assert!(
+            near.iter().any(|i| i.kind == K::HarbourProp && i.variant == 13 && (at(i).0 - far.x).hypot(at(i).1 - far.y) < 3.0),
+            "a bench at the end of {}",
+            r.name
+        );
+        let mut keys: Vec<_> = r.samples.iter().flat_map(|s| [key0(s.x - 4.0, s.y - 4.0), key0(s.x + 4.0, s.y + 4.0), key0(s.x - 4.0, s.y + 4.0), key0(s.x + 4.0, s.y - 4.0)]).collect();
+        keys.sort_by_key(|k| (k.x, k.y));
+        keys.dedup();
+        let bollards = scatter_all(keys)
+            .iter()
+            .filter(|i| i.kind == K::Bollard && r.samples.iter().any(|s| (at(i).0 - s.x).hypot(at(i).1 - s.y) < 12.0))
+            .count();
+        assert!(bollards >= 2, "{} has {bollards} bollards at its track's mouth", r.name);
+    }
+}

@@ -51,18 +51,18 @@
     {"elevationM":2753.9900000000002,"id":"stelvio-prato-summit-gate","name":"Passo dello Stelvio summit gate","x":11549.576036980974,"y":20104.09048972579},
     {"elevationM":19.0,"id":"gate-koppenberg","name":"Koppenberg gate","x":1677.4117235660653,"y":-11241.980583440329},
     {"elevationM":76.17,"id":"koppenberg-summit-gate","name":"Koppenberg summit gate","x":34758.674702363714,"y":20188.38637313296},
-    {"elevationM":19.0,"id":"gate-ventoux-bedoin-spur","name":"Mont Ventoux Gate spur","x":1403.020135305781,"y":-11270.051387770565},
-    {"elevationM":1924.390000000001,"id":"ventoux-bedoin-summit-gate-spur","name":"Mont Ventoux Summit Gate spur","x":-14467.410135651266,"y":26833.499659548826},
-    {"elevationM":307.39,"id":"ventoux-bedoin-foot-spur","name":"Mont Ventoux Foot Gate spur","x":-22383.192869237613,"y":21227.537968280943},
-    {"elevationM":19.0,"id":"gate-alpe-dhuez-spur","name":"Alpe d'Huez Gate spur","x":1476.097901163755,"y":-11430.531527944777},
-    {"elevationM":1839.34,"id":"alpe-dhuez-summit-gate-spur","name":"Alpe d'Huez Summit Gate spur","x":1391.2137150093133,"y":23529.454756605734},
-    {"elevationM":719.34,"id":"alpe-dhuez-foot-spur","name":"Alpe d'Huez Foot Gate spur","x":-1032.7018640955926,"y":20120.393242449056},
-    {"elevationM":19.0,"id":"gate-stelvio-prato-spur","name":"Passo dello Stelvio Gate spur","x":1651.3058557734657,"y":-11410.621533102763},
-    {"elevationM":2753.9900000000002,"id":"stelvio-prato-summit-gate-spur","name":"Passo dello Stelvio Summit Gate spur","x":11540.445046226218,"y":20100.013112157238},
-    {"elevationM":907.99,"id":"stelvio-prato-foot-spur","name":"Passo dello Stelvio Foot Gate spur","x":22235.346865097563,"y":30110.75357021219},
-    {"elevationM":19.0,"id":"gate-koppenberg-spur","name":"Koppenberg Gate spur","x":1686.5125609636414,"y":-11237.836339400352},
-    {"elevationM":76.17,"id":"koppenberg-summit-gate-spur","name":"Koppenberg Summit Gate spur","x":34768.26837795464,"y":20191.207966416197},
-    {"elevationM":7.84,"id":"koppenberg-foot-spur","name":"Koppenberg Foot Gate spur","x":32539.17954416143,"y":20610.924766196313}
+    {"elevationM":19.0,"id":"gate-ventoux-bedoin-spur","name":"Mont Ventoux Gate spur","x":1374.341170473972,"y":-11277.0389687935},
+    {"elevationM":1924.390000000001,"id":"ventoux-bedoin-summit-gate-spur","name":"Mont Ventoux Summit Gate spur","x":-14438.728777946113,"y":26826.521906861515},
+    {"elevationM":307.39,"id":"ventoux-bedoin-foot-spur","name":"Mont Ventoux Foot Gate spur","x":-22400.350119147028,"y":21251.55750382854},
+    {"elevationM":19.0,"id":"gate-alpe-dhuez-spur","name":"Alpe d'Huez Gate spur","x":1451.9991374709964,"y":-11447.577316306033},
+    {"elevationM":1839.34,"id":"alpe-dhuez-summit-gate-spur","name":"Alpe d'Huez Summit Gate spur","x":1407.398103285252,"y":23554.14027642019},
+    {"elevationM":719.34,"id":"alpe-dhuez-foot-spur","name":"Alpe d'Huez Foot Gate spur","x":-1052.9385431978374,"y":20098.904032801212},
+    {"elevationM":19.0,"id":"gate-stelvio-prato-spur","name":"Passo dello Stelvio Gate spur","x":1678.614822777961,"y":-11421.825533884788},
+    {"elevationM":2753.9900000000002,"id":"stelvio-prato-summit-gate-spur","name":"Passo dello Stelvio Summit Gate spur","x":11510.93301531494,"y":20100.60416534269},
+    {"elevationM":907.99,"id":"stelvio-prato-foot-spur","name":"Passo dello Stelvio Foot Gate spur","x":22208.348794468497,"y":30122.687282739484},
+    {"elevationM":19.0,"id":"gate-koppenberg-spur","name":"Koppenberg Gate spur","x":1716.0281333469552,"y":-11238.210904830661},
+    {"elevationM":76.17,"id":"koppenberg-summit-gate-spur","name":"Koppenberg Summit Gate spur","x":34790.3420950654,"y":20210.80542352905},
+    {"elevationM":7.84,"id":"koppenberg-foot-spur","name":"Koppenberg Foot Gate spur","x":32510.68681931809,"y":20603.21283107095}
   ],
   "portals": [
     {"from":"gate-ventoux-bedoin","name":"Mont Ventoux gate","to":"ventoux-bedoin-foot"},
@@ -38956,10 +38956,14 @@
       "reachM": 32.0,
       "samples": [
         [1412.8187929520623,-11272.047961919194,19.0],
-        [1403.020135305781,-11270.051387770565,19.0]
+        [1403.020135305781,-11270.051387770565,19.0],
+        [1393.021938678003,-11270.241293516365,19.0],
+        [1383.3061671503754,-11272.608524730873,19.0],
+        [1374.341170473972,-11277.0389687935,19.0]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"}
+        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "gate-ventoux-bedoin-spur"
     },
@@ -38973,10 +38977,14 @@
       "reachM": 32.0,
       "samples": [
         [-14477.208108521012,26831.49972763906,1924.390000000001],
-        [-14467.410135651266,26833.499659548826,1924.390000000001]
+        [-14467.410135651266,26833.499659548826,1924.390000000001],
+        [-14457.411874532214,26833.31318007208,1924.390000000001],
+        [-14447.695292354312,26830.949278470896,1924.390000000001],
+        [-14438.728777946113,26826.521906861515,1924.390000000001]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "ventoux-bedoin-summit-gate-spur"
     },
@@ -38989,11 +38997,15 @@
       "name": "Mont Ventoux Foot Gate Spur",
       "reachM": 32.0,
       "samples": [
+        [-22400.350119147028,21251.55750382854,307.39],
+        [-22392.901942235,21244.88482365584,307.39],
+        [-22387.089461863412,21236.747559254953,307.39],
         [-22383.192869237613,21227.537968280943,307.39],
         [-22381.4,21217.7,307.39]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":30.0,"halfWidth":2.1,"startM":0.0,"surface":"gravel"},
+        {"endM":40.0,"halfWidth":2.9,"startM":30.0,"surface":"asphalt"}
       ],
       "to": "ventoux-bedoin-foot"
     },
@@ -39007,10 +39019,14 @@
       "reachM": 32.0,
       "samples": [
         [1481.0247077528381,-11421.829426081791,19.0],
-        [1476.097901163755,-11430.531527944777,19.0]
+        [1476.097901163755,-11430.531527944777,19.0],
+        [1469.3907867705532,-11437.94871181175,19.0],
+        [1461.2266817022476,-11443.723431582757,19.0],
+        [1451.9991374709964,-11447.577316306033,19.0]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"}
+        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "gate-alpe-dhuez-spur"
     },
@@ -39024,10 +39040,14 @@
       "reachM": 32.0,
       "samples": [
         [1382.6909720074507,23524.223805284586,1839.34],
-        [1391.2137150093133,23529.454756605734,1839.34]
+        [1391.2137150093133,23529.454756605734,1839.34],
+        [1398.3894896309632,23536.419543650525,1839.34],
+        [1403.8723869295795,23544.782428153663,1839.34],
+        [1407.398103285252,23554.14027642019,1839.34]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "alpe-dhuez-summit-gate-spur"
     },
@@ -39040,11 +39060,15 @@
       "name": "Alpe d'Huez Foot Gate Spur",
       "reachM": 32.0,
       "samples": [
+        [-1052.9385431978374,20098.904032801212,719.34],
+        [-1044.6593413970477,20104.51249226365,719.34],
+        [-1037.8036214717158,20111.792540636114,719.34],
         [-1032.7018640955926,20120.393242449056,719.34],
         [-1029.6,20129.9,719.34]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":30.0,"halfWidth":2.1,"startM":0.0,"surface":"gravel"},
+        {"endM":40.0,"halfWidth":2.9,"startM":30.0,"surface":"asphalt"}
       ],
       "to": "alpe-dhuez-foot"
     },
@@ -39058,10 +39082,14 @@
       "reachM": 32.0,
       "samples": [
         [1644.5521320552348,-11403.246764229245,19.0],
-        [1651.3058557734657,-11410.621533102763,19.0]
+        [1651.3058557734657,-11410.621533102763,19.0],
+        [1659.5061905551472,-11416.34468865441,19.0],
+        [1668.7578384311164,-11420.14034559084,19.0],
+        [1678.614822777961,-11421.825533884788,19.0]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"}
+        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "gate-stelvio-prato-spur"
     },
@@ -39075,10 +39103,14 @@
       "reachM": 32.0,
       "samples": [
         [11549.576036980974,20104.09048972579,2753.9900000000002],
-        [11540.445046226218,20100.013112157238,2753.9900000000002]
+        [11540.445046226218,20100.013112157238,2753.9900000000002],
+        [11530.644331068845,20098.026662458895,2753.9900000000002],
+        [11520.646335976211,20098.226897639775,2753.9900000000002],
+        [11510.93301531494,20100.60416534269,2753.9900000000002]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "stelvio-prato-summit-gate-spur"
     },
@@ -39091,11 +39123,15 @@
       "name": "Passo dello Stelvio Foot Gate Spur",
       "reachM": 32.0,
       "samples": [
+        [22208.348794468497,30122.687282739484,907.99],
+        [22218.15694132303,30120.737858393724,907.99],
+        [22227.303264680835,30116.694991955846,907.99],
         [22235.346865097563,30110.75357021219,907.99],
         [22241.9,30103.2,907.99]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.9,"startM":0.0,"surface":"asphalt"}
+        {"endM":30.0,"halfWidth":2.1,"startM":0.0,"surface":"gravel"},
+        {"endM":40.0,"halfWidth":2.9,"startM":30.0,"surface":"asphalt"}
       ],
       "to": "stelvio-prato-foot"
     },
@@ -39109,10 +39145,14 @@
       "reachM": 32.0,
       "samples": [
         [1677.4117235660653,-11241.980583440329,19.0],
-        [1686.5125609636414,-11237.836339400352,19.0]
+        [1686.5125609636414,-11237.836339400352,19.0],
+        [1696.2984417815076,-11235.778054527329,19.0],
+        [1706.2976366431494,-11235.904948652147,19.0],
+        [1716.0281333469552,-11238.210904830661,19.0]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"}
+        {"endM":10.0,"halfWidth":4.6,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "gate-koppenberg-spur"
     },
@@ -39126,10 +39166,14 @@
       "reachM": 32.0,
       "samples": [
         [34758.674702363714,20188.38637313296,76.17],
-        [34768.26837795464,20191.207966416197,76.17]
+        [34768.26837795464,20191.207966416197,76.17],
+        [34777.01506625485,20196.055176312526,76.17],
+        [34784.493132268435,20202.694342577684,76.17],
+        [34790.3420950654,20210.80542352905,76.17]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.1,"startM":0.0,"surface":"asphalt"}
+        {"endM":10.0,"halfWidth":2.1,"startM":0.0,"surface":"asphalt"},
+        {"endM":40.0,"halfWidth":2.1,"startM":10.0,"surface":"gravel"}
       ],
       "to": "koppenberg-summit-gate-spur"
     },
@@ -39142,11 +39186,15 @@
       "name": "Koppenberg Foot Gate Spur",
       "reachM": 32.0,
       "samples": [
+        [32510.68681931809,20603.21283107095,7.84],
+        [32520.676995196536,20603.655985578644,7.84],
+        [32530.329672913496,20606.26861124883,7.84],
         [32539.17954416143,20610.924766196313,7.84],
         [32546.8,20617.4,7.84]
       ],
       "surfaces": [
-        {"endM":10.0,"halfWidth":2.1,"startM":0.0,"surface":"asphalt"}
+        {"endM":30.0,"halfWidth":2.1,"startM":0.0,"surface":"gravel"},
+        {"endM":40.0,"halfWidth":2.1,"startM":30.0,"surface":"asphalt"}
       ],
       "to": "koppenberg-foot"
     }
