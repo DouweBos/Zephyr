@@ -101,7 +101,7 @@ Each region grows its own scenery in its own pattern, near the road (the 256 m t
 - **Massif:** pass roads, 5.8 m wide, at an even grade through hairpins of 11–25 m radius, stacked at different spacings so no two flights look alike; the north side traverses a shoulder above the sea.
 - **Towns:** paved centres (cobbles or bricks), lamp posts, terraced streets in the harbours and the market town (narrow 2–3 storey gabled fronts of 5–7 m, shops with awnings at street level, balconies, café tables and limes on the main streets), the Promenade terraced along its sea front, stone quays round the harbours, villages and hamlets of cottages and farms; each town several rows deep behind walled, hedged and fenced gardens, with side and back streets, a green of limes round its church, and farmsteads out along its roads (observed).
 - **Bridges** where every road crosses the river, brooks, creek and canals, with clearance over the water: a stone deck 1.2 m wider than the road, stone parapets a metre high, abutments at each end and piers in the water about every 12 m on spans over 26 m.
-- **The col's gallery:** near the top of the south side, the longest stretch (80–220 m) above 560 m cut into rising ground, clear of the hairpins, is roofed against snow and rock: a concrete roof 5.2 m clear, a wall on the uphill side, pillars every 6 m along the drop and a stone portal at each end; the open road's poles and parapets stop for it. A tunnel through the heightfield ground isn't possible, so the gallery stands in for one.
+- **The col's gallery:** near the top of the south side, the longest stretch (80–220 m) above 560 m cut into rising ground, clear of the hairpins, is roofed against snow and rock: a concrete roof 5.2 m clear, a wall on the uphill side, pillars every 6 m along the drop and a stone portal at each end; the open road's poles and parapets stop for it. It was built when a tunnel through the heightfield ground wasn't possible; real tunnels now are ([Tunnels](tunnels.md)), and the gallery stays (observed).
 
 ### Summit Isle and the climb gates
 
@@ -251,6 +251,7 @@ Status: observed
 | Climb islands | built: ground, two-lane roads, routes, island scenery, the Koppenberg a kerbless lane between hedges; each climb dressed as itself ([Classic climbs](climb-islands.md)); moored out of sight, reached through Summit Isle's gates (observed) |
 | Summit Isle, the Summit Bridge and the gates | built (observed) |
 | A tunnel under the col's ridge | built as an avalanche gallery on the south side |
+| Real tunnels under the ground: holed portals, lined and lit bores, light, cameras, culling, map, profile, sound, island tool and bake ([Tunnels](tunnels.md)) | built (observed), proved on a design copy; the shipped design has none yet |
 | The island editor: edit model, CLI and MCP server | built ([Island editor](island-editor.md)) |
 
 ## Rules
@@ -327,6 +328,7 @@ Status: observed
 - The island's extent is part of its design, and the climb islands moor 5 km beyond it. (confirmed by the maintainer, 2027-01-01)
 - Rivers and canals may stand above the land behind banks (bed, waterline, inner slope, crest at its freeboard, land-side slope), roads along them ride the crest, water shows only inside its banks and runs at its flow; mountain rivers fall with the land and lakes may drain by an outflow; narrow water is never filled in; every river edit is an island-tool command, validated. (confirmed by the maintainer, 2027-01-01)
 - Each region has a climate as well as its biome: palette, light, weather, plants and sound, blended across borders; regions without one stay temperate, today's look ([Aeolia climates](aeolia-climates.md)). (confirmed by the maintainer, 2027-01-01)
+- Roads may run through real tunnels under the ground, with rock or masonry portals; no covered roads or new galleries, and the Col du Vent's gallery stays ([Tunnels](tunnels.md)). (confirmed by the maintainer, 2027-01-01)
 - Until the map is frozen, a pass redraws the whole island rather than bolting blocks onto it, and asks first how far it may go; size is free, as the level streams versioned tiles. The design rules a pass is judged against are in [Designing Aeolia's map](../../docs/MAP-DESIGN.md). (confirmed by the maintainer, 2027-01-02)
 - The Downs become Heuvelland, hills after South Limburg: plateau and valley beside the polder, walls of 1–3 km at 8–22% that climb the ground as it lies, holle wegen, vakwerk farms and villages with a church, marl, the castle ruin, hoogstam orchards, tarmac, concrete-slab and cobbled lanes, an Amstel-style classic, a short punchy loop and a classic race; every name invented, no route following a real Limburg climb; self-contained so the reshape can move it. (confirmed by the maintainer, 2027-01-01)
 - The design is edited in an island editor that agents can drive too, every edit a CLI command and an MCP tool ([Island editor](island-editor.md)). (confirmed by the maintainer, 2026-12-29)

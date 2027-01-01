@@ -111,13 +111,15 @@ Status: observed
 - [Mac] [iPhone] [iPad] Given the chase camera in a tunnel, when it's placed, then it stays under the crown and within the walls. test `camera_tests.rs#the_chase_camera_stays_under_a_tunnels_roof`
 - [Mac] [iPhone] [iPad] Given the drone, high, side or roadside camera, when the rider is in a tunnel, then it comes down to the chase camera, and goes back out after. test `camera_tests.rs#outside_cameras_come_down_to_the_chase_in_a_tunnel`
 - [Mac] [iPhone] [iPad] Given the minimap, when it's drawn, then a tunnel's stretch comes as its own line for the map to dash. test `tunnels.rs#the_minimap_has_a_line_for_each_tunnel`
-- [Mac] [iPhone] [iPad] Given a route with a tunnel, when the profile ahead shows it, then its stretch is shaded under the road. preview `Profile through a tunnel`
-- [Mac] [iPhone] [iPad] Given the rider in a tunnel, when the ride's sound plays, then its reverb rises and the country's ambience falls, easing at the portals. no coverage: the reverb is heard, not read; the level it's set to is checked by `RideSoundTests.swift#aTunnelAddsReverbAndQuietsTheCountry`
+- [Mac] [iPhone] [iPad] Given a route with a tunnel, when the profile ahead shows it, then its stretch is shaded under the road and its roof dashed over it. preview `Profile through a tunnel`
+- [Mac] [iPhone] [iPad] Given the rider in a tunnel, when the ride's sound plays, then its reverb rises and the country's ambience and the rain fall away, easing over 20 m outside to 30 m inside each portal. test `SoundscapeTests.swift#aTunnelAddsReverbAndQuietsTheCountry`
+- [Mac] [iPhone] [iPad] Given a route from the engine, when the app reads it, then its tunnels come with it and go back to the engine unchanged. test `RouteTunnelTests.swift#theEnginesTunnelsAreRead`
+- [Web] Given a ride on the web, whose world is built in its workers, when it starts, then its route's tunnels are lit as the world's are. test `tunnels.rs#a_routes_tunnels_light_as_the_worlds_do`
 - [Mac] Given a road, when a tunnel is added, set and removed, then only the road's `tunnels` line changes and undo brings back the file as it was. test `tunnels.rs#a_tunnel_is_added_set_and_removed_saving_only_its_line`
 - [Mac] Given a tunnel, when it's validated, then thin cover, an exposed roof, a portal in the open, a steep grade, a tight bend, a junction, a bridge, a town and overlaps are each named. test `tunnels.rs#a_tunnel_needs_cover_a_gentle_grade_and_room_at_its_portals`, test `tunnels.rs#a_tunnel_keeps_off_bridges_towns_junctions_and_other_tunnels`
 - [Mac] Given a road with a tunnel, when it's shown and profiled, then its tunnels, their length, grade and cover, and the tunnel stretches of the profile are listed. test `tunnels.rs#show_road_and_profile_mark_the_tunnel`
 - [Mac] Given a design with a tunnel, when it's baked, then `roads.json` keeps the tunnel, and a world from the level alone builds it as the design's world does. test `level_parity.rs#a_baked_tunnel_builds_as_the_designs`
-- [Mac] Given the shipped design, which has no tunnel, when it's built, then its ground, roads and tiles are as before. test `parity.rs#terrain_tiles_match_swift`
+- [Mac] Given the shipped design, which has no tunnel, when it's built, then its ground, roads and tiles are as before. test `parity.rs#tiles_match_swift`
 
 ## Interactions
 
@@ -138,7 +140,7 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Leads | built 2027-01-01 on a design copy (a test tunnel through Gull Head); the shipped design has none until the reshape's corniches, lake roads and passes (phases 8 and 9) |
+| Mac | Leads | built 2027-01-01 on a design copy (the Ridgeway Tunnel Road, `ride-engine/tests/tunnels/ridgeway.json`, with a 1.6 km rock tunnel under the ridge); the shipped design has none until the reshape's corniches, lake roads and passes (phases 8 and 9) |
 | iPhone | Matches | through the ride engine |
 | iPad | Matches | through the ride engine |
 | Web | Drift | lit only for the tunnels on the ride's route (see Platform notes) |
@@ -146,15 +148,18 @@ Status: observed
 ## Open questions
 
 - How do tunnels light with the sky's light per region (phase 6's palettes)? Today the daylight reaching in is the island-wide sky's, and the lamps are white in rock tunnels and amber in masonry ones everywhere. Owner: the maintainer.
+- Passing a portal's collar at the exit, the chase camera (held within 3 m of the road's middle) shows a few bright specks in the collar's near face for a frame or two (observed in the 2027-01-01 clip). Pull the camera in further at the collar, or close the collar's inner face? Owner: the maintainer.
 - The far tiles (16 m and coarser) draw the hill whole, so a portal seen from more than about 300 m off the road ahead can sit behind a smeared slope until the near tiles come in; worth a coarser hole? Owner: the maintainer.
 
 ## Implementations
 
-- Design and ground: `ride-engine/crates/world/src/tunnel.rs`, `ride-engine/crates/world/src/design.rs`, `ride-engine/crates/world/src/road_builder.rs`, `ride-engine/crates/world/src/world_map.rs`, `ride-engine/crates/world/src/road_fit.rs`
-- Tiles: `ride-engine/crates/meshes/src/place/tunnels.rs`, `ride-engine/crates/meshes/src/tiles.rs`, `ride-engine/crates/meshes/src/minimap.rs`
-- Light and culling: `ride-engine/crates/render/src/tunnel_light.rs`, `ride-engine/crates/render/src/shaders/common.wgsl`
+- Design and ground: `ride-engine/crates/world/src/tunnel.rs`, `ride-engine/crates/world/src/design.rs`, `ride-engine/crates/world/src/road_builder.rs`, `ride-engine/crates/world/src/road_alignment.rs`, `ride-engine/crates/world/src/world_map.rs`, `ride-engine/crates/world/src/road_fit.rs`, `ride-engine/crates/world/src/route.rs`
+- Tiles: `ride-engine/crates/meshes/src/tunnels.rs`, `ride-engine/crates/meshes/src/place/tunnels.rs`, `ride-engine/crates/meshes/src/tiles.rs`, `ride-engine/crates/meshes/src/minimap.rs`
+- Light and culling: `ride-engine/crates/render/src/tunnel_light.rs`, `ride-engine/crates/render/src/frame.rs`, `ride-engine/crates/render/src/shaders/common.wgsl`, `ride-engine/crates/ride_core/src/tunnels.rs`
 - Cameras: `ride-engine/crates/ride_core/src/live/camera.rs`
 - Island tool: `ride-engine/crates/island/src/tunnels.rs`
 - Level: `ride-engine/crates/level/src/roads.rs`, `ride-engine/crates/meshes/src/baked/mod.rs`
 - Models: `world/tools/scenery_tunnels.py`, `world/assets/models/props/`
-- Mac, iPhone and iPad: `app/Zephyr/Zephyr/Ride/RideHUDParts.swift`, `app/Zephyr/Zephyr/Ride/RideMinimapCard.swift`, `app/Zephyr/Zephyr/Ride/RideSound.swift`
+- Test tunnel and perf view: `ride-engine/tests/tunnels/ridgeway.json`, `ride-engine/tools/perf-budget.sh`
+- Web: `ride-engine/crates/web/src/host.rs`, `ride-engine/crates/web/src/ride.rs`
+- Mac, iPhone and iPad: `Packages/ZephyrKit/Sources/ZephyrKit/Ride/Route+Tunnels.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Audio/Soundscape.swift`, `app/Zephyr/Zephyr/Components/UpcomingProfileView.swift`, `app/Zephyr/Zephyr/Components/RideMinimap.swift`, `app/Zephyr/Zephyr/Ride/Engine/EngineMinimap.swift`, `app/Zephyr/Zephyr/Ride/RideSound.swift`
