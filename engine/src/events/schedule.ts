@@ -32,6 +32,7 @@ const RACES: Series[] = [
   { name: "Col du Vent Challenge", routes: ["col-du-vent", "high-passes"], minutes: 75 },
   { name: "Westgate Points Race", routes: ["outer-dyke", "newland-ring"], minutes: 75 },
   { name: "Isle Hill Classic", routes: ["isle-circuit"], minutes: 0, finish: "summit" },
+  { name: "Heuvelland Classic", routes: ["heuvelland-classic", "bergrade-loop"], minutes: 80 },
 ];
 const SUMMIT_RACE: Series = {
   name: "Summit Showdown",

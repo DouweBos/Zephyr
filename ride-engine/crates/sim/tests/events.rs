@@ -127,14 +127,26 @@ fn event_from(v: &Value) -> RideEvent {
 #[test]
 fn schedule_matches_swift() {
     let source = source();
-    for (name, input, output) in golden("events-schedule").into_iter().skip(1) {
+    // `SIM_REWRITE_SCHEDULE=1` writes today's calendars over the golden's, for a deliberate change to the series.
+    let rewrite = std::env::var_os("SIM_REWRITE_SCHEDULE").is_some();
+    let path = format!("{}/../../tests/golden/sim/events-schedule.json", env!("CARGO_MANIFEST_DIR"));
+    let mut doc: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for (k, (name, input, output)) in golden("events-schedule").into_iter().enumerate().skip(1) {
         let midnight = f(&input["midnight"]);
         let mut events = lay_out(&source, midnight, input["day"].as_str().unwrap());
         if let Some(id) = input["planned"].as_str() {
             let (template, is_test) = source.planned.iter().find(|p| p.0.id == id).unwrap();
             ride_planned(&source, &mut events, midnight, &format!("planned-{name}"), template, *is_test);
         }
-        same(&name, "events", &json!(events.iter().map(event_json).collect::<Vec<_>>()), &output, 0.0);
+        let got = json!(events.iter().map(event_json).collect::<Vec<_>>());
+        if rewrite {
+            doc["cases"][k]["output"] = got;
+            continue;
+        }
+        same(&name, "events", &got, &output, 0.0);
+    }
+    if rewrite {
+        std::fs::write(&path, serde_json::to_string(&doc).unwrap()).unwrap();
     }
 }
 

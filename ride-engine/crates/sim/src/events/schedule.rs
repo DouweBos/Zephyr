@@ -28,7 +28,7 @@ const fn ride(name: &'static str, routes: &'static [&'static str], minutes: i64,
     Series { name, routes, minutes, band: Some(band), finish: None }
 }
 
-const RACES: [Series; 8] = [
+const RACES: [Series; 9] = [
     race("Harbour Crit City", &["harbour-crit"], 30),
     race("Polder Points Race", &["polder-loop", "windmill-run", "polder-ring"], 40),
     race("Cobbler's Classic", &["polder-classic", "three-walls"], 50),
@@ -39,6 +39,8 @@ const RACES: [Series; 8] = [
     race("Westgate Points Race", &["outer-dyke", "newland-ring"], 75),
     // Once round the Isle Circuit, the line at the top of Isle Hill.
     Series { name: "Isle Hill Classic", routes: &["isle-circuit"], minutes: 0, band: None, finish: Some(Finish::Summit) },
+    // Heuvelland's walls: the classic once, or laps of the Bergrade Loop, the line at Mergelrode atop the Bergrade Wall.
+    race("Heuvelland Classic", &["heuvelland-classic", "bergrade-loop"], 80),
 ];
 const SUMMIT_RACE: Series = Series {
     name: "Summit Showdown",

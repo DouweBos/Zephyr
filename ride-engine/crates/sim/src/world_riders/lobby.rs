@@ -86,7 +86,7 @@ const fn r(id: &'static str, style: Style, km: f64, even: u32) -> Ridden {
 }
 
 /// Every one of Aeolia's routes, the classic climbs too, so whichever you ride someone else is riding it.
-pub const RIDDEN: [Ridden; 38] = [
+pub const RIDDEN: [Ridden; 40] = [
     r("polder-ring", Style::Flats, 14.0, 9),
     r("polder-loop", Style::Flats, 19.0, 9),
     r("windmill-run", Style::Flats, 28.0, 9),
@@ -102,15 +102,17 @@ pub const RIDDEN: [Ridden; 38] = [
     r("north-coast", Style::Coast, 24.0, 21),
     r("two-bays", Style::Coast, 52.0, 9),
     r("polder-classic", Style::Coast, 29.0, 34),
-    r("tern-isle", Style::Coast, 36.0, 55),
+    r("tern-isle", Style::Coast, 36.0, 85),
     r("beech-hills", Style::Hills, 24.0, 34),
     r("ridgeway", Style::Hills, 21.0, 9),
     r("valley-circuit", Style::Hills, 36.0, 9),
+    r("bergrade-loop", Style::Hills, 13.0, 60),
+    r("heuvelland-classic", Style::Hills, 49.0, 70),
     r("pinewood-gravel", Style::Hills, 24.0, 15),
     r("beacon-loop", Style::Hills, 14.0, 20),
     r("chapel-circuit", Style::Hills, 20.0, 30),
     r("vineyard-lanes", Style::Hills, 21.0, 9),
-    r("three-walls", Style::Hills, 40.0, 9),
+    r("three-walls", Style::Hills, 41.0, 9),
     r("old-isle", Style::Hills, 32.0, 37),
     r("isle-circuit", Style::Hills, 53.0, 43),
     r("gull-head", Style::Hills, 21.0, 27),
@@ -119,7 +121,7 @@ pub const RIDDEN: [Ridden; 38] = [
     r("the-long-road", Style::Alpine, 27.0, 24),
     r("island-tour", Style::Alpine, 73.0, 45),
     r("grand-tour", Style::Hills, 84.0, 86),
-    r("tour-of-aeolia", Style::Alpine, 93.0, 9),
+    r("tour-of-aeolia", Style::Alpine, 94.0, 9),
     r("market-to-the-alpe", Style::Alpine, 34.0, 12),
     r("ventoux-bedoin", Style::Classic, 22.0, 72),
     r("alpe-dhuez", Style::Classic, 14.0, 54),
@@ -131,7 +133,7 @@ pub const RIDDEN: [Ridden; 38] = [
 pub const SLOT_S: i64 = 600;
 const LOOKBACK_SLOTS: i64 = 19;
 /// How many ride besides the pacers' groups: fewest round 6:30, most round 18:30.
-pub const OTHERS: (usize, usize) = (300, 420);
+pub const OTHERS: (usize, usize) = (360, 480);
 pub const FOLLOWERS: (usize, usize) = (8, 15);
 const FOLLOWERS_MEAN: f64 = 11.5;
 /// A free ride's mean length in slots: 90 minutes on average, times 0.7–1.2.

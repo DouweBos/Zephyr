@@ -63,7 +63,7 @@ export interface Lobby {
 export const SLOT_S = 600;
 const LOOKBACK_SLOTS = 19;
 /** How many ride besides the pacers' groups: fewest round 6:30, most round 18:30. */
-export const OTHERS: [number, number] = [300, 420];
+export const OTHERS: [number, number] = [360, 480];
 export const FOLLOWERS: [number, number] = [8, 15];
 const FOLLOWERS_MEAN = 11.5;
 /** A free ride's mean length in slots: 90 minutes on average, times 0.7–1.2. */
