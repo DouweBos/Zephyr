@@ -61,6 +61,15 @@ struct UpcomingProfileView: View {
             line.move(to: point(0))
             for k in 1...count { line.addLine(to: point(k)) }
             context.stroke(line, with: .color(Theme.textPrimary), lineWidth: 1.5)
+            // The tunnel's roof, dashed over the road through it.
+            for span in Self.tunnelSpans(route: route, window: window) {
+                var roof = Path()
+                for d in stride(from: span.lowerBound, through: span.upperBound, by: Self.stepM / 2) {
+                    let p = CGPoint(x: x(d), y: y(elevation(d)) - 7)
+                    if roof.isEmpty { roof.move(to: p) } else { roof.addLine(to: p) }
+                }
+                context.stroke(roof, with: .color(Theme.textPrimary), style: StrokeStyle(lineWidth: 2, lineCap: .butt, dash: [4, 3]))
+            }
 
             let rider = CGPoint(x: x(position), y: y(elevation(position)))
             let dot = Path(ellipseIn: CGRect(x: rider.x - 5, y: rider.y - 5, width: 10, height: 10))

@@ -272,6 +272,8 @@ fn a_baked_tunnel_builds_as_the_designs() {
     assert_eq!(alone.map.roads, w.map.roads);
     let road = alone.map.roads.iter().find(|r| r.name == "Ridgeway Tunnel Road").unwrap();
     assert_eq!(road.tunnels.len(), 1);
+    let ridden = alone.route("stops:ridge-foot,north-bay").unwrap();
+    assert_eq!(ridden.tunnels.len(), 1, "the route through it carries the tunnel");
     for (name, key) in &keys {
         assert!(link::tile(&tiles::build(*key, &alone)) == link::tile(&tiles::build(*key, &w)), "{name} {key:?} differs");
     }
