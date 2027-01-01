@@ -81,8 +81,21 @@ fn vs_main(v: VertexIn) -> VertexOut {
     return vertex_out(v);
 }
 
+// An instance's model matrix. A ground-cover prop carries in m0.w the distance it's gone by: it grows in from its
+// foot over the last fifth before that, so a layer's edge never pops (0: always whole).
+fn placed(v: VertexIn) -> mat4x4<f32> {
+    var model = mat4x4<f32>(vec4<f32>(v.m0.xyz, 0.0), v.m1, v.m2, v.m3);
+    if (v.m0.w > 0.0) {
+        let k = clamp((v.m0.w - distance(v.m3.xyz, g.camera.xyz)) / (v.m0.w * 0.2), 0.0, 1.0);
+        model[0] *= k;
+        model[1] *= k;
+        model[2] *= k;
+    }
+    return model;
+}
+
 fn vertex_out(v: VertexIn) -> VertexOut {
-    let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    let model = placed(v);
     let world = model * vec4<f32>(v.position, 1.0);
     var out: VertexOut;
     out.clip = g.view_proj * world;

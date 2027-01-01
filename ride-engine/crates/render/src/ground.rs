@@ -215,7 +215,12 @@ impl GroundCover {
             Layer::Far => self.cover.far(ground, origin, &mut rng, detailed, models),
             Layer::Farm => props::farm(&self.cover, ground, origin, far::FAR_CHUNK, models),
         };
-        self.chunks.insert((layer, x, z), prop_chunk(device, origin, size, placed, models.own && matches!(layer, Layer::Far | Layer::Farm)));
+        let gone = match layer {
+            Layer::Big => big::BIG_GONE,
+            Layer::Farm => props::FARM_RADIUS,
+            _ => far::FAR_RADIUS,
+        };
+        self.chunks.insert((layer, x, z), prop_chunk(device, origin, size, placed, models.own && matches!(layer, Layer::Far | Layer::Farm), gone));
     }
 
     /// Draws the shrubs' and hedges' leaf cards, cut out by the leaf picture, then the tufts, in the scene pass.
@@ -275,7 +280,7 @@ impl GroundCover {
         for (&(layer, x, z), chunk) in &self.chunks {
             let d = chunk_distance(at, x, z, layer.size());
             let reach = match (layer, shadow) {
-                (Layer::Big, false) => big::BIG_FADE + layer.size(),
+                (Layer::Big, false) => big::BIG_REACH,
                 (Layer::Big, true) => BIG_SHADOW_RADIUS,
                 (_, true) => TREE_SHADOW_RADIUS,
                 _ => f32::MAX,
@@ -373,7 +378,8 @@ fn tuft_chunk(device: &wgpu::Device, origin: Vec2, kinds: [Vec<cards::Tuft>; bla
     }
 }
 
-fn prop_chunk(device: &wgpu::Device, origin: Vec2, size: f32, placed: Vec<(props::MeshId, glam::Mat4)>, own: bool) -> PropChunk {
+/// `gone`: the distance its props have shrunk away by (`common.wgsl`'s `placed`), so the layer's edge never pops.
+fn prop_chunk(device: &wgpu::Device, origin: Vec2, size: f32, placed: Vec<(props::MeshId, glam::Mat4)>, own: bool, gone: f32) -> PropChunk {
     let mut by: HashMap<props::MeshId, Vec<Instance>> = HashMap::new();
     let mut own_trees: HashMap<(u8, u8), Vec<glam::Mat4>> = HashMap::new();
     let (mut lo, mut hi) = (f32::MAX, f32::MIN);
@@ -386,7 +392,9 @@ fn prop_chunk(device: &wgpu::Device, origin: Vec2, size: f32, placed: Vec<(props
         }
         lo = lo.min(m.w_axis.y - 2.0);
         hi = hi.max(m.w_axis.y + 30.0 * m.y_axis.length());
-        by.entry(id).or_default().push(Instance { model: m.to_cols_array_2d() });
+        let mut model = m.to_cols_array_2d();
+        model[0][3] = gone;
+        by.entry(id).or_default().push(Instance { model });
     }
     let groups = by
         .into_iter()

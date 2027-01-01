@@ -13,9 +13,12 @@ use crate::dressing::trees::Habitat;
 
 pub const BIG_CHUNK: f32 = 32.0;
 pub const BIG_RADIUS: f32 = 260.0;
-/// Past this a shrub is gone into the field's own texture.
-pub const BIG_FADE: f32 = 160.0;
-pub const HEDGE_RADIUS: f32 = 200.0;
+/// By this a shrub, stone, hedge or willow has shrunk into the field's own texture, grown in over the last fifth.
+pub const BIG_GONE: f32 = 225.0;
+/// Chunks whose middle is this near draw: any of their placements may still be showing.
+pub const BIG_REACH: f32 = BIG_GONE + BIG_CHUNK * 0.71;
+/// Hedgerows are built into chunks this near, before they come within BIG_REACH.
+pub const HEDGE_RADIUS: f32 = 250.0;
 /// The roadside band hedgerows and scrub run in, metres from the centre line (just past the kept verge).
 const HEDGE_BAND: (f32, f32) = (8.0, 10.8);
 const HEDGE_LINE: f32 = 9.7;

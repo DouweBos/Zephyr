@@ -10,5 +10,6 @@ fn vs_shadow(
     @location(6) m2: vec4<f32>,
     @location(7) m3: vec4<f32>,
 ) -> @builtin(position) vec4<f32> {
-    return light_from_world * mat4x4<f32>(m0, m1, m2, m3) * vec4<f32>(position, 1.0);
+    // A ground-cover prop's m0.w is its fade (common.wgsl's `placed`); its shadow reaches nowhere near it.
+    return light_from_world * mat4x4<f32>(vec4<f32>(m0.xyz, 0.0), m1, m2, m3) * vec4<f32>(position, 1.0);
 }

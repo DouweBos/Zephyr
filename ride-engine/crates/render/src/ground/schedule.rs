@@ -204,7 +204,7 @@ mod tests {
         let mut s = Schedule::default();
         s.update(Vec2::ZERO, None, 1);
         build_all(&mut s, |_| false);
-        let ahead = (Layer::Big, 7, 0);
+        let ahead = (Layer::Big, 8, 0);
         let edge = chunk_distance(Vec2::ZERO, ahead.1, ahead.2, Layer::Big.size());
         assert!(edge > big::HEDGE_RADIUS && edge <= big::BIG_RADIUS + Layer::Big.size(), "{edge}");
         // Riding towards it, 16 m at a time: it's rebuilt with its hedges once inside their radius.
@@ -217,7 +217,7 @@ mod tests {
             }
         }
         let d = rebuilt_at.expect("rebuilt with its hedges");
-        // Big chunks are drawn from BIG_FADE + a chunk in: never without their hedges.
-        assert!(d >= big::HEDGE_RADIUS && d > big::BIG_FADE + Layer::Big.size(), "rebuilt at {d} m");
+        // Big chunks are drawn from BIG_REACH in: never without their hedges.
+        assert!(d >= big::HEDGE_RADIUS && d > big::BIG_REACH, "rebuilt at {d} m");
     }
 }
