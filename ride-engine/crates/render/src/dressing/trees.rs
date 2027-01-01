@@ -16,8 +16,9 @@ pub const LOD_NEAR: f32 = 24.0;
 pub const LOD_MARGIN: f32 = 12.0;
 /// Past this each tree crosses over to its impostor (impostor.rs).
 pub const LOD_DISTANCE: f32 = 60.0;
-/// Cells wholly past this from the eye cast their trees' impostors rather than their mid models.
-pub const SHADOW_IMPOSTOR_FROM: f32 = LOD_DISTANCE;
+/// Cells wholly past this from the eye cast their trees' impostors rather than their mid models into the far cascade,
+/// read only past 30 m, where an impostor's shadow looks the same as its model's.
+pub const SHADOW_IMPOSTOR_FROM: f32 = 30.0;
 /// The same in the scene's near cascade, where a dense wood's mid models cost the most: past here their shadows,
 /// cast from a plane through the crown either way, come from the impostors' cards. Only the crowns right over the
 /// road keep their models' shadows: the Ventoux's broadleaf wood overran the frame at 24 m.
