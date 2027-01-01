@@ -9,7 +9,7 @@ The Garage's frames and wheels as the ride's physics rides them (a drag area and
 
 Status: observed
 
-- **Bikes ride differently.** Each frame and wheelset has a drag area change against the standard bike (ΔCdA, m²) and a mass (kg). The ride's physics rides the rider's own CdA (0.32 m² on the hoods, [Ride simulation](ride-simulation.md)) plus the frame's and the wheels' ΔCdA, and the rider's mass plus the frame's and the wheels' kg in place of the standard 8 kg. The standard bike, the Allround frame on Carbon 50 wheels, is exactly the old one (ΔCdA 0, 8.0 kg), so the world's riders and the pacers, who all ride it, are unchanged (confirmed by Douwe, 2026-12-31; values unreviewed).
+- **Bikes ride differently.** Each frame and wheelset has a drag area change against the standard bike (ΔCdA, m²) and a mass (kg). The ride's physics rides the rider's own CdA (0.32 m² on the hoods, [Ride simulation](ride-simulation.md)) plus the frame's and the wheels' ΔCdA, and the rider's mass plus the frame's and the wheels' kg in place of the standard 8 kg. The standard bike, the Allround frame on Carbon 50 wheels, is exactly the old one (ΔCdA 0, 8.0 kg), so the world's riders and the pacers, who all ride it, are unchanged (confirmed by the maintainer, 2026-12-31; values unreviewed).
 - **Modest differences.** The fastest flat setup (Gale at stage 5 on Deep 80s) is 0.018 m² slipperier than the standard bike, about 15 W at 40 km/h and 1.8% more speed at 250 W on the flat for a 75 kg rider; the lightest (Ascent at stage 5 on Climb 30s, 6.86 kg) is 1.1 kg lighter, about 1.2% more speed up an 8% climb at 4 W/kg and 0.3% less on the flat. Climbing bikes are lighter and a little draggier, aero bikes slipperier and heavier. The order of size follows published wind-tunnel savings for aero frames (several watts at 40 km/h) and deep wheels (a few watts) and the 6.8 kg the UCI allows as a race bike's least weight (unreviewed).
 - **The trainer feels the road, not the bike.** Only the world's speed changes: the trainer is told the same CdA as before, so equipment never changes resistance in SIM or a target in ERG (convention: Zephyr, as Zwift's bikes do). The bike's mass is part of the mass virtual shifting works from, as it is of the world's.
 - **Stars.** The Garage shows each item's aero and weight as one to five stars in half stars, a straight line over each kind's range: frames from ΔCdA +0.004 (1) to −0.012 m² (5) and from 7.0 (1) to 5.6 kg (5); wheels from +0.003 (1) to −0.006 m² (5) and from 1.9 (1) to 1.2 kg (5). The server answers the stars with the numbers, so every client shows the same (convention: Zephyr).
@@ -59,14 +59,14 @@ Status: observed
 
 Last reviewed: never
 
-None yet: every value is unreviewed and listed in the README's TODO to review for Douwe to tune.
+None yet: every value is unreviewed and listed in the README's TODO to review for the maintainer to tune.
 
 Disagreements and gaps: no source has been checked for the amateur hoods CdA the deltas add to, nor for any frame's or wheel's wind-tunnel saving.
 
 ## Open questions
 
-- Should the bike count in races and events, as in Zwift (built that way), or should events ride everyone on the standard bike so only legs count? Owner: Douwe.
-- Are the stage ladder, the drop rates and the prices about right (a 40,000-drop frame is about 33 hours of riding)? Owner: Douwe.
+- Should the bike count in races and events, as in Zwift (built that way), or should events ride everyone on the standard bike so only legs count? Owner: the maintainer.
+- Are the stage ladder, the drop rates and the prices about right (a 40,000-drop frame is about 33 hours of riding)? Owner: the maintainer.
 
 ## Implementations
 

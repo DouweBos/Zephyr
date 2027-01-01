@@ -40,12 +40,12 @@ Status: observed
 - [Mac] [iPhone] Given history, when the card shows, then the score, headline and every factor show; without history, the empty state. preview `Readiness`
 - [Mac] [iPhone] Given health markers synced for today, when the card shows, then each is a chip with its value, normal range and points, and the caption names Health. preview `Readiness with Health`, test `HealthAppTests.swift#theOptInAndTheReadinessExplanationRender` (observed)
 - [Mac] [iPhone] Given VoiceOver, when the summary is focused, then it reads the score, headline, advice and factors as one element; each feeling chip is its own button, "Feeling Tired", marked selected when chosen. preview `Readiness`
-- [Mac] [iPhone] Given the morning check-in, when the rider answers how they feel, then a second question asks how sore they are ([Readiness](../engine/readiness.md)). preview `Readiness`, test `HealthAppTests.swift#sorenessAnswersBesideTheCheckInAndCounts` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given a rider who checked in as sick, injured or travelling, when Today shows on the following days, then the card asks whether they're better, and once they are, the plan eases them back into riding ([Replanning](../engine/replanning.md)). preview `Readiness break row`, test `ReadinessBreakTests.swift#comingBackAfterDaysOffEasesTheNextDays` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given the morning check-in, when the rider answers how they feel, then a second question asks how sore they are ([Readiness](../engine/readiness.md)). preview `Readiness`, test `HealthAppTests.swift#sorenessAnswersBesideTheCheckInAndCounts` (confirmed by the maintainer, 2026-12-29)
+- [Mac] [iPhone] Given a rider who checked in as sick, injured or travelling, when Today shows on the following days, then the card asks whether they're better, and once they are, the plan eases them back into riding ([Replanning](../engine/replanning.md)). preview `Readiness break row`, test `ReadinessBreakTests.swift#comingBackAfterDaysOffEasesTheNextDays` (confirmed by the maintainer, 2026-12-29)
 
 ### Decided
 
-- No watchOS app or Apple Watch integration: a watch's heart rate, HRV and sleep reach Zephyr only through Health. (confirmed by Douwe, 2026-12-29)
+- No watchOS app or Apple Watch integration: a watch's heart rate, HRV and sleep reach Zephyr only through Health. (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 
@@ -54,11 +54,11 @@ Status: observed
 - [Mac] [iPhone] Given the card, when the user taps a feeling, then today's check-in is saved and synced, the score moves by its points, and the plan is left as it is. test `DashboardAppTests.swift#checkInMovesReadinessWithoutReplanning`
 - [Mac] [iPhone] Given the soreness question, when the rider taps an answer, then it's saved beside the check-in and synced, and the score moves by its points. test `HealthAppTests.swift#sorenessAnswersBesideTheCheckInAndCounts` (observed)
 - [iPhone] Given a feeling tapped, when it's saved, then a light haptic plays. no coverage: haptics have no observable output in tests
-- [iPhone] Given Health is off on an iPhone with a watch, when the card shows, then it links to Settings' Health section. test `ScreensTests.swift#healthOffOffersTheLinkToItsSettings`, preview `Readiness` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. test `ReadinessBreakTests.swift#aSickCheckInPausesThePlanFromTodayAndMarksTheDay` (confirmed by Douwe, 2026-12-29)
+- [iPhone] Given Health is off on an iPhone with a watch, when the card shows, then it links to Settings' Health section. test `ScreensTests.swift#healthOffOffersTheLinkToItsSettings`, preview `Readiness` (confirmed by the maintainer, 2026-12-29)
+- [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. test `ReadinessBreakTests.swift#aSickCheckInPausesThePlanFromTodayAndMarksTheDay` (confirmed by the maintainer, 2026-12-29)
 - [Mac] [iPhone] Given a break started today, when the rider says they can train after all, then it's dropped and the plan picks up as it was. test `ReadinessBreakTests.swift#aSickCheckInPausesThePlanFromTodayAndMarksTheDay`
-- [Mac] [iPhone] Given Health chips on the card, when the rider taps one, then Health's settings open (the iPhone's Health settings page over Today, the Mac's Settings window scrolled to Health); VoiceOver offers it as a "Health settings" action on the summary. test `HealthAppTests.swift#theCardLinksToSettingsHealthSection` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. no coverage: not built yet (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given Health chips on the card, when the rider taps one, then Health's settings open (the iPhone's Health settings page over Today, the Mac's Settings window scrolled to Health); VoiceOver offers it as a "Health settings" action on the summary. test `HealthAppTests.swift#theCardLinksToSettingsHealthSection` (confirmed by the maintainer, 2026-12-29)
+- [Mac] [iPhone] Given the card, when the rider says they're sick, injured or travelling, then the plan pauses from today and those days are marked so readiness leaves them out of its baseline. no coverage: not built yet (confirmed by the maintainer, 2026-12-29)
 
 ## Platform notes
 

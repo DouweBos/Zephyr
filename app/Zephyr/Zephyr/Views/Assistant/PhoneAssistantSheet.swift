@@ -64,7 +64,7 @@ struct PhoneAssistantSheet: View {
         }
     }
 
-    /// "On Douwe's MacBook · rider@example.com" while the Mac's assistant is ready.
+    /// "On Sam's MacBook · rider@example.com" while the Mac's assistant is ready.
     private var header: String? {
         guard case .available(let account, _) = transcript.state else { return nil }
         return [assistant.macName.map { "On \($0)" }, account].compactMap { $0 }.joined(separator: " · ")

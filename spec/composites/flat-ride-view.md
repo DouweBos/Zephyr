@@ -9,7 +9,7 @@ Zephyr Ride on the Mac when Zephyr World isn't drawing: a calm 2D screen of the 
 
 ## Anatomy
 
-Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
+Status: confirmed by the maintainer, 2026-12-28 scope decision
 
 In cards on the background, filling the ride window:
 
@@ -23,21 +23,21 @@ In cards on the background, filling the ride window:
 
 ## States
 
-Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
+Status: confirmed by the maintainer, 2026-12-28 scope decision
 
 | State | What shows |
 | ----- | ---------- |
 | The ride engine can't run (no Metal, or hosting unit tests) | The flat view from the start, with no loading card: the ride is ready at once |
 | The ride engine can't build the world (no design, an unreadable file) | The loading card gives way to the flat view and a ride waiting for the world starts |
 | The ride engine stops mid-ride | The flat view in the world's place; the clock, the trainer and the recording carry on |
-| The rider chose the flat view (Settings › Zephyr Ride › "Flat ride view", this Mac's setting) | The flat view from the start; the ride engine isn't started (confirmed by Douwe, 2026-12-29) |
-| An event | Its arch over a dashed line across the road on the map, labelled "START", "FINISH" or "START · FINISH", and a race's pen behind the start drawn wide in white round the accent (confirmed by Douwe, 2026-12-29) |
+| The rider chose the flat view (Settings › Zephyr Ride › "Flat ride view", this Mac's setting) | The flat view from the start; the ride engine isn't started (confirmed by the maintainer, 2026-12-29) |
+| An event | Its arch over a dashed line across the road on the map, labelled "START", "FINISH" or "START · FINISH", and a race's pen behind the start drawn wide in white round the accent (confirmed by the maintainer, 2026-12-29) |
 | Free ride | The turn cards near a fork; no workout card |
 | Finished | The summary, as over the world |
 
 ## Rules
 
-Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
+Status: confirmed by the maintainer, 2026-12-28 scope decision
 
 - [Mac] Given a ride with no 3D view, when it's ridden, then the trainer gets its ERG targets and SIM grades, the workout runs, laps and the FIT recording work, and the ride saves, as with the world. test `FlatRideTests.swift#aRideWithoutTheWorldRidesItsWorkoutAndRecords`, test `FlatRideTests.swift#aStalledWorldGivesWayToTheFlatViewAndTheRideStarts`
 - [Mac] Given the flat view, when it shows, then its content sits in cards on the background with glass only on the floating controls, and its numbers use the metric fonts. preview `Flat ride view, workout`, preview `Ride surface`
@@ -47,21 +47,21 @@ Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
 
 ## Interactions
 
-Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
+Status: confirmed by the maintainer, 2026-12-28 scope decision
 
 - [Mac] Given the flat view, when the rider uses the ride's keys (Space, W, L, E, the arrows), then they do what they do over the world; C, the camera, does nothing, and the controls have no camera or names buttons. no coverage: key presses aren't driven in unit tests
-- [Mac] Given a rider who'd rather not have the world (an older Mac, a smaller screen), when they choose the flat view in Settings, then rides open in the flat ride view. test `FlatRideTests.swift#theRiderCanChooseTheFlatViewInSettings` (confirmed by Douwe, 2026-12-29)
+- [Mac] Given a rider who'd rather not have the world (an older Mac, a smaller screen), when they choose the flat view in Settings, then rides open in the flat ride view. test `FlatRideTests.swift#theRiderCanChooseTheFlatViewInSettings` (confirmed by the maintainer, 2026-12-29)
 
 ## Platform notes
 
-Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
+Status: confirmed by the maintainer, 2026-12-28 scope decision
 
 - **Mac:** the only fallback: Zephyr no longer carries a world of its own, so the flat view replaces the RealityKit world that used to take over.
 - **iPhone, iPad:** the devices' Numbers only: the flat view chosen in the touch bar's More or Settings, for battery and heat on a long ride, and the fallback when the engine can't draw ([Riding on iPad and iPhone](ride-on-device.md)). (observed)
 
 ## Conformance
 
-Status: confirmed by @DouweBos (owner), 2026-12-28 scope decision
+Status: confirmed by the maintainer, 2026-12-28 scope decision
 
 | Platform | Status         | Notes |
 | -------- | -------------- | ----- |

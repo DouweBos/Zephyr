@@ -86,9 +86,9 @@ Status: observed
 
 ## Open questions
 
-- Should the older indoor ride screen (outside Zephyr Ride) drive the fan too, from the trainer's speed? Owner: Douwe.
-- Should the fan's mode show in the ride's HUD, not only in the control's menu? Owner: Douwe.
-- Is the fan the Mac's (as built) or the rider's, like a heart-rate strap? Owner: Douwe.
+- Should the older indoor ride screen (outside Zephyr Ride) drive the fan too, from the trainer's speed? Owner: the maintainer.
+- Should the fan's mode show in the ride's HUD, not only in the control's menu? Owner: the maintainer.
+- Is the fan the Mac's (as built) or the rider's, like a heart-rate strap? Owner: the maintainer.
 
 ## Implementations
 

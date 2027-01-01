@@ -76,8 +76,8 @@ Status: observed
 - [Mac] Given a workout of your own on the ride, when a free ride with a cue starts, then the card says Free ride, shows the cue for 10 s and the trainer rides the road. test `WorkoutBuilderSnapshotTests.swift#aCustomWorkoutRendersOnTheRideCard`
 - [Mac] Given a workout of your own, when it's saved to Zwift's workouts, then a `Custom-<name>.zwo` with its cues lands in the Zwift folder (a scratch folder under the mock) and the plan's folder sync leaves it there. test `WorkoutBuilderTests.swift#aCustomWorkoutExportsToAScratchZwiftFolderAndSendsThroughTheMock`
 - [Mac] [iPhone] Given a connected workout destination, when the rider sends a workout of their own, then it goes for today at their FTP. test `WorkoutBuilderTests.swift#aCustomWorkoutExportsToAScratchZwiftFolderAndSendsThroughTheMock`
-- [Mac] [iPhone] Given a repeat of three or more steps (over-unders), when it opens in the builder, then it's one multi-step set block, as Zwift's. test `WorkoutBuilderTests.swift#aSetBlockAddsAndRemovesStepsAndARampIsABlock` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given a set of short reps (30/30 at 125%), when it's named, then the name says its work-to-rest pattern rather than its % band. test `WorkoutBuilderSnapshotTests.swift#aSetBlockAndShortRepsRender` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a repeat of three or more steps (over-unders), when it opens in the builder, then it's one multi-step set block, as Zwift's. test `WorkoutBuilderTests.swift#aSetBlockAddsAndRemovesStepsAndARampIsABlock` (confirmed by the maintainer, 2026-12-29)
+- [Mac] [iPhone] Given a set of short reps (30/30 at 125%), when it's named, then the name says its work-to-rest pattern rather than its % band. test `WorkoutBuilderSnapshotTests.swift#aSetBlockAndShortRepsRender` (confirmed by the maintainer, 2026-12-29)
 - [Mac] [iPhone] Given a set block and short reps, when the snapshot tests run, then the builder renders them to `build/snapshots/builder/` (`builder-set-mac`, `builder-set-iphone`). test `WorkoutBuilderSnapshotTests.swift#aSetBlockAndShortRepsRender`
 
 ## Interactions

@@ -11,7 +11,7 @@ Zwift-style events in Zephyr Ride, for one rider and a field of bots: a calendar
 
 Status: observed
 
-1. **Next events in the lobby** (the route picker's rail, [Zephyr Ride](zephyr-ride.md)): the next three starts with the kind's symbol, name, route, a countdown and Sign up ("Signed up" once done), the plan's offer first, and **All events** opening the events browser: "Events" with "Group rides, workouts and races, every half hour", filtered by type and level, with what starts in the next 60 minutes apart ([Zephyr Ride](zephyr-ride.md), Lobby: challenges and browsing; confirmed by Douwe, 2026-12-31).
+1. **Next events in the lobby** (the route picker's rail, [Zephyr Ride](zephyr-ride.md)): the next three starts with the kind's symbol, name, route, a countdown and Sign up ("Signed up" once done), the plan's offer first, and **All events** opening the events browser: "Events" with "Group rides, workouts and races, every half hour", filtered by type and level, with what starts in the next 60 minutes apart ([Zephyr Ride](zephyr-ride.md), Lobby: challenges and browsing; confirmed by the maintainer, 2026-12-31).
    - First the plan's offers, as cards: today's session as a group workout ("Today's session, together" · "Ride VO2 Max 4×4 with 32 others at 18:30"), then races or group rides that can stand in for it ("Stands in for Threshold 2×20"), each with when its pen opens.
    - Then the starts in the next 60 minutes, later today and tomorrow: the time, the kind's symbol, the name, the kind, route, laps and lap length (a summit finish: "summit finish, 20.8 km to the top"), the leader's W/kg for a group ride, the expected minutes and TSS, a badge for how it sits with the plan ("Your session", "Stands in", "Hard on an easy day" in amber) and "Signed up" in the accent once you've signed up (observed), and its status ("Pen opens in 25 min", "Pen open, starts in 6 min", "Under way, join late", "Under way").
 2. **Event detail:** the kind, "Harbour Crit City at 18:30", a line about the field (a race's riders, most in your category, a neutral roll-out, sprint and KOM points, a finish (or "a summit finish at the top of the climb"); a group ride's leader and their W/kg; a group workout's ERG), the route's profile and surface strip with its laps, the workout's profile for a group workout, the expected time, load and intensity, how it sits with the plan (green: today's session, or close enough to stand in for it; amber: each warning, such as "A race is a hard session and today is Endurance: the plan reads it as overdone." and "Tomorrow's ride will ease after it, as after any hard ride."), and Join ("Join anyway" with warnings) once the pen is open, or when it opens.
@@ -91,7 +91,7 @@ Status: observed
 - [Mac] Given watching after your line, when you pedal on, then nothing more is recorded (the activity ends at the line, however long after it you started watching), the trainer holds a flat spin with no draft, pause does nothing, and the rider's eye isn't offered. test `RaceWatchAppTests.swift#theRecordingStopsAtTheLineAndTheTrainerSpinsEasy` (observed)
 - [Mac] Given watching, when you pick the leader, a rival, the next in or a name in the results, or step with the arrows, then the camera follows that rider in Zephyr World, the riders drawn gathered round them. test `RaceWatchAppTests.swift#theCameraFollowsWhoYouPickAndTheFieldDrawnGathersRoundThem`, preview `Watching the race` (observed)
 - [Mac] Given watching, when the last rider is in, then the watch ends and the summary's result has the whole field's times. test `RaceWatchAppTests.swift#theLastRiderInEndsTheWatchWithTheWholeResult` (observed)
-- [Mac] Given an event ridden in the [flat ride view](flat-ride-view.md), when it shows, then its arches, lines and pen show there too, on the map where Zephyr World stands them. test `FlatRideTests.swift#anEventsArchLinesAndPenShowInTheFlatView`, test `event_race_rules.rs#arches_stand_at_the_start_and_finish_with_a_races_pen_behind_the_start`; it renders to `build/snapshots/world/flat-ride-race-pen.png` (confirmed by Douwe, 2026-12-29)
+- [Mac] Given an event ridden in the [flat ride view](flat-ride-view.md), when it shows, then its arches, lines and pen show there too, on the map where Zephyr World stands them. test `FlatRideTests.swift#anEventsArchLinesAndPenShowInTheFlatView`, test `event_race_rules.rs#arches_stand_at_the_start_and_finish_with_a_races_pen_behind_the_start`; it renders to `build/snapshots/world/flat-ride-race-pen.png` (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 
@@ -123,7 +123,7 @@ Status: observed
 
 ## Open questions
 
-- Watching, your rider rolls on past the line out of shot rather than stepping off the road as JOIN Ride's does; the flat ride view shows the two cards over its plain background with no camera to follow. Should either change? Owner: Douwe.
+- Watching, your rider rolls on past the line out of shot rather than stepping off the road as JOIN Ride's does; the flat ride view shows the two cards over its plain background with no camera to follow. Should either change? Owner: the maintainer.
 
 ## Implementations
 

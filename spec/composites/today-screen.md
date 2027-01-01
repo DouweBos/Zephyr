@@ -55,7 +55,7 @@ Status: observed
 - [Mac] [iPhone] Given rain or wind over the rider's limits during an outdoor session in the next four days, when Today shows, then a weather swap card offers alternatives. test `TodayTests.swift#weatherSwapAppliesAndUndoes`, test `TodayTests.swift#weatherIsTheBackendsVerdictOnTheNextFourDays`, test `engine.test.ts#offers weather swaps for a wet weekend from Open-Meteo, and applies the indoor one`
 - [Mac] [iPhone] Given the mock rider, when Today shows, then the week, form and coming-up sections are filled from four months of history. test `TodayTests.swift#mockRiderHasAPlanAndHistory`
 - [Mac] [iPhone] Given two weeks of history, when Today shows, then readiness, the fitness trend and the block's progress are filled. test `DashboardAppTests.swift#fixtureRiderHasReadinessTrendAndTotals`
-- [Mac] [iPhone] Given today's session is done, when Today shows, then its card shows the ride's numbers. test `ScreensTests.swift#aDoneSessionShowsItsRideOnToday`, preview `Completed activity` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given today's session is done, when Today shows, then its card shows the ride's numbers. test `ScreensTests.swift#aDoneSessionShowsItsRideOnToday`, preview `Completed activity` (confirmed by the maintainer, 2026-12-29)
 - [Mac] [iPhone] Given today's session moved to another day (from Plan or by the assistant), when Today shows, then it's no longer today's workout. test `ScreensTests.swift#theAssistantsMoveLeavesTodayToo`, test `ScreensTests.swift#movingASessionGoesThroughThePlannerAndTodayFollows` (observed)
 
 ## Interactions
@@ -64,8 +64,8 @@ Status: observed
 
 - [Mac] [iPhone] Given a session card, when the user taps it, then the session detail opens (zooming out of the card on iPhone). preview `Today`
 - [Mac] [iPhone] Given a planned ride today, when the user taps Another workout like this (or Training › Another Workout Today on the Mac), then it becomes a different workout of the same kind and about the same length, and a toast names it; tapping again moves on to the next. It shows only where the plan answer allows it (never for a fitness test; observed). test `DashboardAppTests.swift#shuffleSwapsTodaysRideForASimilarOne`
-- [Mac] [iPhone] Given low readiness and a quality session today, when the user taps Move it (or Make it easier), then the session moves to the day the banner named and today eases, as with the tired button; nothing moves until then. preview `Today` (confirmed by Douwe, 2026-12-29)
-- [Mac] [iPhone] Given a great day, when the user taps Make it longer, then today's ride becomes its next length up; dismissed, it isn't offered again that day; nothing changes until then. test `ReadinessBreakTests.swift#theCardAndTodaysLinesRender` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given low readiness and a quality session today, when the user taps Move it (or Make it easier), then the session moves to the day the banner named and today eases, as with the tired button; nothing moves until then. preview `Today` (confirmed by the maintainer, 2026-12-29)
+- [Mac] [iPhone] Given a great day, when the user taps Make it longer, then today's ride becomes its next length up; dismissed, it isn't offered again that day; nothing changes until then. test `ReadinessBreakTests.swift#theCardAndTodaysLinesRender` (confirmed by the maintainer, 2026-12-29)
 - [Mac] [iPhone] Given Recent activities, when the user taps All activities, then every activity shows by month. preview `All activities`
 - [Mac] [iPhone] Given the tired button, when the user taps it, then the next days get easier and a toast confirms. test `TodayTests.swift#tiredReplanReportsChangesOrKeepsAnEasyWeek`
 - [Mac] [iPhone] Given connected services, when the user taps Import rides (or pulls to refresh on iPhone), then new rides arrive once, without duplicates. test `TodayTests.swift#importAddsNewRidesOnce`

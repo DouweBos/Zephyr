@@ -73,16 +73,16 @@ Status: observed
 - [Engine] Given daytime HRV readings beside overnight ones, when a day is averaged, then the overnight and morning ones are used. test `metrics-readiness.test.ts#hrvPrefersTheNightAndMorningOverDaytimeReadings` (observed)
 - [Engine] Given a source that records sleep stages, when last night is compared, then its deep and REM time carry through for display. test `metrics-readiness.test.ts#sleepStagesCarryThroughWhenRecorded` (observed)
 - [Engine] Given today's markers, when they're recorded, then the profile keeps them by day for two weeks, they survive a sync round trip, and recording none clears the day. test `HealthReadinessTests.swift#healthSyncsInTheProfileAsADailySummaryAndExpires`, test `metrics-readiness.test.ts#healthSyncsInTheProfileAsADailySummaryAndExpires` (observed)
-- [Engine] Given HRV above the rider's normal band, when readiness is assessed, then it counts only with resting HR raised or a poor check-in [E14] [E20]. test `metrics-readiness.test.ts#aboveNormalHRVCountsOnlyWithRaisedRestingHROrAPoorCheckIn` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given HRV from several sources, when the baseline is built, then it uses the preferred source only: the one with the most recent readings unless the rider picks another [E22] [E23]. test `metrics-readiness.test.ts#theHRVBaselineUsesThePreferredSourceOnly` (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
-- [Engine] Given sleep of 6–7 h, when readiness is assessed, then it counts, and several short nights in a row weigh more than one [E27]. test `metrics-readiness.test.ts#sleepUnderSevenHoursCountsAndShortNightsInARowWeighMore` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given days the rider marked sick, when the baseline is built, then they're left out [E14]. test `metrics-readiness.test.ts#readinessLeavesMarkedDaysOutOfItsBaseline` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a soreness answer beside the check-in, when readiness is assessed, then it counts too [E7]. test `metrics-readiness.test.ts#sorenessCountsBesideTheCheckInAndSyncs` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given HRV above the rider's normal band, when readiness is assessed, then it counts only with resting HR raised or a poor check-in [E14] [E20]. test `metrics-readiness.test.ts#aboveNormalHRVCountsOnlyWithRaisedRestingHROrAPoorCheckIn` (confirmed by the maintainer, 2026-12-29)
+- [Engine] Given HRV from several sources, when the baseline is built, then it uses the preferred source only: the one with the most recent readings unless the rider picks another [E22] [E23]. test `metrics-readiness.test.ts#theHRVBaselineUsesThePreferredSourceOnly` (confirmed by the maintainer (delegated to the lead agent), 2026-12-29)
+- [Engine] Given sleep of 6–7 h, when readiness is assessed, then it counts, and several short nights in a row weigh more than one [E27]. test `metrics-readiness.test.ts#sleepUnderSevenHoursCountsAndShortNightsInARowWeighMore` (confirmed by the maintainer, 2026-12-29)
+- [Engine] Given days the rider marked sick, when the baseline is built, then they're left out [E14]. test `metrics-readiness.test.ts#readinessLeavesMarkedDaysOutOfItsBaseline` (confirmed by the maintainer, 2026-12-29)
+- [Engine] Given a soreness answer beside the check-in, when readiness is assessed, then it counts too [E7]. test `metrics-readiness.test.ts#sorenessCountsBesideTheCheckInAndSyncs` (confirmed by the maintainer, 2026-12-29)
 - [Engine] Given every marker on its strain side and several short nights, when readiness is assessed, then Health together takes at most 16. test `metrics-readiness.test.ts#healthTogetherNeverOutweighsFeelingAwful` (observed)
 
 ### Decided
 
-- The Health weights stay −8, −3 and −5, and the ±1 SD bands for resting HR and sleep stay, for now: they're revisited once the FTP prediction log ([FTP prediction](ftp-prediction.md)) has a season of data showing how readiness tracks rides. (confirmed by Douwe, 2026-12-29)
+- The Health weights stay −8, −3 and −5, and the ±1 SD bands for resting HR and sleep stay, for now: they're revisited once the FTP prediction log ([FTP prediction](ftp-prediction.md)) has a season of data showing how readiness tracks rides. (confirmed by the maintainer, 2026-12-29)
 
 ## Evidence
 
@@ -137,11 +137,11 @@ Disagreements and gaps:
 
 ## Open questions
 
-- Should a check-in replace the fixed streak rule? Owner: Douwe.
+- Should a check-in replace the fixed streak rule? Owner: the maintainer.
 
 ## Implementations
 
-Runs: in the backend's TypeScript engine, reading only the daily summaries the iPhone reduces from HealthKit (raw readings stay on the iPhone); the apps show what Today answers and keep no baseline maths ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: in the backend's TypeScript engine, reading only the daily summaries the iPhone reduces from HealthKit (raw readings stay on the iPhone); the apps show what Today answers and keep no baseline maths ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29).
 
 Drift: the daily summary carries no sleep stages, so the iPhone's Health settings no longer show last night's deep and REM time (the engine still carries them through when a reading has them).
 

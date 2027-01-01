@@ -52,7 +52,7 @@ struct PhoneAssistantTests {
 
     @Test func aPhonesQuestionRunsOnTheMacAndStreamsBackAsTheMacDrawsIt() async throws {
         let pair = Pair()
-        pair.phone.macFound(named: "Douwe's MacBook")
+        pair.phone.macFound(named: "Sam's MacBook")
         pair.relay.tick()
         #expect(pair.phone.transcript.state == .available(account: "rider@example.com", model: pair.app.assistant.model))
         pair.phone.draft = "What should I do today?"

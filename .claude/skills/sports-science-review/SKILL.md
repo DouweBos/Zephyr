@@ -56,7 +56,7 @@ In the spec's Evidence section:
 Where the evidence supports a different value or rule, or the code drifts from the spec, fix it: change the code, the Model and Parameters (citing the studies beside the new value), the Rules and their tests, and add a changeset when riders will notice. Don't ask first. Where the evidence is mixed or silent and it's a judgement call, add an Open question instead:
 
 ```markdown
-- Ramp FTP factor: 0.75 overestimates FTP for riders with a large anaerobic capacity [E3]; consider 0.72, or a factor from the 5-minute share of the curve. Owner: Douwe.
+- Ramp FTP factor: 0.75 overestimates FTP for riders with a large anaerobic capacity [E3]; consider 0.72, or a factor from the 5-minute share of the curve. Owner: the maintainer.
 ```
 
 Then run `npx tsx scripts/check-specs.ts` from the repository root and fix what it reports.

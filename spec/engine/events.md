@@ -113,8 +113,8 @@ Status: observed
 
 ### Decided
 
-- The group ride fence stays at 50 m and 30 s. (confirmed by Douwe, 2026-12-29)
-- A group ride or race too light to stand in for a quality session still completes it when ridden on its day, the replan judging its load. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+- The group ride fence stays at 50 m and 30 s. (confirmed by the maintainer, 2026-12-29)
+- A group ride or race too light to stand in for a quality session still completes it when ridden on its day, the replan judging its load. (confirmed by the maintainer (delegated to the lead agent), 2026-12-29)
 
 ## Evidence
 
@@ -143,7 +143,7 @@ None.
 
 ## Implementations
 
-Runs: the event schedule and the plan's offers in the backend's TypeScript engine, and riding an event (group ride, race, results) in the ride engine on the Mac ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). The backend serves the day's calendar to every client (GET /api/world/events for everyone, GET /api/events with each event's load and fit to the rider's plan, the offers and sign-ups), and ZephyrKit's `Events/` is deleted but for the event and result as data; `engine/test/golden/events/calendar.json`, frozen from the Swift calendar on the real routes and catalog before it went, is replayed exactly (observed, 2026-12-30). Riding an event runs in the Rust ride engine's `sim` crate, not Swift, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
+Runs: the event schedule and the plan's offers in the backend's TypeScript engine, and riding an event (group ride, race, results) in the ride engine on the Mac ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29). The backend serves the day's calendar to every client (GET /api/world/events for everyone, GET /api/events with each event's load and fit to the rider's plan, the offers and sign-ups), and ZephyrKit's `Events/` is deleted but for the event and result as data; `engine/test/golden/events/calendar.json`, frozen from the Swift calendar on the real routes and catalog before it went, is replayed exactly (observed, 2026-12-30). Riding an event runs in the Rust ride engine's `sim` crate, not Swift, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
 
 - `engine/src/events/calendar.ts` (the day as the backend serves it: events with their route's name, distance and pen, fits, offers, category), `backend/src/world.ts` (the world's events, the rider's calendar and sign-ups)
 - `Packages/ZephyrKit/Sources/ZephyrKit/Ride/RideEvent.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Ride/EventResult.swift`, `Packages/ZephyrKit/Sources/ZephyrKit/Sync/ZephyrAPI+Events.swift` (the event, result and the server's answers as data)

@@ -37,7 +37,7 @@ Status: observed
 
 ### Decided
 
-- The forecast of fitness through the planned weeks stays as built, and it doesn't reach past the planned weeks. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+- The forecast of fitness through the planned weeks stays as built, and it doesn't reach past the planned weeks. (confirmed by the maintainer (delegated to the lead agent), 2026-12-29)
 
 ## Interactions
 

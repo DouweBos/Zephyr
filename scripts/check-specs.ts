@@ -128,10 +128,10 @@ function checkSpec(file: string): string[] {
           heading.i,
           `"${heading.title}" needs a \`Status:\` line right under its heading`,
         );
-      } else if (!/^Status: (observed|proposed|confirmed by .*[@#].*)$/.test(first)) {
+      } else if (!/^Status: (observed|proposed|confirmed by (the maintainer|.*[@#]).*)$/.test(first)) {
         report(
           heading.i,
-          "Status is `observed`, `proposed` or `confirmed by <@person or #ref>`",
+          "Status is `observed`, `proposed` or `confirmed by the maintainer` or `confirmed by <@person or #ref>`",
         );
       }
     }

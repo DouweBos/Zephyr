@@ -263,7 +263,7 @@ extension RideRemoteCourse {
 }
 
 #Preview("Ride companion, reconnecting") {
-    RideRemoteView(status: .companionPreview, course: .preview, isReconnecting: true, macName: "Douwe's MacBook Pro", send: { _ in },
+    RideRemoteView(status: .companionPreview, course: .preview, isReconnecting: true, macName: "Sam's MacBook Pro", send: { _ in },
                    close: {})
 }
 

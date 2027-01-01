@@ -14,11 +14,11 @@ Status: observed
 - **Timing:** each tick, every rider's crossing of a start or finish line is timed between the tick's two positions, so a pass is timed to well under the 50 ms tick. Only whole passes count: a ride starting part-way along a segment doesn't time it; laps time it again. Each pass keeps its elapsed time at every tenth of the way, its average power, and whether ERG held a workout's target for any of it (convention: Zephyr).
 - **The field:** the group's riders are timed the same way; your effort carries everyone who rode the same pass in the same ride, fastest first, including riders who finish after you, and your place among them (convention: Zephyr).
 - **Judged on the server:** the efforts saved with a ride are the server's, timed from the uploaded ride's distance stream over the segments of the route it judged the ride to have ridden, each whole pass from its start line to its finish ([Progression](progression.md), Judged rides). The ride's live times are provisional; ERG marks carry over from the device, since only it knows (convention: Zephyr).
-- **Records:** efforts are saved on the ride's activity and sync with it. Your personal record on a segment is your fastest saved effort; ERG efforts count, marked as ERG, since their time still comes from your power over the road (convention: Zephyr, see Open questions). A live pass compares your elapsed time with your best's at the same share of the way ("ghost"), and a see-through rider replays that best beside you ([Segment ghost and live results](../composites/segment-ghost.md)): each of your passes keeps its elapsed time at every hundredth of the way (its trace), and the server keeps your best effort on each segment with its trace, timed from the uploaded ride's own distance stream (convention: Zephyr; confirmed by Douwe, 2026-12-31).
+- **Records:** efforts are saved on the ride's activity and sync with it. Your personal record on a segment is your fastest saved effort; ERG efforts count, marked as ERG, since their time still comes from your power over the road (convention: Zephyr, see Open questions). A live pass compares your elapsed time with your best's at the same share of the way ("ghost"), and a see-through rider replays that best beside you ([Segment ghost and live results](../composites/segment-ghost.md)): each of your passes keeps its elapsed time at every hundredth of the way (its trace), and the server keeps your best effort on each segment with its trace, timed from the uploaded ride's own distance stream (convention: Zephyr; confirmed by the maintainer, 2026-12-31).
 - **Sprint workouts:** an easy workout (under 3 minutes of hard work) with all-out sprints is laid on the flat routes from the start that puts the most sprints at the start of a sprint segment, tried every 100 m; routes landing more sprints rank first ([Ride simulation](ride-simulation.md), Route workouts; convention: Zephyr).
 
 
-- **Decided:** ERG efforts count as personal records, marked ERG; the arch colours stay as they are. (convention: Zephyr; confirmed by Douwe (delegated to the lead agent), 2026-12-28)
+- **Decided:** ERG efforts count as personal records, marked ERG; the arch colours stay as they are. (convention: Zephyr; confirmed by the maintainer (delegated to the lead agent), 2026-12-28)
 
 ## Parameters
 
@@ -55,8 +55,8 @@ Status: observed
 
 ### Decided
 
-- Each segment has a leaderboard on the server: every rider's best and the island's own riders in the times their level holds over its road, the same for every client; personal records still travel with the activities that carry them ([Segment ghost and live results](../composites/segment-ghost.md)). (confirmed by Douwe, 2026-12-31; replaces no server-side leaderboard, 2026-12-29)
-- Strava segments are dropped; Zephyr times its own ([Route import](route-import.md)). (confirmed by Douwe, 2026-12-29)
+- Each segment has a leaderboard on the server: every rider's best and the island's own riders in the times their level holds over its road, the same for every client; personal records still travel with the activities that carry them ([Segment ghost and live results](../composites/segment-ghost.md)). (confirmed by the maintainer, 2026-12-31; replaces no server-side leaderboard, 2026-12-29)
+- Strava segments are dropped; Zephyr times its own ([Route import](route-import.md)). (confirmed by the maintainer, 2026-12-29)
 
 ## Evidence
 
@@ -76,7 +76,7 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). Timing a ride over its segments now runs in the Rust ride engine's `sim` crate, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
+Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29). Timing a ride over its segments now runs in the Rust ride engine's `sim` crate, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/World/Segments.swift`
 - `ride-engine/crates/sim/src/segments.rs`

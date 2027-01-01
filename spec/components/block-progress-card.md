@@ -32,7 +32,7 @@ Status: observed
 
 - [Mac] [iPhone] Given a week and history, when the card shows, then the trend and all three rings show. preview `Block progress`
 - [Mac] [iPhone] Given fitness over 28 days, when the trend is read, then it's improving above +2, dropping below −2, holding between. test `metrics-profile.test.ts#trendFollowsFitness`
-- [Mac] [iPhone] Given a block in progress, when the card shows, then it names the next milestone (the recovery week or the next test) and when it falls. test `ScreensTests.swift#theBlockCardNamesTheNextMilestone`, test `milestones.test.ts#aTestBeforeTheRecoveryWeekIsNamedInstead`, test `milestones.test.ts#inARecoveryWeekTheNextOneIsNamedAndDoneTestsDontCount` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a block in progress, when the card shows, then it names the next milestone (the recovery week or the next test) and when it falls. test `ScreensTests.swift#theBlockCardNamesTheNextMilestone`, test `milestones.test.ts#aTestBeforeTheRecoveryWeekIsNamedInstead`, test `milestones.test.ts#inARecoveryWeekTheNextOneIsNamedAndDoneTestsDontCount` (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 

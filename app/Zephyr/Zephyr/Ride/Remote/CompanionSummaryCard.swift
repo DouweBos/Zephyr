@@ -108,7 +108,7 @@ struct CompanionRiderLine: View {
         CompanionSummaryCard(summary: .init(isSaved: true, durationSec: 1_460, distanceM: 12_600, climbedM: 60, tss: 41,
                                             normalizedPower: 262, eventResult: RideRemoteStatus.EventStatus.resultPreview))
         CompanionSummaryCard(summary: .init(isSaved: false))
-        CompanionReconnecting(macName: "Douwe's MacBook Pro")
+        CompanionReconnecting(macName: "Sam's MacBook Pro")
     }
     .padding()
     .background(Theme.background)

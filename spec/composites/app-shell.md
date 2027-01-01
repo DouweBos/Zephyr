@@ -10,7 +10,7 @@ The frame around every screen: a tab bar on iPhone, a sidebar on the Mac and on 
 
 Status: observed
 
-- Signed in, iPhone: tab bar with Today, Plan, Progress, Zephyr Ride, Settings. Library, Sample plans and Connections are reached from Plan and Settings. While the Mac rides, the [ride companion](ride-companion.md) covers the tabs, unless the phone is riding itself. (confirmed by @DouweBos (owner), 2026-12-28 scope decision; Zephyr Ride on the phone confirmed by Douwe, 2027-01-01: iPad is supported with its own layouts, not a scaled iPhone app; riders can ride on an iPad on a stand or an iPhone in a holder, through the ride engine)
+- Signed in, iPhone: tab bar with Today, Plan, Progress, Zephyr Ride, Settings. Library, Sample plans and Connections are reached from Plan and Settings. While the Mac rides, the [ride companion](ride-companion.md) covers the tabs, unless the phone is riding itself. (confirmed by the maintainer, 2026-12-28 scope decision; Zephyr Ride on the phone confirmed by the maintainer, 2027-01-01: iPad is supported with its own layouts, not a scaled iPhone app; riders can ride on an iPad on a stand or an iPhone in a holder, through the ride engine)
 - Signed in, iPad at regular width: the Mac's sidebar without the Edge Remote, with Settings as an item; at compact width the iPhone's tab bar ([iPad](ipad.md)). (observed)
 - Signed in, Mac: sidebar with Today, Plan, Progress, Zephyr Ride, Library, Sample Plans, Connections, Edge Remote; settings in the Settings window (⌘,).
 - Mac, signed in or out: the [rider switcher](riders.md) at the foot of the sidebar, and "Who's riding?" over the window at launch while several riders are signed in. (observed)
@@ -33,7 +33,7 @@ Status: observed
 | Signed in, not onboarded | Onboarding covers everything until finished |
 | Signed in, onboarded | The last selected tab, Today on launch |
 | A ride in progress | The ride cover; the tabs stay underneath |
-| A ride on the Mac nearby (iPhone, iPad), not riding itself | The ride companion covers the tabs as the ride opens; closed, a banner at the top brings it back (confirmed by @DouweBos (owner), 2026-12-28 scope decision) |
+| A ride on the Mac nearby (iPhone, iPad), not riding itself | The ride companion covers the tabs as the ride opens; closed, a banner at the top brings it back (confirmed by the maintainer, 2026-12-28 scope decision) |
 | An action finished (swap, import, save) | A toast for three seconds, dismissible |
 
 ## Rules
@@ -49,7 +49,7 @@ Status: observed
 
 ### Decided
 
-- Library gets no iPhone tab of its own; it stays reached from Plan. (confirmed by Douwe, 2026-12-29)
+- Library gets no iPhone tab of its own; it stays reached from Plan. (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 

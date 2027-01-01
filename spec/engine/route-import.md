@@ -89,14 +89,14 @@ Status: observed
 - [Engine] Given a loop and an out-and-back, when they ride as routes, then the loop goes round, the out-and-back there and back, and the climb is a timed segment. test `imported_routes.rs#a_loop_rides_round_and_an_out_and_back_rides_there_and_back`
 - [Engine] Given today's workout, when routes are ranked, then an imported route is ranked with the rest: hard intervals go up its climb, an easy ride stays flat; ERG still sets the resistance and SIM the gradient. test `ImportedRouteStoreTests.swift#todaysWorkoutCanBeMatchedToAnImportedRoute`
 - [Engine] Given an imported climb, when the world's landmarks are placed, then its arches stand on its island. test `imported_routes.rs#the_imported_climb_gets_its_landmarks`
-- [Engine] Given a route whose country is known, when its climbs are named, then they're named in the local language (a Dutch "…berg", an Italian "Salita di …"). test `climb_names.rs#climbs_are_named_in_the_local_language` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given an imported route, when the rider signs in on another Mac, then it syncs there through the Worker. test `RouteSyncTests.swift#routesImportedOnOneMacSyncToAnother` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given tight hairpins, when terrain is fetched, then it's fetched at zoom 13 along the road for a finer profile. test `hairpin_terrain.rs#hairpins_take_the_finer_terrain_along_the_road` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a route whose country is known, when its climbs are named, then they're named in the local language (a Dutch "…berg", an Italian "Salita di …"). test `climb_names.rs#climbs_are_named_in_the_local_language` (confirmed by the maintainer, 2026-12-29)
+- [Engine] Given an imported route, when the rider signs in on another Mac, then it syncs there through the Worker. test `RouteSyncTests.swift#routesImportedOnOneMacSyncToAnother` (confirmed by the maintainer, 2026-12-29)
+- [Engine] Given tight hairpins, when terrain is fetched, then it's fetched at zoom 13 along the road for a finer profile. test `hairpin_terrain.rs#hairpins_take_the_finer_terrain_along_the_road` (confirmed by the maintainer, 2026-12-29)
 
 ### Decided
 
-- Strava segments are dropped from imported and drawn routes; a finished ride that came from or went to Strava links to it with "View on Strava" instead [E4]. (confirmed by Douwe, 2026-12-29)
-- The route builder rides one-way streets both ways. (confirmed by Douwe, 2026-12-29)
+- Strava segments are dropped from imported and drawn routes; a finished ride that came from or went to Strava links to it with "View on Strava" instead [E4]. (confirmed by the maintainer, 2026-12-29)
+- The route builder rides one-way streets both ways. (confirmed by the maintainer, 2026-12-29)
 
 ## Evidence
 
@@ -120,7 +120,7 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone, in the ride engine (Rust) on the device since step 3 of the [ride engine](../composites/ride-engine.md) (2026-12-30), and stays on the device: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). The app's `HTTPTransport` only carries the downloads the engine asks for.
+Runs: on the Mac and iPhone, in the ride engine (Rust) on the device since step 3 of the [ride engine](../composites/ride-engine.md) (2026-12-30), and stays on the device: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29). The app's `HTTPTransport` only carries the downloads the engine asks for.
 
 - `ride-engine/crates/world/src/import/` (GPX, geo frames, vector and terrain tiles, the tile source and its cache, map features, the island builder and its file, the road graph and router, drawn routes and their spurs, climb names)
 - `ride-engine/crates/world/src/route_library.rs` (imported routes)

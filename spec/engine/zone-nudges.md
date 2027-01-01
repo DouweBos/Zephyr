@@ -22,7 +22,7 @@ Status: observed
   - "Much more VO2max" counts as "more" for less-trained riders (the on-ramps, or fitness under 50 TSS a day, [Week planner](week-planner.md)): recreational athletes gain at least as much from a more pyramidal mix [E2] ("More VO2max, not much more, until your fitness is higher…") (convention: Zephyr for the cap at +1).
   - "VO2max to none" keeps one VO2max session in each block that would have had any: the first slot the un-nudged rotation gives VO2max ("Kept one VO2max session this block…"); never more than the plan had. Blocks with no high-intensity work did worst [E4] [E5].
   - A tired or awful check-in, or low readiness, pauses harder nudges for 3 days: a quality session a "how hard" nudge picked harder, on that day or the two after, goes back to the un-nudged pick of its category and length, noted "Harder sessions paused for a few days" ([Replanning](replanning.md); convention: Zephyr, inside the 3–4-day decision blocks of the autoregulation trial in [Replanning](replanning.md) E4).
-- **Train my limiter.** With it on, the rider profile's limiter adds one "more" step to its focus unless the rider nudged that focus themselves, and then goes through everything above, for the block it was turned on in ([Rider profile](rider-profile.md)) (confirmed by Douwe, 2026-12-29).
+- **Train my limiter.** With it on, the rider profile's limiter adds one "more" step to its focus unless the rider nudged that focus themselves, and then goes through everything above, for the block it was turned on in ([Rider profile](rider-profile.md)) (confirmed by the maintainer, 2026-12-29).
 - **Replanning.** Applying or clearing nudges re-plans like a settings change: the rest of this week from today and the weeks after it; completed sessions and days before today never change ([Replanning](replanning.md)).
 
 ## Parameters
@@ -60,13 +60,13 @@ Status: observed
 - [Engine] Given a nudge applied mid-week, when the plan is regenerated, then days before today are unchanged and only later days differ. test `nudges.test.ts#applyingANudgeReplansOnlyForward`
 - [Engine] Given nudges, when the profile syncs, then they round-trip and profiles without them decode. test `nudges.test.ts#biasSyncsWithTheProfileAndOldProfilesDecode`
 - [Engine] Given steps past the range, when they're set, then they clamp, and intensity only applies to the interval focuses. test `nudges.test.ts#stepsAreBounded`
-- [Engine] Given a recreational rider, when they nudge "much more VO2max", then it's capped at +1 [E1] [E2]. test `nudges.test.ts#muchMoreVO2maxIsCappedForLessTrainedRiders` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given "VO2max to none", when a block is planned, then it keeps at least one VO2max session [E4] [E5]. test `nudges.test.ts#vo2maxToNoneKeepsOneSessionABlock` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a low readiness or a tired check-in, when harder nudges apply, then they pause for 3 days ([Replanning](replanning.md)). test `nudges.test.ts#aTiredDayPausesHarderNudgesForThreeDays` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a recreational rider, when they nudge "much more VO2max", then it's capped at +1 [E1] [E2]. test `nudges.test.ts#muchMoreVO2maxIsCappedForLessTrainedRiders` (confirmed by the maintainer, 2026-12-29)
+- [Engine] Given "VO2max to none", when a block is planned, then it keeps at least one VO2max session [E4] [E5]. test `nudges.test.ts#vo2maxToNoneKeepsOneSessionABlock` (confirmed by the maintainer, 2026-12-29)
+- [Engine] Given a low readiness or a tired check-in, when harder nudges apply, then they pause for 3 days ([Replanning](replanning.md)). test `nudges.test.ts#aTiredDayPausesHarderNudgesForThreeDays` (confirmed by the maintainer, 2026-12-29)
 
 ### Decided
 
-- No target offsets within a category: "how hard" keeps picking harder or easier library workouts at their written targets, so the ride, ERG and Garmin and Zwift export need nothing new; revisit only if picking runs out of variety. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+- No target offsets within a category: "how hard" keeps picking harder or easier library workouts at their written targets, so the ride, ERG and Garmin and Zwift export need nothing new; revisit only if picking runs out of variety. (confirmed by the maintainer (delegated to the lead agent), 2026-12-29)
 
 ## Evidence
 
@@ -101,7 +101,7 @@ None.
 
 ## Implementations
 
-Runs: on the backend's TypeScript engine, which the Mac and iPhone ask and whose answers they cache; ZephyrKit's planner was deleted when the apps switched ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the backend's TypeScript engine, which the Mac and iPhone ask and whose answers they cache; ZephyrKit's planner was deleted when the apps switched ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Planning/TrainingBias.swift`
 - `engine/src/planning/bias.ts`

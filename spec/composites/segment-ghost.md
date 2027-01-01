@@ -9,7 +9,7 @@ Racing yourself and the island over Zephyr Ride's segments: a see-through rider 
 
 ## Anatomy
 
-Status: confirmed by @DouweBos (Douwe), 2026-12-31
+Status: confirmed by the maintainer (the maintainer), 2026-12-31
 
 1. **The ghost:** riding onto a segment you've ridden before, a see-through rider in your own kit and bike rides your best effort on it, from its start line to its finish, a metre to your left. It's drawn desaturated and translucent (about 45% opaque, fading out toward its outline, a pale cool sheen at its edges), casts no shadow, gives no draft, isn't counted in the group or shown on the minimap, and disappears at the segment's finish line (its own or yours, whichever comes first).
 2. **Where it is:** the ghost's place is your best effort's distance over time, kept at every hundredth of the segment (its trace) and read between them, so it speeds up and slows where you did.
@@ -21,7 +21,7 @@ Status: confirmed by @DouweBos (Douwe), 2026-12-31
 
 ## States
 
-Status: confirmed by @DouweBos (Douwe), 2026-12-31
+Status: confirmed by the maintainer (the maintainer), 2026-12-31
 
 | State | What shows |
 | ----- | ---------- |
@@ -38,7 +38,7 @@ Status: confirmed by @DouweBos (Douwe), 2026-12-31
 
 ## Rules
 
-Status: confirmed by @DouweBos (Douwe), 2026-12-31
+Status: confirmed by the maintainer (the maintainer), 2026-12-31
 
 - [Mac] Given your best effort's trace, when you're part-way along the segment, then the ghost stands where the trace had you at your elapsed time, read between its hundredths, and is gone once its time is up. test `ghost_rules.rs#the_ghost_stands_where_the_trace_had_you`
 - [Mac] Given a pass under way, when it's timed, then your effort keeps its elapsed time at every hundredth of the way, 0 first and its time last. test `segment_rules.rs#your_effort_keeps_a_trace_by_the_hundredth`
@@ -54,13 +54,13 @@ Status: confirmed by @DouweBos (Douwe), 2026-12-31
 
 ## Interactions
 
-Status: confirmed by @DouweBos (Douwe), 2026-12-31
+Status: confirmed by the maintainer (the maintainer), 2026-12-31
 
 Not applicable: the ghost and its gap take no input.
 
 ## Platform notes
 
-Status: confirmed by @DouweBos (Douwe), 2026-12-31
+Status: confirmed by the maintainer (the maintainer), 2026-12-31
 
 - **iPhone:** the companion shows the gap to your PR in its segment card, from the same engine status; it draws no world.
 - **iPhone:** the companion's result card keeps the group's place; the leaderboard place and the head-to-head are the Mac's.
@@ -68,7 +68,7 @@ Status: confirmed by @DouweBos (Douwe), 2026-12-31
 
 ## Conformance
 
-Status: confirmed by @DouweBos (Douwe), 2026-12-31
+Status: confirmed by the maintainer (the maintainer), 2026-12-31
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
@@ -79,8 +79,8 @@ Status: confirmed by @DouweBos (Douwe), 2026-12-31
 
 ## Open questions
 
-- Should the ghost show your best of the last 90 days rather than all time, as Zwift offers? Owner: Douwe.
-- Should the leaderboard also have a today's or this month's board, as Zwift's do? Owner: Douwe.
+- Should the ghost show your best of the last 90 days rather than all time, as Zwift offers? Owner: the maintainer.
+- Should the leaderboard also have a today's or this month's board, as Zwift's do? Owner: the maintainer.
 
 ## Implementations
 

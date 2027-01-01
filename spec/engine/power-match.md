@@ -50,8 +50,8 @@ Status: observed
 - [Engine] Given a 60 W offset on a 200 W target, when matched, then the correction stops at 15%; when the meter drops out its last reading teaches nothing, the plain target goes back and the trainer's power is the ride's; back again the offset holds; SIM is never matched. test `sensor_rules.rs#power_match_is_capped_and_lets_go_when_the_meter_drops_out`
 - [Engine] Given a ride with power from a meter and then the trainer, when it's saved, then it's credited to the source that supplied most seconds, the trainer on a tie, and it survives sync. test `sensor_rules.rs#the_ride_is_credited_to_the_source_that_supplied_most_of_its_power`
 - [Engine] Given a ride's power source, when its FIT file is written, then a device info names it as a Bluetooth power meter or trainer; a ride without one writes none. test `fit.rs#the_power_source_is_written_as_a_device_info`
-- [Engine] Given an interval of 30 s or shorter held in ERG, when power match is on, then it pauses through the interval: the plain target goes to the trainer, nothing is learned and the offset comes back on the next longer step (confirmed by Douwe, 2026-12-29). test `sensor_rules.rs#power_match_pauses_through_intervals_of_thirty_seconds_or_less`, test `SensorRideTests.swift#powerMatchPausesThroughRepsOfThirtySecondsOrLess`
-- [Engine] Given a ride with a trainer and cadence sensor, when its FIT is written, then it names them too, not only the power source, with the heart-rate strap, each once in its own device info (confirmed by Douwe, 2026-12-29). test `sensor_rules.rs#the_trainer_and_sensors_are_named_beside_the_power_source`, test `workout_recorder.rs#fit_files_match_swift_bytes`, test `SensorRideTests.swift#aRideIsSavedWithThePowerSourceThatSuppliedIt`
+- [Engine] Given an interval of 30 s or shorter held in ERG, when power match is on, then it pauses through the interval: the plain target goes to the trainer, nothing is learned and the offset comes back on the next longer step (confirmed by the maintainer, 2026-12-29). test `sensor_rules.rs#power_match_pauses_through_intervals_of_thirty_seconds_or_less`, test `SensorRideTests.swift#powerMatchPausesThroughRepsOfThirtySecondsOrLess`
+- [Engine] Given a ride with a trainer and cadence sensor, when its FIT is written, then it names them too, not only the power source, with the heart-rate strap, each once in its own device info (confirmed by the maintainer, 2026-12-29). test `sensor_rules.rs#the_trainer_and_sensors_are_named_beside_the_power_source`, test `workout_recorder.rs#fit_files_match_swift_bytes`, test `SensorRideTests.swift#aRideIsSavedWithThePowerSourceThatSuppliedIt`
 
 ## Evidence
 
@@ -75,7 +75,7 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). Sensor parsing, the power and cadence sources and power match now run in the Rust ride engine's `sim` crate, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
+Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29). Sensor parsing, the power and cadence sources and power match now run in the Rust ride engine's `sim` crate, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
 
 - `ride-engine/crates/sim/src/trainer/sensors.rs`
 - `ride-engine/crates/sim/src/trainer/power_match.rs`

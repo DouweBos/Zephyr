@@ -48,7 +48,7 @@ Status: observed
 
 ### Decided
 
-- The iPhone doesn't host the Edge remote. (confirmed by Douwe, 2026-12-29)
+- The iPhone doesn't host the Edge remote. (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 

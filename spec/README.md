@@ -4,9 +4,9 @@ Living documents describing how Zephyr's features look and behave, state by stat
 
 ## Leading platforms
 
-Zephyr is Mac-first. **Zephyr for Mac** (desktop) leads: it plans, rides and renders the world. **The iPhone app** (phone) leads its own two roles: planning (Today, Plan, Progress, Library, Connections, Settings) and the ride companion, the live screen and controls for a ride on the Mac over the local network ([Ride companion](composites/ride-companion.md)). **The iPad** follows the Mac: its sidebar and keys at regular width, the iPhone's tabs at compact ([iPad](composites/ipad.md)). The iPhone and iPad also ride Zephyr Ride themselves through the ride engine, on a stand or in a holder ([Riding on iPad and iPhone](composites/ride-on-device.md)). (confirmed by Douwe, 2027-01-01: iPad is supported with its own layouts, not a scaled iPhone app; riders can ride on an iPad on a stand or an iPhone in a holder, through the ride engine; replaces the 2026-12-28 "no iPad app" scope decision)
+Zephyr is Mac-first. **Zephyr for Mac** (desktop) leads: it plans, rides and renders the world. **The iPhone app** (phone) leads its own two roles: planning (Today, Plan, Progress, Library, Connections, Settings) and the ride companion, the live screen and controls for a ride on the Mac over the local network ([Ride companion](composites/ride-companion.md)). **The iPad** follows the Mac: its sidebar and keys at regular width, the iPhone's tabs at compact ([iPad](composites/ipad.md)). The iPhone and iPad also ride Zephyr Ride themselves through the ride engine, on a stand or in a holder ([Riding on iPad and iPhone](composites/ride-on-device.md)). (confirmed by the maintainer, 2027-01-01: iPad is supported with its own layouts, not a scaled iPhone app; riders can ride on an iPad on a stand or an iPhone in a holder, through the ride engine; replaces the 2026-12-28 "no iPad app" scope decision)
 
-**Zephyr for web** (at zephyr.houwert.dev/app; only its scaffold is built) follows the iPhone for planning, and the Mac where its layout has a sidebar; it doesn't ride yet, and gains Zephyr Ride later through the [Ride engine](composites/ride-engine.md) ([Zephyr for web](composites/web-app.md); confirmed by @DouweBos (owner), 2026-12-29); its first Zephyr Ride is built: a route or a planned ride ridden in the island in the browser and uploaded as the apps upload theirs (observed; awaits Douwe's confirmation). Planning moves to one [backend](composites/backend.md) that every client asks (confirmed by @DouweBos (owner), 2026-12-29 backend decision).
+**Zephyr for web** (at zephyr.houwert.dev/app; only its scaffold is built) follows the iPhone for planning, and the Mac where its layout has a sidebar; it doesn't ride yet, and gains Zephyr Ride later through the [Ride engine](composites/ride-engine.md) ([Zephyr for web](composites/web-app.md); confirmed by the maintainer, 2026-12-29); its first Zephyr Ride is built: a route or a planned ride ridden in the island in the browser and uploaded as the apps upload theirs (observed; awaits confirmation). Planning moves to one [backend](composites/backend.md) that every client asks (confirmed by the maintainer, 2026-12-29 backend decision).
 
 ### Adding a platform
 
@@ -58,7 +58,7 @@ Every section but Open questions and Implementations starts with a `Status:` lin
 
 - `Status: proposed` — written ahead of the code and not yet agreed; nothing is built to it yet.
 - `Status: observed` — read from the code or seen in the running app; not yet agreed as intended. A backfill starts here, and it may record today's bugs.
-- `Status: confirmed by @name in 1a2b3c4` — the engineer agreed this is the intended UX. Name who, and where (a commit, a PR, a conversation).
+- `Status: confirmed by the maintainer, 2027-01-02` — the maintainer agreed this is the intended UX; a contributor is named by handle and where (`confirmed by @name in 1a2b3c4`). Checked-in files never name the maintainer or describe them in the third person beyond "the maintainer".
 
 One line that differs from its section gets a trailing `(proposed)`, `(observed)` or `(confirmed by @name)`. A guess is neither: it goes under Open questions.
 

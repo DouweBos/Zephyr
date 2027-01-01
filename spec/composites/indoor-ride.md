@@ -54,7 +54,7 @@ Status: observed
 
 ### Decided
 
-- An indoor ride doesn't keep running in the background on iPhone. (confirmed by Douwe, 2026-12-29)
+- An indoor ride doesn't keep running in the background on iPhone. (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 

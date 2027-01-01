@@ -9,7 +9,7 @@ Zephyr on the iPad: its own layouts on the Mac's information architecture, not t
 
 ## Anatomy
 
-Status: confirmed by @DouweBos (Douwe), 2027-01-01: iPad is supported with its own layouts, not a scaled iPhone app; riders can ride on an iPad on a stand or an iPhone in a holder, through the ride engine
+Status: confirmed by the maintainer (the maintainer), 2027-01-01: iPad is supported with its own layouts, not a scaled iPhone app; riders can ride on an iPad on a stand or an iPhone in a holder, through the ride engine
 
 1. **One binary with the iPhone:** the same app and TestFlight build, for iPhone and iPad, every orientation on the iPad. (observed)
 2. **Regular width** (full screen, the wider side of Split View, a large Stage Manager window): the Mac's sidebar, with Today, Plan, Progress, Zephyr Ride, Library, Sample Plans, Connections and Settings; signed out Sample Plans, Library, Zephyr Ride and Settings. No Edge Remote (the Edge pairs with the Mac) and no rider switcher (one person's iPad, as the iPhone). Settings is a sidebar item, since the iPad has no Settings window. (observed)
@@ -19,7 +19,7 @@ Status: confirmed by @DouweBos (Douwe), 2027-01-01: iPad is supported with its o
 6. **Progress, regular width:** the level and the range picker across the top, then two columns of cards: fitness and form, the power curve, rider profile and FTP history on the left; weekly load, totals, time in zones, records, logged strength sessions, gallery and recent rides on the right. (observed)
 7. **Keyboard:** the Mac's keys on a hardware keyboard: ⌘1 to ⌘8 the sidebar's items and the Mac's Training menu (⌘⇧R Start Today's Ride, ⌘⇧I Import Rides, ⌘⌥S Sync Now, and its other items without keys); the ride's keys as on the Mac (space to pause, arrows, C, L, W and the rest; [Zephyr Ride](zephyr-ride.md)). Holding ⌘ lists them. (observed)
 8. **Pointer:** the sidebar, cards, the lobby's tiles and the ride's glass buttons lift or highlight under the pointer. (observed)
-9. **The Mac too** (confirmed by Douwe, 2027-01-01: the Mac gets the two-column Plan, Library and Progress, the same layouts as the iPad's regular width in the Mac's window, resizing down to the compact layout as on iPad): the Mac reports no size class, so its window's width alone decides: Plan and Library split from 900 points wide, Progress from 1000; narrower, the single column, pushing details. (observed)
+9. **The Mac too** (confirmed by the maintainer, 2027-01-01: the Mac gets the two-column Plan, Library and Progress, the same layouts as the iPad's regular width in the Mac's window, resizing down to the compact layout as on iPad): the Mac reports no size class, so its window's width alone decides: Plan and Library split from 900 points wide, Progress from 1000; narrower, the single column, pushing details. (observed)
 10. **Left out:** the [Assistant](assistant.md)'s docked panel (it runs the Claude CLI, which the iPad can't), the Edge Remote, Sparkle updates and the Zwift folder. As a companion to a Mac ride the iPad has the iPhone's assistant sheet through the Mac. (observed)
 
 ## States

@@ -34,8 +34,8 @@ Status: observed
 
 ### Decided
 
-- Zone 2 stays a fraction of FTP. (confirmed by Douwe, 2026-12-29)
-- RPE by zone is checked against session-RPE studies at fixed %FTP in the next sports-science review. (confirmed by Douwe, 2026-12-29)
+- Zone 2 stays a fraction of FTP. (confirmed by the maintainer, 2026-12-29)
+- RPE by zone is checked against session-RPE studies at fixed %FTP in the next sports-science review. (confirmed by the maintainer, 2026-12-29)
 
 ## Evidence
 
@@ -66,7 +66,7 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; the backend's TypeScript engine becomes authoritative for zones and FTP, and the devices keep only the zone lookup a live ride needs, fed by the zones the backend sends. A workout's steps already come zoned and folded by the backend, with each zone's RPE and heart-rate band in the catalog's table ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone in ZephyrKit today; the backend's TypeScript engine becomes authoritative for zones and FTP, and the devices keep only the zone lookup a live ride needs, fed by the zones the backend sends. A workout's steps already come zoned and folded by the backend, with each zone's RPE and heart-rate band in the catalog's table ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/Zones.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutBreakdown.swift`

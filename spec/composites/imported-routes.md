@@ -69,14 +69,14 @@ Status: observed
 - [Mac] Given an imported island, when its minimap or the flat view's map shows, then its ground is painted from its own land cover (fields, woods, rock, villages, rivers and lakes) with soft, irregular edges and its real relief, the sea round it, never the empty grey past the island, as the bundled islands' map looks: the ride engine paints every island's ground from its cover, where it moors it (observed). test `MinimapGroundTests.swift#aClimbsIslandIsPaintedWhereTheEngineMoorsItOverTheSea`, test `minimap.rs#the_map_paints_each_climb_island_where_the_engine_moors_it`
 - [Mac] Given a ride starting on an imported island, when its map shows, then its ground paints within a second or two of the ride starting rather than tile by tile over most of a minute. test `MinimapGroundTests.swift#aSharpTilePaintsQuickly`
 - Imported routes sync between the rider's Macs through the Worker with each sync: a route built, rebuilt or edited goes up whole as its island file and comes down on the others, the newer copy winning; one deleted leaves a tombstone so every Mac drops it. The iPhone doesn't take them, as it never rides them. The tiles they were built from are kept in each Mac's caches, the islands in Application Support.
-- [Mac] Given routes imported on one Mac, when the rider signs in on another, then the routes sync to it through the Worker. test `RouteSyncAppTests.swift#routesImportedOnOneMacSyncToTheOther` (confirmed by Douwe, 2026-12-29)
+- [Mac] Given routes imported on one Mac, when the rider signs in on another, then the routes sync to it through the Worker. test `RouteSyncAppTests.swift#routesImportedOnOneMacSyncToTheOther` (confirmed by the maintainer, 2026-12-29)
 
 ### Decided
 
 - The builder's map is Zephyr's own drawing of OpenFreeMap's vector tiles in the world's paints rather than a raster map, so it matches the minimaps and needs no other provider; its tiles count against the same 3,000-tile budget as the routing, per builder session, and download only as the rider looks (observed).
 - Place search uses MapKit's search on the Mac (Apple's, no key); the mock knows a few places by name and stays offline (observed).
 - Providers: OpenFreeMap (free, no key or limits, attribution "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" required by OpenMapTiles' and OpenStreetMap's licences; at most 4 parallel requests and 3,000 tiles per user-started download, an identifying User-Agent for native apps) and AWS Open Data's Terrain Tiles in the Terrarium encoding (free, credited to Mapzen, the USGS's SRTM, GMTED2010 and 3DEP, Copernicus's EU-DEM and national sources). No accounts or keys, and nothing personal is sent.
-- Strava's segments are dropped: no starred-segment timers on imported routes or the classic climbs. (confirmed by Douwe, 2026-12-29)
+- Strava's segments are dropped: no starred-segment timers on imported routes or the classic climbs. (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 
@@ -97,13 +97,13 @@ Status: observed
 - [Mac] Given a place typed in the search field, when the rider presses Return, then the map moves there, or a toast says it wasn't found. test `RouteBuilderTests.swift#searchMovesTheMapToThePlace`
 - [Mac] Given `-ZephyrBuildRoute "lat,lon;lat,lon;…[;loop][;build]"` in a Debug build, when Zephyr launches, then the builder opens on those points routed in turn, closed into a loop with `loop`, and built and ridden with `build` (the mock routes only with `-ZephyrImportCache <folder>`). test `RouteBuilderTests.swift#theLaunchFlagReadsItsPointsAndOptions`
 - [Mac] Given `-ZephyrImportGPX <path>` in a Debug build, when Zephyr launches, then it imports that file and rides it (with `-ZephyrImportCache <folder>` for the islands and tiles). no coverage: a development flag
-- [Mac] Given a route in the builder, when the rider drags the line itself, then a new point pulls out of it, as Komoot does. test `RouteBuilderTests.swift#draggingTheLinePullsANewPointOutOfIt` (confirmed by Douwe, 2026-12-29)
+- [Mac] Given a route in the builder, when the rider drags the line itself, then a new point pulls out of it, as Komoot does. test `RouteBuilderTests.swift#draggingTheLinePullsANewPointOutOfIt` (confirmed by the maintainer, 2026-12-29)
 
 ## Platform notes
 
 Status: observed
 
-- **iPhone:** not applicable; it's the ride companion. A ride on an imported route shows on it like any other route. (confirmed by @DouweBos (owner), 2026-12-28 scope decision)
+- **iPhone:** not applicable; it's the ride companion. A ride on an imported route shows on it like any other route. (confirmed by the maintainer, 2026-12-28 scope decision)
 
 ## Conformance
 

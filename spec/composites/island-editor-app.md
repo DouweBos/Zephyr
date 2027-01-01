@@ -1,6 +1,6 @@
 # Island editor app
 
-The island editor with a window: a local web app that `zephyr-island serve` opens in a browser, where Aeolia's design is edited on its map, its modelled world flown over and ridden in 3D, and every model of the world looked at one by one. Douwe asked for a level editor with "actual functionality so I can see all of our models and the modelled world". It drives the same command table as the [Island editor](island-editor.md)'s CLI and MCP server, and draws in 3D with the [Ride engine](ride-engine.md)'s renderer in WebAssembly.
+The island editor with a window: a local web app that `zephyr-island serve` opens in a browser, where Aeolia's design is edited on its map, its modelled world flown over and ridden in 3D, and every model of the world looked at one by one. The maintainer asked for a level editor with "actual functionality so I can see all of our models and the modelled world". It drives the same command table as the [Island editor](island-editor.md)'s CLI and MCP server, and draws in 3D with the [Ride engine](ride-engine.md)'s renderer in WebAssembly.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -108,9 +108,9 @@ Status: observed
 
 ## Open questions
 
-- Coast and ridge edits are in the command table (CLI and MCP), but the map shows the coast without dragging it. Owner: Douwe.
-- Model files show in their own glTF colours (a colour per material or vertex-colour group), not Zephyr World's foliage, bark and life shaders; should the catalogue use the world's dressing for trees and spectators? Owner: Douwe.
-- Should the editor also run in the Mac app (a Develop menu window hosting the same page), or stay a browser tab? Owner: Douwe.
+- Coast and ridge edits are in the command table (CLI and MCP), but the map shows the coast without dragging it. Owner: the maintainer.
+- Model files show in their own glTF colours (a colour per material or vertex-colour group), not Zephyr World's foliage, bark and life shaders; should the catalogue use the world's dressing for trees and spectators? Owner: the maintainer.
+- Should the editor also run in the Mac app (a Develop menu window hosting the same page), or stay a browser tab? Owner: the maintainer.
 
 ## Implementations
 

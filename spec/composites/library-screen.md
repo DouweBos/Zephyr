@@ -11,7 +11,7 @@ Every workout Zephyr can plan, filterable by category and searchable, each one r
 
 Status: observed
 
-0. A Rides / Strength picker at the top; Rides is everything below up to the workout detail, Strength the strength section (items 7–9). (confirmed by Douwe, 2027-01-01: strength is general whole-body training, not only cycling-specific; the library offers it and riders can start any session by hand)
+0. A Rides / Strength picker at the top; Rides is everything below up to the workout detail, Strength the strength section (items 7–9). (confirmed by the maintainer, 2027-01-01: strength is general whole-body training, not only cycling-specific; the library offers it and riders can start any session by hand)
 1. Toolbar: Import workout, opening the file picker for a [Workout import](workout-import.md), and New workout (plus), opening the [Workout builder](workout-builder.md). On the Mac a workout file dropped on the list imports too.
 2. Category chips: All, then the ten categories (Recovery through Sprint, then Torque and Tests).
 3. Your workouts, when the rider has built any: a card each (name, duration · load, profile), filtered by the chips and search like the rest.
@@ -81,7 +81,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac      | Leads      | The workouts and the picked one's detail side by side from 900 points wide, one column narrower, as on iPad ([iPad](ipad.md); confirmed by Douwe, 2027-01-01; details observed) |
+| Mac      | Leads      | The workouts and the picked one's detail side by side from 900 points wide, one column narrower, as on iPad ([iPad](ipad.md); confirmed by the maintainer, 2027-01-01; details observed) |
 | iPhone   | Leads      |       |
 | iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Drift | Built on the backend, with the strength section (observed); what differs is in [Zephyr for web](web-app.md) |

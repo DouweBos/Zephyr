@@ -62,12 +62,12 @@ Disagreements and gaps: the implementations differ on padding (some send 2 or 3 
 
 ## Open questions
 
-- Should follow speed take the trainer's own speed in an ERG workout, where the world's speed comes from power and the road? Owner: Douwe.
-- Should the fan follow power (or W′ used) as a fifth mode, as Sporterlay does? Owner: Douwe.
+- Should follow speed take the trainer's own speed in an ERG workout, where the world's speed comes from power and the road? Owner: the maintainer.
+- Should the fan follow power (or W′ used) as a fifth mode, as Sporterlay does? Owner: the maintainer.
 
 ## Implementations
 
-Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). The fan director and the Headwind's commands now run in the Rust ride engine's `sim` crate, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
+Runs: on the Mac and iPhone, and stays there: a ride needs it live and offline ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29). The fan director and the Headwind's commands now run in the Rust ride engine's `sim` crate, driven by the app through `ffi`; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the rules' tests were ported from those suites (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/SmartFan.swift` (the settings)
 - `ride-engine/crates/sim/src/trainer/fan.rs`

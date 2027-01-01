@@ -85,7 +85,7 @@ Disagreements and gaps:
 
 ## Implementations
 
-Runs: on the backend's TypeScript engine: it parses, names, scores and expands custom workouts, writes the builder's blocks as notation and reads them back (POST /api/workouts/preview); the Mac and iPhone edit blocks and show what it answers, and play the steps it expanded ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). The Swift notation, classification and short-rep reader were deleted.
+Runs: on the backend's TypeScript engine: it parses, names, scores and expands custom workouts, writes the builder's blocks as notation and reads them back (POST /api/workouts/preview); the Mac and iPhone edit blocks and show what it answers, and play the steps it expanded ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29). The Swift notation, classification and short-rep reader were deleted.
 
 - `backend/src/planning/workouts.ts`
 - `engine/src/library/classify.ts`

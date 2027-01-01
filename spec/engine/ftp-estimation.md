@@ -39,8 +39,8 @@ Status: observed
 - [Engine] Given a curve made from known CP and W′, when it's fitted, then both come back. test `metrics-load.test.ts#criticalPowerRecoversModelParameters`
 - [Engine] Given too few points for a fit, when FTP is estimated, then it falls back to 93% of 20 minutes. test `metrics-load.test.ts#criticalPowerFallsBackToTwentyMinutes`
 - [Engine] Given the fixture history, when FTP is estimated, then it's in a realistic range. test `metrics-load.test.ts#fixturesGiveARealisticEFTP`
-- [Engine] Given a power curve with no hard efforts lately, when the estimate is shown, then its confidence is lowered [E5]. test `metrics-load.test.ts#ageingHardEffortsLowerTheConfidence` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given bests none of which is 12 minutes or longer, when FTP is fitted, then the fit isn't trusted [E2]. test `metrics-load.test.ts#aFitWithoutAnEffortOfTwelveMinutesIsNotTrusted` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a power curve with no hard efforts lately, when the estimate is shown, then its confidence is lowered [E5]. test `metrics-load.test.ts#ageingHardEffortsLowerTheConfidence` (confirmed by the maintainer, 2026-12-29)
+- [Engine] Given bests none of which is 12 minutes or longer, when FTP is fitted, then the fit isn't trusted [E2]. test `metrics-load.test.ts#aFitWithoutAnEffortOfTwelveMinutesIsNotTrusted` (confirmed by the maintainer, 2026-12-29)
 
 ## Evidence
 
@@ -71,7 +71,7 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/CriticalPower.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/PowerCurve.swift`

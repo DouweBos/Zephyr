@@ -41,19 +41,19 @@ Status: observed
 - [Mac] [iPhone] Given a planned session ridden in Zephyr (a workout inside a free ride too), when its detail shows, then compliance, load planned against the workout's own load, the week's verdict, each interval's target and actual and the workout's time in zones show. test `SessionComplianceTests.swift#aWorkoutRiddenInsideAFreeRideLeavesItsComplianceOnTheSession`, preview `Session compliance` (observed)
 - [Mac] [iPhone] [Web] Given a strength session, when the detail shows, then it names where the rider trains and each exercise shows the variant for it (Gym, Home or Bodyweight): its name, cue, sets × reps and rest. preview `Session detail, strength`, test `plan.test.tsx#shows a planned strength session's exercises for the rider's equipment: name, cue, sets, reps and rest` (observed; the rest and where were missing on every platform)
 - [Mac] [iPhone] Given a planned strength session, when the rider taps Start strength, then the strength player opens on its session and the log completes it. test `StrengthLibraryTests.swift#startingAPlannedSessionOpensThePlayerOnIt` (observed)
-- [Mac] [iPhone] Given a planned session done in a ride imported from Strava or Garmin, when its detail shows, then it's scored against the plan's steps too ([Ride simulation](../engine/ride-simulation.md)). test `ScreensTests.swift#anImportedStravaRideIsScoredAgainstItsSession` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a planned session done in a ride imported from Strava or Garmin, when its detail shows, then it's scored against the plan's steps too ([Ride simulation](../engine/ride-simulation.md)). test `ScreensTests.swift#anImportedStravaRideIsScoredAgainstItsSession` (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 
 Status: observed
 
 - [Mac] [iPhone] Given a planned ride, when the user switches Outdoor/Indoor, then the steps, duration and load update and the plan keeps the choice. preview `Session detail`
-- [Mac] [iPhone] Given a planned VO2max session, when the rider turns on maximal sustainable effort, then its reps list as "Max sustainable" with the watts as a guide, every session of that workout keeps the choice, and the ride releases the trainer for those reps ([Workout library](../engine/workout-library.md)). test `MaxSustainableEffortTests.swift#chosenVO2RepsRideByFeelWithTheTrainerReleased`, preview `Session detail, maximal sustainable effort` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a planned VO2max session, when the rider turns on maximal sustainable effort, then its reps list as "Max sustainable" with the watts as a guide, every session of that workout keeps the choice, and the ride releases the trainer for those reps ([Workout library](../engine/workout-library.md)). test `MaxSustainableEffortTests.swift#chosenVO2RepsRideByFeelWithTheTrainerReleased`, preview `Session detail, maximal sustainable effort` (confirmed by the maintainer, 2026-12-29)
 - [Mac] [iPhone] Given a swapped session, when the user taps Undo, then the original session returns. test `TodayTests.swift#weatherSwapAppliesAndUndoes`
 - [Mac] [iPhone] Given a planned session, when the user picks Swap for a custom workout, picks one of their own and taps Swap, then the session becomes it with its load and the plan reacts as the [Custom workouts](../engine/custom-workouts.md) spec says. test `WorkoutBuilderTests.swift#swappingFromASessionCarriesTheLoadAndDeletingPutsThePlanBack`
 - [Mac] Given a session, when the user picks Ask Claude, then the assistant opens with the session mentioned, ready for the question. test `AssistantLinksTests.swift#linksOpenWhereTheyLiveAndAskClaudeMentionsTheItem` (observed)
 - [Mac] [iPhone] Given a ride, when the user taps Share as .zwo, then the share sheet offers the workout file in absolute watts. no coverage: share sheets aren't UI-tested
-- [Mac] [iPhone] Given an outdoor ride and a connected Garmin, when the rider sends it from here, then that one workout goes to the Garmin. test `ScreensTests.swift#anOutdoorRideGoesToTheGarminOnItsOwnDay` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given an outdoor ride and a connected Garmin, when the rider sends it from here, then that one workout goes to the Garmin. test `ScreensTests.swift#anOutdoorRideGoesToTheGarminOnItsOwnDay` (confirmed by the maintainer, 2026-12-29)
 
 ## Platform notes
 

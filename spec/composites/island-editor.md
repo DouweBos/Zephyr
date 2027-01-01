@@ -1,6 +1,6 @@
 # Island editor
 
-The tool Aeolia is grown with: one edit model, the Rust `island` crate in the [Ride engine](ride-engine.md), that changes the island's design (`aeolia.json`) and works out what each change does, driven by a CLI and an MCP server, so a person and agents edit the same file the same way; and asset commands that list, vet and render the world's smaller models. Douwe asked for it with "proper MCP/CLI integrations so you can keep on driving it" (decision 110). It began in ZephyrKit's Swift; the Rust port answers byte for byte as the Swift tool did and replaced it on 2026-12-30, keeping the command names, their JSON schemas and `aeolia.json` as the contract.
+The tool Aeolia is grown with: one edit model, the Rust `island` crate in the [Ride engine](ride-engine.md), that changes the island's design (`aeolia.json`) and works out what each change does, driven by a CLI and an MCP server, so a person and agents edit the same file the same way; and asset commands that list, vet and render the world's smaller models. The maintainer asked for it with "proper MCP/CLI integrations so you can keep on driving it" (decision 110). It began in ZephyrKit's Swift; the Rust port answers byte for byte as the Swift tool did and replaced it on 2026-12-30, keeping the command names, their JSON schemas and `aeolia.json` as the contract.
 
 **Level:** composite<br>
 **Leads:** Mac<br>
@@ -50,7 +50,7 @@ Positions are kilometres (x east, y north from the island's centre), heights, wi
 
 ### Rivers
 
-Rivers and canals are edited in the tool, from a mountain brook falling through its valley to a canal raised above its polder behind dykes, as the Ronde Hoep's Amstel needs (confirmed by Douwe, 2027-01-01).
+Rivers and canals are edited in the tool, from a mountain brook falling through its valley to a canal raised above its polder behind dykes, as the Ronde Hoep's Amstel needs (confirmed by the maintainer, 2027-01-01).
 
 - **A river** is a centreline of points, each `[x, y, level, width]` (km, then metres of water level and width), its kind (`river` or `canal`), and optionally:
   - `valley: [floor, side]`: metres of valley floor either side and how far its sides reach, for a river cut into high ground;
@@ -132,9 +132,9 @@ Status: observed
 - [Mac] Given any edit, when it's spelled as a command and arguments, then it reads back as the same edit, and unknown or missing arguments are named. test `editor.rs#every_edit_reads_back_from_its_command_and_arguments`
 - [Mac] Given the shipped island, when it's validated, then it has no errors, and the preview's roads, route lengths and profiles are the world's. test `validation.rs#the_shipped_island_has_no_problems`, test `validation.rs#the_preview_builds_the_same_roads_as_the_world`, test `validation.rs#route_lengths_and_climbing_match_the_route_library`, test `validation.rs#a_profile_follows_the_road_from_its_start`
 - [Mac] Given an edit that breaks the island, when it's validated, then it names the routes and segments it broke, a split network, a road out to sea, roads meeting away from a junction, a road over its grade, a flattened climb, a landmark on the road and a bridge onto land. test `validation.rs#removing_a_road_breaks_the_routes_that_ride_it`, test `validation.rs#a_road_to_nowhere_splits_the_network`, test `validation.rs#a_road_out_to_sea_is_caught`, test `validation.rs#roads_meeting_away_from_a_junction_are_caught`, test `validation.rs#a_steep_road_is_caught`, test `validation.rs#a_flattened_climb_is_caught`, test `validation.rs#a_landmark_on_the_road_is_caught`, test `validation.rs#a_bridge_from_nowhere_or_onto_land_is_caught`
-- [Mac] Given a road's `maxGrade`, when it's set or validated, then 0.20 on a lane passes, 0.18 on a country road warns `steep-wall`, a lane steeper than 16% for more than 1.5 km warns `steep-wall`, and past 0.22 is refused, or `wall-too-steep` in the file (confirmed by Douwe, 2027-01-01). test `walls.rs#a_lane_may_reach_twenty_percent`, test `walls.rs#steep_walls_off_lanes_or_too_long_warn`, test `walls.rs#past_twenty_two_percent_is_refused`
+- [Mac] Given a road's `maxGrade`, when it's set or validated, then 0.20 on a lane passes, 0.18 on a country road warns `steep-wall`, a lane steeper than 16% for more than 1.5 km warns `steep-wall`, and past 0.22 is refused, or `wall-too-steep` in the file (confirmed by the maintainer, 2027-01-01). test `walls.rs#a_lane_may_reach_twenty_percent`, test `walls.rs#steep_walls_off_lanes_or_too_long_warn`, test `walls.rs#past_twenty_two_percent_is_refused`
 - [Mac] Given a road's surfaces, when sectors are added, set and removed, then only that road's lines change, they're kept in order along it, the world lays them (a name kept on its stretch), and a sector off the road (`sector-off-road`), overlapping another (`sectors-overlap`) or of an unknown surface (`sector-kind-unknown`) is refused, or reported in the file (observed). test `sectors.rs#sectors_are_added_and_removed_changing_only_their_road`, test `sectors.rs#set_road_replaces_the_sectors_and_the_world_lays_them`, test `sectors.rs#bad_sectors_are_refused_and_reported`
-- [Mac] Given the design's extent, when it's set, then it round-trips into the file, it's refused when it would cut off the coast, a road, a junction or an islet, and a design with something outside it reports `outside-extent` (confirmed by Douwe, 2027-01-01). test `extent.rs#set_extent_round_trips`, test `extent.rs#set_extent_refuses_to_cut_off_the_coast`, test `extent.rs#outside_extent_is_reported`
+- [Mac] Given the design's extent, when it's set, then it round-trips into the file, it's refused when it would cut off the coast, a road, a junction or an islet, and a design with something outside it reports `outside-extent` (confirmed by the maintainer, 2027-01-01). test `extent.rs#set_extent_round_trips`, test `extent.rs#set_extent_refuses_to_cut_off_the_coast`, test `extent.rs#outside_extent_is_reported`
 - [Mac] Given an edit made, when it answers, then it lists the errors left, the issues it added or fixed and the routes whose length or climbing it changed. test `validation.rs#an_edit_reports_what_it_changed`
 - [Mac] Given edited JSON, when it's written, then short arrays and objects sit on a line, point lists wrap within 120 columns and longer objects take a member a line. test `design_json.rs#long_point_lists_wrap_and_objects_break_a_member_a_line`, test `design_json.rs#an_edit_rewrites_only_what_changed`
 - [Mac] Given placed models, when they're moved, turned, scaled, removed, added, duplicated and locked, then each is validated, undo puts back exactly the files it changed, and undo walks design and instance edits in one line (observed). test `instances.rs#a_generated_model_moves_turns_and_undoes_exactly`, test `instances.rs#placements_are_checked_against_land_roads_and_footprints`, test `instances.rs#models_are_added_duplicated_locked_and_removed_by_hand`, test `instances.rs#design_and_instance_edits_undo_in_one_line`, test `level_edits.rs#a_baked_model_is_edited_in_the_level_files_and_undone_exactly`
@@ -179,7 +179,7 @@ Status: observed
 
 ## Open questions
 
-- The asset budgets are conventions from today's models; should they come from a frame-time budget once 112's files land? Owner: Douwe.
+- The asset budgets are conventions from today's models; should they come from a frame-time budget once 112's files land? Owner: the maintainer.
 
 ## Implementations
 

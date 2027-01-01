@@ -33,7 +33,7 @@ Status: observed
 
 ### Decided
 
-- Swaps are never applied automatically overnight: the rider always picks. (confirmed by Douwe, 2026-12-29)
+- Swaps are never applied automatically overnight: the rider always picks. (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 

@@ -56,12 +56,12 @@ Status: observed
 - [Engine] Given any imported workout, when it's saved, then it opens in the builder at the same length and rides with a load like a built one. test `workouts.test.ts#importedWorkoutsOpenInTheBuilderAndRideLikeBuiltOnes`
 - [Engine] Given broken, empty, damaged, cut-short, running, activity and unknown files, when they're imported, then each is refused with its own sentence. test `workouts.test.ts#badFilesSayWhatsWrong`
 - [Engine] Given a file without a telling extension, when it's imported, then its first bytes say what it is. test `workouts.test.ts#filesAreKnownByContentWhenTheExtensionSaysNothing`
-- [Engine] Given a ramp in the middle of a workout, when it's imported, then the notation writes it as a general ramp, named so and counted for the category. test `workouts.test.ts#aRampMidWorkoutIsAGeneralRampCountedForTheCategory` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a ramp in the middle of a workout, when it's imported, then the notation writes it as a general ramp, named so and counted for the category. test `workouts.test.ts#aRampMidWorkoutIsAGeneralRampCountedForTheCategory` (confirmed by the maintainer, 2026-12-29)
 - [Engine] Given FIT steps until lap and files that are all timed, when they're imported, then only the former is marked adjusted. test `workouts.test.ts#onlyStepsGivenAnOpenLengthMarkTheImportAdjusted`
 
 ### Decided
 
-- FIT heart-rate steps stay free rather than ERG at an expected power. (confirmed by Douwe, 2026-12-29)
+- FIT heart-rate steps stay free rather than ERG at an expected power. (confirmed by the maintainer, 2026-12-29)
 
 ## Evidence
 
@@ -83,7 +83,7 @@ None.
 
 ## Implementations
 
-Runs: on the backend (POST /api/workouts/import) for every platform; the apps send the file and open the draft it answers in the builder. The Swift readers are deleted ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the backend (POST /api/workouts/import) for every platform; the apps send the file and open the draft it answers in the builder. The Swift readers are deleted ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/WorkoutImport.swift` (the draft as the backend answers it)
 - `engine/src/library/workoutImport.ts`

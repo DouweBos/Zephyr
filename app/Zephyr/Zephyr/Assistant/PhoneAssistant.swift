@@ -104,7 +104,7 @@ final class PhoneAssistant {
     }
 
     /// Previews and tests: a transcript as the Mac would have sent it.
-    func load(_ events: [AssistantRemoteEvent], macName: String? = "Douwe's MacBook") {
+    func load(_ events: [AssistantRemoteEvent], macName: String? = "Sam's MacBook") {
         hasMac = true
         self.macName = macName
         events.forEach(receive)

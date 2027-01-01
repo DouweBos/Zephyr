@@ -53,8 +53,8 @@ Status: observed
 - [Engine] Given a forecast, when the plan is then ridden as written, then the real series matches it day by day, today's still-planned session included. test `metrics-load.test.ts#forecastMatchesTheSeriesOnceThePlanIsRidden` (observed)
 - [Engine] Given a skipped session or an empty plan, when the forecast runs again, then fitness ends lower, and on rest days it decays. test `metrics-load.test.ts#forecastFollowsThePlanWhenItChanges` (observed)
 - [Engine] Given strength, skipped and past sessions, when the forecast's load is read, then strength counts and the others don't; with no plan ahead there's no forecast. test `metrics-load.test.ts#strengthCountsAndSkippedOrPastSessionsDont`, test `metrics-load.test.ts#noPlanAheadMeansNoForecast` (observed)
-- [Engine] Given a year of the rider's data, when fatigue is computed, then its constant is fitted from their history [E4] [E5]. test `metrics-prediction.test.ts#aYearOfDataFitsTheRidersFatigueConstant`, test `metrics-prediction.test.ts#underAYearItStaysOff`, test `metrics-prediction.test.ts#aRiderWhoFitsTheDefaultKeepsIt` (confirmed by Douwe, 2026-12-29)
-- [Engine] Given a test ride with heart rate, when it's analysed, then threshold HR comes from its last 20 minutes [E9]. test `ThresholdHeartRateTests.swift#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR`, test `metrics-load.test.ts#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a year of the rider's data, when fatigue is computed, then its constant is fitted from their history [E4] [E5]. test `metrics-prediction.test.ts#aYearOfDataFitsTheRidersFatigueConstant`, test `metrics-prediction.test.ts#underAYearItStaysOff`, test `metrics-prediction.test.ts#aRiderWhoFitsTheDefaultKeepsIt` (confirmed by the maintainer, 2026-12-29)
+- [Engine] Given a test ride with heart rate, when it's analysed, then threshold HR comes from its last 20 minutes [E9]. test `ThresholdHeartRateTests.swift#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR`, test `metrics-load.test.ts#theTwentyMinuteTestsLastTwentyMinutesSetThresholdHR` (confirmed by the maintainer, 2026-12-29)
 
 ## Evidence
 
@@ -91,7 +91,7 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests. The live ride's NP, IF and TSS stay in Swift for the ride screen, kept in step by shared fixtures ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests. The live ride's NP, IF and TSS stay in Swift for the ride screen, kept in step by shared fixtures ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/TrainingLoad.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/FitnessModel.swift`

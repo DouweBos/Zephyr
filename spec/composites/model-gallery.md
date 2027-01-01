@@ -35,7 +35,7 @@ Status: observed
 
 ### Decided
 
-- The gallery snapshots stay out of CI. (confirmed by Douwe, 2026-12-29)
+- The gallery snapshots stay out of CI. (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 

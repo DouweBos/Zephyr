@@ -1,21 +1,21 @@
 # Designing Aeolia's map
 
-The rules a map pass is judged against: read before drawing, and check each render against them before showing it. Douwe's decisions are marked with the date; the rest are the reviewer's standing critiques, written down so a pass needs fewer rounds. The spec ([Aeolia world design](../spec/composites/aeolia-world-design.md)) says what's built; this says what good looks like.
+The rules a map pass is judged against: read before drawing, and check each render against them before showing it. The maintainer's decisions are marked with the date; the rest are the reviewer's standing critiques, written down so a pass needs fewer rounds. The spec ([Aeolia world design](../spec/composites/aeolia-world-design.md)) says what's built; this says what good looks like.
 
 ## Process
 
-- **Redraw, don't bolt on.** Until Douwe says the map is frozen, a pass may reshape the whole outline, move regions and retire routes, segments and places. Adding a new rectangular block or peninsula to today's island is the wrong answer (Douwe, 2027-01-02).
+- **Redraw, don't bolt on.** Until the maintainer says the map is frozen, a pass may reshape the whole outline, move regions and retire routes, segments and places. Adding a new rectangular block or peninsula to today's island is the wrong answer (decided 2027-01-02).
 - **Ask how far a pass may go** before starting one, and say what the pass will and won't move.
 - **Work on a copy** (`--design`/`ZEPHYR_ISLAND_DESIGN` under the worktrees folder), never the shipped design, until the pass is agreed.
 - **Judge your own render first.** Before showing a map, go through the checklist at the end and fix what fails; list what still fails and why.
-- **Size is free.** Area isn't a constraint; the engine streams versioned tiles (Douwe, 2027-01-01). Don't shrink or fold real places to save space.
+- **Size is free.** Area isn't a constraint; the engine streams versioned tiles (decided 2027-01-01). Don't shrink or fold real places to save space.
 - **After release** the map grows without breaking existing routes and segments; that rule isn't in force yet.
 
 ## Where things come from
 
-- **Prefer Dutch when the Netherlands has it** (Douwe, 2027-01-01): flats and polders from the Amsterdam polders (the Ronde Hoep and the Amstel), hills from Limburg (Heuvelland). Everything else comes from abroad; the app isn't Dutch throughout.
+- **Prefer Dutch when the Netherlands has it** (decided 2027-01-01): flats and polders from the Amsterdam polders (the Ronde Hoep and the Amstel), hills from Limburg (Heuvelland). Everything else comes from abroad; the app isn't Dutch throughout.
 - **Real places at 1:1** where a real route is the point (the Argolic Gulf from Xiropigado to Nafplio and Epidaurus, the Golden Gate into the Marin Headlands, the Ronde Hoep and the Amstel into Amsterdam). Keep their shape, grades and distances; rotating a whole piece is allowed.
-- **Names:** real names where a place is part of a real route, invented ones otherwise (Douwe, 2027-01-01). Inspired-by regions (New York, Cork, Athens, the redwoods) get invented names and may take liberties.
+- **Names:** real names where a place is part of a real route, invented ones otherwise (decided 2027-01-01). Inspired-by regions (New York, Cork, Athens, the redwoods) get invented names and may take liberties.
 - **Climate isn't realistic island-wide:** neighbouring regions may have very different climates, as long as the transition between them is believable.
 - **Respectful** treatment of real towns and landmarks; no parody.
 
@@ -35,7 +35,7 @@ The rules a map pass is judged against: read before drawing, and check each rend
 - **Variety over the whole island,** by area: no one kind of country (flat polder, say) over about a quarter of the land. Compare against a big game world's combined worlds, not a single map.
 - **Flats aren't a grid.** Polder roads follow dykes, rivers and old lines; a few turns square, but the network isn't graph paper. Put interest along the flats: rivers, villages, windmills, dykes, water.
 - **Every region has a reason to ride it:** a signature climb, sprint, loop or view, and at least one route that starts or ends in it.
-- **Roads are physically plausible** (Douwe, 2027-01-01): no glass bridges, floating decks or roads through the sky. Bridges cross water or valleys on piers; tunnels go through real hills; grades match the terrain under them.
+- **Roads are physically plausible** (decided 2027-01-01): no glass bridges, floating decks or roads through the sky. Bridges cross water or valleys on piers; tunnels go through real hills; grades match the terrain under them.
 - **Real climbs keep their real numbers.** Where generated terrain can't give a real climb its height or grade, record it as an engine gap (terrain import), not a compromise in the route.
 - **Routes in every length and style** (the portfolio rules in the spec): flat loops for easy rides, walls, long climbs, crits, epics.
 - **Connections, not dead ends:** regions link by more than one road where the geography allows, so loops exist.

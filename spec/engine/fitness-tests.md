@@ -46,12 +46,12 @@ Status: observed
 - [Engine] Given a durability test with a drop under 3%, when it's read, then it's flagged as test noise, with the work before in kJ/kg. test `LibraryTests.swift#testsTurnPowerIntoResults`, test `metrics-load.test.ts#testsTurnPowerIntoResults`
 - [Engine] Given a ramp test, when the rider can't hold the step, then it moves to the cool-down. test `director_rules.rs#a_ramp_ends_when_the_rider_cracks`
 - [Engine] Given an all-out step, when it plays, then the trainer is released. test `director_rules.rs#all_out_steps_release_the_trainer`
-- [Engine] Given a rider's weight, when aerobic durability is tested, then the prior work is set per rider at 10–15 kJ/kg rather than a fixed block [E14] [E15]. test `nudges.test.ts#priorWorkIsSetPerRiderInsideTenToFifteenKJPerKg`, test `nudges.test.ts#theWeekPlansTheRidersLength` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given a rider's weight, when aerobic durability is tested, then the prior work is set per rider at 10–15 kJ/kg rather than a fixed block [E14] [E15]. test `nudges.test.ts#priorWorkIsSetPerRiderInsideTenToFifteenKJPerKg`, test `nudges.test.ts#theWeekPlansTheRidersLength` (confirmed by the maintainer, 2026-12-29)
 
 ### Decided
 
-- The ramp factor stays the same for every rider, whatever their anaerobic capacity. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
-- FTP stays 0.95 × CP for riders with a large W′ too. (confirmed by Douwe (delegated to the lead agent), 2026-12-29)
+- The ramp factor stays the same for every rider, whatever their anaerobic capacity. (confirmed by the maintainer (delegated to the lead agent), 2026-12-29)
+- FTP stays 0.95 × CP for riders with a large W′ too. (confirmed by the maintainer (delegated to the lead agent), 2026-12-29)
 
 ## Evidence
 
@@ -90,7 +90,7 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; test protocols and results move to the backend's TypeScript engine, and riding a test (the workout player) stays on the devices ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29). The workout player now runs in the Rust ride engine's `sim` crate, not Swift; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the ramp and all-out rules' tests were ported from them (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
+Runs: on the Mac and iPhone in ZephyrKit today; test protocols and results move to the backend's TypeScript engine, and riding a test (the workout player) stays on the devices ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29). The workout player now runs in the Rust ride engine's `sim` crate, not Swift; its goldens in `ride-engine/tests/golden/sim/` are frozen, written by the Swift suites before they were deleted, and the ramp and all-out rules' tests were ported from them (observed, 2026-12-30; [Ride engine](../composites/ride-engine.md)).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Models/FitnessTest.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Trainer/WorkoutPlayer.swift` (the steps a test plays)

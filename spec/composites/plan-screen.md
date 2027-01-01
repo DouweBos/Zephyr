@@ -46,7 +46,7 @@ Status: observed
 - [Mac] [iPhone] Given nudges set, when Plan shows, then the Shaped banner names them and Change opens Shape your training. test `ShapeTrainingTests.swift#theControlAndWhatChangedRender` (observed)
 - [Mac] [iPhone] Given the Plan actions menu, when the user chooses Shape your training, then it opens as a sheet. preview `Shape your training` (observed)
 - [iPhone] Given the iPhone, when the user taps Library, then the library pushes. preview `Plan`
-- [Mac] [iPhone] Given a session this week, when the rider drags it to another day, then it moves by the rider's move rules ([Replanning](../engine/replanning.md)), refused next to another quality session or into the past. test `ScreensTests.swift#movingASessionGoesThroughThePlannerAndTodayFollows` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a session this week, when the rider drags it to another day, then it moves by the rider's move rules ([Replanning](../engine/replanning.md)), refused next to another quality session or into the past. test `ScreensTests.swift#movingASessionGoesThroughThePlannerAndTodayFollows` (confirmed by the maintainer, 2026-12-29)
 - [Mac] [iPhone] Given a move refused by the planner, when the session is dropped, then it stays and a toast gives the planner's reason ("That day has gone."). test `ScreensTests.swift#movingASessionGoesThroughThePlannerAndTodayFollows` (observed)
 
 ## Platform notes
@@ -62,7 +62,7 @@ Status: observed
 
 | Platform | Status     | Notes |
 | -------- | ---------- | ----- |
-| Mac | Leads | The weeks and the open session's detail side by side from 900 points wide, one column narrower, as on iPad ([iPad](ipad.md); confirmed by Douwe, 2027-01-01; details observed) |
+| Mac | Leads | The weeks and the open session's detail side by side from 900 points wide, one column narrower, as on iPad ([iPad](ipad.md); confirmed by the maintainer, 2027-01-01; details observed) |
 | iPhone | Leads | Long-press drag, or Move to from the context menu (observed) |
 | iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Missing | Not built; see [Zephyr for web](web-app.md) |

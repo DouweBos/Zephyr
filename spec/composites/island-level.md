@@ -9,7 +9,7 @@ Aeolia as authored content: a level saved as files (terrain, ground cover, road 
 
 ### The decision
 
-Decided by Douwe on 2026-12-30 (confirmed by @DouweBos (owner), 2026-12-30): stop changing the design's data and hoping the generator draws it well. Douwe: "why dont we just start modelling the island as well instead of constantly changing data and praying the engine/renderer works. This is what that level editor should have been for".
+Decided by the maintainer on 2026-12-30 (confirmed by the maintainer, 2026-12-30): stop changing the design's data and hoping the generator draws it well. The maintainer: "why dont we just start modelling the island as well instead of constantly changing data and praying the engine/renderer works. This is what that level editor should have been for".
 
 - **The level is the source.** Today's generator runs once more to bake Aeolia into a level; from then on the level's files are the island, and `aeolia.json` is only the input of the draft generator.
 - **What you see is what ships.** The editor edits the level in the engine's renderer, so an edit looks the same in the editor, on the Mac, on the iPhone and on the web.
@@ -18,7 +18,7 @@ Decided by Douwe on 2026-12-30 (confirmed by @DouweBos (owner), 2026-12-30): sto
 
 ## Anatomy
 
-Status: confirmed by @DouweBos (owner), 2026-12-30
+Status: confirmed by the maintainer, 2026-12-30
 
 ### The level's files
 
@@ -66,7 +66,7 @@ Road ribbons are still built in code, but from the authored splines, and they st
 
 ## States
 
-Status: confirmed by @DouweBos (owner), 2026-12-30
+Status: confirmed by the maintainer, 2026-12-30
 
 | State | What shows |
 | ----- | ---------- |
@@ -79,7 +79,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 ## Rules
 
-Status: confirmed by @DouweBos (owner), 2026-12-30
+Status: confirmed by the maintainer, 2026-12-30
 
 - [Mac] [Web] Given the baked level, when the engine builds a tile from it, then the tile matches what the generator built from `aeolia.json` byte for byte. test `level_parity.rs#tiles_from_the_level_match_the_generators_byte_for_byte`
 - [Mac] [Web] Given a tile the level doesn't hold (past its bounds, an imported island's, or an older level's generated one), when the engine builds it, then the generator builds it from the design as before. test `level_parity.rs#the_repositorys_baked_level_matches_the_generator` (observed)
@@ -109,7 +109,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 ## Interactions
 
-Status: confirmed by @DouweBos (owner), 2026-12-30
+Status: confirmed by the maintainer, 2026-12-30
 
 - [Mac] Given the World view, when the author clicks a model, then it's selected with a gizmo, its properties (model, variant, source, locked) beside it; dragging the gizmo moves it on the ground, and Delete removes it. test `pick.rs#a_ray_at_a_placed_model_picks_it`, test `pick.rs#a_model_behind_a_hill_is_not_picked_through_it`; the page checked in a browser on WebGPU and WebGL2 (screenshots under the agent's scratch folder)
 - [Mac] Given the model catalogue, when the author drags a model into the World view, then it's placed on the ground there as a hand-placed instance. test `pick.rs#a_ray_past_every_model_finds_the_ground`, test `instances.rs#models_are_added_duplicated_locked_and_removed_by_hand`; the palette's drop and Place in the world checked in a browser
@@ -118,7 +118,7 @@ Status: confirmed by @DouweBos (owner), 2026-12-30
 
 ## Platform notes
 
-Status: confirmed by @DouweBos (owner), 2026-12-30
+Status: confirmed by the maintainer, 2026-12-30
 
 - **Editor:** a local web app (`zephyr-island serve`), so it runs on the Mac in a browser; the apps only load the level and don't edit it.
 
@@ -135,18 +135,18 @@ Status: observed
 
 ## Open questions
 
-- Terrain and cover files: about how many MB the land's tiles take at 4 m once compressed, and whether they need Git LFS. Measured in step 1. Owner: Douwe.
+- Terrain and cover files: about how many MB the land's tiles take at 4 m once compressed, and whether they need Git LFS. Measured in step 1. Owner: the maintainer.
   - Measured 2026-12-30: 647 land tiles, 1064 open sea, 993 generated. Terrain 36 MB, cover 3.6 MB, roads.json 2.6 MB, instances 331 MB (2.22 million: tussocks 0.99 M, shrubs 0.71 M, broadleaves 0.20 M, vine rows 0.17 M, rocks 40 k), about 373 MB in all, 99 MB as a tar.gz. Terrain and cover would sit in git as they are; the instances can't, so `world/level/` is ignored and baked by `scripts/bake-level.sh` for now. Proposal: tussocks, vine rows, shrubs and stones are the ground clutter the Anatomy keeps as scatter; once cover carries classes (step 4) they scatter from it again, leaving about 300 k instances (about 45 MB), and the level goes into git, with Git LFS only for terrain and cover's binaries if their churn grows.
   - Measured again 2026-12-30 once the clutter scatters from the cover (observed): 646 land tiles; terrain 17.1 MB (whole 1/64 m), cover 2.2 MB (classes included), roads.json 2.5 MB, instances 38.8 MB (363 k: broadleaves 204 k, shrubs 48 k, sheep 32 k, parapets 17 k, rocks 13 k), about 61 MB in all and about 32 MB as git stores it. So the level is in git under `world/level/aeolia` without Git LFS; LFS would only be worth it for terrain and cover if their churn grows.
   - Measured again 2026-12-30 once the level stands alone (observed): 1501 land tiles, 0 generated; terrain 24.9 MB, cover 2.6 MB, instances 83.0 MB (775 k), ditches 2.0 MB, roads.json 2.6 MB, places, water and land cover 0.09 MB: about 115 MB in all, about 50 MB compressed. The climb islands' tiles add 51 MB of it (their conifer forests, about 5 k trees a tile, 44 MB of instances), the polder's ditches 2 MB. If that's too much for git, the climb islands' trees are the ones to scatter from their cover as the ground clutter does.
   - Measured again 2026-12-30 once the climb islands' planting scatters from the cover (observed): instances 44.5 MB (409 k; the climb islands' 5.6 MB of it parapets, decks, birds and village trees), terrain 24.9 MB (the climb islands' 7.5 MB), cover 2.6 MB, ditches 2.0 MB, roads.json 2.6 MB: about 77 MB in all, 15 MB over the level before the climb islands went in. Under 65 MB would take Aeolia's own forest and roadside scatter from the cover too (its broadleaves and shrubs are 28 MB of instances), a change to how Aeolia's woods grow, not made.
   - Measured again 2026-12-31 once the towns went several rows deep and the trees grow in clusters (observed): instances 33.6 MB (286 k: broadleaves 79 k, the level placing the woods' trees only within about 40 m of a road and the renderer the rest from the cover's woods share; shrubs 53 k, parapets 39 k), terrain 28.2 MB, cover 9.2 MB (the woods share at every point), ditches 2.2 MB, roads.json 2.5 MB: about 74 MB in all.
-- The climb islands: baked into the level like Aeolia, or kept generated from their climb data until each is edited. Owner: Douwe.
+- The climb islands: baked into the level like Aeolia, or kept generated from their climb data until each is edited. Owner: the maintainer.
   - Baked, 2026-12-30 (observed): their ground, cover and placements are level tiles like Aeolia's. To hold them on the 4 m grid, a climb island's cover now follows the ground as drawn (its 2 m points between take the 4 m triangles' heights and their south-west point's island) and its snow lies by the 4 m grid's heights, in the generator too, which the meshes goldens allow within their uv tolerance.
-- Imported GPX routes and the route builder: they build islands of their own from real roads; they stay generated (not baked levels) for now. Owner: Douwe.
-- A baked id (`b<level>.<x>.<y>.<n>`) is its place in its tile's list, so a design edit that changes what the generator places there gives the same id to another model; re-bakes match the author's retired and locked lines by model and spot (within 25 cm) as well as by id. Stable ids for generated models would take the generator naming what it places. Owner: Douwe.
-- Undo keeps the changed instance files whole (up to a few MB each) in the CLI's journal; diffs would keep it small. Owner: Douwe.
-- The backend's events schedule and route distances read routes; they read `routes.json` once the level is the source. Owner: Douwe.
+- Imported GPX routes and the route builder: they build islands of their own from real roads; they stay generated (not baked levels) for now. Owner: the maintainer.
+- A baked id (`b<level>.<x>.<y>.<n>`) is its place in its tile's list, so a design edit that changes what the generator places there gives the same id to another model; re-bakes match the author's retired and locked lines by model and spot (within 25 cm) as well as by id. Stable ids for generated models would take the generator naming what it places. Owner: the maintainer.
+- Undo keeps the changed instance files whole (up to a few MB each) in the CLI's journal; diffs would keep it small. Owner: the maintainer.
+- The backend's events schedule and route distances read routes; they read `routes.json` once the level is the source. Owner: the maintainer.
 
 ## Implementations
 

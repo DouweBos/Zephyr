@@ -49,13 +49,13 @@ Status: observed
 - [Mac] Given the camera's frame, when a still is framed, then it's over the ground and clear of the hillside. no coverage: the camera rig's lift is proved for the ride's cameras (`camera_tests.rs#no_camera_goes_under_the_ground_or_behind_a_hill`, test `tests.rs#every_camera_keeps_over_the_ground_it_knows`); stills share it (observed)
 - [iPhone] Given stills on the Mac, when the ride's summary reaches the companion, then it shows their thumbnails, within the stream's size limit. test `RideGalleryTests.swift#thumbnailsCrossToThePhoneWithinTheStreamsLimit`, preview `Companion gallery`
 - Stills are kept on the Mac in Application Support, beside the activity; they don't sync or upload to Strava.
-- [Mac] [iPhone] Given past activities with stills, when the rider opens Progress, then a gallery of them shows there. test `RideGalleryStoreTests.swift#progressShowsTheNewestSavedRidesStills`, preview `Progress gallery` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given past activities with stills, when the rider opens Progress, then a gallery of them shows there. test `RideGalleryStoreTests.swift#progressShowsTheNewestSavedRidesStills`, preview `Progress gallery` (confirmed by the maintainer, 2026-12-29)
 
 ### Decided
 
 - Zephyr World draws stills, not the window: off screen, at a fixed size, without panels and from a camera chosen for the moment, so the gallery looks the same whatever the window and camera (observed).
 - JPEG at 85%, 8 stills a ride and the newest 100 rides keep it to a few megabytes a ride and well under half a gigabyte in all (observed).
-- Stills aren't attached to the activity on Strava. (confirmed by Douwe, 2026-12-29)
+- Stills aren't attached to the activity on Strava. (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 

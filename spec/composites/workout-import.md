@@ -57,7 +57,7 @@ Status: observed
 - [Mac] [iPhone] Given an imported workout, when it's saved under a new name and notes, then it's one of Your workouts like a built one: found by id, opening in the builder at the same length (an on/off set as one intervals block, a set that recovers free as its steps), and syncing as the builder's do. test `WorkoutImportTests.swift#anImportedWorkoutSavesEditsAndSyncsLikeABuiltOne`
 - [Mac] [iPhone] Given a file that can't be imported, when the rider picks it, then the banner says why in a sentence and nothing is saved. test `WorkoutImportTests.swift#unreadableFilesSayWhy`
 - [Mac] [iPhone] Given the file picker, when it opens, then it offers .zwo, .erg, .mrc and .fit files, declared as imported types by their extensions. test `WorkoutImportTests.swift#unreadableFilesSayWhy`
-- [Mac] [iPhone] Given an imported file, when the rider saves it, then the builder opens on the new workout only when its open steps were adjusted. test `WorkoutImportTests.swift#savingOpensTheBuilderOnlyWhenOpenStepsWereAdjusted` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given an imported file, when the rider saves it, then the builder opens on the new workout only when its open steps were adjusted. test `WorkoutImportTests.swift#savingOpensTheBuilderOnlyWhenOpenStepsWereAdjusted` (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 
@@ -67,7 +67,7 @@ Status: observed
 - [Mac] Given the library, when the rider drops a workout file from Finder on the list, then the import preview opens on it, the outline showing while it hovers. no coverage: drag and drop isn't driven in unit tests
 - [Mac] [iPhone] Given the preview, when the rider taps Save, then the workout lists under Your workouts; Cancel saves nothing. test `WorkoutImportTests.swift#anImportedWorkoutSavesEditsAndSyncsLikeABuiltOne`
 - [Mac] [iPhone] Given the error banner, when the rider dismisses it, then it's gone. no coverage: a banner dismiss isn't UI-tested
-- [Mac] [iPhone] Given a workout file, when the rider opens it with Zephyr from Finder or Files, or shares it to Zephyr from another app, then the import opens on it. test `WorkoutImportTests.swift#aWorkoutFileOpenedWithZephyrOpensItsImport` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given a workout file, when the rider opens it with Zephyr from Finder or Files, or shares it to Zephyr from another app, then the import opens on it. test `WorkoutImportTests.swift#aWorkoutFileOpenedWithZephyrOpensItsImport` (confirmed by the maintainer, 2026-12-29)
 
 ## Platform notes
 

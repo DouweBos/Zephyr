@@ -32,7 +32,7 @@ Status: observed
 
 - [Mac] [iPhone] Given power data, when the curve shows, then shorter durations hold higher power. test `ProgressTests.swift#powerCurveFallsWithDuration`
 - [Mac] [iPhone] Given VoiceOver, when the chart is focused, then it reads the 1, 5 and 20 minute bests. preview `Power curve`
-- [Mac] [iPhone] Given hard efforts over four weeks old, when the curve shows, then a warning line says how old they are and that the estimate may read low. preview `Power curve, old efforts` (confirmed by Douwe, 2026-12-29)
+- [Mac] [iPhone] Given hard efforts over four weeks old, when the curve shows, then a warning line says how old they are and that the estimate may read low. preview `Power curve, old efforts` (confirmed by the maintainer, 2026-12-29)
 
 ## Interactions
 

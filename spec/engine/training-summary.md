@@ -14,7 +14,7 @@ Status: observed
 - Trend: the change in fitness ([Training load](training-load.md)) over 28 days. Above +2 improving, below −2 dropping, holding between (convention: Zephyr; fitness is a load measure, not a measured performance).
 - Records: for 5 s, 1 min, 5 min, 20 min and 60 min, a best in the last 28 days that beats every earlier ride. No earlier ride, no record. The record power profile reflects a rider's capacities across durations [E3]; the five durations and the 28 days are convention: Coggan power profile and Zephyr.
 - Streak: finished weeks in a row, counting back from last week, at 75% of their planned load or more (convention: Zephyr; completing more than 80% of planned training weeks went with a 7-fold chance of reaching a goal [E4]).
-- Ride report, for Zephyr Ride's summary, computed for a finished ride whether saved or not, the ride counted once (convention: Zephyr; confirmed by Douwe, 2026-12-31):
+- Ride report, for Zephyr Ride's summary, computed for a finished ride whether saved or not, the ride counted once (convention: Zephyr; confirmed by the maintainer, 2026-12-31):
   - **Week:** the plan week the ride falls in, its planned time and load (sessions not skipped, as the week's planned TSS) against everything ridden in it with the ride, and the ride's own minutes (moving, else elapsed) and TSS. No plan week, no week.
   - **Streak:** the on-plan streak above, with the ride's week counted on top once it reaches 75% of its planned load (the same line and basis [E4]), so finishing the week's load shows at once rather than next Monday.
   - **Form:** fitness and fatigue on the ride's day without it and with it ([Training load](training-load.md)); form before is that day's form (yesterday's balance, what the rider started with), form after is tonight's fitness minus fatigue, which is tomorrow's form; each named by the form bands (Fresh, Neutral, Productive, Very tired). No new metric.
@@ -45,12 +45,12 @@ Status: observed
 - [Engine] Given fitness over four weeks, when the trend is read, then it's improving, holding or dropping. test `metrics-profile.test.ts#trendFollowsFitness`
 - [Engine] Given recent and earlier rides, when records are found, then only durations that beat earlier rides count. test `DashboardTests.swift#recordsBeatEarlierRidesOnly`, test `metrics-profile.test.ts#recordsBeatEarlierRidesOnly`
 - [Engine] Given weekly load, when the streak is counted, then it stops at the first week under 75%. test `metrics-profile.test.ts#streakCountsWeeksOnPlan`
-- [Engine] Given a ride in a plan week, when its report is made, then the week counts it with what came before, and the streak adds this week once it reaches 75%. test `rideReport.test.ts#countsThisWeekWithTheRideAndTheStreakOnceItReachesThreeQuarters`, test `rideReport.test.ts#hasNoWeekWithoutAPlan`, test `rideReport.test.ts#countsASavedRideOnce` (confirmed by Douwe, 2026-12-31)
-- [Engine] Given a hard ride, when its report is made, then fitness and fatigue rise by its load over their time constants and form after is tonight's balance, named by its band. test `rideReport.test.ts#movesFitnessAndFatigueTodayAndFormTomorrow` (confirmed by Douwe, 2026-12-31)
-- [Engine] Given rides inside and outside 90 days, when a ride's bests are reported, then only the window's count against it. test `rideReport.test.ts#comparesTheRidesBestsWithTheLastNinetyDays` (confirmed by Douwe, 2026-12-31)
-- [Engine] Given a ride's power, when its distribution is counted, then each second falls in its 25 W band, coasting in the first. test `workout_recorder.rs#the_power_distribution_counts_seconds_per_band_with_coasting_in_the_first` (confirmed by Douwe, 2026-12-31)
+- [Engine] Given a ride in a plan week, when its report is made, then the week counts it with what came before, and the streak adds this week once it reaches 75%. test `rideReport.test.ts#countsThisWeekWithTheRideAndTheStreakOnceItReachesThreeQuarters`, test `rideReport.test.ts#hasNoWeekWithoutAPlan`, test `rideReport.test.ts#countsASavedRideOnce` (confirmed by the maintainer, 2026-12-31)
+- [Engine] Given a hard ride, when its report is made, then fitness and fatigue rise by its load over their time constants and form after is tonight's balance, named by its band. test `rideReport.test.ts#movesFitnessAndFatigueTodayAndFormTomorrow` (confirmed by the maintainer, 2026-12-31)
+- [Engine] Given rides inside and outside 90 days, when a ride's bests are reported, then only the window's count against it. test `rideReport.test.ts#comparesTheRidesBestsWithTheLastNinetyDays` (confirmed by the maintainer, 2026-12-31)
+- [Engine] Given a ride's power, when its distribution is counted, then each second falls in its 25 W band, coasting in the first. test `workout_recorder.rs#the_power_distribution_counts_seconds_per_band_with_coasting_in_the_first` (confirmed by the maintainer, 2026-12-31)
 - [Engine] Given a workout, when the rider shuffles repeatedly, then each pick is a new workout of the same category that fits. test `orchestration.test.ts#shuffleCyclesThroughSimilarWorkouts`
-- [Engine] Given rides with heart rate, when time in zones is summed, then time per heart-rate zone is summed too, and rides without power count by heart rate alone. test `HeartRateZonesTests.swift#heartRateTimeInZonesIsSummedAndRidesWithoutPowerCountByHeartRateAlone`, test `metrics-profile.test.ts#heartRateTimeInZonesIsSummedAndRidesWithoutPowerCountByHeartRateAlone` (confirmed by Douwe, 2026-12-29)
+- [Engine] Given rides with heart rate, when time in zones is summed, then time per heart-rate zone is summed too, and rides without power count by heart rate alone. test `HeartRateZonesTests.swift#heartRateTimeInZonesIsSummedAndRidesWithoutPowerCountByHeartRateAlone`, test `metrics-profile.test.ts#heartRateTimeInZonesIsSummedAndRidesWithoutPowerCountByHeartRateAlone` (confirmed by the maintainer, 2026-12-29)
 
 ## Evidence
 
@@ -76,7 +76,7 @@ None.
 
 ## Implementations
 
-Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by @DouweBos, 2026-12-29).
+Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScript engine, with its rule proofs moving to TypeScript tests and the Swift deleted when the apps switch to the API ([Zephyr backend](../composites/backend.md); confirmed by the maintainer, 2026-12-29).
 
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/TrainingSummary.swift`
 - `Packages/ZephyrKit/Sources/ZephyrKit/Metrics/ActivitySeries.swift`

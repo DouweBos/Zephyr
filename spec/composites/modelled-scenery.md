@@ -81,7 +81,7 @@ Status: observed
 
 ### Decided
 
-- Key buildings and props move to modelled glTF assets kept in the repository and engine-neutral. (confirmed by Douwe, 2026-12-29, decision 112)
+- Key buildings and props move to modelled glTF assets kept in the repository and engine-neutral. (confirmed by the maintainer, 2026-12-29, decision 112)
 - The models are authored as Blender Python, so a person edits and reruns them like the code models they replace, and the glTF files are what ships. (observed)
 
 ## Interactions
