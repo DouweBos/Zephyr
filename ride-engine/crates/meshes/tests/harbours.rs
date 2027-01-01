@@ -220,3 +220,31 @@ fn harbour_fronts_have_railings_on_their_quays_and_benches_facing_the_sea() {
         }
     }
 }
+
+#[test]
+fn the_ferris_wheel_stands_on_havenmouths_seafront_face_on_to_the_street() {
+    // `HarbourProp` 11, the ferris wheel's stand: one, on the seafront by the first harbour, where the harbour crit
+    // rides; its 9 m deep stand clear of the street's paving, its face (local -z) running along the street.
+    let w = world();
+    let (tx, ty) = (0.0, -8400.0);
+    let mut keys = Vec::new();
+    for dx in -2..=2 {
+        for dy in -2..=2 {
+            keys.push(key0(tx + dx as f64 * 256.0, ty + dy as f64 * 256.0));
+        }
+    }
+    let wheels: Vec<_> = scatter_all(keys).into_iter().filter(|i| i.kind == K::HarbourProp && i.variant == 11).collect();
+    assert_eq!(wheels.len(), 1, "one ferris wheel by Havenmouth");
+    let o = wheels[0].transform.cols[3];
+    let (x, y) = (o.x as f64, -o.z as f64);
+    assert!((x - tx).hypot(y - ty) < 400.0, "the wheel at {x:.0},{y:.0} stands on Havenmouth's front");
+    let r = w.map.nearest_road(x, y).expect("a road");
+    let road = &w.map.roads[r.road];
+    let paving = r.half_width + road.shoulder_at(r.along_m);
+    assert!(r.distance_m - paving > 4.6 + 1.4, "the wheel's stand reaches within {:.1} m of the paving", r.distance_m - paving - 4.6);
+    assert!(r.distance_m - paving < 12.0, "the wheel stands {:.1} m back, in full view of the street", r.distance_m - paving);
+    let front = wheels[0].transform.cols[2];
+    let (fx, fy) = (-front.x as f64, front.z as f64);
+    let across = (fx * r.heading.sin() - fy * r.heading.cos()).abs() / fx.hypot(fy);
+    assert!(across < 0.2, "the wheel's face runs along the street ({across:.2})");
+}

@@ -1,6 +1,6 @@
 //! The harbour towns' seafront, laid into the town plan: palms and streetlights along every street that runs beside
-//! the water, and on the beaches near a harbour a lifeguard tower, umbrellas in clusters, rows of painted huts and,
-//! by the first harbour's beach, a ferris wheel on the skyline.
+//! the water, a ferris wheel on the first harbour's seafront, and on the beaches near a harbour a lifeguard tower,
+//! umbrellas in clusters and rows of painted huts.
 
 use super::common::drawn_point;
 use super::sea::hash;
@@ -24,6 +24,9 @@ pub const BENCH: usize = 13;
 const PALM_STEP_M: f64 = 16.0;
 /// Beaches this near a harbour town are dressed.
 const BEACH_REACH_M: f64 = 2600.0;
+/// The ferris wheel's stand's half depth across the street and half length along it (`props/ferris_wheel`, its
+/// wheel face on to the street).
+const WHEEL_HALF: (f64, f64) = (4.6, 10.6);
 
 /// The yaw that turns a model's front (local -z) toward a map direction.
 fn facing(dx: f64, dy: f64) -> f32 {
@@ -61,6 +64,12 @@ fn kerbside(w: &World, plan: &Plan, road: usize, x: f64, y: f64, min_m: f64, lev
 
 fn promenades(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) {
     let map = &w.map;
+    let wheel = ferris_site(w, plan, harbours);
+    if let Some(s) = &wheel {
+        plan.lot(K::HarbourProp, FERRIS_WHEEL, s.at.0, s.at.1, s.h, facing(s.ahead.0, s.ahead.1), 1.0);
+    }
+    // The street's furniture keeps off the wheel's stand.
+    let free = |x: f64, y: f64| wheel.as_ref().is_none_or(|s| !s.covers(x, y, 1.5));
     for road in map.roads.iter().filter(|r| !map.decks.contains_key(&r.id)) {
         let length = road.length_m();
         let mut metres = PALM_STEP_M / 2.0;
@@ -86,13 +95,13 @@ fn promenades(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) 
                 if sea {
                     // A bench looking out to sea every 32 m, behind a lamp and clear of the palms.
                     let (x, y) = out(hw + 3.3);
-                    if k % 4 == 1 && kerbside(w, plan, road.id, x, y, hw + 2.5, p.elevation) {
+                    if k % 4 == 1 && free(x, y) && kerbside(w, plan, road.id, x, y, hw + 2.5, p.elevation) {
                         plan.lot(K::HarbourProp, BENCH, x, y, map.height(x, y), facing(right.0 * side, right.1 * side), 1.0);
                     }
                     // Palms and lamps by turns down the water's side.
                     let (offset, kind, variant) = if k % 2 == 0 { (hw + 2.4, K::HarbourProp, PALM) } else { (hw + 1.2, K::LampPost, 0) };
                     let (x, y) = out(offset);
-                    if kerbside(w, plan, road.id, x, y, hw + 0.6, p.elevation) {
+                    if free(x, y) && kerbside(w, plan, road.id, x, y, hw + 0.6, p.elevation) {
                         let pick = hash(&[(x * 10.0) as i64, (y * 10.0) as i64, 61]);
                         let (yaw, scale) = if kind == K::LampPost { (turn, 1.0) } else { ((pick * 6.283) as f32, 0.9 + 0.3 * pick as f32) };
                         plan.lot(kind, variant, x, y, map.height(x, y) - 0.05, yaw, scale);
@@ -113,6 +122,71 @@ fn promenades(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) 
     }
 }
 
+/// Where the ferris wheel stands: its stand's middle and ground height, and the street's direction its face runs along.
+struct Wheel {
+    at: (f64, f64),
+    h: f64,
+    ahead: (f64, f64),
+}
+
+impl Wheel {
+    /// Whether a point falls on the stand, `pad` metres round it included.
+    fn covers(&self, x: f64, y: f64, pad: f64) -> bool {
+        let (dx, dy) = (x - self.at.0, y - self.at.1);
+        let along = dx * self.ahead.0 + dy * self.ahead.1;
+        let across = dx * self.ahead.1 - dy * self.ahead.0;
+        along.abs() < WHEEL_HALF.1 + pad && across.abs() < WHEEL_HALF.0 + pad
+    }
+}
+
+/// The ferris wheel's place on the seafront nearest the first harbour the design lists (Havenmouth, which the
+/// harbour crit rides through), its face on to the street: on the water's side, as far from the street as the dry
+/// paving allows and never closer than 1.5 m to it.
+fn ferris_site(w: &World, plan: &Plan, harbours: &[super::town::Settlement]) -> Option<Wheel> {
+    let map = &w.map;
+    let first = map.towns.iter().find(|t| t.kind == TownKind::Harbour).and_then(|t| map.junctions.iter().find(|j| j.id == t.junction)).map_or((harbours[0].x, harbours[0].y), |j| (j.x, j.y));
+    let mut best: Option<(f64, Wheel)> = None;
+    for road in map.roads.iter().filter(|r| !map.decks.contains_key(&r.id)) {
+        let mut metres = WHEEL_HALF.1 + 4.0;
+        while metres < road.length_m() - WHEEL_HALF.1 - 4.0 {
+            let p = drawn_point(road, metres);
+            let at = metres;
+            metres += 4.0;
+            if (first.0 - p.x).hypot(first.1 - p.y) > 1500.0 {
+                continue;
+            }
+            let hw = road.half_width_at(at) + road.shoulder_at(at);
+            let (ahead, right) = ((p.heading.cos(), p.heading.sin()), (p.heading.sin(), -p.heading.cos()));
+            for side in [1.0, -1.0] {
+                let out = (right.0 * side, right.1 * side);
+                if ![hw + 14.0, hw + 26.0].iter().any(|&o| wet(w, p.x + out.0 * o, p.y + out.1 * o)) {
+                    continue;
+                }
+                let spot = [8.5, 7.5, 6.8, 6.2].iter().map(|o| (p.x + out.0 * (hw + o), p.y + out.1 * (hw + o))).find(|&q| wheel_site(w, plan, road.id, q, ahead, out, hw, p.elevation));
+                if let Some(q) = spot {
+                    let d = (first.0 - q.0).hypot(first.1 - q.1);
+                    if best.as_ref().is_none_or(|b| d < b.0) {
+                        best = Some((d, Wheel { at: q, h: map.height(q.0, q.1) - 0.3, ahead }));
+                    }
+                }
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// Room for the ferris wheel on the seafront's paving: its whole stand dry and level with the street, beside this
+/// road only and clear of the carriageway, buildings, landmarks and junctions.
+fn wheel_site(w: &World, plan: &Plan, road: usize, at: (f64, f64), ahead: (f64, f64), out: (f64, f64), hw: f64, level: f64) -> bool {
+    let map = &w.map;
+    let stand = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0), (0.0, 0.0), (-1.0, 0.0), (1.0, 0.0)];
+    stand.iter().all(|&(a, b)| {
+        let q = (at.0 + ahead.0 * b * WHEEL_HALF.1 + out.0 * a * WHEEL_HALF.0, at.1 + ahead.1 * b * WHEEL_HALF.1 + out.1 * a * WHEEL_HALF.0);
+        dry(w, q.0, q.1) && (map.height(q.0, q.1) - level).abs() < 1.0 && !plan.occupied(q.0, q.1, 2.0) && !w.near_landmark(q.0, q.1)
+    }) && map.nearest_road(at.0, at.1).is_some_and(|r| r.road == road && r.distance_m > hw + WHEEL_HALF.0 + 1.5)
+        && map.junctions.iter().all(|j| (j.x - at.0).hypot(j.y - at.1) > 40.0)
+}
+
 /// The beach's coast as a polyline in island metres, only its stretches of sand.
 fn sands(w: &World) -> Vec<((f64, f64), (f64, f64))> {
     let coast = &w.map.land().design.coast;
@@ -125,7 +199,6 @@ fn sands(w: &World) -> Vec<((f64, f64), (f64, f64))> {
 
 fn beaches(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) {
     let map = &w.map;
-    let mut wheel = false;
     let mut last_tower: Option<(f64, f64)> = None;
     for (a, b) in sands(w) {
         let length = (b.0 - a.0).hypot(b.1 - a.1);
@@ -173,12 +246,6 @@ fn beaches(w: &World, plan: &mut Plan, harbours: &[super::town::Settlement]) {
                         plan.lot(K::HarbourProp, HUT[(k + step as usize / 22) % 2], q.0, q.1, map.height(q.0, q.1) - 0.15, seaward, 1.0);
                     }
                 }
-            }
-            // One ferris wheel behind the first harbour beach with room for it, its wheel face on to the shore.
-            let site = at(70.0, 0.0);
-            if !wheel && pick < 0.3 && sand(plan, site) && !plan.occupied(site.0, site.1, 22.0) && map.nearest_road(site.0, site.1).is_none_or(|r| r.distance_m > r.half_width + 16.0) {
-                plan.lot(K::HarbourProp, FERRIS_WHEEL, site.0, site.1, map.height(site.0, site.1) - 0.3, facing(along.0, along.1), 1.0);
-                wheel = true;
             }
         }
     }
