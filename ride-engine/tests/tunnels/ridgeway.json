@@ -1,0 +1,1 @@
+{"name": "Ridgeway Tunnel Road", "class": "country", "from": "ridge-foot", "to": "north-bay", "path": [[4.4, 4.1], [3.4, 5.4], [1.8, 6.6], [0.3, 7.3]], "maxGrade": 0.05, "radius": 400, "tunnels": [[0.3022, 0.5125, "rock", "Ridgeway Tunnel"]]}
