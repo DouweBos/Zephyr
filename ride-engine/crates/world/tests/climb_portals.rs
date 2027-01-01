@@ -85,6 +85,23 @@ fn a_route_through_a_gate_runs_on_level() {
 }
 
 #[test]
+fn a_profile_draws_a_gate_as_a_level_join() {
+    let route = route_library::by_id(map(), "market-to-the-alpe").unwrap();
+    // Every 10 m the profile moves no more than the steepest road does, gates included, and climbs the Alpe's height.
+    let heights: Vec<f64> = (0..(route.length_m() / 10.0) as usize).map(|k| route.profile_elevation(k as f64 * 10.0)).collect();
+    let step = heights.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f64::max);
+    assert!(step < 2.5, "a {step} m step");
+    let rise = heights.iter().cloned().fold(f64::MIN, f64::max) - heights[0];
+    assert!(rise > 1_000.0, "climbs {rise} m");
+    // Either side of a gate the profile is the road's own shape: its grade reads as the road's.
+    let p = route.portals_m[0];
+    for d in [p - 100.0, p + 200.0] {
+        let (a, b) = (route.profile_elevation(d) - route.profile_elevation(d + 50.0), route.elevation(d) - route.elevation(d + 50.0));
+        assert!((a - b).abs() < 1e-6, "at {d}");
+    }
+}
+
+#[test]
 fn a_classic_climbs_route_starts_at_its_foot_and_comes_back_through_its_gates() {
     let m = map();
     for id in HUB {

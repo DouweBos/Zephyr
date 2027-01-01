@@ -165,11 +165,15 @@ final class RustWorld {
         ride_engine_atmosphere(engine, json)
     }
 
-    /// Poses the ride's riders and camera `dt` after the last frame, and draws.
-    func pose(_ ride: EngineRide, dt: Float, camera: RideCamera) {
-        guard let engine else { return }
-        ride_engine_pose(engine, ride.handle, dt, UInt8(RideCamera.allCases.firstIndex(of: camera) ?? 0))
+    /// Poses the ride's riders and camera `dt` after the last frame, and draws; you as that frame drew you.
+    @discardableResult
+    func pose(_ ride: EngineRide, dt: Float, camera: RideCamera) -> RideShown? {
+        guard let engine else { return nil }
+        var shown = [Double](repeating: .nan, count: 5)
+        ride_engine_pose(engine, ride.handle, dt, UInt8(RideCamera.allCases.firstIndex(of: camera) ?? 0), &shown)
         render()
+        guard !shown[0].isNaN else { return nil }
+        return RideShown(distance: shown[0], x: shown[1], y: shown[2], heading: shown[3], side: Int(shown[4]))
     }
 
     /// The Garage's stage: you stood on `route` at `distance`, the camera `angle` radians round you, and draws.
@@ -254,6 +258,13 @@ final class RustWorld {
             _ = ride_engine_moor_islands(pointers, &lengths, islands.count)
         }
     }
+}
+
+/// You as the world's last frame drew you: how far along, where and which way on the map, and how many of the route's
+/// gates you're past, the island the camera shows, so the map switches in the same frame.
+struct RideShown: Equatable, Sendable {
+    let distance: Double, x: Double, y: Double, heading: Double
+    let side: Int
 }
 
 /// What opening the engine off the main thread came to.

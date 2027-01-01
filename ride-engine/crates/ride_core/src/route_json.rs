@@ -53,6 +53,7 @@ pub fn route_to_json(route: &Route) -> String {
         "traversals": route.traversals,
         "junctionsM": route.junctions_m,
         "portalsM": route.portals_m,
+        "profileLiftsM": route.profile_lifts(),
         "track": route.track.iter().flatten().collect::<Vec<_>>(),
         "turnaroundsM": route.turnarounds_m,
         "roomRight": route.room_right,

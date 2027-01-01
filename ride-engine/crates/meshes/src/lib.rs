@@ -10,6 +10,7 @@ pub mod ground;
 pub mod land_cover;
 pub mod link;
 pub mod mesh;
+pub mod minimap;
 pub mod num;
 pub mod pieces;
 pub mod place;

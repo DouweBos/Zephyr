@@ -24,8 +24,8 @@ impl Engine {
         poser
     }
 
-    /// Poses the host's ride `dt` after the last frame through `camera` (RideCamera's order).
-    pub fn pose(&mut self, host: &RideHost, dt: f32, camera: u8) {
+    /// Poses the host's ride `dt` after the last frame through `camera` (RideCamera's order); you as the frame draws you.
+    pub fn pose(&mut self, host: &RideHost, dt: f32, camera: u8) -> Option<crate::live::pose::Shown> {
         self.poser();
         let watched = if host.is_watching() { host.watch.as_ref().and_then(|w| w.rider_id) } else { None };
         // Watching keeps a camera off your own eye: you've stopped and the race is the picture.
@@ -44,6 +44,7 @@ impl Engine {
         let posed = ghost.frame(&host.session, host.ghost_spot(host.since_tick), scale, dt);
         self.scene.pose_ghost(&self.queue, posed.as_ref());
         self.framed = true;
+        self.poser.as_ref().and_then(|p| p.shown)
     }
 
     #[cfg(not(target_arch = "wasm32"))]

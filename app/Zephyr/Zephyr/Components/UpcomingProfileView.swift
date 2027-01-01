@@ -87,7 +87,7 @@ struct UpcomingProfileView: View {
         let length = route.lengthM
         guard length > 0 else { return 0 }
         let wrapped = route.isLoop ? distance.truncatingRemainder(dividingBy: length) : min(max(distance, 0), length)
-        return route.elevation(at: wrapped < 0 ? wrapped + length : wrapped)
+        return route.profileElevation(at: wrapped < 0 ? wrapped + length : wrapped)
     }
 
     /// Metres from the start the profile spans: from a little behind the rider to the road ahead, never before a

@@ -105,7 +105,7 @@ final class WorldDriver: NSObject {
         world.light(ride.atmosphere)
         // The ride runs on by this frame's time before it's posed, so the riders glide between the sim's ticks.
         if world.isConnected { ride.advanceFrame(dt: Double(dt)) }
-        world.pose(ride.engine, dt: dt, camera: ride.worldCamera)
+        if let shown = world.pose(ride.engine, dt: dt, camera: ride.worldCamera) { ride.drawn(shown) }
         // Asked once the renderer is there to draw them; until then they wait.
         for request in world.isConnected ? ride.gallery.takeRequests() : [] {
             world.snap(request.id, moment: request.moment, to: request.file)

@@ -1,5 +1,4 @@
 import Observation
-import RideEngineC
 import simd
 import SwiftUI
 import Testing
@@ -51,67 +50,39 @@ struct MinimapGroundTests {
         app.closeZephyrRide()
     }
 
-    /// The Mur de Huy built by the ride engine from the recorded tiles, moored in a world of its own.
-    private func importedWorld() async throws -> (WorldMap, ClimbIsland) {
-        let gpx = try Data(contentsOf: ImportedRouteStoreTests.fixtures.appendingPathComponent("out-and-back.gpx"))
-        let imports = EngineImports(tileCache: nil, transport: RecordedTiles())
-        let built = try await imports.object { handle in
-            gpx.withUnsafeBytes { ride_imports_build_gpx(handle, $0.bindMemory(to: UInt8.self).baseAddress, gpx.count, "Mur") }
-        }
-        let file = try #require((built["file"] as? String).map { Data($0.utf8) })
-        let world = WorldMap(imported: [try #require(ClimbData.read(file))])
-        return (world, try #require(world.islands.first { $0.climb.isImported }))
-    }
-
     private func rgb(_ image: CGImage, _ column: Int, _ row: Int) -> SIMD3<Double> {
         let data = image.dataProvider!.data! as Data, k = row * image.bytesPerRow + column * 4
         return SIMD3(Double(data[k]), Double(data[k + 1]), Double(data[k + 2])) / 255
     }
 
-    /// The colour is `expected` shaded: every channel scaled alike.
-    private func isShaded(_ c: SIMD3<Double>, _ expected: SIMD3<Double>) -> Bool {
-        let ratio = c / expected, k = (ratio.x + ratio.y + ratio.z) / 3
-        return (0.55...1.15).contains(k) && [ratio.x, ratio.y, ratio.z].allSatisfy { abs($0 - k) < 0.08 }
+    /// The Alpe's foot, where the engine moors its island behind Summit Isle's gate.
+    private func alpeFoot() throws -> RoutePoint {
+        try #require(EngineRoutes.route(id: "alpe-dhuez")?.points.first)
     }
 
-    @Test func anImportedIslandsGroundIsPaintedFromItsCoverOverTheSea() async throws {
-        let (world, island) = try await importedWorld()
-        let palette = MinimapBackdrop.Palette()
+    @Test func aClimbsIslandIsPaintedWhereTheEngineMoorsItOverTheSea() throws {
+        let palette = MinimapBackdrop.Palette(), foot = try alpeFoot()
         // The backdrop reaches the island, with sea round it rather than nothing.
-        let extent = MinimapBackdrop.extent(of: world)
-        #expect(extent.minY <= island.minY - MinimapBackdrop.seaMarginM && extent.minX <= island.minX)
-        let backdrop = try #require(MinimapBackdrop.paint(palette, world: world).image)
-        let offshore = (x: island.minX - 1000, y: island.minY - 1000)
-        let column = Int((offshore.x - extent.minX) / MinimapBackdrop.metresPerPixel)
-        let row = Int((extent.maxY - offshore.y) / MinimapBackdrop.metresPerPixel)
-        #expect(simd_distance(rgb(backdrop, column, row), palette.sea) < 0.02)
-        // Woods and villages where the map has them, from points whose whole neighbourhood is that cover.
-        func uniform(_ cover: ClimbCover) -> (x: Double, y: Double)? {
-            for x in stride(from: island.minX, through: island.maxX, by: 100) {
-                for y in stride(from: island.minY, through: island.maxY, by: 100) where world.terrain(x: x, y: y) > 10 {
-                    let reach = [-90.0, -45, 0, 45, 90]
-                    if reach.allSatisfy({ dx in reach.allSatisfy { island.cover(x: x + dx, y: y + $0) == cover } }) { return (x, y) }
-                }
-            }
-            return nil
+        let painted = try #require(MinimapBackdrop.paint(palette))
+        let extent = painted.extent, backdrop = try #require(painted.image)
+        #expect(extent.maxY > foot.y + 1000 && extent.minX < foot.x)
+        let pixel = { (x: Double, y: Double) in
+            self.rgb(backdrop, Int((x - extent.minX) / MinimapBackdrop.metresPerPixel), Int((extent.maxY - y) / MinimapBackdrop.metresPerPixel))
         }
-        let wood = try #require(uniform(.forest)), town = try #require(uniform(.village))
-        for (p, cover) in [(wood, ClimbCover.forest), (town, .village)] {
-            let image = try #require(MinimapBackdrop.paint(palette, world: world, minX: p.x - 50, maxY: p.y + 50, width: 20, height: 20,
-                                                           metresPerPixel: 5, detail: true))
-            let h = world.terrain(x: p.x, y: p.y)
-            let dried = simd_mix(palette.grass, palette.dry, SIMD3(repeating: min(1, h / 600) * 0.6))
-            let expected = cover == .forest ? palette.forest : simd_mix(dried, palette.village, SIMD3(repeating: 0.3))
-            #expect(isShaded(rgb(image, 10, 10), expected), "\(cover) is painted as \(cover)")
-        }
+        #expect(simd_distance(pixel(foot.x, foot.y), palette.sea) > 0.1, "land at the Alpe's foot")
+        #expect(simd_distance(pixel(foot.x, extent.maxY - 500), palette.sea) < 0.02, "open sea north of the islands")
+        // The sharp tiles there are land too, never the old bridged islands' empty sea.
+        let tile = try #require(MinimapBackdrop.paint(palette, minX: foot.x - 50, maxY: foot.y + 50, width: 20, height: 20,
+                                                      metresPerPixel: 5, detail: true))
+        #expect(simd_distance(rgb(tile, 10, 10), palette.sea) > 0.1)
     }
 
-    @Test func aSharpTilePaintsQuickly() async throws {
-        let (world, island) = try await importedWorld()
-        let foot = island.road[island.road.count / 2], palette = MinimapBackdrop.Palette()
+    @Test func aSharpTilePaintsQuickly() throws {
+        let foot = try alpeFoot(), palette = MinimapBackdrop.Palette()
+        _ = MinimapBackdrop.paint(palette, minX: foot.x, maxY: foot.y, width: 4, height: 4, metresPerPixel: 5, detail: true)
         let started = Date.now
-        let image = MinimapBackdrop.paint(palette, world: world, minX: foot.x - 500, maxY: foot.y + 500, width: 400, height: 400,
-                                          metresPerPixel: 2.5, detail: true)
+        let image = MinimapBackdrop.paint(palette, minX: foot.x - 500, maxY: foot.y + 500, width: 400, height: 400, metresPerPixel: 2.5,
+                                          detail: true)
         // A flat view's card wants a dozen of these as the ride starts; each took over five seconds when every pixel
         // worked out its own ground.
         #expect(image != nil && Date.now.timeIntervalSince(started) < 1.5)

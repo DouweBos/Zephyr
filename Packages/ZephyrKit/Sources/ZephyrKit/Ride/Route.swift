@@ -55,6 +55,13 @@ nonisolated public struct RoutePosition: Hashable, Sendable {
   public let y: Double
   public let elevationM: Double
   public let heading: Double
+
+  public init(x: Double, y: Double, elevationM: Double, heading: Double) {
+    self.x = x
+    self.y = y
+    self.elevationM = elevationM
+    self.heading = heading
+  }
 }
 
 /// A ride along the island's roads, a point every `Route.spacing` metres: a loop for a named route, or open-ended
@@ -81,14 +88,40 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
 
   public static let spacing = 10.0
 
-  /// The points between the gates either side of `distanceM` (all of them without gates), for a map of where you are.
-  public func piece(containing distanceM: Double) -> ArraySlice<RoutePoint> {
-    guard !portalsM.isEmpty else { return points[...] }
+  /// The height each gate lifts a profile past it, summed from the start (the engine's `profile_lifts`).
+  public var profileLiftsM: [Double] = []
+
+  /// How many gates `distanceM` is past the middle of, on its lap: which island a map of where you are shows, as the
+  /// ride's camera cuts.
+  public func side(at distanceM: Double) -> Int {
     let d = wrap(distanceM)
-    let start = portalsM.filter { $0 + Self.spacing <= d }.max().map { $0 + Self.spacing } ?? 0
-    let end = portalsM.filter { $0 + Self.spacing > d }.min() ?? lengthM
-    let from = max(0, min(points.count - 1, Int(start / Self.spacing))), to = max(from, min(points.count - 1, Int(end / Self.spacing)))
-    return points[from...to]
+    return portalsM.filter { $0 + Self.spacing / 2 <= d }.count
+  }
+
+  /// The points of the island between the gates either side of `side` (all of them without gates), for a map of where
+  /// you are; on a loop the stretch past the last gate runs on into the first.
+  public func piece(side: Int) -> [RoutePoint] {
+    guard !portalsM.isEmpty else { return points }
+    let last = portalsM.count
+    func span(_ k: Int) -> [RoutePoint] {
+      let start = k > 0 ? Int(((portalsM[k - 1] + Self.spacing) / Self.spacing).rounded()) : 0
+      let end = k < last ? min(points.count - 1, Int((portalsM[k] / Self.spacing).rounded())) : points.count - 1
+      return start <= end ? Array(points[start...end]) : []
+    }
+    guard isLoop, side == 0 || side >= last else { return span(max(0, side)) }
+    return span(last) + span(0)
+  }
+
+  /// The height a profile draws: the road's, lifted past each gate's middle by the engine's `profileLiftsM`, so a gate
+  /// is a level join rather than a cliff to the far island's sea or foot.
+  public func profileElevation(at distanceM: Double) -> Double {
+    let d = wrap(distanceM)
+    let lift = { (passed: Int) in passed > 0 && passed <= profileLiftsM.count ? profileLiftsM[passed - 1] : 0 }
+    // Level through the gate itself, at the near side's height.
+    if let k = portalsM.firstIndex(where: { d >= $0 && d < $0 + Self.spacing }) {
+      return points[min(points.count - 1, Int((portalsM[k] / Self.spacing).rounded()))].elevationM + lift(k)
+    }
+    return elevation(at: d) + lift(side(at: d))
   }
 
   public var lengthM: Double { Double(isLoop ? points.count : points.count - 1) * Self.spacing }

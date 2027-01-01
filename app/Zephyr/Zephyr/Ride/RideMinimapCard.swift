@@ -2,7 +2,7 @@
 // Zephyr
 //
 // The minimap in the ride's HUD: a frosted card with its zoom and a collapse button, the rider's arrow moving four times a
-// second; collapsed, one map button. Both choices are remembered.
+// second and switching islands with the world's camera; collapsed, one map button. Both choices are remembered.
 
 import SwiftUI
 import ZephyrKit
@@ -15,11 +15,13 @@ struct RideMinimapCard: View {
     var body: some View {
         RideMinimapChrome(zoom: $zoom, collapsed: $collapsed) {
             // The ride's distance isn't observed (it moves at 20 Hz), so the map reads it on its own clock.
+            // The island the world shows is observed, so the map switches through a gate in the frame its camera cuts.
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                RideMinimap(route: ride.route, distance: ride.distance, zoom: zoom, pack: ride.packDistances,
+                let _ = ride.shownSide
+                RideMinimap(route: ride.route, distance: ride.shown?.distance ?? ride.distance, zoom: zoom, pack: ride.packDistances,
                             rivals: ride.rivalDistances,
                             placements: ride.workout?.placements ?? [], junction: ride.freeRide?.nextJunction,
-                            turnRoad: Self.turnRoad(ride.freeRide))
+                            turnRoad: Self.turnRoad(ride.freeRide), shown: ride.shown)
             }
         }
         .onAppear { MinimapBackdrop.warm() }

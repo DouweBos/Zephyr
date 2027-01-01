@@ -20,6 +20,7 @@ nonisolated extension Route {
       },
       "junctionsM": junctionsM,
       "portalsM": portalsM,
+      "profileLiftsM": profileLiftsM,
       "traversals": traversals.map { ["road": $0.road, "forward": $0.forward] as [String: Any] },
       "turnaroundsM": turnaroundsM,
       "track": track.flatMap { [Double($0.x), Double($0.y)] },
@@ -56,6 +57,7 @@ nonisolated extension Route {
     }
     junctionsM = numbers("junctionsM")
     portalsM = numbers("portalsM")
+    profileLiftsM = numbers("profileLiftsM")
     traversals = (o["traversals"] as? [[String: Any]] ?? []).compactMap { t in
       (t["road"] as? Int).map { Traversal(road: $0, forward: t["forward"] as? Bool ?? true) }
     }

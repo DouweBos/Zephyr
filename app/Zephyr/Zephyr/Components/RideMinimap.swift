@@ -27,20 +27,23 @@ struct MinimapFrame: Equatable {
         MinimapFrame(centerX: x, centerY: y, metresPerPoint: spanM / max(1, size.width), size: size)
     }
 
-    /// Nearby in `style`: centred halfway between the rider and the road `lookAheadM` on, so more of what's coming
-    /// shows than of what's been ridden. A style with its own scale widens past its span on a big card, looking as far
-    /// ahead for its width.
-    static func nearby(route: Route, distance: Double, style: RideMinimap.Style, size: CGSize) -> MinimapFrame {
-        let here = route.position(at: distance), span = style.spanM(width: size.width)
+    /// Nearby in `style`: centred halfway between the rider (`here`, as the world drew them, else where `distance`
+    /// is) and the road `lookAheadM` on, never past the next gate, so more of what's coming shows than of what's been
+    /// ridden. A style with its own scale widens past its span on a big card, looking as far ahead for its width.
+    static func nearby(route: Route, distance: Double, style: RideMinimap.Style, size: CGSize, here shown: RoutePosition? = nil)
+        -> MinimapFrame {
+        let here = shown ?? route.position(at: distance), span = style.spanM(width: size.width)
         guard style.lookAheadM > 0 else { return nearby(x: here.x, y: here.y, size: size, spanM: span) }
-        let lookAhead = style.lookAheadM * span / style.nearbySpanM
-        let ahead = route.position(at: route.isLoop ? distance + lookAhead : min(route.lengthM, distance + lookAhead))
+        var reach = distance + style.lookAheadM * span / style.nearbySpanM
+        if let gate = route.portalsM.map({ $0 + Double(Int(distance / max(1, route.lengthM))) * route.lengthM })
+            .first(where: { $0 > distance && $0 < reach }) { reach = gate }
+        let ahead = route.position(at: route.isLoop ? reach : min(route.lengthM, reach))
         return nearby(x: (here.x + ahead.x) / 2, y: (here.y + ahead.y) / 2, size: size, spanM: span)
     }
 
-    /// The whole route with a margin round it; through gates, the island you're riding on.
-    static func route(_ route: Route, size: CGSize, distance: Double = 0, margin: Double = 0.1) -> MinimapFrame {
-        let piece = route.piece(containing: distance)
+    /// The whole route with a margin round it; through gates, the island you're riding on (`side`, the gates passed).
+    static func route(_ route: Route, size: CGSize, side: Int = 0, margin: Double = 0.1) -> MinimapFrame {
+        let piece = route.piece(side: side)
         let xs = piece.map(\.x), ys = piece.map(\.y)
         let minX = xs.min() ?? 0, maxX = xs.max() ?? 0, minY = ys.min() ?? 0, maxY = ys.max() ?? 0
         let span = max((maxX - minX) / max(1, size.width), (maxY - minY) / max(1, size.height), 0.5)
@@ -79,6 +82,8 @@ struct RideMinimap: View {
     /// An event's arches, their lines and a race's pen, drawn where Zephyr World stands them.
     var course: EventCourseLayout?
     var style = Style.hud
+    /// You as the world's last frame drew you: the map shows the island that frame did, switching as its camera cuts.
+    var shown: RideShown?
 
     /// How far Nearby sees and what it marks: the HUD's tight view round the rider, the companion's wider one up the
     /// road with the climbs and segments named, on a phone held at arm's length, or the flat view's, as wide as its card.
@@ -107,8 +112,16 @@ struct RideMinimap: View {
     }
 
     func mapFrame(in size: CGSize) -> MinimapFrame {
-        zoom == .nearby ? .nearby(route: route, distance: distance, style: style, size: size) : .route(route, size: size, distance: distance)
+        zoom == .nearby ? .nearby(route: route, distance: distance, style: style, size: size, here: shown.map(Self.position))
+            : .route(route, size: size, side: shown?.side ?? route.side(at: distance))
     }
+
+    private static func position(_ shown: RideShown) -> RoutePosition {
+        RoutePosition(x: shown.x, y: shown.y, elevationM: 0, heading: shown.heading)
+    }
+
+    /// Where the arrow goes: where the world drew you, else where the route is at `distance`.
+    private var here: RoutePosition { shown.map(Self.position) ?? route.position(at: distance) }
 
     /// The ground tiles a frame draws: those it covers at its own scale with sharp ground, else Nearby's round its centre.
     func groundTiles(for frame: MinimapFrame) -> [MinimapTiles.Key] {
@@ -131,7 +144,7 @@ struct RideMinimap: View {
         let ground = MinimapTiles.revision.count
         Canvas { context, size in
             _ = ground
-            draw(in: &context, frame: mapFrame(in: size), here: route.position(at: distance))
+            draw(in: &context, frame: mapFrame(in: size), here: here)
         }
         // Neutral until the land and sea are painted, rather than all sea; the clean map lets its panel show.
         .background(style.clean ? .clear : Theme.surfaceRaised)
@@ -235,7 +248,7 @@ struct RideMinimap: View {
             context.stroke(path.applying(transform), with: .color(Theme.accent),
                            style: StrokeStyle(lineWidth: line - 1, lineCap: .round, dash: [4, 4]))
         }
-        for junction in WorldMap.aeolia.junctions {
+        for junction in MinimapPaths.junctions {
             dot(frame.point(junction.x, junction.y), radius: zoom == .nearby ? 3.5 : 2,
                 color: style.clean ? Theme.textSecondary.opacity(0.5) : Theme.World.signWhite, in: &context)
         }

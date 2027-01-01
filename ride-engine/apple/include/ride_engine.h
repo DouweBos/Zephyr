@@ -71,6 +71,24 @@ const char *ride_engine_climbs(void);
 /// Why the last ride_engine_routes, ride_engine_route or ride_engine_climbs on this thread answered NULL.
 const char *ride_engine_routes_error(void);
 
+// MARK: The minimap
+
+/// Which world the minimap draws: it changes when imported islands are moored and the world is built again. 0 with
+/// no design loaded. Any thread.
+uint64_t ride_engine_minimap_world(void);
+/// The backdrop's extent (min x, max x, min y, max y) into `out` (4 doubles): Aeolia grown to every island moored in
+/// the world. 0 when written, -1 with no design.
+int32_t ride_engine_minimap_extent(double *out);
+/// Paints the ground from (min_x, max_y), its top-left corner, east and south into `out` (width * height premultiplied
+/// RGBA pixels from the top) at `metres_per_pixel`, in `palette`'s nine RGB colours (sea, shallow, grass, dry, rock,
+/// sand, field, forest, village; 0 to 1). `detail` adds woods, fields and inland water; `look` 0 colour, 1 the islands'
+/// shape, 2 the HUD's clean tiles. 0 when painted, -1 with no design. Any thread.
+int32_t ride_engine_minimap_paint(const double *palette, double min_x, double max_y, uint32_t width, uint32_t height,
+                                  double metres_per_pixel, uint8_t detail, uint8_t look, uint8_t *out);
+/// The minimap's lines as JSON: roads (each a flat list of x, y), junctions ([x, y] each) and towns (name, x, y,
+/// radiusM). NULL with no design. Lives as ride_engine_routes' string does. Any thread.
+const char *ride_engine_minimap_features(void);
+
 // MARK: The ride
 
 /// Who rides and where they start. `day`: whole days since 2001-01-01 UTC, which seeds the bunch.
@@ -188,8 +206,9 @@ const char *ride_session_checkpoint(RideSession *session);
 /// The saved ride as a FIT file in `*bytes`; its length, 0 before the ride is saved.
 size_t ride_session_fit(RideSession *session, int32_t utc_offset_s, const uint8_t **bytes);
 
-/// Poses the session's riders and camera (RideCamera's order) for the next render, `dt` after the last pose.
-void ride_engine_pose(RideEngine *engine, const RideSession *session, float dt, uint8_t camera);
+/// Poses the session's riders and camera (RideCamera's order) for the next render, `dt` after the last pose; you as that
+/// frame draws you into `shown` (NULL or 5 doubles): distance, map x, y, heading, and the gates passed (the island shown).
+void ride_engine_pose(RideEngine *engine, const RideSession *session, float dt, uint8_t camera, double *shown);
 /// A gallery still of a `still` event's moment (JSON) from the camera it calls for, written to `path` as a JPEG.
 int32_t ride_engine_snap(RideEngine *engine, const char *moment_json, uint32_t width, uint32_t height, uint8_t quality,
                          const char *path);

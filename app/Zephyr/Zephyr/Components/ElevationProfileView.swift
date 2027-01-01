@@ -21,7 +21,7 @@ struct ElevationProfileView: View {
         Canvas { context, size in
             let samples = 160
             let span = window.upperBound - window.lowerBound
-            let heights = (0...samples).map { route.elevation(at: window.lowerBound + span * Double($0) / Double(samples)) }
+            let heights = (0...samples).map { route.profileElevation(at: window.lowerBound + span * Double($0) / Double(samples)) }
             let low = (heights.min() ?? 0) - 5, high = max((heights.max() ?? 1) + 5, low + 60)
             func point(_ k: Int) -> CGPoint {
                 CGPoint(x: size.width * CGFloat(k) / CGFloat(samples),
@@ -57,7 +57,7 @@ struct ElevationProfileView: View {
 
             if let position, window.contains(position) {
                 let px = x(position)
-                let py = size.height * (1 - CGFloat((route.elevation(at: position) - low) / (high - low)))
+                let py = size.height * (1 - CGFloat((route.profileElevation(at: position) - low) / (high - low)))
                 context.fill(Path(ellipseIn: CGRect(x: px - 5, y: py - 5, width: 10, height: 10)), with: .color(Theme.accent))
             }
         }

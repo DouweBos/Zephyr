@@ -44,6 +44,25 @@ pub struct Poser {
     last_distance: Option<f64>,
     /// Where the far side of a gate the subject nears comes out (map x, y), so its island streams in before they get there.
     pub beyond: Option<(f64, f64)>,
+    /// You as the last frame drew you, for the apps' map to draw the same frame.
+    pub shown: Option<Shown>,
+}
+
+/// You as a frame drew you: how far along, where (map x, y) and which way, and how many of the route's gates you're
+/// past the middle of (wrapped onto the lap), the island the camera shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shown {
+    pub distance: f64,
+    pub x: f64,
+    pub y: f64,
+    pub heading: f64,
+    pub side: usize,
+}
+
+impl Shown {
+    pub fn numbers(&self) -> [f64; 5] {
+        [self.distance, self.x, self.y, self.heading, self.side as f64]
+    }
 }
 
 /// How far before a gate its far island starts streaming in.
@@ -73,7 +92,7 @@ impl Poser {
                 lane: Glide::default(),
             })
             .collect();
-        Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None, clock: None, last_distance: None, beyond: None }
+        Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None, clock: None, last_distance: None, beyond: None, shown: None }
     }
 
     /// A new frame size for a rider (a pace partner re-dressed), keeping their stroke.
@@ -109,6 +128,9 @@ impl Poser {
         let power = if paused { None } else { s.metrics.power };
         let cadence = if paused { 0.0 } else { s.metrics.cadence.unwrap_or(0.0) };
         let here = route.position(distance);
+        let lap = route.wrap(distance);
+        let side = route.portals_m.iter().filter(|&&g| g + world::route::SPACING / 2.0 <= lap).count();
+        self.shown = Some(Shown { distance, x: here.x, y: here.y, heading: here.heading, side });
         let (forward, right) = (forward_of(here.heading), right_of(here.heading));
         let (position, _) = placement(lanes::drawn_pose(route, distance, you_lane, you_rider.lane_speed, speed));
         let lane = across(position, &here);

@@ -212,14 +212,19 @@ pub unsafe extern "C" fn ride_session_fit(session: *mut RideSession, utc_offset_
     s.fit.len()
 }
 
-/// Poses `session`'s riders and camera (RideCamera's order) for the engine's next render, `dt` after the last pose.
+/// Poses `session`'s riders and camera (RideCamera's order) for the engine's next render, `dt` after the last pose, and
+/// writes you as that frame draws you to `shown` (when not NULL): distance, map x, y, heading and how many gates you're
+/// past, the island the camera shows.
 ///
 /// # Safety
-/// `engine` and `session` must be live.
+/// `engine` and `session` must be live; `shown` NULL or room for 5 doubles.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ride_engine_pose(engine: *mut RideEngine, session: *const RideSession, dt: f32, camera: u8) {
+pub unsafe extern "C" fn ride_engine_pose(engine: *mut RideEngine, session: *const RideSession, dt: f32, camera: u8, shown: *mut f64) {
     if let (Some(e), Some(s)) = (unsafe { engine.as_mut() }, unsafe { session.as_ref() }) {
-        e.engine.pose(&s.host, dt, camera);
+        let posed = e.engine.pose(&s.host, dt, camera);
+        if let (Some(posed), false) = (posed, shown.is_null()) {
+            unsafe { std::ptr::copy_nonoverlapping(posed.numbers().as_ptr(), shown, 5) };
+        }
     }
 }
 

@@ -1,33 +1,34 @@
 // Components/MinimapPaths.swift
 // Zephyr
 //
-// The minimap's world-space paths: the island's roads, its towns and each route, built once and moved into the view.
+// The minimap's world-space paths: the engine's roads, junctions and towns, and each route, built once and moved into the view.
 
 import SwiftUI
 import ZephyrKit
 
-/// The island's roads and each route as world-space paths, built once and moved into the view each frame.
+/// The world's roads, junctions and towns as the engine lists them, and each route as world-space paths, built once
+/// per world and moved into the view each frame.
 @MainActor
 enum MinimapPaths {
-    /// Rebuilt with the world, so imported routes' roads are on it.
-    static var roads: Path {
-        roadsMemo.value(for: .aeolia) { world in
-            var path = Path()
-            for road in world.roads { path.addLines(road.samples.map { CGPoint(x: $0.x, y: $0.y) }) }
-            return path
-        }
-    }
+    /// Empty until the backdrop is painted, which fetches them off the main actor with it.
+    private(set) static var roads = Path()
+    private(set) static var junctions: [CGPoint] = []
 
-    private static let roadsMemo = WorldMemo<Path>()
+    /// The engine's lines for the world the backdrop was painted for.
+    static func install(_ features: EngineMinimap.Features) {
+        var path = Path()
+        for road in features.roads { path.addLines(road) }
+        roads = path
+        junctions = features.junctions
+        towns = features.towns.map { Town(name: $0.name, x: $0.x, y: $0.y, radiusM: $0.radiusM) }
+    }
 
     struct Town {
         let name: String, x: Double, y: Double, radiusM: Double
     }
 
-    /// Aeolia's towns at their junctions, by the junction's name; hamlets drawn small.
-    static let towns: [Town] = ZephyrKit.Town.aeolia.compactMap { town in
-        WorldMap.aeolia.junction(town.junction).map { Town(name: $0.name, x: $0.x, y: $0.y, radiusM: max(120, town.coreM)) }
-    }
+    /// The world's towns at their junctions, by the junction's name; hamlets drawn small.
+    private(set) static var towns: [Town] = []
 
     private struct Cached {
         let id: String, count: Int, path: Path

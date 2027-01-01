@@ -20,14 +20,14 @@ thread_local! {
     static ERROR: RefCell<CString> = RefCell::new(CString::default());
 }
 
-fn hand_out(text: String) -> *const c_char {
+pub(crate) fn hand_out(text: String) -> *const c_char {
     OUT.with(|o| {
         *o.borrow_mut() = CString::new(text.replace('\0', " ")).unwrap_or_default();
         o.borrow().as_ptr()
     })
 }
 
-fn fail(message: String) -> *const c_char {
+pub(crate) fn fail(message: String) -> *const c_char {
     ERROR.with(|e| *e.borrow_mut() = CString::new(message.replace('\0', " ")).unwrap_or_default());
     std::ptr::null()
 }

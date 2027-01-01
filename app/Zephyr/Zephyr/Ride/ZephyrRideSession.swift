@@ -45,6 +45,9 @@ final class ZephyrRideSession {
     @ObservationIgnored private(set) var distance: Double
     @ObservationIgnored private(set) var speed = 0.0
     @ObservationIgnored private(set) var climbed = 0.0
+    /// You as the world's last frame drew you; `shownSide`, the island it shows, is observed so the map switches with it.
+    @ObservationIgnored private(set) var shown: RideShown?
+    private(set) var shownSide = 0
     var standings: [GroupStanding] = []
     private(set) var draft = 0.0
     private(set) var draftWatts = 0.0
@@ -268,6 +271,12 @@ final class ZephyrRideSession {
         guard phase != .finished else { return }
         run(dt: dt)
         show()
+    }
+
+    /// The world drew a frame: the map follows the island it shows from the same frame.
+    func drawn(_ shown: RideShown) {
+        self.shown = shown
+        if shown.side != shownSide { shownSide = shown.side }
     }
 
     /// The world's display refresh: the ride `dt` real seconds on, so each frame draws the sim where it is between its

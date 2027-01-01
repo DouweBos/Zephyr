@@ -5,6 +5,7 @@
 mod devices;
 mod free_ride;
 mod imports;
+mod minimap;
 mod pacers;
 mod route_builder;
 mod ride;

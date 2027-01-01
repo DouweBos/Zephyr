@@ -26,6 +26,28 @@ impl Route {
         self.position(distance_m).elevation_m
     }
 
+    /// The height each gate lifts a profile past it, summed from the start: the near side's height less the far
+    /// side's, so the far island's road carries on from where the near one left off.
+    pub fn profile_lifts(&self) -> Vec<f64> {
+        let at = |m: f64| self.points[((m / Self::SPACING).round() as usize).min(self.points.len() - 1)].elevation_m;
+        let mut sum = 0.0;
+        self.portals_m
+            .iter()
+            .map(|&g| {
+                sum += at(g) - at(g + Self::SPACING);
+                sum
+            })
+            .collect()
+    }
+
+    /// The height a profile draws at `distance_m`: the road's, lifted past each gate's middle, so a gate is a level
+    /// join rather than a cliff down to the far island's sea or up to its foot.
+    pub fn profile_elevation(&self, distance_m: f64) -> f64 {
+        let d = self.wrap(distance_m);
+        let passed = self.portals_m.iter().rposition(|&g| g + Self::SPACING / 2.0 <= d);
+        self.elevation(d) + passed.map_or(0.0, |k| self.profile_lifts()[k])
+    }
+
     /// The grade the trainer simulates: the average over the next `ahead` metres, so the road has no steps.
     pub fn smoothed_grade(&self, distance_m: f64, ahead: f64) -> f64 {
         let from = self.wrap(distance_m);

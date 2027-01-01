@@ -33,7 +33,7 @@ fn facts(w: &World) -> String {
             let length = r.length_m();
             let grades: Vec<f64> = (0..).map(|k| k as f64 * GRADE_STEP_M).take_while(|d| *d < length).map(|d| r.smoothed_grade(d, GRADE_STEP_M)).collect();
             let step = length / PROFILE_POINTS as f64;
-            let profile: Vec<f64> = (0..=PROFILE_POINTS).map(|k| (r.elevation(k as f64 * step) * 10.0).round() / 10.0).collect();
+            let profile: Vec<f64> = (0..=PROFILE_POINTS).map(|k| (r.profile_elevation(k as f64 * step) * 10.0).round() / 10.0).collect();
             let mut route = json!({
                 "id": r.id,
                 "name": r.name,
