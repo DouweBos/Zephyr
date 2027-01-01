@@ -46,6 +46,9 @@ pub struct Road {
     pub surfaces: Vec<Surface>,
     /// Where it crosses water, metres from `from`.
     pub bridges: Vec<[f64; 2]>,
+    /// Each bridge's kind in `bridges`' order, where the design names any; none: all stone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bridge_kinds: Vec<String>,
     /// x, y and height, metres.
     pub samples: Vec<[f64; 3]>,
 }

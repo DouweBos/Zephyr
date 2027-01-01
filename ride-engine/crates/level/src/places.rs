@@ -82,6 +82,36 @@ pub struct River {
     pub valley: Vec<f64>,
     /// x and y in kilometres, the water's level and width in metres.
     pub line: Vec<Vec<f64>>,
+    /// Water held above the land: crest over the water, its width and both slopes (1:n), metres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub banks: Option<Banks>,
+    /// Metres a second down the line.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub flow: f64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub structures: Vec<Structure>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Banks {
+    pub freeboard: f64,
+    pub crest: f64,
+    pub slope: f64,
+    pub inner: f64,
+    /// `both`, `left` or `right` of the line as it runs.
+    pub sides: String,
+}
+
+/// A lock, sluice, weir or pont: a point index of the river's line plus a share toward the next.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Structure {
+    pub at: f64,
+    pub kind: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber: Option<[f64; 2]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -91,6 +121,8 @@ pub struct Lake {
     pub level: f64,
     /// Kilometres.
     pub polygon: Vec<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outflow: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

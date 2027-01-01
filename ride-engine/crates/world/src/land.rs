@@ -13,7 +13,9 @@ pub mod channel {
     pub const COAST: usize = 2;
     pub const BIOMES: usize = 3;
     pub const FOREST: usize = BIOMES + 9;
-    pub const COUNT: usize = FOREST + 1;
+    /// How much a point at sea lies in water narrower than the grid holds (a fjord, a cove): 0 to 1.
+    pub const NARROW: usize = FOREST + 1;
+    pub const COUNT: usize = NARROW + 1;
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -94,6 +96,7 @@ pub struct Water {
     pub widths: Vec<f64>,
     pub canal: bool,
     pub valley: Option<(f64, f64)>,
+    pub extras: crate::river::RiverExtras,
 }
 
 impl Water {
@@ -132,6 +135,7 @@ impl Waters {
                 widths: r.line.iter().map(|q| q[3]).collect(),
                 canal: r.canal,
                 valley: if r.valley.len() == 2 { Some((r.valley[0], r.valley[1])) } else { None },
+                extras: r.extras.clone(),
             })
             .collect();
         let lakes = lakes.iter().map(|l| Lake { shape: Polygon::km(&l.polygon), level: l.level }).collect();
@@ -165,8 +169,10 @@ pub fn water_level(waters: &[Water], lakes: &[Lake], x: f64, y: f64) -> Option<f
         }
         let (d, segment, t) = water.line.nearest(x, y);
         let width = water.width(segment, t);
-        if width > 0.0 && d < width / 2.0 + 6.0 {
-            return Some(water.level(segment, t));
+        // A sectioned river's water ends at its waterline; a plain channel's runs on under its rising banks.
+        let slack = if water.sectioned() { crate::river_land::WATERLINE_SLACK } else { 6.0 };
+        if width > 0.0 && d < width / 2.0 + slack {
+            return Some(water.level_at(segment, t));
         }
     }
     None
@@ -281,18 +287,24 @@ impl AeoliaLand {
         if !self.grid.contains(x, y) {
             return SEABED;
         }
-        let mut h = self.grid.smooth(x, y, channel::HEIGHT);
-        let amplitude = self.grid.value(x, y, channel::DETAIL);
-        if amplitude > 0.01 {
-            h += noise::fbm(x / 55.0, y / 55.0, 3, SEED.wrapping_add(2)) * amplitude;
+        let mut h = self.grid.smooth(x, y, channel::HEIGHT) + self.detail(x, y);
+        let narrow = self.grid.value(x, y, channel::NARROW);
+        if narrow > 0.01 {
+            h = narrow_sea(h, self.inland(x, y), narrow);
         }
         h
+    }
+
+    /// The ground's fine detail, metres up or down.
+    pub fn detail(&self, x: f64, y: f64) -> f64 {
+        let amplitude = self.grid.value(x, y, channel::DETAIL);
+        if amplitude > 0.01 { noise::fbm(x / 55.0, y / 55.0, 3, SEED.wrapping_add(2)) * amplitude } else { 0.0 }
     }
 
     /// Rivers and canals cut their beds below their water.
     pub fn channels(&self, x: f64, y: f64, ground: f64) -> f64 {
         let mut h = ground;
-        for water in &self.waters {
+        for water in self.waters.iter().filter(|w| !w.sectioned()) {
             if water.line.is_far(x, y, 60.0) {
                 continue;
             }
@@ -305,7 +317,7 @@ impl AeoliaLand {
             let bed = level - if water.canal { 1.2 } else { smin(2.5, 0.8 + width * 0.06) };
             h = smin(h, bed + smax(0.0, d - width * 0.3) * 0.45);
         }
-        h
+        self.river_sections(x, y, h)
     }
 
     /// Metres out from the nearest lake's edge (negative in it), up to `beyond`.
@@ -362,6 +374,16 @@ impl AeoliaLand {
         }
         RouteStyle::Hills
     }
+}
+
+/// In water narrower than the grid holds, the sea wins below the coast line: the ground the grid smooths across it is
+/// held under the water there, with walls as steep as the land's right down to it.
+pub fn narrow_sea(h: f64, inland: f64, narrow: f64) -> f64 {
+    if inland > 10.0 {
+        return h;
+    }
+    let cap = -0.6 + inland * 0.04 + smoothstep(0.0, 10.0, inland) * 40.0;
+    h + (smin(h, cap) - h) * narrow
 }
 
 /// How far out to sea an islet still shapes the seabed, metres: past the deepest shelf (`Shaper::shore`).

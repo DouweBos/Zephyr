@@ -123,6 +123,8 @@ pub struct River {
     pub valley: Vec<f64>,
     /// x, y, water level, width in metres.
     pub line: Vec<Vec<f64>>,
+    /// Water held above the land, flow and structures (`river.rs`); none of them on a plain channel.
+    pub extras: crate::river::RiverExtras,
 }
 
 #[derive(Clone, Debug)]
@@ -130,6 +132,8 @@ pub struct Lake {
     pub name: String,
     pub level: f64,
     pub polygon: Vec<Vec<f64>>,
+    /// The river draining it.
+    pub outflow: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -185,6 +189,8 @@ pub struct RoadPlan {
     pub follow: Option<Follow>,
     /// Carried on its bridge across the sea the whole way, at an even grade between its ends (the Summit Bridge).
     pub deck: Option<BridgeKind>,
+    /// The bridges it crosses rivers on, where the design names their kind or clearance.
+    pub bridges: Vec<crate::river::RoadBridge>,
 }
 
 #[derive(Clone, Debug)]

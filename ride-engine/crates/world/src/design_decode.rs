@@ -131,6 +131,7 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
             Some(k) => Some(BridgeKind::named(&k).ok_or_else(|| format!("{at}: no bridge kind {k}"))?),
             None => None,
         },
+        bridges: crate::river::decode_bridges(v, at)?,
     })
 }
 
@@ -236,10 +237,16 @@ impl AeoliaDesign {
                     canal,
                     valley: opt(r, "valley").map(|x| numbers(x, at)).transpose()?.unwrap_or_default(),
                     line: points(get(r, "line", at)?, at)?,
+                    extras: crate::river::decode_extras(r, at)?,
                 })
             })?,
             lakes: list(v, "lakes", |l, at| {
-                Ok(Lake { name: string(get(l, "name", at)?, at)?, level: num(get(l, "level", at)?, at)?, polygon: points(get(l, "polygon", at)?, at)? })
+                Ok(Lake {
+                    name: string(get(l, "name", at)?, at)?,
+                    level: num(get(l, "level", at)?, at)?,
+                    polygon: points(get(l, "polygon", at)?, at)?,
+                    outflow: opt_str(l, "outflow", at)?,
+                })
             })?,
             clearings: points(get(v, "clearings", "design")?, "clearings")?,
             junctions: list(v, "junctions", |j, at| {

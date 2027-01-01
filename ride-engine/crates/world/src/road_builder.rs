@@ -119,7 +119,7 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
             }
         }
         pins.push((line.len() - 1, b.elevation_m));
-        let crossings = if plan.deck.is_some() { vec![] } else { bridges(&line, &land.waters) };
+        let crossings = if plan.deck.is_some() { vec![] } else { bridges_named(&line, &land.waters, &plan.bridges) };
         let mut heights = if plan.deck.is_some() {
             // A deck spans the sea at an even grade between its ends; no corner pins it.
             crate::road_alignment::steady_profile(&line, &[pins[0], pins[pins.len() - 1]])
@@ -128,13 +128,17 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
         } else {
             crate::road_alignment::profile(&line, &pins, plan.lift, plan.max_grade, plan.smoothing, land)
         };
-        heights = clear(&heights, &crossings);
+        let clearances: Vec<((f64, f64), f64)> = crossings.iter().map(|c| (c.0, c.1)).collect();
+        heights = clear(&heights, &clearances);
         let samples = line.iter().zip(&heights).map(|(q, &h)| sample(q.0, q.1, h)).collect();
         let mut road = Road::new(index, plan.name.clone(), plan.from.clone(), plan.to.clone(), samples);
         road.road_class = plan.road_class;
         road.half_width = plan.road_class.half_width();
         road.reach_m = plan.reach.unwrap_or(if plan.road_class == RoadClass::Boulevard { REACH_M } else { REACH_M * 0.8 });
         road.bridges = if plan.deck.is_some() { deck_span(&line, land, road.length_m()) } else { crossings.iter().map(|c| c.0).collect() };
+        if crossings.iter().any(|c| c.2 != "stone") {
+            road.bridge_kinds = crossings.iter().map(|c| c.2.clone()).collect();
+        }
         road.surfaces = stretches(&road, plan, centres);
         out.push(road);
     }
@@ -148,6 +152,32 @@ fn deck_span(line: &[Pt], land: &AeoliaLand, length: f64) -> Vec<(f64, f64)> {
         (Some(&a), Some(&b)) => vec![(smax(0.0, a as f64 * SPACING - SPACING), smin(length, b as f64 * SPACING + SPACING))],
         _ => vec![],
     }
+}
+
+/// `bridges`, each with its kind, at the clearance and of the kind the road's design names for that water.
+pub fn bridges_named(line: &[Pt], waters: &[Water], named: &[crate::river::RoadBridge]) -> Vec<((f64, f64), f64, String)> {
+    let mut out = vec![];
+    for water in waters {
+        let plan = named.iter().find(|b| b.water == water.name);
+        for (span, level) in bridges(line, std::slice::from_ref(water)) {
+            match plan {
+                Some(b) => {
+                    let (segment, t) = nearest_on(water, line, span);
+                    let clear = b.clearance.map_or(level, |c| water.level_at(segment, t) + c);
+                    out.push((span, clear, b.kind.clone()));
+                }
+                None => out.push((span, level, "stone".to_owned())),
+            }
+        }
+    }
+    out
+}
+
+/// Where on the water a bridge's middle crosses it.
+fn nearest_on(water: &Water, line: &[Pt], span: (f64, f64)) -> (usize, f64) {
+    let i = (((span.0 + span.1) / 2.0 / SPACING).round() as usize).min(line.len() - 1);
+    let (_, segment, t) = water.line.nearest(line[i].0, line[i].1);
+    (segment, t)
 }
 
 /// Every stretch of water the line crosses, and the height its bridge must clear.
@@ -168,7 +198,7 @@ pub fn bridges(line: &[Pt], waters: &[Water]) -> Vec<((f64, f64), f64)> {
                     / smax(1e-6, (b.x - a.x).hypot(b.y - a.y) * (q.x - pp.x).hypot(q.y - pp.y));
                 let at = (i as f64 + t) * SPACING;
                 let half = width / 2.0 / smax(0.35, cross) + 10.0;
-                let level = water.level(k, u) + if water.canal || width < 8.0 { CANAL_CLEARANCE } else { RIVER_CLEARANCE };
+                let level = water.level_at(k, u) + if water.canal || width < 8.0 { CANAL_CLEARANCE } else { RIVER_CLEARANCE };
                 out.push(((smax(0.0, at - half), at + half), level));
             }
         }

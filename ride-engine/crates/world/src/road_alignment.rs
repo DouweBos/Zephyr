@@ -134,8 +134,11 @@ pub fn steady_profile(line: &[Pt], pins: &[(usize, f64)]) -> Vec<f64> {
 /// The road's height: the ground smoothed, plus any lift, pulled to its pinned heights and held under `max_grade`.
 pub fn profile(line: &[Pt], pins: &[(usize, f64)], lift: f64, max_grade: f64, smoothing: i64, land: &AeoliaLand) -> Vec<f64> {
     let n = line.len();
-    let ground: Vec<f64> = line.iter().map(|q| smax(2.5, land.height(q.0, q.1)) + lift).collect();
-    let mut h = smooth(&ground, smoothing, false);
+    let ground: Vec<f64> = line.iter().map(|q| land.road_ground(q.0, q.1, lift)).collect();
+    // On a dyke's crest the road stays on it; the grade limit ramps it up on the polder side instead of into the dyke.
+    let crest: Vec<Option<f64>> = line.iter().map(|q| land.crest_at(q.0, q.1)).collect();
+    let on_crest = |h: Vec<f64>| -> Vec<f64> { h.iter().zip(&crest).map(|(v, c)| c.map_or(*v, |c| smax(*v, c))).collect() };
+    let mut h = on_crest(smooth(&ground, smoothing, false));
     let total = (n as f64 - 1.0) * SPACING;
     let pins = sorted(pins);
     let corrections: Vec<(usize, f64)> = pins.iter().map(|q| (q.0, q.1 - h[q.0])).collect();
@@ -164,7 +167,7 @@ pub fn profile(line: &[Pt], pins: &[(usize, f64)], lift: f64, max_grade: f64, sm
     let rise = max_grade * step * 0.97;
     for pass in 0..4 {
         if pass > 0 {
-            h = smooth(&h, 5, false);
+            h = on_crest(smooth(&h, 5, false));
         }
         for pin in &pins {
             h[pin.0] = pin.1;

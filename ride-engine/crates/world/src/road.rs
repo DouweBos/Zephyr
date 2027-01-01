@@ -97,6 +97,8 @@ pub struct Road {
     pub surfaces: Vec<SurfaceStretch>,
     /// Where it crosses water on a bridge, metres from `from`.
     pub bridges: Vec<(f64, f64)>,
+    /// Each bridge's kind, in `bridges`' order, where the design names any (`river::BRIDGE_KINDS`); empty: all stone.
+    pub bridge_kinds: Vec<String>,
     /// How far either side the ground is shaped to it, metres.
     pub reach_m: f64,
 }
@@ -113,12 +115,18 @@ impl Road {
             half_width: ROAD_HALF_WIDTH,
             surfaces: vec![],
             bridges: vec![],
+            bridge_kinds: vec![],
             reach_m: crate::road_builder::REACH_M,
         }
     }
 
     pub fn length_m(&self) -> f64 {
         (self.samples.len() as f64 - 1.0) * SPACING
+    }
+
+    /// The kind of its `index`th bridge: stone unless the design names another.
+    pub fn bridge_kind(&self, index: usize) -> &str {
+        self.bridge_kinds.get(index).map_or("stone", String::as_str)
     }
 
     pub fn is_bridge(&self, metres: f64) -> bool {

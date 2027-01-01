@@ -35,6 +35,9 @@ struct FlatRegion {
     weight: f64,
 }
 
+/// Sea this near the shore (metres) is probed for narrow water: inlets up to about 250 m across.
+pub const NARROW_PROBE: f64 = 100.0;
+
 pub struct Shaper<'a> {
     coast: &'a Coast,
     islets: &'a [Coast],
@@ -123,7 +126,8 @@ impl<'a> Shaper<'a> {
         }
         h = self.valleys(x, y, h);
         h = self.lakes_and_flats(x, y, h);
-        let (shaped, inland) = self.shore(x, y, h);
+        let (shaped, inland, narrow) = self.shore(x, y, h);
+        out[channel::NARROW] = narrow as f32;
         out[channel::HEIGHT] = shaped as f32;
         out[channel::DETAIL] = (detail_sum * smoothstep(-20.0, 120.0, inland)) as f32;
         out[channel::COAST] = inland as f32;
@@ -168,13 +172,30 @@ impl<'a> Shaper<'a> {
         h
     }
 
-    fn shore(&self, x: f64, y: f64, ground: f64) -> (f64, f64) {
+    /// How much a point at sea lies in narrow water (0 to 1): land found both ways along some line through it, within
+    /// twice its distance from the shore and a bit. Only the grid's few cells nearest the shore are probed.
+    fn narrowness(&self, x: f64, y: f64, raw: f64) -> f64 {
+        if !(raw < 0.0 && -raw < NARROW_PROBE) {
+            return 0.0;
+        }
+        let r = -2.0 * raw + 60.0;
+        let land = |a: f64| crate::land::shoreline(x + a.cos() * r, y + a.sin() * r, self.coast, self.islets).1 > 0.0;
+        let pairs = (0..4).filter(|&k| {
+            let a = k as f64 * std::f64::consts::FRAC_PI_4;
+            land(a) && land(a + std::f64::consts::PI)
+        });
+        if pairs.count() > 0 { 1.0 } else { 0.0 }
+    }
+
+    fn shore(&self, x: f64, y: f64, ground: f64) -> (f64, f64, f64) {
         // The island's coast or an islet's, whichever the point belongs to.
         let (coast, raw, edge, t) = crate::land::shoreline(x, y, self.coast, self.islets);
         let n = coast.kinds.len();
         let next = (edge + 1) % n;
         let dyke = coast.kinds[edge] == CoastKind::Dyke && coast.kinds[next] == CoastKind::Dyke;
-        let d = raw + if dyke { 0.0 } else { noise::fbm(x / 900.0, y / 900.0, 3, SEED.wrapping_add(5)) * 60.0 };
+        // Narrow water keeps its drawn shore: the coast's wander would close it.
+        let narrow = self.narrowness(x, y, raw);
+        let d = raw + if dyke { 0.0 } else { noise::fbm(x / 900.0, y / 900.0, 3, SEED.wrapping_add(5)) * 60.0 * (1.0 - narrow) };
         let cliff = coast.heights[edge] + (coast.heights[next] - coast.heights[edge]) * t;
         let land = |kind: CoastKind| -> f64 {
             match kind {
@@ -194,9 +215,9 @@ impl<'a> Shaper<'a> {
         let steep = (if coast.kinds[edge] == CoastKind::Cliff { 1.0 - t } else { 0.0 })
             + (if coast.kinds[next] == CoastKind::Cliff { t } else { 0.0 });
         if d >= 0.0 {
-            return (-1.0 + (on_land + 1.0) * smoothstep(0.0, 50.0 - 42.0 * steep, d), d);
+            return (-1.0 + (on_land + 1.0) * smoothstep(0.0, 50.0 - 42.0 * steep, d), d, narrow);
         }
         let depth = smoothstep(0.0, 1600.0 - 1200.0 * steep, -d);
-        (-1.0 + (SEABED + 1.0) * depth, d)
+        (-1.0 + (SEABED + 1.0) * depth, d, narrow)
     }
 }

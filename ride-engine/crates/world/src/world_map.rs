@@ -251,7 +251,12 @@ impl WorldMap {
         let bank = SHOULDER_M + smin(REACH_M - SHOULDER_M, easy + (steep - easy) * cut);
         let w = smoothstep(bank, SHOULDER_M, road.roadside_m());
         let sink = if road.surface == RoadSurface::Boardwalk { 0.85 } else { 0.12 };
-        self.harbour_basin(x, y, raw + (road.elevation_m - sink - raw) * w + rise)
+        let h = self.harbour_basin(x, y, raw + (road.elevation_m - sink - raw) * w + rise);
+        // A road's bank never fills a river's water beside it.
+        match self.land().water_floor(x, y) {
+            Some(floor) => h.min(floor),
+            None => h,
+        }
     }
 
     /// How fully a point lies in a polder road's roadside ditch (0 to 1).
