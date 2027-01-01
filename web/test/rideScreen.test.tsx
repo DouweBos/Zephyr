@@ -4,7 +4,7 @@ import { RideControls } from "../src/app/ride/RideControls";
 import { RideHud } from "../src/app/ride/RideHud";
 import { RideRoutes } from "../src/app/ride/RideRoutes";
 import { RideScreen, setRideOpener } from "../src/app/ride/RideScreen";
-import { useWorldRoutes } from "../src/app/ride/catalog";
+import { useWorldClimbs, useWorldRoutes } from "../src/app/ride/catalog";
 import { RideSummary } from "../src/app/ride/RideSummary";
 import { rideSetup, useRide, type RideContext } from "../src/app/ride/store";
 import WORLD from "../../engine/catalog/world.json";
@@ -33,7 +33,12 @@ describe("Zephyr Ride on the web", () => {
     expect(screen.getByRole("link", { name: /^Ride Polder Loop, 19\.4 km/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Classic climbs" }));
     expect(screen.queryByRole("link", { name: /^Ride Polder Loop/ })).toBeNull();
-    const alpe = screen.getByRole("link", { name: /^Ride Alpe d'Huez/ });
+    // The server's climbs in their gates' order, each from where it starts, through its gate on Summit Isle.
+    const section = screen.getByRole("region", { name: "Classic climbs" });
+    const cards = within(section).getAllByRole("link");
+    expect(cards.map((c) => c.getAttribute("href"))).toEqual(WORLD.climbs.map((c) => `/app/ride/${c.routeID}`));
+    const alpe = within(section).getByRole("link", { name: /^Ride Alpe d'Huez, from Le Bourg/ });
+    expect(within(alpe).getByText(/Gate on Summit Isle/)).toBeTruthy();
     expect(screen.getByRole("img", { name: "Alpe d'Huez's elevation profile" })).toBeTruthy();
     fireEvent.click(alpe);
     expect(window.location.pathname).toBe("/app/ride/alpe-dhuez");
@@ -41,12 +46,13 @@ describe("Zephyr Ride on the web", () => {
 
   it("asks the server for the routes, without the engine", async () => {
     useWorldRoutes.setState({ routes: null, error: null, loading: false });
-    const calls = mockApi({ "GET /api/world/routes": { routes: WORLD.routes.slice(0, 2) } });
+    useWorldClimbs.setState({ climbs: null, loading: false });
+    const calls = mockApi({ "GET /api/world/routes": { routes: WORLD.routes.slice(0, 2) }, "GET /api/world/climbs": { climbs: WORLD.climbs } });
     at("/app/ride");
     render(<RideRoutes />);
     expect(await screen.findByRole("link", { name: /^Ride Polder Ring/ })).toBeTruthy();
     // The week's challenges come from the server too.
-    expect(calls.map((c) => c.path).sort()).toEqual(["/api/challenges", "/api/world/routes"]);
+    expect(calls.map((c) => c.path).sort()).toEqual(["/api/challenges", "/api/world/climbs", "/api/world/routes"]);
   });
 
   it("offers today's workout from Today and opens the ride list with it", () => {

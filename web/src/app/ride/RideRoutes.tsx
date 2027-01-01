@@ -7,7 +7,7 @@ import { Link } from "../lib/Link";
 import { useRoute } from "../lib/router";
 import { Failure, Page, Skeleton } from "../shell/states";
 import { WorkoutProfile } from "../ui/WorkoutProfile";
-import { routeById, STYLES, useWorldRoutes, WORKOUT_ROUTE, type RouteStyle } from "./catalog";
+import { routeById, STYLES, useWorldClimbs, useWorldRoutes, WORKOUT_ROUTE, type RouteStyle } from "./catalog";
 import { useRider, useRideWorkout, workoutQuery } from "./context";
 import { pacerRouteName, pacerZone, usePacers } from "./pacers";
 import { RideChallenges } from "./RideChallenges";
@@ -24,7 +24,12 @@ export function RideRoutes() {
   useEffect(() => void useWorldRoutes.getState().load(), []);
   const pacers = usePacers((s) => s.pacers);
   useEffect(() => void usePacers.getState().load(), []);
-  const shown = (world.routes ?? []).filter((r) => style === "all" || r.style === style);
+  const climbs = useWorldClimbs((s) => s.climbs);
+  useEffect(() => void useWorldClimbs.getState().load(), []);
+  const listed = (climbs ?? []).filter((c) => routeById(world.routes, c.routeID));
+  const climbSection = listed.length > 0 && (style === "all" || style === "classic");
+  // With the climbs' own section showing, the grid holds Aeolia's loops.
+  const shown = (world.routes ?? []).filter((r) => (style === "all" || r.style === style) && !(climbSection && listed.some((c) => c.routeID === r.id)));
   const suggested = routeById(world.routes, WORKOUT_ROUTE);
   const bluetooth = hasWebBluetooth();
   const rider = useRider();
@@ -110,6 +115,32 @@ export function RideRoutes() {
       </div>
       {world.routes === null && !world.error ? <Skeleton height={120} count={3} /> : null}
       {world.error ? <Failure message={world.error} retry={() => void useWorldRoutes.getState().load()} /> : null}
+      {climbSection ? (
+        <section className="stack" aria-label="Classic climbs">
+          <h3>Classic climbs</h3>
+          <div className="route-grid">
+            {listed.map((c) => {
+              const route = routeById(world.routes, c.routeID)!;
+              return (
+                <Link key={c.segmentID} to={`/ride/${c.routeID}${carry}`} className="card route-card card-link" aria-label={`Ride ${c.name}, ${c.side}, ${c.lengthKm} km at ${c.averagePct}%`}>
+                  <div className="row spread">
+                    <h3>{c.name}</h3>
+                    <Mountain size={16} className="secondary" aria-hidden="true" />
+                  </div>
+                  <p className="secondary small">
+                    {c.side}, {c.country} · Gate on Summit Isle
+                  </p>
+                  <p className="secondary small mono">
+                    {c.lengthKm.toFixed(1)} km · {Math.round(c.gainM)} m · {c.averagePct.toFixed(1)}% avg · {Math.round(c.maxPct)}% max
+                  </p>
+                  <RouteProfile heights={route.profile} label={`${c.name}'s elevation profile`} height={40} />
+                </Link>
+              );
+            })}
+          </div>
+          <p className="secondary small">Roads and heights © OpenStreetMap contributors and Copernicus.</p>
+        </section>
+      ) : null}
       <div className="route-grid">
         {shown.map((r) => (
           <Link key={r.id} to={`/ride/${r.id}${carry}`} className="card route-card card-link" aria-label={`Ride ${r.name}, ${km(r.lengthM)}, ${Math.round(r.gainM)} metres climbing`}>
