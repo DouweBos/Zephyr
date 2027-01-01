@@ -92,6 +92,7 @@ final class AppSession {
     let worldLobby = WorldLobbyStore()
     /// The week's community challenges, for the lobby and the iPhone's Today.
     let worldChallenges = WorldChallengesStore()
+    let worldClimbs = WorldClimbsStore()
     /// The iPhone remote: the Mac hosts its ride on the local network, the phone finds it and drives it.
     let rideRemoteHost = RideRemoteHost()
     let rideRemoteClient = RideRemoteClient()

@@ -38,9 +38,10 @@ struct MinimapFrame: Equatable {
         return nearby(x: (here.x + ahead.x) / 2, y: (here.y + ahead.y) / 2, size: size, spanM: span)
     }
 
-    /// The whole route with a margin round it.
-    static func route(_ route: Route, size: CGSize, margin: Double = 0.1) -> MinimapFrame {
-        let xs = route.points.map(\.x), ys = route.points.map(\.y)
+    /// The whole route with a margin round it; through gates, the island you're riding on.
+    static func route(_ route: Route, size: CGSize, distance: Double = 0, margin: Double = 0.1) -> MinimapFrame {
+        let piece = route.piece(containing: distance)
+        let xs = piece.map(\.x), ys = piece.map(\.y)
         let minX = xs.min() ?? 0, maxX = xs.max() ?? 0, minY = ys.min() ?? 0, maxY = ys.max() ?? 0
         let span = max((maxX - minX) / max(1, size.width), (maxY - minY) / max(1, size.height), 0.5)
         return MinimapFrame(centerX: (minX + maxX) / 2, centerY: (minY + maxY) / 2, metresPerPoint: span * (1 + 2 * margin),
@@ -106,7 +107,7 @@ struct RideMinimap: View {
     }
 
     func mapFrame(in size: CGSize) -> MinimapFrame {
-        zoom == .nearby ? .nearby(route: route, distance: distance, style: style, size: size) : .route(route, size: size)
+        zoom == .nearby ? .nearby(route: route, distance: distance, style: style, size: size) : .route(route, size: size, distance: distance)
     }
 
     /// The ground tiles a frame draws: those it covers at its own scale with sharp ground, else Nearby's round its centre.

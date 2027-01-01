@@ -45,29 +45,30 @@ struct LobbyFreeRide: View {
         }
     }
 
-    /// The real climbs on their islands, each a ride over its bridge, up and back.
+    /// The real climbs on their islands in the server's order, each reached through its gate on Summit Isle.
     private var classicClimbs: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+        let classics = EngineRoutes.classics.filter(filter.matches)
+        let listed = app.worldClimbs.climbs.compactMap { climb in classics.first { $0.id == climb.routeID }.map { (climb, $0) } }
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Classic climbs").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
             LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
-                ForEach(EngineRoutes.classics.filter(filter.matches)) { route in
-                    if let island = ClimbRoutes.island(for: route) {
-                        let selected = model.isSelected(.route(route))
-                        Button { model.select(.route(route)) } label: {
-                            ClassicClimbCard(route: route, island: island, badge: app.routeBadge(for: route.id))
-                                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                                    .strokeBorder(selected ? Theme.accent : .clear, lineWidth: 2.5))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .contextMenu { NavigationLink("Details") { RouteDetailView(route: route) } }
+                ForEach(listed, id: \.0.id) { climb, route in
+                    let selected = model.isSelected(.route(route))
+                    Button { model.select(.route(route)) } label: {
+                        ClassicClimbCard(route: route, climb: climb, badge: app.routeBadge(for: route.id))
+                            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                                .strokeBorder(selected ? Theme.accent : .clear, lineWidth: 2.5))
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .contextMenu { NavigationLink("Details") { RouteDetailView(route: route) } }
                 }
             }
             Text("Road and land cover © OpenStreetMap contributors (ODbL); elevation from the Copernicus GLO-30 DEM.")
                 .font(.caption2)
                 .foregroundStyle(Theme.textSecondary)
         }
+        .task { await app.refreshClimbs() }
     }
 }
 

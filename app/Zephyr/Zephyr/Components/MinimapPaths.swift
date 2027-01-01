@@ -39,8 +39,17 @@ enum MinimapPaths {
     static func route(_ route: Route) -> Path {
         if let cached, cached.id == route.id, cached.count == route.points.count { return cached.path }
         var path = Path()
-        path.addLines(route.points.map { CGPoint(x: $0.x, y: $0.y) })
-        if route.isLoop { path.closeSubpath() }
+        // A gate cuts to another island: the line breaks there rather than crossing the sea.
+        var piece: [CGPoint] = []
+        for p in route.points {
+            if route.portalsM.contains(where: { p.distanceM > $0 && p.distanceM <= $0 + Route.spacing }) {
+                path.addLines(piece)
+                piece = []
+            }
+            piece.append(CGPoint(x: p.x, y: p.y))
+        }
+        path.addLines(piece)
+        if route.isLoop && route.portalsM.isEmpty { path.closeSubpath() }
         cached = Cached(id: route.id, count: route.points.count, path: path)
         return path
     }

@@ -63,6 +63,13 @@ nonisolated enum EngineRoutes {
         #endif
     }
 
+    /// Summit Isle's climbs in their gates' order as the engine lists them (`ride_engine_climbs`): the lobby's list
+    /// until the server answers, and offline.
+    static func climbs() -> [WorldClimb] {
+        guard loadDesign(), let listed = ride_engine_climbs() else { return [] }
+        return (try? JSONDecoder().decode([WorldClimb].self, from: Data(String(cString: listed).utf8))) ?? []
+    }
+
     /// The library in its order, each route as the engine built it.
     static func load() -> [Route] {
         guard loadDesign() else {

@@ -140,9 +140,11 @@ struct RideRemoteHostTests {
 @MainActor
 struct RideRemoteSnapshotTests {
     @Test func theClassicClimbCardsRender() throws {
+        // The engine's seeded list is the server's, in Summit Isle's gates' order.
+        #expect(EngineRoutes.climbs().map(\.routeID) == ["ventoux-bedoin", "alpe-dhuez", "stelvio-prato", "koppenberg"])
         let alpe = try #require(EngineRoutes.route(id: "alpe-dhuez")), ventoux = try #require(EngineRoutes.route(id: "ventoux-bedoin"))
         let views: [String: AnyView] = [
-            "classic-climb-card": AnyView(ClassicClimbCard(route: alpe, island: try #require(ClimbRoutes.island(for: alpe)))),
+            "classic-climb-card": AnyView(ClassicClimbCard(route: alpe, climb: try #require(EngineRoutes.climbs().first { $0.routeID == alpe.id }))),
             "classic-climb-detail": AnyView(ClassicClimbDetailCard(route: ventoux, island: try #require(ClimbRoutes.island(for: ventoux))))
         ]
         for (name, view) in views {

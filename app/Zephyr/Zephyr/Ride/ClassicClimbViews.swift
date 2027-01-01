@@ -7,27 +7,27 @@
 import SwiftUI
 import ZephyrKit
 
-/// A classic climb in the route picker: the climb's real figures, not the out-and-back route's.
+/// A classic climb in the route picker as the server lists it: the climb's real figures, not the hill-repeat route's.
 struct ClassicClimbCard: View {
     let route: Route
-    let island: ClimbIsland
+    let climb: WorldClimb
     /// The route's badge, sealed on the card once earned.
     var badge: RouteBadge?
 
     var body: some View {
-        let stats = island.climb.published
+        let stats = climb
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Label("\(island.climb.side), \(island.climb.country)", systemImage: RouteStyle.classic.symbol)
+                Label("\(climb.side), \(climb.country)", systemImage: RouteStyle.classic.symbol)
                     .font(.sectionLabel)
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
-                Label(island.bridgeName, systemImage: "road.lanes")
+                Label("Gate on Summit Isle", systemImage: "door.left.hand.open")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
             HStack {
-                Text(island.climb.name).font(.headline).foregroundStyle(Theme.textPrimary)
+                Text(climb.name).font(.headline).foregroundStyle(Theme.textPrimary)
                 Spacer()
                 RouteBadgeSeal(badge: badge)
             }
@@ -97,15 +97,15 @@ struct ClassicClimbDetailCard: View {
     static let trainingNote = "A threshold or sweet-spot workout matched here puts its intervals on these stretches; "
         + "in ERG the trainer holds the workout's power, not the gradient."
 
-    /// The steady stretches on the way up, not the bridge home.
+    /// The steady stretches on the way up, not the way home through the gates.
     private var steady: [Climb] {
         let top = route.points.max { $0.elevationM < $1.elevationM }?.distanceM ?? route.lengthM
         return route.steadySections.filter { $0.startM < top }
     }
 
     private var summary: String {
-        "\(island.climb.name) \(island.climb.side), on its real road and gradients, on an island of its own over the "
-            + "\(island.bridgeName) (\(island.bridge.title.lowercased()))."
+        "\(island.climb.name) \(island.climb.side), on its real road and gradients, on an island of its own: ride through "
+            + "its gate on Summit Isle to the foot, and through the return gate past the top back to the plaza."
     }
 
     private func row(_ title: String, _ stats: ClimbStats) -> some View {
@@ -124,7 +124,7 @@ struct ClassicClimbDetailCard: View {
 
 #Preview("Classic climb card") {
     let route = EngineRoutes.route(id: "alpe-dhuez")!
-    ClassicClimbCard(route: route, island: ClimbRoutes.island(for: route)!,
+    ClassicClimbCard(route: route, climb: .preview,
                      badge: RouteBadge(id: route.id, name: route.name, isClassicClimb: true, completions: [.now]))
         .padding()
         .frame(width: 360)
