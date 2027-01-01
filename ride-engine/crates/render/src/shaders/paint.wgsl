@@ -177,6 +177,9 @@ fn facade(origin: vec3<f32>) -> vec3<f32> {
 // Limewashed walls (plaster.gdshader): each house its own wash over one plaster, brushed on; trim (alpha 0) stays white.
 @fragment
 fn fs_plaster(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    if (SIGHTED && sighted(in.clip.xy, in.world)) {
+        discard;
+    }
     let side = wall_side(in.world, normalize(in.normal));
     let px = pixel_metres(side);
     let washed = in.color.a > 0.25 && in.color.a < 0.75;
@@ -190,6 +193,9 @@ fn fs_plaster(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
 // island's tiles (0 the default, 1 the Ventoux, 2 the Alps, 3 Flanders).
 @fragment
 fn fs_clay(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    if (SIGHTED && sighted(in.clip.xy, in.world)) {
+        discard;
+    }
     let wn = normalize(in.normal);
     let side = wall_side(in.world, wn);
     let roof_px = pixel_metres(in.world.xz);
@@ -268,6 +274,9 @@ fn rubble_stone(p: vec2<f32>, px: f32) -> vec3<f32> {
 // limestone, the Alps' granite, Flanders'), 4 the harbour's ashlar, 5-6 timber boards (the Alps', elsewhere).
 @fragment
 fn fs_stone(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    if (SIGHTED && sighted(in.clip.xy, in.world)) {
+        discard;
+    }
     let code = u32(round(in.color.a * 255.0 / 32.0));
     let wn = normalize(in.normal);
     var face = normalize(cross(dpdx(in.world), dpdy(in.world)));

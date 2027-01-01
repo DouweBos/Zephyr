@@ -28,7 +28,7 @@ struct Globals {
     sky_ring: array<vec4<f32>, 8>, // the horizon every 45° from the sun's bearing, turning from +x toward +z
     sky_blur: array<vec4<f32>, 8>, // the ring blurred round, as a rough surface reflects it
     shadow_far: vec4<f32>,         // x the last split's reach
-    sight: vec4<f32>,              // xyz what the drone frames, w 1 when the trees in its line dissolve
+    sight: vec4<f32>,              // xyz what the camera frames, w 1 (drone) or 2 (high) when occluders in its line dissolve
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -402,15 +402,40 @@ fn shade(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, rough
 
 // How much of a rider beside the camera shows: hidden inside 1.4 m, whole past 2.8 m (your own rider rides about
 // 4.9 m from the chase camera).
-// How much of a tree shows at `world` from the drone: gone within 4 m of its line to you, widening to 9 m round you so
-// the bunch shows too, whole 3 m further out.
+// Interleaved gradient noise, shifting each frame so TAA blends cut-outs and crossovers.
+fn ign(pixel: vec2<f32>, time: f32) -> f32 {
+    let p = pixel + 5.588238 * (floor(time * 60.0) % 64.0);
+    return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
+}
+
+// The high camera's cone round its line to you: 2.2 m across where you ride, whole again at half as wide once more.
+const HIGH_SIGHT_CONE: f32 = 0.12;
+// Metres short of you the high camera's cone ends, so the kerbs, walls and verges beside you stay.
+const HIGH_SIGHT_SHORT: f32 = 3.0;
+
+// How much of an occluder shows at `world`. From the drone (sight.w 1), trees only: gone within 4 m of its line to
+// you, widening to 9 m round you so the bunch shows too, whole 3 m further out. From the high camera (sight.w 2),
+// trees and buildings: gone inside a cone from the camera round its line to you, ending a few metres short of you.
 fn sight_keep(world: vec3<f32>) -> f32 {
     if (g.sight.w <= 0.0) {
         return 1.0;
     }
     let line = g.sight.xyz - g.camera.xyz;
+    if (g.sight.w > 1.5) {
+        let reach = length(line);
+        let along = dot(world - g.camera.xyz, line) / max(reach, 1e-3);
+        let off = distance(world, g.camera.xyz + line * (along / max(reach, 1e-3)));
+        let r = max(along, 0.0) * HIGH_SIGHT_CONE;
+        let short = smoothstep(reach - HIGH_SIGHT_SHORT - 1.0, reach - HIGH_SIGHT_SHORT, along);
+        return max(smoothstep(r, r * 1.5 + 0.3, off), short);
+    }
     let t = clamp(dot(world - g.camera.xyz, line) / max(dot(line, line), 1e-3), 0.0, 1.0);
     let radius = mix(4.0, 9.0, t);
     return smoothstep(radius, radius + 3.0, distance(world, g.camera.xyz + line * t));
+}
+
+// Whether a pixel at `world` dissolves out of the camera's sight line, dithered so TAA resolves it to a fade.
+fn sighted(pixel: vec2<f32>, world: vec3<f32>) -> bool {
+    return ign(pixel + vec2<f32>(17.0, 41.0), g.sun_color.w) >= sight_keep(world);
 }
 

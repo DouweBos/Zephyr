@@ -32,7 +32,8 @@ impl Renderer {
             include_str!("shaders/surfaces.wgsl"),
         ]
         .join("\n");
-        let surfaces_module = module("surfaces", &surfaces_source);
+        let surfaces_module = module("surfaces", &format!("const SIGHTED: bool = false;\n{surfaces_source}"));
+        let sighted_module = module("sighted surfaces", &format!("const SIGHTED: bool = true;\n{surfaces_source}"));
         let ground_module = module("ground", include_str!("shaders/ground.wgsl"));
         let float = wgpu::TextureSampleType::Float { filterable: true };
         let d2 = wgpu::TextureViewDimension::D2;
@@ -91,6 +92,15 @@ impl Renderer {
             .iter()
             .map(|&m| {
                 let p = scene_pipeline(m.entry_point(), &surfaces_module, m.vertex_entry(), m.entry_point(), &buffers, true, wgpu::CompareFunction::Greater);
+                (m, p)
+            })
+            .collect();
+        let sighted = Material::ALL
+            .iter()
+            .filter(|m| m.occludes())
+            .map(|&m| {
+                let label = format!("sighted {}", m.entry_point());
+                let p = scene_pipeline(&label, &sighted_module, m.vertex_entry(), m.entry_point(), &buffers, true, wgpu::CompareFunction::Greater);
                 (m, p)
             })
             .collect();
@@ -170,6 +180,7 @@ impl Renderer {
             air_scale: 1.0,
             ground_cover: true,
             surfaces,
+            sighted,
             sky,
             shadow_pipeline,
             layout,

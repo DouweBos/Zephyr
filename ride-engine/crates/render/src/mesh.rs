@@ -64,6 +64,11 @@ impl Material {
         if self == Material::Terrain { "vs_terrain" } else { "vs_main" }
     }
 
+    /// Whether it's a building, wall or plant that can stand between the high camera and the rider.
+    pub fn occludes(self) -> bool {
+        matches!(self, Material::Plain | Material::Foliage | Material::Glass | Material::Plaster | Material::Clay | Material::Stone | Material::Bark | Material::SnowWall)
+    }
+
     /// Whether it casts the sun's shadow.
     pub fn casts(self) -> bool {
         !matches!(self, Material::Water)

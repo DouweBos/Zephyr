@@ -44,6 +44,8 @@ struct Args {
     riders: usize,
     /// The others all in one race bunch round you rather than a group and stragglers.
     bunch: bool,
+    /// The app's high camera behind you on a --route view: 16 m back, 10 m up, its occluders dissolving.
+    high: bool,
 }
 
 fn args() -> Result<Args, String> {
@@ -59,6 +61,7 @@ fn args() -> Result<Args, String> {
     let (mut design, mut route, mut km) = (None, None, 0.0);
     let mut riders = 0;
     let mut bunch = false;
+    let mut high = false;
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--size" => {
@@ -82,6 +85,7 @@ fn args() -> Result<Args, String> {
             "--km" => km = rest.next().and_then(|v| v.parse().ok()).ok_or("--km needs kilometres")?,
             "--crowd" => crowd = true,
             "--bunch" => bunch = true,
+            "--high" => high = true,
             "--riders" => riders = rest.next().and_then(|v| v.parse().ok()).ok_or("--riders needs a count")?,
             "--drone" => drone = Some(rest.next().and_then(|v| v.parse().ok()).ok_or("--drone needs metres")?),
             "--raise" => raise = rest.next().and_then(|v| v.parse().ok()).ok_or("--raise needs metres")?,
@@ -105,7 +109,7 @@ fn args() -> Result<Args, String> {
             _ => positional.push(PathBuf::from(arg)),
         }
     }
-    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--light <name>[,<name>]] [--perf <rounds>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m] [--drone m] [--time s] [--look x,y,h,x,y,h] [--sequence n,s] [--riders n [--bunch]]";
+    let usage = "usage: ride-viewer [--design <aeolia.json> [--route <id> --km <n>]] [<recording.zwl[.gz]>] <out.png> [--size WxH] [--gl] [--atmosphere <file>] [--light <name>[,<name>]] [--perf <rounds>] [--no-ground] [--near-kind k[/variant][:n]] [--crowd] [--raise m] [--drone m] [--time s] [--look x,y,h,x,y,h] [--sequence n,s] [--riders n [--bunch]] [--high]";
     let route = route.map(|r| (r, km));
     let (recording, out) = match (positional.len(), route.is_some() && design.is_some()) {
         (1, true) => (None, positional.remove(0)),
@@ -115,7 +119,7 @@ fn args() -> Result<Args, String> {
     for l in &lights {
         light::atmosphere(l)?;
     }
-    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, lights, perf, ground, near_kind, crowd, raise, drone, time, look, sequence, riders, bunch })
+    Ok(Args { recording, design, route, out, size, gl, assets, pose, atmosphere, lights, perf, ground, near_kind, crowd, raise, drone, time, look, sequence, riders, bunch, high })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -225,6 +229,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         scene.camera.transform = glam::camera::rh::view::look_at_mat4(eye, at, glam::Vec3::Y).inverse();
         scene.camera.field_of_view = 34.0;
         scene.view = 3;
+    }
+    if let (Some(w), Some((id, km)), true) = (&world, &args.route, args.high) {
+        let p = w.route(id).ok_or_else(|| format!("no route {id}"))?.position(km * 1000.0);
+        let ahead = glam::Vec3::new(p.heading.cos() as f32, 0.0, -(p.heading.sin() as f32));
+        let at = scene.focus;
+        let eye = at - ahead * 16.0 + glam::Vec3::Y * 10.0;
+        scene.camera.transform = glam::camera::rh::view::look_at_mat4(eye, at + ahead * 12.0, glam::Vec3::Y).inverse();
+        scene.camera.field_of_view = 56.0;
+        scene.view = 4;
     }
     if let Some([x, y, h, tx, ty, th]) = args.look {
         let (eye, at) = (glam::Vec3::new(x, h, -y), glam::Vec3::new(tx, th, -ty));

@@ -118,7 +118,7 @@ fn vs_tree(v: VertexIn) -> TreeOut {
 
 // Dithered out of the drone's line to you, on a pattern of its own so it doesn't pair with the LOD crossfade's.
 fn sighted_out(in: TreeOut) -> bool {
-    return ign(in.clip.xy + vec2<f32>(17.0, 41.0), g.sun_color.w) >= sight_keep(in.world);
+    return sighted(in.clip.xy, in.world);
 }
 
 @fragment

@@ -36,8 +36,3 @@ fn skin_matrix_before(j: vec4<u32>, w: vec4<f32>) -> mat4x4<f32> {
     return joints[b.x] * w.x + joints[b.y] * w.y + joints[b.z] * w.z + joints[b.w] * w.w;
 }
 
-// Interleaved gradient noise, shifting each frame so TAA blends cut-outs and crossovers.
-fn ign(pixel: vec2<f32>, time: f32) -> f32 {
-    let p = pixel + 5.588238 * (floor(time * 60.0) % 64.0);
-    return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
-}

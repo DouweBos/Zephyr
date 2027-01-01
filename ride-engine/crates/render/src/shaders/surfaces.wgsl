@@ -1,8 +1,13 @@
 // The rest of the surface materials: plain paint, riders, leaves, window glass, bark, the Stelvio's snow walls and ice.
 // Terrain, road, water and the masonry live in their own files (terrain.wgsl, road.wgsl, water.wgsl, paint.wgsl).
+// Occluders dissolve out of the high camera's sight line only in the SIGHTED build of this module (setup.rs), so
+// every other view keeps pipelines that never discard.
 
 @fragment
 fn fs_plain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    if (SIGHTED && sighted(in.clip.xy, in.world)) {
+        discard;
+    }
     return shade(in, front, in.color.rgb, in.normal, 0.6, 0.5, 0u);
 }
 
@@ -16,6 +21,9 @@ fn fs_rider(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
 
 @fragment
 fn fs_foliage(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    if (SIGHTED && sighted(in.clip.xy, in.world)) {
+        discard;
+    }
     let p = in.world.xz + in.world.y;
     let albedo = in.color.rgb * (0.85 + 0.3 * noise(p * 1.7));
     return shade(in, front, albedo, in.normal, 0.9, 0.15, 2u);
@@ -27,6 +35,9 @@ const LAMP_GLOW: f32 = 6.0;
 // toward the sky and at grazing angles. Alpha 1 is a lamp's globe, glowing warm once the lamps are lit.
 @fragment
 fn fs_glass(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    if (SIGHTED && sighted(in.clip.xy, in.world)) {
+        discard;
+    }
     if (in.color.a > 0.5) {
         let glow = vec3<f32>(1.0, 0.74, 0.4) * LAMP_GLOW * clamp(g.weather.x, 0.0, 1.0);
         return finish(in, lit(in, front, vec3<f32>(0.9, 0.88, 0.82), in.normal, 0.4, 0.5, 0u) + glow);
@@ -50,6 +61,9 @@ fn fs_glass(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
 // Bark (look.gd's pbr("pine_bark")): the photograph's mean colour as soft noise a few decimetres across.
 @fragment
 fn fs_bark(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    if (SIGHTED && sighted(in.clip.xy, in.world)) {
+        discard;
+    }
     let n = normalize(in.normal);
     let side = wall_side(in.world, n);
     let albedo = in.color.rgb * mix(0.86, 1.1, fbm(side * vec2<f32>(3.0, 1.2)));
@@ -60,6 +74,9 @@ fn fs_bark(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
 // wet at the foot; crest and back are clean snow. Any steep face counts as cut: the model's axes don't reach here.
 @fragment
 fn fs_snow_wall(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    if (SIGHTED && sighted(in.clip.xy, in.world)) {
+        discard;
+    }
     let n = normalize(in.normal);
     let world = in.world;
     let rise = world.y - in.origin.y + 0.1;

@@ -182,6 +182,8 @@ pub struct Renderer {
     /// Whether the ground cover (grass, shrubs, farms, woods) draws; off to measure what it costs.
     pub ground_cover: bool,
     surfaces: Vec<(Material, wgpu::RenderPipeline)>,
+    /// The occluders' pipelines that dissolve out of the high camera's sight line (`common.wgsl`'s `sighted`).
+    sighted: Vec<(Material, wgpu::RenderPipeline)>,
     sky: sky::Sky,
     shadow_pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,

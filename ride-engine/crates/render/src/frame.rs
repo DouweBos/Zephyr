@@ -61,7 +61,7 @@ impl Renderer {
             haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
             shadow: [if focus.is_some() { shadow::RIDERS_RADIUS_M } else { start + shadow::SPLITS[0] }, start + shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
             shadow_far: [start + shadow::SPLITS[shadow::FAR], 0.0, 0.0, 0.0],
-            sight: drone_sight(scene, eye),
+            sight: if self.skips("sight") { [0.0; 4] } else { sight(scene, eye) },
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
             view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
             sky_sunward: look.sky_sunward.extend(look.sun_bearing).to_array(),
@@ -206,8 +206,9 @@ impl Renderer {
             });
             pass.set_bind_group(0, &bind_group, &[]);
             let surfaces = &self.surfaces;
+            let sighted = if scene.view == HIGH && !self.skips("sight") { self.sighted.as_slice() } else { &[] };
             let select = |pass: &mut wgpu::RenderPass<'_>, m: Material| {
-                let (_, pipeline) = surfaces.iter().find(|(s, _)| *s == m).unwrap();
+                let (_, pipeline) = sighted.iter().chain(surfaces.iter()).find(|(s, _)| *s == m).unwrap();
                 pass.set_pipeline(pipeline);
                 true
             };
@@ -304,6 +305,7 @@ impl Renderer {
 
 /// Frame view 3, RideCamera's drone.
 const DRONE: u8 = 3;
+const HIGH: u8 = 4;
 
 /// How far the shadow cascades start from the eye: the drone looks down through 30-odd metres of air, which would leave
 /// the riders and the ground they stand on to the coarse far cascade, redrawn every other frame; 0 for other cameras.
@@ -315,15 +317,19 @@ fn shadow_start(scene: &Scene, eye: Vec3) -> f32 {
     ((scene.focus.distance(eye) - 10.0) / 4.0).floor().max(0.0) * 4.0
 }
 
-/// The drone's line to what it frames (`common.wgsl`'s `sight_keep`): the point down its view nearest you, and whether
-/// the trees in that line dissolve; off for every other camera.
-fn drone_sight(scene: &Scene, eye: Vec3) -> [f32; 4] {
-    if scene.view != DRONE {
-        return [0.0; 4];
+/// The camera's line to what it frames (`common.wgsl`'s `sight_keep`) and what dissolves in it: the drone's, to the
+/// point down its view nearest you, through trees (w 1); the high camera's, to your middle, through trees and
+/// buildings (w 2); off for every other camera.
+fn sight(scene: &Scene, eye: Vec3) -> [f32; 4] {
+    match scene.view {
+        DRONE => {
+            let forward = -scene.camera.transform.z_axis.xyz().normalize_or_zero();
+            let reach = (scene.focus - eye).dot(forward).clamp(5.0, 200.0);
+            (eye + forward * reach).extend(1.0).to_array()
+        }
+        HIGH => (scene.focus + Vec3::Y * 1.0).extend(2.0).to_array(),
+        _ => [0.0; 4],
     }
-    let forward = -scene.camera.transform.z_axis.xyz().normalize_or_zero();
-    let reach = (scene.focus - eye).dot(forward).clamp(5.0, 200.0);
-    (eye + forward * reach).extend(1.0).to_array()
 }
 
 /// The Halton (2, 3) sequence, centred on the pixel: the jitter the temporal resolve accumulates over.
