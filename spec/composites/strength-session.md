@@ -73,6 +73,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Not applicable | A live guided session, done with the iPhone or Mac |
 
 ## Open questions

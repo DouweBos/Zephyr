@@ -76,6 +76,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      | Level card, page, in-ride toast, ride moment |
 | iPhone | Leads | Level card, page, companion toast, and a notification for a level or badge a provider's ride earns while Zephyr is closed (sent by the backend after a webhook ride) |
+| iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions

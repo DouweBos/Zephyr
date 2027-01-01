@@ -69,6 +69,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Not applicable | The landing page is web only |
 | iPhone | Not applicable | The landing page is web only |
+| iPad | Not applicable | The landing page is web only |
 | Web | Leads | |
 
 ## Open questions

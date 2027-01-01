@@ -58,6 +58,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac      | Leads          | Stills and snapshots render offscreen through the ride engine, no window; no labels on the stills (assets-show gives the counts) and no wireframe |
 | iPhone   | Not applicable | A world tool |
+| iPad | Not applicable | A world tool |
 | Web | Not applicable | A world tool |
 
 ## Open questions

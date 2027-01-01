@@ -114,6 +114,7 @@ extension View {
             )
             .shadow(color: selected ? Theme.accent.opacity(0.25) : .clear, radius: 10, y: 4)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+            .pointerHover()
             .animation(.easeOut(duration: 0.15), value: selected)
     }
 }

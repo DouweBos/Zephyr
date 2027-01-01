@@ -57,6 +57,7 @@ struct ZephyrApp: App {
         }
         #else
         WindowGroup("Zephyr", id: "main") { main }
+            .commands { PadCommands(riders: riders) }
         #endif
     }
 

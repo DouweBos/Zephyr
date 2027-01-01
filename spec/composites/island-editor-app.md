@@ -103,6 +103,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Leads | the server: commands, map, world and model streams |
 | iPhone | Not applicable | a Mac developer tool |
+| iPad | Not applicable | a Mac developer tool |
 | Web | Leads | the page: map editing, the world in 3D with its models picked, moved, turned, scaled, placed and deleted, and the model catalogue, drawn by the Ride engine in WebAssembly |
 
 ## Open questions

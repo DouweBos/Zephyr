@@ -85,6 +85,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | Open With checked through the open-URL handler and the declared document types, not by Finder |
 | iPhone | Leads | Checked in snapshot renders at 390 pt, not on a device; Files and the share sheet not tried on a device |
+| iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions

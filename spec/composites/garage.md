@@ -91,6 +91,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | Route picker card and Settings; the stage is drawn by the ride engine; rides take the frame and wheels' numbers |
 | iPhone | Drift | Settings; the stage is now drawn by the ride engine as on the Mac (`RustGaragePreview`), not the RealityKit turntable the Stage line and the ride-engine rule confirm; awaiting re-confirmation. The shop and stages show and buy as on the Mac; the iPhone doesn't ride, so the bike's numbers only matter on the Mac |
+| iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions

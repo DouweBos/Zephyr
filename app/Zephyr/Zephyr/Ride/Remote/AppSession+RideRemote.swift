@@ -149,7 +149,7 @@ extension AppSession {
     /// The companion comes up once for each ride the Mac opens, and goes when the ride does.
     func companionRideChanged(to id: String?) {
         guard let id else { return showsRideRemote = false }
-        guard id != companionRideShown, ride == nil else { return }
+        guard id != companionRideShown, !ridesOnThisDevice else { return }
         companionRideShown = id
         showsRideRemote = true
     }
@@ -161,6 +161,18 @@ extension AppSession {
 
     func openRideRemote() {
         showsRideRemote = true
+    }
+
+    /// This iPhone, iPad or Mac is riding itself: then it's the rider's own device, never a Mac ride's companion.
+    var ridesOnThisDevice: Bool { ride != nil || zephyrRide != nil || zephyrRideStarting != nil }
+
+    /// The banner offering a Mac's ride: only while the companion is closed and this device isn't riding.
+    var offersRideRemote: Bool { rideRemoteClient.status != nil && !showsRideRemote && !ridesOnThisDevice }
+
+    /// A ride on this iPhone or iPad shows on its own lock screen as a Mac's does through the companion; nil ends it.
+    func showOwnRideActivity() {
+        guard case .status(let status) = rideRemoteMessage else { return companionActivity.show(nil) }
+        companionActivity.show(status)
     }
 
     func closeRideRemote() {

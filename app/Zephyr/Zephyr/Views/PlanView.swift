@@ -18,59 +18,85 @@ struct PlanView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                    if app.training.isOffline { NeedsConnectionNote { Task { await app.training.refresh() } } }
-                    if let shaped = ShapeTrainingModel.summary(of: app.training.profile.trainingBias) {
-                        Banner(symbol: "slider.horizontal.3", message: "Shaped: \(shaped).", tone: .positive,
-                               actionTitle: "Change", action: { showsShaping = true })
-                            .plannerAction(app.training.canPlan)
+            WideColumnsReader { wide in
+                if wide {
+                    HStack(spacing: 0) {
+                        weekList.wideListColumn()
+                        Divider()
+                        detail
                     }
-                    if weeks.isEmpty {
-                        EmptyStateView(systemImage: "calendar", title: "No plan yet",
-                                       subtitle: "Finish onboarding and Zephyr builds your next weeks.")
-                    }
-                    ForEach(weeks) { week in
-                        WeekSection(week: week, zoom: zoom)
-                    }
-                    Text("Zephyr plans three weeks ahead and re-plans every week from what you actually rode.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.textSecondary)
+                    .background(Theme.background)
+                    .sessionDestination(for: .plan, namespace: zoom, pushes: false)
+                } else {
+                    weekList.sessionDestination(for: .plan, namespace: zoom)
                 }
-                .padding(Theme.Spacing.lg)
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
             }
-            .background(Theme.background)
             .navigationTitle("Plan")
-            .toolbar {
-                #if os(iOS)
-                ToolbarItem(placement: .secondaryAction) {
-                    NavigationLink { LibraryContent() } label: { Label("Library", systemImage: "books.vertical") }
-                }
-                #endif
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button { app.perform(.sendWorkouts) } label: { Label("Send workouts", systemImage: "paperplane") }
-                        Group {
-                            Button { Task { await app.training.refreshPlan() } } label: {
-                                Label("Re-plan from my rides", systemImage: "arrow.triangle.2.circlepath")
-                            }
-                            Button { app.perform(.replanTired) } label: { Label("Ease the next days", systemImage: "battery.25percent") }
-                            Button { showsShaping = true } label: { Label("Shape your training", systemImage: "slider.horizontal.3") }
-                        }
-                        .plannerAction(app.training.canPlan)
-                    } label: {
-                        Label("Plan actions", systemImage: "ellipsis.circle")
-                    }
-                }
-            }
-            .sessionDestination(for: .plan, namespace: zoom)
+            .toolbar { toolbar }
             .sheet(isPresented: $showsShaping) {
                 NavigationStack { ShapeTrainingView(isSheet: true) }
                     #if os(macOS)
                     .frame(minWidth: 560, minHeight: 680)
                     #endif
+            }
+        }
+    }
+
+    /// Beside the weeks on a wide iPad: the session opened, else the next planned.
+    @ViewBuilder private var detail: some View {
+        if let id = WideColumns.planDetail(open: app.openSessionID, weeks: weeks, now: .now) {
+            SessionDetailView(sessionID: id).id(id).frame(maxWidth: .infinity)
+        } else {
+            Color.clear.frame(maxWidth: .infinity)
+        }
+    }
+
+    private var weekList: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                if app.training.isOffline { NeedsConnectionNote { Task { await app.training.refresh() } } }
+                if let shaped = ShapeTrainingModel.summary(of: app.training.profile.trainingBias) {
+                    Banner(symbol: "slider.horizontal.3", message: "Shaped: \(shaped).", tone: .positive,
+                           actionTitle: "Change", action: { showsShaping = true })
+                        .plannerAction(app.training.canPlan)
+                }
+                if weeks.isEmpty {
+                    EmptyStateView(systemImage: "calendar", title: "No plan yet",
+                                   subtitle: "Finish onboarding and Zephyr builds your next weeks.")
+                }
+                ForEach(weeks) { week in
+                    WeekSection(week: week, zoom: zoom)
+                }
+                Text("Zephyr plans three weeks ahead and re-plans every week from what you actually rode.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .padding(Theme.Spacing.lg)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Theme.background)
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        #if os(iOS)
+        ToolbarItem(placement: .secondaryAction) {
+            NavigationLink { LibraryContent() } label: { Label("Library", systemImage: "books.vertical") }
+        }
+        #endif
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button { app.perform(.sendWorkouts) } label: { Label("Send workouts", systemImage: "paperplane") }
+                Group {
+                    Button { Task { await app.training.refreshPlan() } } label: {
+                        Label("Re-plan from my rides", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    Button { app.perform(.replanTired) } label: { Label("Ease the next days", systemImage: "battery.25percent") }
+                    Button { showsShaping = true } label: { Label("Shape your training", systemImage: "slider.horizontal.3") }
+                }
+                .plannerAction(app.training.canPlan)
+            } label: {
+                Label("Plan actions", systemImage: "ellipsis.circle")
             }
         }
     }

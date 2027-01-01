@@ -64,6 +64,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | Long-press drag, or Move to from the context menu (observed) |
+| iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions

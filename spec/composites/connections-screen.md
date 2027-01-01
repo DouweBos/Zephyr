@@ -83,6 +83,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | Garmin gets no ride FIT: its partner API has no upload (decided 2026-12-29) |
 | iPhone | Leads | Reached from Settings |
+| iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Leads | Built on the backend like the apps; no Zwift folder |
 
 ## Open questions

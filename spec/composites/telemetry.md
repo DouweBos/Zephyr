@@ -85,6 +85,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| iPad | Matches | As the iPhone |
 | Web | Matches | Built (`web/src/app/lib/telemetry.ts`), inert until `VITE_POSTHOG_KEY` is set; see [Zephyr for web](web-app.md) |
 
 ## Open questions

@@ -114,6 +114,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac      | Leads          | Zephyr World draws it with photographed materials; the gates' veils are live windows |
 | iPhone   | Not applicable | The ride companion |
+| iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web | Not applicable | Zephyr Ride on the web (`ride_web`) keeps the gates' painted veil, drawing no window. Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions

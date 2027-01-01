@@ -278,6 +278,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac | Drift | Since the move to the Rust engine the world draws no name tags over riders and no event arches, painted lines or crowd barriers (the course layout reaches only the flat view and minimap) (2026-12-30). Rides draw in the Rust ride engine in Zephyr's window under the HUD, the engine building the world from the design round its camera (Rules); Zephyr World's Godot renderer is deleted (step 5). Load times and frame times: [Ride engine](ride-engine.md)'s conformance. Brick footpaths where a town meets the cycle lanes are the towns' existing kerbed paver footpaths; none are added out in the polder |
 | iPhone   | Not applicable | The ride companion |
+| iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions

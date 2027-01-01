@@ -105,6 +105,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac      | Leads          | Every placed model is a file: 14 from `make_buildings.py`, 83 from `make_scenery.py` |
 | iPhone   | Not applicable | The ride companion has no world |
+| iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web      | Leads          | The engine's page fetches the same files (`assets::MODELLED`) |
 
 ## Open questions

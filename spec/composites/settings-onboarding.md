@@ -125,6 +125,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| iPad | Matches | As the iPhone; Settings is a sidebar item at regular width (observed) |
 | Web | Drift | Settings and onboarding are built without Health reading, calendar, trainer, Zephyr Ride, Claude or Updates; see [Zephyr for web](web-app.md) |
 
 ## Open questions

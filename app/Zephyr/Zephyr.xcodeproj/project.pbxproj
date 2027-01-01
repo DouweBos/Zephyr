@@ -419,7 +419,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# The generated and modelled asset files the ride engine dresses the world with, and Aeolia's baked level; Debug builds\n# read the repository's (RustWorld). The design and climbs it builds the world from ship in ZephyrKit's resource bundle.\n[ \"$PLATFORM_NAME\" = macosx ] || exit 0\nif [ \"$CONFIGURATION\" != Release ] && [ \"${ZEPHYR_BUNDLE_WORLD:-NO}\" != YES ]; then exit 0; fi\nfor DIR in generated models; do\n  SRC=\"$SRCROOT/../../world/assets/$DIR\"\n  DEST=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/WorldAssets/$DIR\"\n  mkdir -p \"$DEST\"\n  rsync -a --delete --include '*/' --include '*.glb' --include '*.png' --include '*.json' --include '*.r8' --exclude '*' \"$SRC/\" \"$DEST/\"\ndone\nLEVEL=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/WorldLevel/aeolia\"\nmkdir -p \"$LEVEL\"\nrsync -a --delete --exclude 'overrides' \"$SRCROOT/../../world/level/aeolia/\" \"$LEVEL/\"\n";
+			shellScript = "# The generated and modelled asset files the ride engine dresses the world with, and Aeolia's baked level, on every\n# platform that rides; Debug builds read the repository's (RustWorld). The design and climbs it builds the world from ship in ZephyrKit's resource bundle.\nif [ \"$CONFIGURATION\" != Release ] && [ \"${ZEPHYR_BUNDLE_WORLD:-NO}\" != YES ]; then exit 0; fi\nfor DIR in generated models; do\n  SRC=\"$SRCROOT/../../world/assets/$DIR\"\n  DEST=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/WorldAssets/$DIR\"\n  mkdir -p \"$DEST\"\n  rsync -a --delete --include '*/' --include '*.glb' --include '*.png' --include '*.json' --include '*.r8' --exclude '*' \"$SRC/\" \"$DEST/\"\ndone\nLEVEL=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/WorldLevel/aeolia\"\nmkdir -p \"$LEVEL\"\nrsync -a --delete --exclude 'overrides' \"$SRCROOT/../../world/level/aeolia/\" \"$LEVEL/\"\n";
 			showEnvVarsInLog = 0;
 		};
 		BE4106102F90000000C0FFEE /* Embed Claude CLI */ = {
@@ -559,7 +559,7 @@
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -620,7 +620,7 @@
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
@@ -645,7 +645,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Zephyr;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Zephyr controls your smart trainer and talks to your Garmin Edge over Bluetooth.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Zephyr connects your smart trainer, power meter, heart rate and cadence sensors and smart fan over Bluetooth, and on the Mac talks to your Garmin Edge.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Zephyr keeps your planned sessions in a calendar of its own, updating and removing its events as your plan changes.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zephyr checks the forecast where you ride, so it can swap sessions before the weather turns.";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Zephyr controls Music and Zwift from your Garmin Edge.";
@@ -654,6 +654,7 @@
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -698,7 +699,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Zephyr;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Zephyr controls your smart trainer and talks to your Garmin Edge over Bluetooth.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Zephyr connects your smart trainer, power meter, heart rate and cadence sensors and smart fan over Bluetooth, and on the Mac talks to your Garmin Edge.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Zephyr keeps your planned sessions in a calendar of its own, updating and removing its events as your plan changes.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Zephyr checks the forecast where you ride, so it can swap sessions before the weather turns.";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Zephyr controls Music and Zwift from your Garmin Edge.";
@@ -707,6 +708,7 @@
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -831,7 +833,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -862,7 +864,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
 				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Manual;
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "match AppStore $(ZEPHYR_BUNDLE_ID_PREFIX).widgets";

@@ -1,7 +1,7 @@
 // Views/RootView.swift
 // Zephyr
 //
-// The shell: a tab bar on iPhone, a sidebar on the Mac, and the sheets every tab can raise.
+// The shell: a sidebar on the Mac and a wide iPad, a tab bar on iPhone and a narrow iPad, and the sheets every tab can raise.
 // Signed out it's read only: sample plans and the catalog.
 
 import SwiftUI
@@ -9,11 +9,8 @@ import ZephyrKit
 
 struct RootView: View {
     @Environment(AppSession.self) private var app
-    @Environment(Riders.self) private var riders: Riders?
-    #if os(macOS)
-    /// The sidebar folds away while Zephyr Ride rides, so the world has the window, and comes back as it was.
-    @State private var columns = NavigationSplitViewVisibility.automatic
-    @State private var columnsBeforeRide: NavigationSplitViewVisibility?
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
 
     var body: some View {
@@ -25,11 +22,15 @@ struct RootView: View {
                     .background(Theme.background)
             } else {
                 #if os(iOS)
-                tabs
+                if style.isSidebar {
+                    SidebarShell(style: style) { content(for: $0) }
+                } else {
+                    TabBarShell { content(for: $0) }
+                }
                 #else
                 DockedPanelSplit(showsPanel: showsAssistant,
                                  width: Binding(get: { app.assistant.panelWidth }, set: { app.assistant.panelWidth = $0 })) {
-                    sidebar
+                    SidebarShell(style: .macSidebar) { content(for: $0) }
                 } panel: {
                     AssistantPanel()
                 }
@@ -41,6 +42,8 @@ struct RootView: View {
         .overlay(alignment: .bottom) { toast }
         #if os(iOS)
         .overlay(alignment: .top) { rideRemoteBanner }
+        // A ride on the device has the whole screen, clock and all.
+        .statusBarHidden(app.zephyrRide != nil)
         .fullScreenCover(isPresented: Binding(get: { app.showsRideRemote }, set: { if !$0 { app.closeRideRemote() } })) {
             RideRemoteView(status: app.rideRemoteClient.status, course: app.rideRemoteClient.course,
                            macVersion: app.rideRemoteClient.macVersion, isReconnecting: app.rideRemoteClient.isReconnecting,
@@ -73,69 +76,12 @@ struct RootView: View {
     }
 
     #if os(iOS)
-    private var tabs: some View {
-        @Bindable var app = app
-        return TabView(selection: $app.selectedTab) {
-            ForEach(AppTab.tabs(signedIn: app.isSignedIn)) { tab in
-                Tab(tab.title, systemImage: tab.symbol, value: tab) { content(for: tab) }
-            }
-        }
-    }
-
+    /// The iPad's sidebar only at regular width: Slide Over and the narrow side of Split View get the iPhone's tabs.
+    private var style: ShellStyle { .iOS(isPad: DeviceIdiom.isPad, regularWidth: sizeClass == .regular) }
     #else
-    private var sidebar: some View {
-        @Bindable var app = app
-        return NavigationSplitView(columnVisibility: $columns) {
-            List(selection: Binding(get: { app.selectedTab }, set: { if let tab = $0 { app.select(tab) } })) {
-                ForEach(AppTab.tabs(signedIn: app.isSignedIn)) { tab in
-                    Label(tab.title, systemImage: tab.symbol).tag(tab)
-                }
-            }
-            .navigationTitle("Zephyr")
-            .navigationSplitViewColumnWidth(min: 180, ideal: 210)
-            .safeAreaInset(edge: .bottom) { riderSwitcher }
-        } detail: {
-            content(for: app.selectedTab)
-        }
-        .onChange(of: app.zephyrRide != nil, initial: true) { _, riding in foldSidebar(riding) }
-        .toolbar {
-            if app.isSignedIn {
-                ToolbarItem(placement: .primaryAction) {
-                    Toggle(isOn: Binding(get: { app.assistant.isPanelOpen }, set: { _ in app.perform(.toggleAssistant) })) {
-                        Label("Assistant", systemImage: "sparkles")
-                    }
-                    .toggleStyle(.button)
-                    .labelStyle(.iconOnly)
-                    .help(app.assistant.isPanelOpen ? "Hide Assistant (⌃⌘A)" : "Show Assistant (⌃⌘A)")
-                }
-            }
-        }
-    }
-
     /// Docked beside every screen once signed in; Zephyr Ride's world takes the whole window.
     private var showsAssistant: Bool {
         app.isSignedIn && app.assistant.isPanelOpen && app.zephyrRide == nil
-    }
-
-    /// Who rides now, at the sidebar's foot; absent outside the multi-rider host (previews of a lone session).
-    @ViewBuilder private var riderSwitcher: some View {
-        if let riders {
-            RiderSwitcher(active: riders.active, choices: riders.choices, isRiding: riders.isRiding,
-                          switchTo: { rider in Task { await riders.switchTo(rider) } }, add: riders.addRider,
-                          showPicker: riders.showPicker, startsAs: riders.startsWithoutAsking, askAtLaunch: riders.askAtLaunch)
-                .padding(.horizontal, Theme.Spacing.md)
-                .padding(.vertical, Theme.Spacing.sm)
-        }
-    }
-
-    private func foldSidebar(_ riding: Bool) {
-        if riding {
-            columnsBeforeRide = columnsBeforeRide ?? columns
-            columns = .detailOnly
-        } else if let before = columnsBeforeRide {
-            columns = before
-            columnsBeforeRide = nil
-        }
     }
     #endif
 
@@ -155,7 +101,7 @@ struct RootView: View {
 
     #if os(iOS)
     @ViewBuilder private var rideRemoteBanner: some View {
-        if let status = app.rideRemoteClient.status, !app.showsRideRemote, app.ride == nil {
+        if let status = app.rideRemoteClient.status, app.offersRideRemote {
             RideRemoteBanner(status: status, open: app.openRideRemote)
                 .padding(.horizontal, Theme.Spacing.lg)
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -163,25 +109,27 @@ struct RootView: View {
     }
     #endif
 
-    /// Clear of the tab bar on iPhone.
-    #if os(iOS)
-    private static let toastInset: CGFloat = 64
-    #else
-    private static let toastInset = Theme.Spacing.xl
-    #endif
+    /// Clear of the tab bar on iPhone and a narrow iPad.
+    private var toastInset: CGFloat {
+        #if os(iOS)
+        style.isSidebar ? Theme.Spacing.xl : 64
+        #else
+        Theme.Spacing.xl
+        #endif
+    }
 
     @ViewBuilder private var toast: some View {
         if let message = app.toast {
             GlassToast(symbol: "checkmark.circle", message: message, onDismiss: { app.dismissToast() })
                 .padding(.horizontal, Theme.Spacing.lg)
-                .padding(.bottom, Self.toastInset)
+                .padding(.bottom, toastInset)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }
 
 extension View {
-    /// Full screen on iPhone; a large sheet on the Mac.
+    /// Full screen on iPhone and iPad; a large sheet on the Mac.
     func rideCover<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         #if os(iOS)
         fullScreenCover(isPresented: isPresented, content: content)

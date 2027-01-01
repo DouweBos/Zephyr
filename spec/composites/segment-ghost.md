@@ -74,6 +74,7 @@ Status: confirmed by @DouweBos (Douwe), 2026-12-31
 | -------- | ---------- | ----- |
 | Mac      | Leads      | Built 2026-12-31 |
 | iPhone   | Drift      | The gap in the companion's segment card; no world to draw a ghost in; no leaderboard place or head-to-head yet |
+| iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web      | Missing    | The web ride doesn't fetch segment results yet |
 
 ## Open questions

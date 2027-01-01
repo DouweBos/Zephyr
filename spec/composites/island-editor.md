@@ -128,6 +128,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Leads | model, CLI, MCP, asset commands and `serve` built in the Rust `island` crate; the Swift tool was deleted on 2026-12-30, its transcript frozen as the Rust test's fixture (help and MCP's tool list updated for the placed models' commands, 2026-12-30) |
 | iPhone | Not applicable | a Mac developer tool |
+| iPad | Not applicable | a Mac developer tool |
 | Web | Not applicable | a Mac developer tool; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions

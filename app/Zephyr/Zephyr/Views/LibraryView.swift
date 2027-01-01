@@ -26,6 +26,8 @@ struct LibraryContent: View {
     @State private var importError: String?
     @State private var readsFile = false
     @State private var section = LibrarySection.rides
+    /// The workout beside the list on a wide iPad; the first until one is picked.
+    @State private var picked: String?
 
     private var templates: [WorkoutTemplate] { WorkoutLibrary.families.filter(matches) }
     private var custom: [WorkoutTemplate] { app.isSignedIn ? app.training.customTemplates.filter(matches) : [] }
@@ -38,7 +40,18 @@ struct LibraryContent: View {
     var body: some View {
         CatalogGate {
             switch section {
-            case .rides: list
+            case .rides:
+                WideColumnsReader { wide in
+                    if wide {
+                        HStack(spacing: 0) {
+                            list(wide: true).wideListColumn()
+                            Divider()
+                            detail
+                        }
+                    } else {
+                        list(wide: false)
+                    }
+                }
             case .strength: StrengthLibraryList(section: $section, equipment: app.training.profile.equipment)
             }
         }
@@ -64,7 +77,28 @@ struct LibraryContent: View {
             }
     }
 
-    private var list: some View {
+    @ViewBuilder private var detail: some View {
+        let all = custom + templates
+        if let template = all.first(where: { $0.id == picked }) ?? all.first {
+            WorkoutTemplateDetail(template: template).id(template.id).frame(maxWidth: .infinity)
+        } else {
+            Color.clear.frame(maxWidth: .infinity)
+        }
+    }
+
+    /// Pushes its detail, or on a wide iPad shows it beside the list.
+    @ViewBuilder private func row(_ template: WorkoutTemplate, wide: Bool) -> some View {
+        if wide {
+            Button { picked = template.id } label: { TemplateRow(template: template) }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(picked == template.id ? .isSelected : [])
+        } else {
+            NavigationLink { WorkoutTemplateDetail(template: template) } label: { TemplateRow(template: template) }
+                .buttonStyle(.plain)
+        }
+    }
+
+    private func list(wide: Bool) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.md) {
                 LibrarySectionPicker(section: $section)
@@ -76,22 +110,12 @@ struct LibraryContent: View {
                 }
                 if !custom.isEmpty {
                     Text("YOUR WORKOUTS").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
-                    ForEach(custom) { template in
-                        NavigationLink { WorkoutTemplateDetail(template: template) } label: {
-                            TemplateRow(template: template)
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    ForEach(custom) { row($0, wide: wide) }
                 }
                 Text("\(templates.count) workouts")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
-                ForEach(templates) { template in
-                    NavigationLink { WorkoutTemplateDetail(template: template) } label: {
-                        TemplateRow(template: template)
-                    }
-                    .buttonStyle(.plain)
-                }
+                ForEach(templates) { row($0, wide: wide) }
             }
             .padding(Theme.Spacing.lg)
             .frame(maxWidth: 720)
@@ -163,6 +187,7 @@ private struct TemplateRow: View {
             WorkoutProfileView(steps: template.steps, height: 32)
         }
         .card(padding: Theme.Spacing.md)
+        .pointerHover()
         .accessibilityElement(children: .combine)
     }
 

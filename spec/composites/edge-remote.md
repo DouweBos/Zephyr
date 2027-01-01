@@ -75,6 +75,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac      | Leads          |       |
 | iPhone   | Not applicable | Mac-only by design |
+| iPad | Not applicable | Mac-only by design: the Edge pairs with the Mac |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions

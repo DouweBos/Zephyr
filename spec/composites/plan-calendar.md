@@ -92,6 +92,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Not applicable | EventKit is Apple only; an iCal subscription feed comes later ([Zephyr for web](web-app.md)) |
 
 ## Open questions

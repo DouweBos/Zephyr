@@ -167,6 +167,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac | Not applicable | This spec is the web client; the Mac's screens have their own specs |
 | iPhone | Not applicable | This spec is the web client; the iPhone's screens have their own specs |
+| iPad | Not applicable | This spec is the web client; the iPad's screens have their own specs |
 | Web | Drift | Shell, sign-in, onboarding, Today with the re-plan banner, Plan with session detail, Send workouts, How it went and Shape with its held-back reasons, Progress with achievements and activities (stream charts, zones, laps, the route, View on Strava and the effort rating), Library with workout detail, builder and import, Sample plans, Settings with the training area, Zephyr Ride (2026-12-30, awaiting Douwe's confirmation), and Connections (OAuth back to `/app/connections`, Import rides and ride files, Send the next 7 days, intervals.icu's calendar and backfill) are built on the backend, refreshed through the changes cursor; what differs from the apps is under Platform notes |
 
 ## Open questions

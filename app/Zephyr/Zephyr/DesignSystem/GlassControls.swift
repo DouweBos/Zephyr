@@ -34,6 +34,7 @@ struct GlassIconButton: View {
     var body: some View {
         Button(action: action) { GlassIcon(symbol: symbol, tint: tint, isOn: isOn, size: size) }
             .buttonStyle(.plain)
+            .pointerHover(.highlight)
             .accessibilityLabel(label)
     }
 }

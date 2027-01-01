@@ -130,6 +130,7 @@ Status: observed
 | -------- | ------ | ----- |
 | Mac      | Leads  | Step 1 (2026-12-30): the engine draws Aeolia from the baked level alone when one is there (`ride_engine_load_level`; the design is still handed over first, and read only with an imported island moored), the climb islands included; the level is in git (`world/level/aeolia`, about 77 MB) and a Release build (and a Debug one with `ZEPHYR_BUNDLE_WORLD=YES`) bundles it as `Resources/WorldLevel/aeolia` beside `WorldAssets` and loads it from there; a Debug build otherwise loads the checkout's, and `ZEPHYR_AEOLIA_LEVEL` names another (2026-12-30). Junction and road-change pieces are built (step 3's meshing), picked from the design's roads unless `roads.json` names a junction's. Step 2: models are picked, moved, turned, scaled, added, duplicated, locked and deleted in the editor's World view, written into the level's files; a junction's piece is picked there too; design edits re-bake the tiles round them |
 | iPhone   | Drift  | Not built; follows the Mac when the iPhone rides |
+| iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web      | Drift  | Step 1: the workers fetch the level's tiles from `design/level/` (laid out by `web/build.sh` from the level in git), the rest from `aeolia.json`, with the same pieces through the `meshes` crate, and `roads.json` for the named pieces; it doesn't build from the level alone yet |
 
 ## Open questions

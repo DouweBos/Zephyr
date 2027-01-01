@@ -91,6 +91,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac | Leads | |
 | iPhone | Leads | |
+| iPad | Matches | As the iPhone |
 | Web | Missing | Not built; see [Zephyr for web](web-app.md) |
 
 ## Open questions

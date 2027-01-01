@@ -83,6 +83,7 @@ Status: observed
 | -------- | ---------- | ----- |
 | Mac      | Leads      |       |
 | iPhone   | Leads      |       |
+| iPad | Matches | The Mac's layout at regular width, the iPhone's at compact ([iPad](ipad.md)); checked on the simulator (observed) |
 | Web | Drift | Built on the backend, with the strength section (observed); what differs is in [Zephyr for web](web-app.md) |
 
 ## Open questions

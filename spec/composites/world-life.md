@@ -104,6 +104,7 @@ Status: observed
 | -------- | -------------- | ----- |
 | Mac | Leads | The ride engine animates the fans, animals, flags and bunting, and draws the harbours, boats and birds |
 | iPhone   | Not applicable | The ride companion |
+| iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |
 
 ## Open questions
