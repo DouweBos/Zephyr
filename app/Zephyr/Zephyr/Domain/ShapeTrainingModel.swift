@@ -81,6 +81,11 @@ final class ShapeTrainingModel {
         return true
     }
 
+    /// The focuses the rider can nudge: opted out of strength, there's no strength to nudge.
+    static func focuses(for profile: AthleteProfile) -> [NudgeFocus] {
+        NudgeFocus.allCases.filter { $0 != .strength || profile.plansStrength }
+    }
+
     /// "More threshold and sweet spot, easier VO2max", or nil when nothing is nudged.
     static func summary(of bias: TrainingBias?) -> String? {
         guard let bias, !bias.isNeutral else { return nil }

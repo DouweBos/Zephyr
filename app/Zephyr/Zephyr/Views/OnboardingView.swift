@@ -82,14 +82,14 @@ struct OnboardingView: View {
                 .card()
             VStack(spacing: Theme.Spacing.sm) { AvailabilityEditor(profile: $profile) }.card()
         case .equipment:
-            title("What do you train with?", "Indoor sessions use a smart trainer in ERG; strength sessions match your equipment.")
+            title("What do you train with?", "Indoor sessions use a smart trainer in ERG. Strength is your choice: "
+                  + "sessions for the gym, home or bodyweight, or none at all.")
             Toggle("I have a smart trainer", isOn: $profile.hasSmartTrainer).card()
-            Picker("Strength equipment", selection: $profile.equipment) {
-                ForEach(Equipment.allCases) { Text($0.title).tag($0) }
+            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                StrengthFields(profile: $profile)
+                Text(StrengthFields.explanation(for: profile)).font(.caption).foregroundStyle(Theme.textSecondary)
             }
-            .pickerStyle(.inline)
             .card()
-            Stepper("Strength sessions: \(profile.strengthPerWeek) per week", value: $profile.strengthPerWeek, in: 0...2).card()
         case .area:
             OnboardingAreaStep(area: $area)
         case .rider:

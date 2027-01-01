@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Shape } from "../src/app/screens/Shape";
 import { usePlan } from "../src/app/stores/plan";
@@ -18,6 +18,17 @@ beforeEach(() => {
 });
 
 describe("Shape your training", () => {
+  it("offers no strength nudge to a rider opted out of strength", () => {
+    mockApi({});
+    render(<Shape />);
+    expect(screen.getByRole("region", { name: "Strength" })).toBeTruthy();
+    cleanup();
+    useProfile.setState({ profile: { fields: { strengthPerWeek: { value: 0, updatedAt: 1 } }, profile: {}, onboarded: true } });
+    render(<Shape />);
+    expect(screen.queryByRole("region", { name: "Strength" })).toBeNull();
+    expect(screen.getByRole("region", { name: "VO2max" })).toBeTruthy();
+  });
+
   it("applies as one shape op and shows the backend's changed days and what the plan's rules held back", async () => {
     const calls = mockApi({
       "POST /api/plan/ops": {

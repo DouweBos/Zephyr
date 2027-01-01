@@ -72,6 +72,7 @@ struct ZephyrToolsTests {
         #expect(app.shaping.draft.amount(.threshold) == 1)
         let profile = try JSONValue.parse(await tools.call(tool: "get_profile", arguments: [:]).text)
         #expect(profile["nudges"]?.stringValue != nil)
+        #expect(profile["strength_training"]?.boolValue == true && profile["strength_where"]?.stringValue == app.training.profile.equipment.title)
         try await app.assistant.changes.undo(id: try #require(done["change_id"]?.stringValue))
         #expect(app.training.profile.trainingBias == nil)
         #expect(await tools.call(tool: "shape_training", arguments: ["nudges": [["focus": "nope"]]]).isError)

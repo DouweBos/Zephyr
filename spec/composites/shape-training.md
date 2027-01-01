@@ -13,7 +13,7 @@ Status: observed
 
 1. A line on what nudges do: Zephyr keeps the weekly load, rest days and recovery weeks, and says when a rule holds a nudge back.
 2. After applying, a "What changed" card: each day of the next two weeks whose sessions changed, its date, the old sessions struck through above the new ones ("Rest" for none), a chevron on days with a session to open, then "Held back by the plan's rules" with each reason the planner gave; "Nothing in the next two weeks changed." when none did.
-3. A card per focus (Endurance volume, Threshold and sweet spot, VO2max, Anaerobic and sprints, Strength): its symbol, title and one-line summary, a "How much" stepper (Much less, Less, As planned, More, Much more; strength None to More), and for the three interval focuses a "How hard" stepper (Much easier to Much harder). Each stepper is minus, the step in words, plus.
+3. A card per focus (Endurance volume, Threshold and sweet spot, VO2max, Anaerobic and sprints, Strength; Strength only for a rider who trains it, see [Settings and onboarding](settings-onboarding.md) (observed)): its symbol, title and one-line summary, a "How much" stepper (Much less, Less, As planned, More, Much more; strength None to More), and for the three interval focuses a "How hard" stepper (Much easier to Much harder). Each stepper is minus, the step in words, plus.
 4. A Train my limiter card: the same setting as on the [Progress](progress-screen.md) rider profile card, with what it leans towards and, after it switched itself off at a block's end, a note ([Rider profile](../engine/rider-profile.md)). (confirmed by Douwe, 2026-12-29)
 5. A "How long" card: This block or Until I change it, with a line saying which.
 6. Toolbar: Apply; Back to my focus (secondary); Done when shown as a sheet.
@@ -35,6 +35,7 @@ Status: observed
 
 Status: observed
 
+- [Mac] [iPhone] [Web] Given a rider opted out of strength, when the screen shows, then there's no Strength card. test `ShapeTrainingTests.swift#optedOutOfStrengthThereIsNoStrengthToNudge`, test `shape.test.tsx#offers no strength nudge to a rider opted out of strength` (confirmed by Douwe, 2027-01-01)
 - [Mac] [iPhone] Given nudges applied, when the plan re-plans, then only today and later change and the past stays as it was. test `ShapeTrainingTests.swift#applyingNudgesReplansFromTodayAndClearingGoesBack`
 - [Mac] [iPhone] Given This block, when nudges are applied, then they end with the current four-week block, as the backend works out its end (the app sends only which); Until I change it keeps them open-ended (observed). test `ShapeTrainingTests.swift#untilChangedKeepsNudgesOpenEnded`
 - [Mac] [iPhone] Given nudges applied, when the screen shows, then the What changed card lists each changed day before and after, and the plan's reasons. test `ShapeTrainingTests.swift#theControlAndWhatChangedRender`

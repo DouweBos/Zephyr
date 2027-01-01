@@ -105,4 +105,39 @@ struct SettingsTests {
             #expect(!app.training.swapOptions(for: session).contains(.indoor))
         }
     }
+
+    @Test func optingOutOfStrengthDropsWhatsLeftAndEveryOffer() async throws {
+        let app = AppSession.mock()
+        let today = Calendar.training.startOfDay(for: .now)
+        let ahead = { app.training.plan.weeks.flatMap(\.sessions).filter { $0.date >= today } }
+        #expect(ahead().contains { $0.kind.isStrength })
+        await app.training.updateProfile { $0.setStrength(false) }
+        #expect(app.training.profile.strengthPerWeek == 0)
+        #expect(!ahead().contains { $0.kind.isStrength && $0.status == .planned })
+        let rides = ahead().filter { $0.kind.isRide && $0.status == .planned }
+        #expect(!rides.isEmpty && rides.allSatisfy { app.training.actions(for: $0)?.strength == nil })
+        for session in rides { #expect(!app.training.swapOptions(for: session).contains { if case .strength = $0 { true } else { false } }) }
+        #expect(app.training.todayAnswer?.unplanned?.strengthTemplateId == nil)
+        app.startStrength(nil)
+        #expect(app.strength == nil)
+        // Back on, strength is planned again in the weeks ahead.
+        await app.training.updateProfile { $0.setStrength(true, count: 1) }
+        #expect(app.training.profile.strengthPerWeek == 1)
+        #expect(app.training.plan.weeks.filter { $0.start > today }.allSatisfy { $0.sessions.contains { $0.kind.isStrength } })
+    }
+
+    @Test func strengthIsOnOffThenHowManyAndWhere() {
+        var profile = Fixtures.athlete
+        #expect(profile.plansStrength && profile.strengthPerWeek == 2)
+        profile.setStrength(false)
+        #expect(!profile.plansStrength && profile.strengthPerWeek == 0)
+        profile.setStrength(true, count: 1)
+        #expect(profile.strengthPerWeek == 1)
+        profile.setStrength(true, count: 5)
+        #expect(profile.strengthPerWeek == AthleteProfile.maxStrengthPerWeek)
+        #expect(Equipment.allCases.map(\.title) == ["Gym", "Home", "Bodyweight"])
+        #expect(StrengthFields.explanation(for: profile).hasPrefix("On easy days"))
+        profile.setStrength(false)
+        #expect(StrengthFields.explanation(for: profile).hasPrefix("Off:"))
+    }
 }

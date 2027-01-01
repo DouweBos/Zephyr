@@ -169,8 +169,10 @@ extension ZephyrTools {
             "minutes_per_day": .object(Dictionary(uniqueKeysWithValues: Weekday.allCases.map {
                 ($0.title, .number(Double(profile.minutes(on: $0))))
             })),
-            "smart_trainer": .bool(profile.hasSmartTrainer), "strength_equipment": .string(profile.equipment.title),
-            "strength_per_week": .number(Double(profile.strengthPerWeek)), "weight_kg": Self.number(profile.weightKg, places: 1),
+            "smart_trainer": .bool(profile.hasSmartTrainer), "strength_training": .bool(profile.plansStrength),
+            "strength_per_week": .number(Double(profile.strengthPerWeek)),
+            "strength_where": profile.plansStrength ? .string(profile.equipment.title) : .null,
+            "weight_kg": Self.number(profile.weightKg, places: 1),
             "max_heart_rate": .number(Double(profile.maxHeartRate)), "resting_heart_rate": .number(Double(profile.restingHeartRate)),
             "plans_tests": .bool(profile.includesTests), "fatigue_days": Self.number(app.training.fatigueDays, places: 1),
             "nudges": ShapeTrainingModel.summary(of: profile.trainingBias).map { .string($0) } ?? .null,

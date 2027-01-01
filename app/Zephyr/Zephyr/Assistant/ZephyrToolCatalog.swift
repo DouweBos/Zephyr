@@ -69,7 +69,8 @@ enum ZephyrToolCatalog {
                 inputSchema: object([:])),
         MCPTool(name: "get_profile", title: "Rider", description: """
             The rider's settings the planner uses: focus, weekly hours, minutes per weekday, smart trainer, strength \
-            equipment and sessions a week, weight, heart rates, whether tests are planned.
+            training (on or off; when off nothing plans or offers strength), its sessions a week and where (Gym, Home or \
+            Bodyweight), weight, heart rates, whether tests are planned.
             """, inputSchema: object([:])),
         MCPTool(name: "search_workouts", title: "Search workouts", description: """
             Search the workout library and the rider's own workouts: id, name, category, minutes, TSS, summary. Link to \

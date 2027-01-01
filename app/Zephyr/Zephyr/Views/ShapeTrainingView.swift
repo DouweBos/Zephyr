@@ -30,7 +30,7 @@ struct ShapeTrainingView: View {
                         app.showSession(id)
                     }
                 }
-                ForEach(NudgeFocus.allCases) { focus in
+                ForEach(ShapeTrainingModel.focuses(for: app.training.profile)) { focus in
                     NudgeFocusCard(focus: focus, model: model)
                 }
                 limiterCard

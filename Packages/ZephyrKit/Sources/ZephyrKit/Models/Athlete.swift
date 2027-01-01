@@ -50,11 +50,20 @@ public enum Equipment: String, Codable, CaseIterable, Sendable, Identifiable {
 
   public var id: String { rawValue }
 
+  /// Where the rider does strength, as Settings and onboarding ask it.
   public var title: String {
     switch self {
     case .gym: "Gym"
-    case .home: "Home (dumbbells, kettlebell)"
-    case .none: "No equipment"
+    case .home: "Home"
+    case .none: "Bodyweight"
+    }
+  }
+
+  public var detail: String {
+    switch self {
+    case .gym: "Barbell, machines and cables."
+    case .home: "Dumbbells or a kettlebell."
+    case .none: "No equipment: bodyweight and tempo."
     }
   }
 }
@@ -111,7 +120,7 @@ public struct AthleteProfile: Codable, Hashable, Sendable {
   public var ftpSetAt: Date?
   public var maxHeartRate: Int
   public var restingHeartRate: Int
-  /// Strength sessions per week in base phases (1 or 2).
+  /// Strength sessions per week in base phases (1 or 2); 0 is opted out, and nothing plans or offers strength.
   public var strengthPerWeek: Int
   public var weather: WeatherThresholds
   /// Whether the plan schedules fitness tests; nil (profiles saved before tests existed) means yes.
@@ -280,3 +289,16 @@ extension Calendar {
 // Encodes availability as `{"1": 60}` instead of a flat key/value array.
 extension Weekday: CodingKeyRepresentable {}
 extension Equipment: CodingKeyRepresentable {}
+
+extension AthleteProfile {
+  /// The most strength sessions a week the planner fits.
+  public static let maxStrengthPerWeek = 2
+
+  /// Opted in to strength training.
+  public var plansStrength: Bool { strengthPerWeek > 0 }
+
+  /// Turns strength training on, at `count` a week, or off.
+  public mutating func setStrength(_ on: Bool, count: Int = AthleteProfile.maxStrengthPerWeek) {
+    strengthPerWeek = on ? min(max(count, 1), Self.maxStrengthPerWeek) : 0
+  }
+}

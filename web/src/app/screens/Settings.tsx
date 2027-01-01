@@ -12,7 +12,7 @@ import { Page } from "../shell/states";
 import { usePlan } from "../stores/plan";
 import { field, useProfile } from "../stores/profile";
 import { toast } from "../stores/toast";
-import { AvailabilityEditor, COMEBACK, EQUIPMENT, NumberRow, Segmented, ToggleRow } from "../ui/fields";
+import { AvailabilityEditor, COMEBACK, type Equipment, NumberRow, Segmented, StrengthRows, ToggleRow } from "../ui/fields";
 import { TrainingAreaCard } from "../ui/TrainingArea";
 import { PRIVACY } from "./Onboarding";
 
@@ -30,6 +30,7 @@ export function Settings() {
   const signOut = useSession((s) => s.signOut);
   const profile = useProfile((s) => s.profile);
   const save = useProfile((s) => s.save);
+  const loadProfile = useProfile((s) => s.load);
   const run = usePlan((s) => s.run);
   const initial = useMemo(
     () => ({
@@ -37,7 +38,7 @@ export function Settings() {
       comebackBreak: field<string | undefined>(profile, "comebackBreak", undefined),
       weeklyHours: field(profile, "weeklyHours", 8),
       availability: field<Record<string, number>>(profile, "availability", {}),
-      equipment: field(profile, "equipment", "home"),
+      equipment: field<Equipment>(profile, "equipment", "home"),
       hasSmartTrainer: field(profile, "hasSmartTrainer", true),
       strengthPerWeek: field(profile, "strengthPerWeek", 2),
       weightKg: field<number | undefined>(profile, "weightKg", undefined),
@@ -59,12 +60,14 @@ export function Settings() {
 
   const onSave = async () => {
     setSaving(true);
-    const fields = Object.fromEntries(changed.map(([k, v]) => [k, v ?? null]));
+    // Training settings go to the planner as the settings op, which re-plans the rest of this week and the weeks after.
+    const training = Object.fromEntries(changed.filter(([key]) => TRAINING_KEYS.includes(key)).map(([key, v]) => [key, v ?? null]));
+    const fields = Object.fromEntries(changed.filter(([key]) => !TRAINING_KEYS.includes(key)).map(([key, v]) => [key, v ?? null]));
     if (k(fields, "ftpOverride")) fields.ftpSetAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-    const ok = await save(fields);
-    // Training settings shape the weeks ahead, so the planner re-plans from them.
-    if (ok && changed.some(([key]) => TRAINING_KEYS.includes(key))) await run({ kind: "replanFromRides" });
-    else if (ok) toast("Saved.", "success");
+    const ok = Object.keys(fields).length === 0 || (await save(fields));
+    if (ok && Object.keys(training).length > 0) {
+      if (await run({ kind: "settings", fields: training })) await loadProfile();
+    } else if (ok) toast("Saved.", "success");
     setSaving(false);
   };
 
@@ -109,11 +112,11 @@ export function Settings() {
         ) : null}
         <NumberRow label="Hours a week" value={draft.weeklyHours} unit="h" min={1} max={30} onChange={(v) => set({ weeklyHours: v ?? 1 })} />
         <ToggleRow label="Smart trainer" checked={draft.hasSmartTrainer} onChange={(v) => set({ hasSmartTrainer: v })} />
-        <div className="form-row">
-          <span>Strength equipment</span>
-          <Segmented label="Strength equipment" value={draft.equipment} options={EQUIPMENT} onChange={(v) => set({ equipment: v })} />
-        </div>
-        <NumberRow label="Strength sessions a week" value={draft.strengthPerWeek} min={0} max={4} onChange={(v) => set({ strengthPerWeek: v ?? 0 })} />
+      </div>
+
+      <h2 className="section-title">Strength</h2>
+      <div className="panel">
+        <StrengthRows perWeek={draft.strengthPerWeek} equipment={draft.equipment} onChange={set} />
       </div>
       <Link to="/plan/shape" className="card card-link row">
         <SlidersHorizontal size={18} className="secondary" aria-hidden="true" />

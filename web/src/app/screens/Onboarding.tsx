@@ -9,7 +9,7 @@ import { useToday } from "../stores/views";
 import { navigate, useRoute } from "../lib/router";
 import { capture, setTelemetryMode } from "../lib/telemetry";
 import { toast } from "../stores/toast";
-import { AvailabilityEditor, COMEBACK, EQUIPMENT, FocusPicker, NumberRow, Segmented, ToggleRow } from "../ui/fields";
+import { AvailabilityEditor, COMEBACK, FocusPicker, NumberRow, Segmented, StrengthRows, ToggleRow } from "../ui/fields";
 import { TrainingAreaPicker } from "../ui/TrainingArea";
 
 const STEPS = ["Welcome", "Focus", "Time", "Equipment", "Where you ride", "You", "Your fitness"] as const;
@@ -103,11 +103,11 @@ export function Onboarding() {
             <h1>What do you train with?</h1>
             <div className="panel">
               <ToggleRow label="Smart trainer" detail="Indoor rides in ERG on your Mac or iPhone" checked={draft.hasSmartTrainer} onChange={(v) => set({ hasSmartTrainer: v })} />
-              <div className="form-row">
-                <span>Strength equipment</span>
-                <Segmented label="Strength equipment" value={draft.equipment} options={EQUIPMENT} onChange={(v) => set({ equipment: v })} />
-              </div>
-              <NumberRow label="Strength sessions a week" value={draft.strengthPerWeek} min={0} max={4} onChange={(v) => set({ strengthPerWeek: v ?? 0 })} />
+            </div>
+            <h2 className="section-title">Strength</h2>
+            <p className="secondary">Your choice: sessions for the gym, home or bodyweight, or none at all.</p>
+            <div className="panel">
+              <StrengthRows perWeek={draft.strengthPerWeek} equipment={draft.equipment} onChange={set} />
             </div>
           </>
         ) : null}

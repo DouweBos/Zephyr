@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSession } from "../src/app/auth/session";
 import { Connections } from "../src/app/screens/Connections";
@@ -24,21 +24,49 @@ beforeEach(() => {
 });
 
 describe("Settings", () => {
-  it("saves only changed fields, stamped, and re-plans after a training change", async () => {
-    const calls = mockApi({
-      "PATCH /api/profile": (body: { fields: Record<string, { value: unknown }> }) => ({ fields: Object.fromEntries(Object.entries(body.fields).map(([k, v]) => [k, { value: v.value, updatedAt: 2 }])) }),
-      "POST /api/plan/ops": { applied: true, plan: { revision: 3, engineVersion: "0.1.0", weeks: [], sessions: [], actions: {} }, changed: [], messages: [], warnings: [] },
-      "GET /api/plan": { revision: 3, engineVersion: "0.1.0", weeks: [], sessions: [], actions: {} },
-    });
+  const replanned = {
+    "PATCH /api/profile": (body: { fields: Record<string, { value: unknown }> }) => ({ fields: Object.fromEntries(Object.entries(body.fields).map(([k, v]) => [k, { value: v.value, updatedAt: 2 }])) }),
+    "POST /api/plan/ops": { applied: true, plan: { revision: 3, engineVersion: "0.1.0", weeks: [], sessions: [], actions: {} }, changed: [], messages: [], warnings: [] },
+    "GET /api/plan": { revision: 3, engineVersion: "0.1.0", weeks: [], sessions: [], actions: {} },
+    "GET /api/profile": { fields: {}, profile: {}, onboarded: true },
+  };
+
+  it("sends training changes to the planner as the settings op, and the rest as stamped profile fields", async () => {
+    const calls = mockApi(replanned);
     render(<Settings />);
     expect(screen.getByText("Sam Rider")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Hours a week"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Weight"), { target: { value: "68" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/plan/ops")).toBe(true));
     const patch = calls.find((c) => c.method === "PATCH")!.body as { fields: Record<string, { value: unknown; updatedAt: number }> };
-    expect(Object.keys(patch.fields)).toEqual(["weeklyHours"]);
-    expect(patch.fields.weeklyHours!.value).toBe(10);
-    expect(calls.find((c) => c.path === "/api/plan/ops")!.body).toMatchObject({ op: { kind: "replanFromRides" } });
+    expect(Object.keys(patch.fields)).toEqual(["weightKg"]);
+    expect(calls.find((c) => c.path === "/api/plan/ops")!.body).toMatchObject({ op: { kind: "settings", fields: { weeklyHours: 10 } } });
+  });
+
+  it("makes strength a clear choice: off sends 0 a week and hides its rows, on again restores the count and asks where", async () => {
+    const calls = mockApi(replanned);
+    useProfile.setState({ profile: { fields: { strengthPerWeek: { value: 1, updatedAt: 1 }, equipment: { value: "gym", updatedAt: 1 } }, profile: {}, onboarded: true } });
+    render(<Settings />);
+    const toggle = screen.getByRole("switch", { name: /Strength training/ });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("group", { name: "Sessions a week" }).textContent).toBe("12");
+    expect(screen.getByRole("group", { name: "Where" }).textContent).toBe("GymHomeBodyweight");
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("group", { name: "Sessions a week" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Where" })).toBeNull();
+    expect(screen.getByText(/Off: Zephyr plans and offers rides only/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/plan/ops")).toBe(true));
+    expect(calls.find((c) => c.path === "/api/plan/ops")!.body).toMatchObject({ op: { kind: "settings", fields: { strengthPerWeek: 0 } } });
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    cleanup();
+    useProfile.setState({ profile: { fields: { strengthPerWeek: { value: 1, updatedAt: 1 } }, profile: {}, onboarded: true } });
+    render(<Settings />);
+    const again = screen.getByRole("switch", { name: /Strength training/ });
+    fireEvent.click(again);
+    fireEvent.click(again);
+    expect(screen.getByRole("button", { name: "1", pressed: true })).toBeTruthy();
   });
 
   it("keeps the appearance in this browser and says Health comes from the iPhone", () => {

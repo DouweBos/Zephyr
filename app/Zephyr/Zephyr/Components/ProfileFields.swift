@@ -115,12 +115,9 @@ struct TrainingFields: View {
                 Stepper("\(profile.weeklyHours.formatted(.number.precision(.fractionLength(0...1)))) h",
                         value: $profile.weeklyHours, in: 3...20, step: 0.5)
             }
-            Stepper("Strength sessions: \(profile.strengthPerWeek) per week", value: $profile.strengthPerWeek, in: 0...2)
-            Picker("Strength equipment", selection: $profile.equipment) {
-                ForEach(Equipment.allCases) { Text($0.title).tag($0) }
-            }
             Toggle("Smart trainer for indoor rides", isOn: $profile.hasSmartTrainer)
         }
+        StrengthSection(profile: $profile)
         Section {
             AvailabilityEditor(profile: $profile)
         } header: {
@@ -222,7 +219,7 @@ struct WeatherFields: View {
         } header: {
             Text("Weather swaps")
         } footer: {
-            Text("Outdoor rides with weather past these limits get a swap card: indoors, strength or a drier day.")
+            Text("Outdoor rides with weather past these limits get a swap card: indoors, strength if you train it, or a drier day.")
         }
     }
 }

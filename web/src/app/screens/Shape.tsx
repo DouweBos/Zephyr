@@ -80,7 +80,8 @@ export function Shape() {
     <Page title="Shape your training" actions={actions}>
       <p className="secondary">Nudge how much of each kind of training you get. Zephyr keeps your weekly load, rest days and recovery weeks, and says when a rule holds a nudge back.</p>
       {outcome ? <WhatChanged outcome={outcome} /> : null}
-      {NUDGE_FOCUSES.map((focus) => {
+      {/* Opted out of strength, there's no strength to nudge. */}
+      {NUDGE_FOCUSES.filter((focus) => focus !== "strength" || field(profile, "strengthPerWeek", 2) > 0).map((focus) => {
         const Icon = ICONS[focus];
         const amount = biasAmount(draft, focus);
         const hard = biasIntensity(draft, focus);

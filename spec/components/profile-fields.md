@@ -10,10 +10,11 @@ The rider's settings as form sections and pickers, shared by Settings and onboar
 
 Status: observed
 
-- Training: focus, hours per week, strength sessions per week (0–2), strength equipment, smart trainer.
+- Training: focus, hours per week, smart trainer.
+- Strength (observed): a Strength training switch; while on, Sessions a week as a 1 / 2 segmented control and Where (Gym, Home, Bodyweight), with a footer saying what the choice means and what the chosen place needs (Gym: barbell, machines and cables; Home: dumbbells or a kettlebell; Bodyweight: no equipment). Off is 0 a week; turning it back on restores the count it had, or two.
 - Available time: a stepper per weekday in 15-minute steps, each day a row of its own at the form's row height (in onboarding's card, stacked with the usual spacing); 0 reads "Rest". A Training times switch (off by default) adds a time picker beside each day with time, starting at 18:00 on weekdays and 09:00 at the weekend, which [Plan in your calendar](../composites/plan-calendar.md) books as timed blocks. (confirmed by Douwe, 2026-12-29)
 - You: weight, Sex (Not set, Female, Male; optional, picking the rider profile's women's or men's table) (confirmed by Douwe, 2026-12-29), Set FTP by hand (then FTP), Plan fitness tests, max and resting heart rate, Set threshold heart rate (then threshold HR, 100–210 bpm), Fatigue fades over (4–12 days, default 7, or the constant fitted from a year of rides); the footer gives the estimate, says tests come every other cycle, and explains threshold HR and the fatigue constant ("Fatigue fades over N days for you, fitted from your last year of rides." once it's fitted).
-- Weather swaps: rain chance, wind, colder than, hotter than.
+- Weather swaps: rain chance, wind, colder than, hotter than; the footer offers indoors, strength if you train it, or a drier day.
 - Focus picker: a selectable row per focus with its summary.
 
 ## States
@@ -34,6 +35,7 @@ Status: observed
 
 - [Mac] [iPhone] Given the sections, when they show, then every value has a labelled control. preview `Profile fields`
 - [Mac] [iPhone] Given the focus picker, when a focus is chosen, then it's checked and tinted. preview `Focus picker`
+- [Mac] [iPhone] Given strength off, when the Strength section shows, then only the switch and what off means show; on, Sessions a week and Where. preview `Strength on`, preview `Strength off`, test `SettingsTests.swift#strengthIsOnOffThenHowManyAndWhere` (observed)
 - [Mac] [iPhone] Given Training times on, when Available time shows, then each day with time has its training time beside its minutes. preview `Training times` (confirmed by Douwe, 2026-12-29)
 
 ## Interactions
@@ -69,5 +71,5 @@ None.
 
 ## Implementations
 
-- Mac: `app/Zephyr/Zephyr/Components/ProfileFields.swift`
-- iPhone: `app/Zephyr/Zephyr/Components/ProfileFields.swift`
+- Mac: `app/Zephyr/Zephyr/Components/ProfileFields.swift`, `app/Zephyr/Zephyr/Components/StrengthFields.swift`
+- iPhone: `app/Zephyr/Zephyr/Components/ProfileFields.swift`, `app/Zephyr/Zephyr/Components/StrengthFields.swift`

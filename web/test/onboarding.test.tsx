@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { useSession } from "../src/app/auth/session";
 import { Onboarding } from "../src/app/screens/Onboarding";
@@ -22,6 +22,12 @@ describe("onboarding", () => {
     expect((screen.getByLabelText("Hours a week") as HTMLInputElement).value).toBe("12");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Gym" }));
+    // Strength is a clear choice: off hides how many and where, on again brings them back.
+    const strength = screen.getByRole("switch", { name: /Strength training/ });
+    fireEvent.click(strength);
+    expect(screen.queryByRole("group", { name: "Where" })).toBeNull();
+    fireEvent.click(strength);
+    fireEvent.click(within(screen.getByRole("group", { name: "Sessions a week" })).getByRole("button", { name: "1" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     // Where they ride, found by name through the backend and kept only to about 11 km.
     expect(screen.getByRole("heading", { name: "Where do you ride?" })).toBeTruthy();
@@ -37,7 +43,7 @@ describe("onboarding", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/app/today"));
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.body).toMatchObject({
-      profile: { name: "Sam", focus: "climbing", weeklyHours: 12, equipment: "gym", weightKg: 68 },
+      profile: { name: "Sam", focus: "climbing", weeklyHours: 12, equipment: "gym", strengthPerWeek: 1, weightKg: 68 },
       timeZone: expect.any(String),
       trainingArea: { latitude: 52.1, longitude: 5.1, name: "Utrecht" },
     });

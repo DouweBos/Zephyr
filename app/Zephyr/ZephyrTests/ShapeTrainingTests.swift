@@ -75,4 +75,12 @@ struct ShapeTrainingTests {
                         size: CGSize(width: 390, height: 1800), scheme: .dark)
         try Self.render(PlanView().environment(app), name: "plan-shaped-mac", size: CGSize(width: 760, height: 900))
     }
+
+    @Test func optedOutOfStrengthThereIsNoStrengthToNudge() {
+        var profile = Fixtures.athlete
+        #expect(ShapeTrainingModel.focuses(for: profile) == NudgeFocus.allCases)
+        profile.setStrength(false)
+        #expect(!ShapeTrainingModel.focuses(for: profile).contains(.strength))
+        #expect(ShapeTrainingModel.focuses(for: profile).count == NudgeFocus.allCases.count - 1)
+    }
 }

@@ -1,5 +1,5 @@
 // Form controls shared by onboarding and Settings, each labelled for screen readers.
-import { useId } from "react";
+import { useId, useState } from "react";
 import { FOCUS_ORDER, FOCUS_SUMMARIES, FOCUS_TITLES, minutes } from "../lib/format";
 import { FOCUS_ICONS } from "./icons";
 
@@ -133,8 +133,67 @@ export function AvailabilityEditor({ value, onChange }: { value: Record<string, 
 export const EQUIPMENT = [
   { value: "gym" as const, title: "Gym" },
   { value: "home" as const, title: "Home" },
-  { value: "none" as const, title: "None" },
+  { value: "none" as const, title: "Bodyweight" },
 ];
+
+export type Equipment = (typeof EQUIPMENT)[number]["value"];
+
+export const EQUIPMENT_TITLES: Record<Equipment, string> = { gym: "Gym", home: "Home", none: "Bodyweight" };
+const EQUIPMENT_DETAILS: Record<Equipment, string> = {
+  gym: "Barbell, machines and cables.",
+  home: "Dumbbells or a kettlebell.",
+  none: "No equipment: bodyweight and tempo.",
+};
+
+/** The most strength sessions a week the planner fits. */
+export const MAX_STRENGTH_PER_WEEK = 2;
+
+/** What the strength choice means, under its rows. */
+export function strengthExplanation(perWeek: number, equipment: Equipment): string {
+  if (perWeek <= 0) return "Off: Zephyr plans and offers rides only. The library still has every strength session to do by hand.";
+  return `On easy days, with sets, reps and rest for where you train: up to two a week in base, one in build and recovery. ${EQUIPMENT_TITLES[equipment]}: ${EQUIPMENT_DETAILS[equipment]}`;
+}
+
+/** Strength training as a clear choice: on or off (0 a week), then how many a week and where. */
+export function StrengthRows({
+  perWeek,
+  equipment,
+  onChange,
+}: {
+  perWeek: number;
+  equipment: Equipment;
+  onChange: (patch: { strengthPerWeek?: number; equipment?: Equipment }) => void;
+}) {
+  // Turned back on, strength comes back at the count it had.
+  const [last, setLast] = useState(perWeek > 0 ? perWeek : MAX_STRENGTH_PER_WEEK);
+  const on = perWeek > 0;
+  const counts = Array.from({ length: MAX_STRENGTH_PER_WEEK }, (_, i) => ({ value: i + 1, title: String(i + 1) }));
+  return (
+    <>
+      <ToggleRow
+        label="Strength training"
+        detail={strengthExplanation(perWeek, equipment)}
+        checked={on}
+        onChange={(next) => {
+          if (!next) setLast(perWeek);
+          onChange({ strengthPerWeek: next ? Math.min(Math.max(last, 1), MAX_STRENGTH_PER_WEEK) : 0 });
+        }}
+      />
+      {on ? (
+        <>
+          <div className="form-row">
+            <span>Sessions a week</span>
+            <Segmented label="Sessions a week" value={Math.min(perWeek, MAX_STRENGTH_PER_WEEK)} options={counts} onChange={(v) => onChange({ strengthPerWeek: v })} />
+          </div>
+          <div className="form-row">
+            <span>Where</span>
+            <Segmented label="Where" value={equipment} options={EQUIPMENT} onChange={(v) => onChange({ equipment: v })} />
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
 
 export const COMEBACK = [
   { value: "underAMonth" as const, title: "Under a month" },
