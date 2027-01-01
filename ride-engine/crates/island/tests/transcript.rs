@@ -96,9 +96,9 @@ fn the_tool_answers_as_swift_did() {
     assert!(failures.is_empty(), "{} of {} steps differ:\n{}", failures.len(), script["steps"].as_array().unwrap().len(), failures.join("\n"));
 }
 
-/// Commands added since Swift's tool (Summit Isle's hub, road decks, the extent and surfaces, rivers, climates), left out of listings
+/// Commands added since Swift's tool (Summit Isle's hub, road decks, the extent and surfaces, rivers, climates, tunnels), left out of listings
 /// before comparing.
-const NEWER: [&str; 42] = [
+const NEWER: [&str; 48] = [
     "remove-bridge",
     "set-hub",
     "remove_bridge",
@@ -141,10 +141,16 @@ const NEWER: [&str; 42] = [
     "set_climate",
     "remove_climate",
     "show_climate",
+    "add-tunnel",
+    "add_tunnel",
+    "set-tunnel",
+    "set_tunnel",
+    "remove-tunnel",
+    "remove_tunnel",
 ];
 
 /// Arguments and summary keys added since, taken out of ours.
-const NEWER_KEYS: [&str; 9] = ["deck", "sectors", "extent", "river", "labels", "climate", "sunken", "style", "contours"];
+const NEWER_KEYS: [&str; 10] = ["deck", "sectors", "extent", "river", "labels", "climate", "sunken", "style", "contours", "tunnels"];
 
 /// Wording re-decided since: walls went from 14% to 22% (aeolia-world-design.md, 2027-01-01). Ours, then Swift's.
 const REDECIDED: [(&str, &str); 3] = [
