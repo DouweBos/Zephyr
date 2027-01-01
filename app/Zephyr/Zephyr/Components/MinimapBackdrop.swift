@@ -108,9 +108,9 @@ enum MinimapBackdrop {
     /// tiles, white land with the sea and inland water pale, opaque so they lie over the shape.
     nonisolated enum Look: Sendable { case painted, shape, clean }
 
+    // Land and sea from `minX`, `maxY` (the top-left corner) east and south, as the engine paints it; with `detail`,
+    // woods, polder fields and inland water too, for the nearby tiles.
     // swiftlint:disable:next function_parameter_count
-    /// Land and sea from `minX`, `maxY` (the top-left corner) east and south, as the engine paints it; with `detail`,
-    /// woods, polder fields and inland water too, for the nearby tiles.
     nonisolated static func paint(_ palette: Palette, minX: Double, maxY: Double, width: Int, height: Int, metresPerPixel: Double,
                                   detail: Bool, look: Look = .painted) -> CGImage? {
         EngineMinimap.paint(palette, minX: minX, maxY: maxY, width: width, height: height, metresPerPixel: metresPerPixel, detail: detail,

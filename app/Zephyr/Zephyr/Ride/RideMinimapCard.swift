@@ -17,6 +17,7 @@ struct RideMinimapCard: View {
             // The ride's distance isn't observed (it moves at 20 Hz), so the map reads it on its own clock.
             // The island the world shows is observed, so the map switches through a gate in the frame its camera cuts.
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                // swiftlint:disable:next redundant_discardable_let
                 let _ = ride.shownSide
                 RideMinimap(route: ride.route, distance: ride.shown?.distance ?? ride.distance, zoom: zoom, pack: ride.packDistances,
                             rivals: ride.rivalDistances,

@@ -110,7 +110,7 @@ final class WorldDriver: NSObject {
         last = link.timestamp
         // A refresh missed with our own frame short means the main thread was held elsewhere: say how long ours took.
         if gap > 0.04, world.load == .ready {
-            Self.log.debug("A \(Int(gap * 1000), privacy: .public) ms gap between frames; the last took \(Int(self.took * 1000), privacy: .public) ms")
+            Self.log.debug("\(Int(gap * 1000), privacy: .public) ms between frames; the last took \(Int(self.took * 1000), privacy: .public) ms")
         }
         let began = CACurrentMediaTime()
         let interval = Self.signposter.beginInterval("Frame")
