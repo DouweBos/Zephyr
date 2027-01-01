@@ -103,7 +103,7 @@ SPECIES = {
 # Each model the world loads: its file stem, species and seed. Keep in step with the ride engine's
 # `dressing/trees.rs` SPECIES, which gives each its colours, height and habitat.
 PLAN = [
-    ("oak_0", "oak", 1), ("oak_1", "oak", 2), ("beech_0", "beech", 1), ("beech_1", "beech", 2), ("lime_0", "lime", 1),
+    ("oak_0", "oak", 3), ("oak_1", "oak", 2), ("beech_0", "beech", 1), ("beech_1", "beech", 2), ("lime_0", "lime", 1),
     ("birch_0", "birch", 1), ("willow_0", "willow", 1), ("apple_0", "apple", 1),
     ("poplar_0", "poplar", 1), ("poplar_1", "poplar", 2),
     ("shrub_0", "shrub", 1), ("shrub_1", "shrub", 2),
