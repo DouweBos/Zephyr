@@ -133,6 +133,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let started = Instant::now();
     let recorded = args.recording.as_ref().map(|p| zwl::read_recording(p)).transpose()?;
     let world = args.design.as_ref().map(|d| built::world(d)).transpose()?;
+    // The gate the camera looks into, if it's near one: its far side is built too, for its window.
+    let mut way = None;
     let bytes = match &world {
         None => recorded.clone().ok_or("no recording")?,
         Some(w) => {
@@ -141,7 +143,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let at = built::position(&w, id, *km)?;
                     // A --look camera streams the tiles round itself, to look anywhere on the island.
                     let (x, y) = args.look.map_or((at.0, at.1), |l| (l[0] as f64, l[1] as f64));
-                    let mut bytes = built::stream(&w, &built::wanted(&w, x, y));
+                    let mut keys = built::wanted(&w, x, y);
+                    // The chase camera trails the rider, so it may still face a gate the rider has just passed.
+                    let (bx, by) = if args.look.is_some() { (x, y) } else { let b = built::position(&w, id, (*km - 0.015).max(0.0))?; (b.0, b.1) };
+                    way = meshes::place::portals::facing(&meshes::place::portals::ways(w), bx, by, ride_core::gates::REACH_M);
+                    if let Some(way) = &way {
+                        let far: Vec<_> = built::wanted(&w, way.out.x, way.out.y).into_iter().filter(|k| !keys.contains(k)).collect();
+                        keys.extend(far);
+                    }
+                    let mut bytes = built::stream(&w, &keys);
                     bytes.extend(built::chase_frame(at));
                     bytes
                 }
@@ -243,6 +253,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (eye, at) = (glam::Vec3::new(x, h, -y), glam::Vec3::new(tx, th, -ty));
         scene.camera.transform = glam::camera::rh::view::look_at_mat4(eye, at, glam::Vec3::Y).inverse();
     }
+    // As the app does, the gate is the one the camera faces; the window opens only if its far side was built.
+    let eye = scene.camera.transform.w_axis;
+    let seen = world.as_ref().and_then(|w| meshes::place::portals::facing(&meshes::place::portals::ways(w), eye.x as f64, -eye.z as f64, ride_core::gates::REACH_M));
+    scene.portal = seen.map(|s| ride_core::gates::portal(&s, way.as_ref().is_some_and(|w| (w.out.x, w.out.y) == (s.out.x, s.out.y))));
     if let Some(first) = args.lights.first() {
         scene.apply(device, queue, zwl::Message::Atmosphere(light::atmosphere(first)?));
     }

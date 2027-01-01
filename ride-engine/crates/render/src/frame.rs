@@ -13,6 +13,9 @@ impl Renderer {
             self.bind_group = None;
         }
         self.update_land(device, queue, scene);
+        if scene.portal.is_some() && !self.skips("window") && self.window.ensure(device, render) {
+            self.bind_group = None;
+        }
         let bind_group = self.bind_group(device);
 
         let aspect = size.0 as f32 / size.1.max(1) as f32;
@@ -29,6 +32,7 @@ impl Renderer {
             _ => clip_from_world,
         };
         self.previous = Some((clip_from_world, eye));
+        let window = self.window_plan(scene, scene.camera.transform, projection, clip_from_world, render, cut);
 
         // The hour and weather from the link, or the afternoon Zephyr World starts on.
         self.look = atmosphere::look(&scene.atmosphere.clone().unwrap_or_else(|| atmosphere::afternoon(scene.sun)));
@@ -62,6 +66,7 @@ impl Renderer {
             shadow: [if focus.is_some() { shadow::RIDERS_RADIUS_M } else { start + shadow::SPLITS[0] }, start + shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
             shadow_far: [start + shadow::SPLITS[shadow::FAR], 0.0, 0.0, 0.0],
             sight: if self.skips("sight") { [0.0; 4] } else { sight(scene, eye) },
+            portal: window.as_ref().map_or([0.0; 4], |w| w.portal.into.0.extend(w.blend).to_array()),
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
             view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
             sky_sunward: look.sky_sunward.extend(look.sun_bearing).to_array(),
@@ -85,6 +90,9 @@ impl Renderer {
         sky.moon_light[3] = (self.frame % 64) as f32;
         queue.write_buffer(&self.sky.uniform, 0, bytemuck::bytes_of(&sky));
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
+        if let Some(w) = &window {
+            self.window_globals(queue, w, &globals, Mat4::from_translation(offset));
+        }
         for (buffer, m) in self.shadows.uniforms.iter().zip(&cascades) {
             queue.write_buffer(buffer, 0, bytemuck::bytes_of(&m.to_cols_array_2d()));
         }
@@ -122,6 +130,11 @@ impl Renderer {
         let (mut ground_draws, mut ground_shadows) = (Vec::new(), Vec::new());
         if self.ground_cover {
             self.ground.update(device, &scene.ground, &ground::TreeModels::new(scene), eye, scene.beyond);
+        }
+        if let Some(w) = &window {
+            self.window_pass(device, queue, &mut encoder, scene, w, &sky);
+        }
+        if self.ground_cover {
             self.ground.extend_draws(scene, eye, true, &mut ground_shadows);
             self.ground.extend_draws(scene, eye, false, &mut ground_draws);
         }
@@ -180,7 +193,7 @@ impl Renderer {
             }
         }
 
-        self.sky.march(device, &mut encoder, &bind_group, render, self.timer.as_ref());
+        self.sky.march(device, &mut encoder, &bind_group, render, None, self.timer.as_ref(), "sky");
         let targets = self.targets.as_ref().unwrap();
         {
             let frustum = Frustum::new(clip_from_world);
@@ -213,7 +226,7 @@ impl Renderer {
                 true
             };
             let parts = self.parts();
-            let scenery = draw::Parts { ground: false, scenery: parts.scenery };
+            let scenery = draw::Parts { ground: false, scenery: parts.scenery, without_gate: None };
             draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, scenery, select);
             if !self.skips("riders") {
                 draw::riders(&mut pass, scene, &frustum, eye, !self.skips("lod"), 0.0, None, select);
@@ -245,7 +258,7 @@ impl Renderer {
             // cover it: the GPU's hidden surface removal can't see through their discards.
             if parts.ground && !self.skips("gscene") {
                 pass.set_bind_group(0, &bind_group, &[]);
-                draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, draw::Parts { ground: true, scenery: false }, select);
+                draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, draw::Parts { ground: true, scenery: false, without_gate: None }, select);
             }
             if !self.skips("riders") {
                 pass.set_bind_group(0, &bind_group, &[]);

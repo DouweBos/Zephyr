@@ -29,6 +29,7 @@ struct Globals {
     sky_blur: array<vec4<f32>, 8>, // the ring blurred round, as a rough surface reflects it
     shadow_far: vec4<f32>,         // x the last split's reach
     sight: vec4<f32>,              // xyz what the camera frames, w 1 (drone) or 2 (high) when occluders in its line dissolve
+    portal: vec4<f32>,             // xyz the gate whose veil is a window (its middle on the road), w how open it is
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;

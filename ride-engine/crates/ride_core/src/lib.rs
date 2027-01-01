@@ -3,6 +3,7 @@
 //! The web (`ride_web`), the Mac and iPhone (`ride_ffi`) and the offscreen viewer only differ in their surface.
 
 pub mod dress;
+pub mod gates;
 mod hosted;
 pub mod live;
 mod resolution;
@@ -193,6 +194,7 @@ impl Engine {
             let beyond = self.poser.as_ref().and_then(|p| p.beyond).or_else(|| self.ride.as_ref().and_then(|r| r.poser.beyond));
             scene.beyond = beyond.map(|(x, y)| glam::Vec2::new(x as f32, -y as f32));
             stream.update_toward(at, beyond, budget, &mut |m| scene.apply(device, queue, m));
+            scene.portal = at.and_then(|(x, y)| stream.portal(x, y));
         }
     }
 

@@ -58,6 +58,8 @@ pub struct WorldStream {
     velocity: (f64, f64),
     /// Why the world couldn't be built, if it couldn't.
     pub error: Option<String>,
+    /// The ways through Summit Isle's gates, once the world is in.
+    ways: Option<Vec<meshes::place::portals::Way>>,
 }
 
 fn decode(bytes: &[u8]) -> Result<zwl::Message, String> {
@@ -123,6 +125,7 @@ impl WorldStream {
             last: None,
             velocity: (0.0, 0.0),
             error: None,
+            ways: None,
         }
     }
 
@@ -136,6 +139,16 @@ impl WorldStream {
             return 0.0;
         }
         self.wanted.iter().filter(|k| self.sent.contains(k)).count() as f32 / self.wanted.len() as f32
+    }
+
+    /// The gate a camera at map `(x, y)` looks into, as the renderer's window: ready once the nearer tiles round its
+    /// far gate are in (the ride asks for them over the last 600 m).
+    pub fn portal(&mut self, x: f64, y: f64) -> Option<render::Portal> {
+        let world = self.world.clone()?;
+        let ways = self.ways.get_or_insert_with(|| meshes::place::portals::ways(&world));
+        let way = meshes::place::portals::facing(ways, x, y, crate::gates::REACH_M)?;
+        let ready = TileKey::wanted(&world, way.out.x, way.out.y).iter().filter(|k| k.level <= 1).all(|k| self.sent.contains(k));
+        Some(crate::gates::portal(&way, ready))
     }
 
     pub fn wanted_count(&self) -> usize {

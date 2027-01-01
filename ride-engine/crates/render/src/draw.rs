@@ -10,6 +10,8 @@ use crate::scene::Scene;
 pub struct Parts {
     pub ground: bool,
     pub scenery: bool,
+    /// A gate left out where it stands: a window's far gate, which the near gate's frame stands in for.
+    pub without_gate: Option<Vec3>,
 }
 
 /// Draws everything packed in `batches` that `frustum` sees. `select` binds a material's pipeline, or says to skip it.
@@ -33,7 +35,11 @@ pub fn batches(
             let mut out: [Vec<(u32, u32)>; 3] = Default::default();
             let levels = scene.levels.get(&p.model);
             for (k, level) in out.iter_mut().enumerate() {
+                let gate = parts.without_gate.filter(|_| p.model.0 == crate::mesh::kind::PORTAL);
                 let wanted = |r: &crate::batch::Run| {
+                    if gate.is_some_and(|g| g.cmpge(Vec3::from(r.min)).all() && g.cmple(Vec3::from(r.max)).all()) {
+                        return false;
+                    }
                     let near = Vec3::from(r.min).max(eye.min(Vec3::from(r.max)));
                     levels.map_or(0, |l| l.pick((near - eye).length())) == k
                 };
@@ -156,14 +162,19 @@ fn world_box(m: Mat4, min: [f32; 3], max: [f32; 3]) -> ([f32; 3], [f32; 3]) {
     ((centre - reach).into(), (centre + reach).into())
 }
 
-/// A clip transform's side planes, to skip what's wholly outside it.
-pub struct Frustum([Vec4; 4]);
+/// A clip transform's side planes, and a plane a gate's window cuts at, to skip what's wholly outside them.
+pub struct Frustum([Vec4; 5]);
 
 impl Frustum {
     pub fn new(m: Mat4) -> Self {
+        Self::cut(m, Vec4::W)
+    }
+
+    /// `m`'s sides, and only what's on the positive side of the world plane `plane`.
+    pub fn cut(m: Mat4, plane: Vec4) -> Self {
         let r = m.transpose();
         let (x, y, w) = (r.x_axis, r.y_axis, r.w_axis);
-        Self([w + x, w - x, w + y, w - y])
+        Self([w + x, w - x, w + y, w - y, plane])
     }
 
     pub fn sees(&self, min: [f32; 3], max: [f32; 3]) -> bool {

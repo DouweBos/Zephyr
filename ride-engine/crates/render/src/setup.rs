@@ -51,6 +51,9 @@ impl Renderer {
                 layout_entry(7, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
                 layout_entry(8, uniform()),
                 layout_entry(9, texture(d2, float)),
+                // A gate's window and its motion, which only the veil reads (veil.wgsl).
+                layout_entry(10, texture(d2, float)),
+                layout_entry(11, texture(d2, float)),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -107,6 +110,11 @@ impl Renderer {
             .collect();
         let ground = ground::GroundCover::new(device, queue, &layout, &pipeline_layout, &ground_module, &targets);
         let sky = sky::Sky::new(device, queue, &layout, common);
+        // Built now, under the loading card, so a gate's window opening mid-ride costs no shader build; the web draws none.
+        #[cfg(not(target_arch = "wasm32"))]
+        let window_sky = Some(sky::Sky::new(device, queue, &layout, common));
+        #[cfg(target_arch = "wasm32")]
+        let window_sky = None;
         let tail_lights = lights::TailLights::new(device, &pipeline_layout, common);
         let reflections = reflections::Reflections::new(device, &layout, common);
 
@@ -212,6 +220,7 @@ impl Renderer {
             far_cascade: None,
             overlay: None,
             ghost: None,
+            window: window::Window::new(device, queue, window_sky),
         }
     }
 }

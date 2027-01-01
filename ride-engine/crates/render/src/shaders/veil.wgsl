@@ -1,7 +1,11 @@
-// Summit Isle's portal veils (spec/composites/climb-islands.md): where the gate leads, as a far landscape behind the
-// opening that shifts as you move, shimmering, its motes rising and its rim brightening as you near. One-sided, so a
-// rider coming out of a gate sees through its back. Alpha 255 is a pylon's glowing channel; otherwise alpha / 40
-// picks the place: 0 the Ventoux, 1 the Alpe, 2 the Stelvio, 3 the Koppenberg, 4 Summit Isle's Gate Plaza.
+// Summit Isle's portal veils (spec/composites/climb-islands.md): the gate the camera looks into is a window onto where
+// it leads (window.rs draws it, `g.portal` says which gate and how open); from afar, or until the far side is in, a
+// painted glimpse of that place. Its rim brightens as you near, sparks of light rising along it. One-sided, so a rider
+// coming out of a gate sees through its back. Alpha 255 is a pylon's glowing channel; otherwise alpha / 40 picks the
+// place: 0 the Ventoux, 1 the Alpe, 2 the Stelvio, 3 the Koppenberg, 4 Summit Isle's Gate Plaza.
+
+@group(0) @binding(10) var window_color: texture_2d<f32>;
+@group(0) @binding(11) var window_motion: texture_2d<f32>;
 
 // How far off a gate starts to stir, and where it's fully awake, metres.
 const VEIL_FAR: f32 = 90.0;
@@ -124,27 +128,13 @@ fn veil_light() -> f32 {
     return max(luma(g.sky_zenith.rgb + g.sky_horizon.rgb) * 0.55, 0.06);
 }
 
-@fragment
-fn fs_veil(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
-    let t = g.wind.w;
-    let light = veil_light();
-    let awake = 1.0 - smoothstep(VEIL_NEAR, VEIL_FAR, distance(g.camera.xyz, in.origin));
-    if (in.color.a > 0.99) {
-        // A pylon's channel: light running up it, quickening as you come.
-        let run = 0.5 + 0.5 * sin(in.world.y * 1.4 - t * (1.5 + 2.0 * awake));
-        return finish(in, in.color.rgb * light * (1.1 + awake * (0.8 + 0.8 * run)));
-    }
-    if (!front) {
-        discard;
-    }
-    let k = u32(round(in.color.a * 255.0 / 40.0));
+// The painted glimpse: the road on across a plain to the place's skyline, each layer sliding with parallax.
+fn veil_painted(in: VertexOut, k: u32, uv: vec2<f32>, t: f32) -> vec3<f32> {
     let place = veil_place(k);
     let n = normalize(in.normal);
     let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), n));
     let d = normalize(in.world - g.camera.xyz);
     let tilt = clamp(vec2<f32>(dot(d, right), d.y) / max(dot(d, -n), 0.25), vec2<f32>(-3.0), vec2<f32>(3.0));
-    // A heat shimmer over it all.
-    var uv = in.uv + vec2<f32>(sin(in.uv.y * 23.0 + t * 1.3), sin(in.uv.x * 17.0 - t * 1.1)) * 0.004 * (0.5 + awake);
     // Each layer lies further behind the opening, so it slides further as you move: sky, far range, near range.
     let deep = tilt * VEIL_SIZE.x / VEIL_SIZE;
     let sky_at = uv + deep * 0.5;
@@ -199,19 +189,64 @@ fn fs_veil(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         c = r;
     }
     // Bands of light drifting up through it.
-    c *= 1.0 + 0.1 * sin(uv.y * 38.0 - t * 2.2 + sin(uv.x * 5.0 + t * 0.6) * 2.0);
-    // The rim glows in the gate's colour, a breath brighter as you near; motes rise through it once you're close.
-    let edge = min(min(in.uv.x, 1.0 - in.uv.x) * VEIL_SIZE.x, (1.0 - in.uv.y) * VEIL_SIZE.y);
-    // Far off, a broad band of the gate's colour, so each reads across the plaza; near, a fine bright edge.
-    let rim = exp(-edge * mix(0.45, 2.2, awake)) * (0.35 + 1.1 * awake);
-    let m = in.uv * VEIL_SIZE * 1.3 + vec2<f32>(0.0, -t * 0.55);
+    return c * (1.0 + 0.1 * sin(uv.y * 38.0 - t * 2.2 + sin(uv.x * 5.0 + t * 0.6) * 2.0));
+}
+
+// Sparks of light rising along the rim once you're close: few and fine, in the gate's colour, gone a metre in.
+fn veil_sparks(uv: vec2<f32>, edge: f32, t: f32) -> f32 {
+    let m = uv * VEIL_SIZE * 2.4 + vec2<f32>(0.0, -t * 0.8);
     let cell = floor(m);
     let jitter = vec2<f32>(hash(cell), hash(cell + 7.3)) - 0.5;
-    let spark = smoothstep(0.1, 0.0, length(fract(m) - 0.5 - jitter * 0.6)) * step(0.7, hash(cell + 3.1))
-        * (0.55 + 0.45 * sin(t * 3.0 + hash(cell) * 20.0));
-    let glow = in.color.rgb * (rim + spark * awake * 1.6);
-    // The last few metres in, the place washes out into the gate's own light, so you ride into light, not a picture.
-    let inside = 1.0 - smoothstep(4.0, 11.0, distance(g.camera.xyz, in.origin));
-    c = mix(c, in.color.rgb * (1.3 + 0.3 * sin(uv.y * 20.0 - t * 4.0)), inside * 0.75);
-    return finish(in, (c * (0.9 + 0.2 * awake) + glow) * light * 1.3);
+    let spark = smoothstep(0.07, 0.0, length(fract(m) - 0.5 - jitter * 0.7)) * step(0.82, hash(cell + 3.1));
+    let flicker = 0.5 + 0.5 * sin(t * 3.0 + hash(cell) * 20.0);
+    return spark * flicker * (1.0 - smoothstep(0.2, 1.1, edge));
+}
+
+@fragment
+fn fs_veil(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
+    let t = g.wind.w;
+    let light = veil_light();
+    let near = distance(g.camera.xyz, in.origin);
+    let awake = 1.0 - smoothstep(VEIL_NEAR, VEIL_FAR, near);
+    if (in.color.a > 0.99) {
+        // A pylon's channel: light running up it, quickening as you come.
+        let run = 0.5 + 0.5 * sin(in.world.y * 1.4 - t * (1.5 + 2.0 * awake));
+        return finish(in, in.color.rgb * light * (1.1 + awake * (0.8 + 0.8 * run)));
+    }
+    if (!front) {
+        discard;
+    }
+    let k = u32(round(in.color.a * 255.0 / 40.0));
+    // This gate's window, how open: only the gate the camera looks into has one.
+    let open = select(0.0, g.portal.w, distance(in.origin, g.portal.xyz) < 1.0);
+    let edge = min(min(in.uv.x, 1.0 - in.uv.x) * VEIL_SIZE.x, (1.0 - in.uv.y) * VEIL_SIZE.y);
+    // Far off, a broad band of the gate's colour, so each reads across the plaza; near, a fine bright edge, fainter
+    // over a window and gone the last few metres in, so riding through is riding into the place.
+    let quiet = mix(1.0, 0.4 * smoothstep(2.5, 9.0, near), open);
+    let rim = exp(-edge * mix(0.45, 2.2, awake)) * (0.35 + 1.1 * awake) * quiet;
+    let glow = in.color.rgb * (rim + veil_sparks(in.uv, edge, t) * awake * 1.4 * quiet) * light * 1.3;
+    var out: FragmentOut;
+    if (open < 0.999) {
+        // A heat shimmer over the painting.
+        let uv = in.uv + vec2<f32>(sin(in.uv.y * 23.0 + t * 1.3), sin(in.uv.x * 17.0 - t * 1.1)) * 0.004 * (0.5 + awake);
+        var c = veil_painted(in, k, uv, t);
+        // The last few metres in, the painting washes out into the gate's own light, so you ride into light.
+        let inside = 1.0 - smoothstep(4.0, 11.0, near);
+        c = mix(c, in.color.rgb * (1.3 + 0.3 * sin(uv.y * 20.0 - t * 4.0)), inside * 0.75);
+        out = finish(in, c * (0.9 + 0.2 * awake) * light * 1.3);
+    } else {
+        out.motion = motion(in);
+    }
+    if (open > 0.0) {
+        // The place itself, drawn already hazed from the camera carried through the gate.
+        let pixel = vec2<i32>(in.clip.xy);
+        let seen = textureLoad(window_color, pixel, 0).rgb;
+        out.color = vec4<f32>(mix(out.color.rgb, seen, open), 1.0);
+        if (open > 0.5) {
+            // Its movement on screen, with none of the far side's wet-road mirror weight for this frame's reflections.
+            out.motion = vec4<f32>(textureLoad(window_motion, pixel, 0).xy, 0.0, 1.0);
+        }
+    }
+    out.color = vec4<f32>(out.color.rgb + glow, 1.0);
+    return out;
 }

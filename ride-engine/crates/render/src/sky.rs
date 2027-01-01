@@ -140,14 +140,18 @@ impl Sky {
         Self { pipeline, bind_group, uniform, low_pipeline, low_layout, low_sampler, low: None }
     }
 
-    /// Marches the air and clouds into the quarter-size target, before the scene pass reads it.
+    /// Marches the air and clouds into the quarter-size target, before the scene pass reads it: only under `rect`'s
+    /// render pixels when given (a gate's window).
+    #[allow(clippy::too_many_arguments)]
     pub fn march(
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         world: &wgpu::BindGroup,
         render: (u32, u32),
+        rect: Option<[u32; 4]>,
         timer: Option<&crate::timer::GpuTimer>,
+        label: &'static str,
     ) {
         let size = ((render.0 / 4).max(1), (render.1 / 4).max(1));
         if self.low.as_ref().map(|l| l.0) != Some(size) {
@@ -172,10 +176,16 @@ impl Sky {
                 ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
             })],
             depth_stencil_attachment: None,
-            timestamp_writes: timer.and_then(|t| t.pass("sky")),
+            timestamp_writes: timer.and_then(|t| t.pass(label)),
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        if let Some([x, y, w, h]) = rect {
+            // Its quarter-size texels under the rect, one over each side for the full-size sky's tent.
+            let (x0, y0) = ((x / 4).saturating_sub(1), (y / 4).saturating_sub(1));
+            let (x1, y1) = (((x + w).div_ceil(4) + 1).min(size.0), ((y + h).div_ceil(4) + 1).min(size.1));
+            pass.set_scissor_rect(x0, y0, x1.saturating_sub(x0).max(1), y1.saturating_sub(y0).max(1));
+        }
         pass.set_pipeline(&self.low_pipeline);
         pass.set_bind_group(0, world, &[]);
         pass.set_bind_group(1, &self.bind_group, &[]);

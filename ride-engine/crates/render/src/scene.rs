@@ -98,6 +98,8 @@ pub struct Scene {
     pub retired: crate::retire::Retired<Tile>,
     /// The far side of a gate the camera nears (x, z): the ground cover there builds ahead of the cut.
     pub beyond: Option<glam::Vec2>,
+    /// The gate the camera looks into and where it leads, for its veil to be a window onto that place.
+    pub portal: Option<crate::Portal>,
 }
 
 impl Default for Scene {
@@ -125,6 +127,7 @@ impl Default for Scene {
             editor: Default::default(),
             retired: Default::default(),
             beyond: None,
+            portal: None,
         }
     }
 }

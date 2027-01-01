@@ -21,6 +21,7 @@ mod lod;
 pub mod mesh;
 mod overlay;
 pub mod pick;
+pub mod portal;
 mod post;
 mod reflections;
 pub mod retire;
@@ -31,6 +32,7 @@ mod sky;
 mod targets;
 mod textures;
 pub mod timer;
+mod window;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
@@ -38,6 +40,7 @@ use wgpu::util::DeviceExt;
 
 use draw::Frustum;
 use mesh::Material;
+pub use portal::Portal;
 pub use scene::{Camera, Scene};
 use targets::{DEPTH, HDR, MOTION, Targets};
 
@@ -74,6 +77,7 @@ struct Globals {
     sky_blur: [[f32; 4]; 8],
     shadow_far: [f32; 4],
     sight: [f32; 4],
+    portal: [f32; 4],
 }
 
 /// Zephyr World's look (look.gd, stylized.gd): the light, the sky, the haze and the camera's exposure.
@@ -223,6 +227,8 @@ pub struct Renderer {
     overlay: Option<overlay::Overlay>,
     /// Your best's ghost's pipelines, made once a dressed scene shows one.
     ghost: Option<ghost::Ghost>,
+    /// A gate's window onto where it leads (`portal`), its textures made once a scene has a gate.
+    window: window::Window,
 }
 
 impl Renderer {
@@ -243,7 +249,7 @@ impl Renderer {
 
     /// Which of the packed ground and scenery to draw.
     fn parts(&self) -> draw::Parts {
-        draw::Parts { ground: !self.skips("ground"), scenery: !self.skips("scenery") }
+        draw::Parts { ground: !self.skips("ground"), scenery: !self.skips("scenery"), without_gate: None }
     }
 
     /// Drops the temporal history, as after a camera cut.
@@ -291,6 +297,10 @@ impl Renderer {
     }
 
     fn bind_group(&mut self, device: &wgpu::Device) -> wgpu::BindGroup {
+        if self.bind_group.is_none() {
+            self.window.forget_groups();
+        }
+        let window = self.window.targets.as_ref().map_or((&self.window.blank, &self.window.blank), |t| (&t.color.view, &t.motion.view));
         self.bind_group
             .get_or_insert_with(|| {
                 let view = wgpu::BindingResource::TextureView;
@@ -308,6 +318,8 @@ impl Renderer {
                         wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(&self.linear_repeat) },
                         wgpu::BindGroupEntry { binding: 8, resource: self.land.rect.as_entire_binding() },
                         wgpu::BindGroupEntry { binding: 9, resource: view(&self.targets.as_ref().unwrap().ao.view) },
+                        wgpu::BindGroupEntry { binding: 10, resource: view(window.0) },
+                        wgpu::BindGroupEntry { binding: 11, resource: view(window.1) },
                     ],
                 })
             })

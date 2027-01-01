@@ -191,7 +191,7 @@ impl GpuMesh {
 
 
 /// SceneryKind's raw values that pick their own materials (climbs.gd, look.gd).
-mod kind {
+pub(crate) mod kind {
     pub const HOUSE: u8 = 5;
     pub const LIGHTHOUSE: u8 = 7;
     pub const LAMP_POST: u8 = 8;

@@ -143,7 +143,11 @@ impl Pass {
 
     /// Draws the dressing into the scene pass, whose group 0 (the world) is already bound.
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], sees: Sees) {
-        let eye = scene.camera.transform.w_axis.truncate();
+        self.draw_at(pass, scene, extra, sees, scene.camera.transform.w_axis.truncate());
+    }
+
+    /// `draw` with its levels of detail picked from `eye`: a gate's window draws from a camera carried through it.
+    pub fn draw_at(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, extra: &[&TreeGroup], sees: Sees, eye: Vec3) {
         let draws = Self::tree_draws(scene, extra, sees, eye, None);
         for (pipeline, bark) in [(&self.leaves, false), (&self.bark, true)] {
             pass.set_pipeline(pipeline);
@@ -151,7 +155,12 @@ impl Pass {
                 Self::issue(pass, d);
             }
         }
-        self.bodies(pass, scene, &self.body, None, sees);
+        self.bodies(pass, scene, &self.body, None, sees, eye);
+    }
+
+    /// The bodies alone, at their levels of detail from `eye`, into a pass whose group 0 is already bound.
+    pub fn bodies_at(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, sees: Sees, eye: Vec3) {
+        self.bodies(pass, scene, &self.body, None, sees, eye);
     }
 
     /// Draws the dressing's shadow casters into one cascade, whose group 0 is `light`: the trees' mid models nearer
@@ -173,13 +182,12 @@ impl Pass {
         for d in Self::tree_draws(scene, extra, sees, eye, Some(impostors_from)) {
             Self::issue(pass, &d);
         }
-        self.bodies(pass, scene, &self.body_shadow, Some(texel), sees);
+        self.bodies(pass, scene, &self.body_shadow, Some(texel), sees, eye);
     }
 
     /// Every body, or (`shadow` a cascade's texel) its merged opaque caster and its cut-out parts.
-    fn bodies(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, pipeline: &wgpu::RenderPipeline, shadow: Option<f32>, sees: Sees) {
+    fn bodies(&self, pass: &mut wgpu::RenderPass<'_>, scene: &Scene, pipeline: &wgpu::RenderPipeline, shadow: Option<f32>, sees: Sees, eye: Vec3) {
         pass.set_pipeline(pipeline);
-        let eye = scene.camera.transform.w_axis.truncate();
         for rider in scene.riders.iter().flatten() {
             let Some(body) = &rider.dressed else { continue };
             let c = body.centre;
