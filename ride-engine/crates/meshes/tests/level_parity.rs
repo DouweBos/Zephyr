@@ -242,3 +242,38 @@ fn the_levels_routes_ride_as_the_library_does() {
         assert!(a.points.iter().zip(&b.points).all(|(p, q)| p == q), "{}: the same line", e.id);
     }
 }
+
+/// The shipped design with the test tunnel road (ride-engine/tests/tunnels/).
+fn tunnel_world() -> World {
+    let res = repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
+    let mut design: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(res.join("Aeolia/aeolia.json")).unwrap()).unwrap();
+    let road = serde_json::from_str(&std::fs::read_to_string(repo().join("ride-engine/tests/tunnels/ridgeway.json")).unwrap()).unwrap();
+    design["roads"].as_array_mut().unwrap().push(road);
+    World::from_design(&design.to_string(), &climbs()).unwrap()
+}
+
+#[test]
+fn a_baked_tunnel_builds_as_the_designs() {
+    let w = tunnel_world();
+    let bore = &meshes::tunnels::bores(&w)[0];
+    let (first, last) = (bore.line[0], bore.line[bore.line.len() - 1]);
+    let mut keys = vec![];
+    for (name, p) in [("portal in", first), ("portal out", last)] {
+        for (level, size) in [(0, 256.0), (1, 256.0), (2, 1024.0)] {
+            keys.push((format!("{name} level {level}"), TileKey::new(level, (p.0 / size).floor() as i64, (p.1 / size).floor() as i64)));
+        }
+    }
+    let dir = std::env::temp_dir().join(format!("zephyr-level-tunnel-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    bake::bake(&w, &level::LevelDir::new(&dir), "aeolia", Some(&needed(&keys))).unwrap();
+    let roads = std::fs::read_to_string(dir.join("roads.json")).unwrap();
+    assert!(roads.contains("\"tunnels\"") && roads.contains("Ridgeway Tunnel"), "roads.json keeps the tunnel");
+    let alone = World::from_level(Baked::open(&dir).unwrap(), &climbs(), &[]).unwrap();
+    assert_eq!(alone.map.roads, w.map.roads);
+    let road = alone.map.roads.iter().find(|r| r.name == "Ridgeway Tunnel Road").unwrap();
+    assert_eq!(road.tunnels.len(), 1);
+    for (name, key) in &keys {
+        assert!(link::tile(&tiles::build(*key, &alone)) == link::tile(&tiles::build(*key, &w)), "{name} {key:?} differs");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
