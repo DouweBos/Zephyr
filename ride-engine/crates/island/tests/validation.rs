@@ -76,6 +76,19 @@ fn a_profile_follows_the_road_from_its_start() {
 }
 
 #[test]
+fn a_profile_follows_a_route_through_summit_isles_gates() {
+    let design = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json");
+    let mut tool = island::tool::Tool::new(&design, false, false).unwrap();
+    let out = tool.run("profile", &island::json::Json::parse(r#"{"route":"market-to-the-alpe","step":100}"#).unwrap(), false);
+    let reply: serde_json::Value = serde_json::from_str(&out.json.compact()).unwrap();
+    let rows: Vec<[f64; 3]> = serde_json::from_value(reply["points"].clone()).unwrap_or_else(|_| panic!("{reply}"));
+    // Up the Alpe past 1,800 m and back to the sea; the only jumps are the two gates, into the climb and out of it.
+    assert!(rows.iter().any(|r| r[1] > 1_800.0) && rows.last().unwrap()[1] < 100.0, "{rows:?}");
+    let jumps: Vec<f64> = rows.windows(2).filter(|w| (w[1][1] - w[0][1]).abs() > 20.0).map(|w| w[0][0]).collect();
+    assert_eq!(jumps.len(), 2, "{jumps:?}");
+}
+
+#[test]
 fn removing_a_road_breaks_the_routes_that_ride_it() {
     let mut e = shipped();
     e.apply(&Edit::RemoveRoad { name: s("Fort Street") }).unwrap();

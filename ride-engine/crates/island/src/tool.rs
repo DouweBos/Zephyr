@@ -212,9 +212,27 @@ impl Tool {
                     let out = self.instances.query(&command.name, &args.to_serde(), &w)?;
                     Ok(Output::new(Json::parse(&out.to_string())?))
                 }
+                // Aeolia's roads alone can't follow a route through Summit Isle's gates: the world with its climbs can.
+                "profile" if args.str_at("road").is_none() => match crate::queries::run("profile", args, &self.editor) {
+                    Ok(json) => Ok(Output::new(json)),
+                    Err(e) => self.profile_through_gates(args).ok_or(e).map(Output::new),
+                },
                 _ => Ok(Output::new(crate::queries::run(&command.name, args, &self.editor)?)),
             },
         }
+    }
+
+    /// A route's profile as the world builds it, its gates level 10 m joins; the ground beside it the island's own.
+    fn profile_through_gates(&mut self, args: &Json) -> Option<Json> {
+        let (id, step) = (args.str_at("route")?, crate::queries::profile_step(args));
+        let w = self.world().ok()?;
+        let route = world::route_library::by_id(&w.map, id)?;
+        let length = route.length_m();
+        let at = (0..).map(|k| k as f64 * step).take_while(|d| *d < length).chain(std::iter::once(length));
+        Some(crate::queries::profile_json(at.map(|d| {
+            let p = route.position(d);
+            [d, p.elevation_m, w.map.terrain(p.x, p.y)]
+        })))
     }
 
     fn session(&mut self, name: &str, args: &Json, dry_run: bool) -> R<Output> {

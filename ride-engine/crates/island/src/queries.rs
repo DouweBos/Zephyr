@@ -292,7 +292,7 @@ fn routes(editor: &Editor) -> R<Json> {
 
 fn profile(args: &Json, editor: &Editor) -> R<Json> {
     let p = make(&editor.document)?;
-    let step = smax(10.0, args.get("step").and_then(|s| s.as_num()).unwrap_or(100.0));
+    let step = profile_step(args);
     let points = if let Some(road) = args.str_at("road") {
         p.profile_road(road, step).ok_or_else(|| format!("no road called {road}"))?
     } else if let Some(route) = args.str_at("route") {
@@ -300,20 +300,22 @@ fn profile(args: &Json, editor: &Editor) -> R<Json> {
     } else {
         return Err("profile needs road or route".into());
     };
-    Ok(Json::object(vec![
+    Ok(profile_json(points.iter().map(|q| [q.distance_m, q.elevation_m, q.ground_m])))
+}
+
+pub fn profile_step(args: &Json) -> f64 {
+    smax(10.0, args.get("step").and_then(|s| s.as_num()).unwrap_or(100.0))
+}
+
+/// A profile's reply: [distance m, road m, ground m] rows.
+pub fn profile_json(points: impl Iterator<Item = [f64; 3]>) -> Json {
+    Json::object(vec![
         ("columns", Json::array(vec![Json::str("distanceM"), Json::str("roadM"), Json::str("groundM")])),
         (
             "points",
-            Json::array(
-                points
-                    .iter()
-                    .map(|q| {
-                        Json::numbers(&[q.distance_m.round(), (q.elevation_m * 10.0).round() / 10.0, (q.ground_m * 10.0).round() / 10.0])
-                    })
-                    .collect(),
-            ),
+            Json::array(points.map(|[d, road, ground]| Json::numbers(&[d.round(), (road * 10.0).round() / 10.0, (ground * 10.0).round() / 10.0])).collect()),
         ),
-    ]))
+    ])
 }
 
 /// What an edit changed in the routes and problems, for the edit's reply.
