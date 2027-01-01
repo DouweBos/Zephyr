@@ -11,13 +11,13 @@ use crate::mesh::{part_paint, GpuMesh, Material};
 use crate::scene::Model;
 
 /// The app's `SceneryKind` by raw value (the meshes crate's `SceneryKind` order).
-const KINDS: [&str; 59] = [
+const KINDS: [&str; 61] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
     "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit",
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
-    "kerbStone", "gatewayPost", "bollard", "nameSign",
+    "kerbStone", "gatewayPost", "bollard", "nameSign", "portal", "portalVeil",
 ];
 /// The parked cars, camper and bikes the renderer sets behind the crowds (`setpieces`): no level places them, so their
 /// raw value stays clear of the app's kinds.

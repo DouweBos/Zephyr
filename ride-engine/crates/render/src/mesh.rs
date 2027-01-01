@@ -22,10 +22,12 @@ pub enum Material {
     Bark,
     SnowWall,
     Ice,
+    /// A portal gate's veil and glowing channels (veil.wgsl): alpha picks where the gate leads, 255 the channels.
+    Veil,
 }
 
 impl Material {
-    pub const ALL: [Material; 13] = [
+    pub const ALL: [Material; 14] = [
         Material::Plain,
         Material::Terrain,
         Material::Water,
@@ -39,6 +41,7 @@ impl Material {
         Material::Bark,
         Material::SnowWall,
         Material::Ice,
+        Material::Veil,
     ];
 
     pub fn entry_point(self) -> &'static str {
@@ -56,6 +59,7 @@ impl Material {
             Material::Bark => "fs_bark",
             Material::SnowWall => "fs_snow_wall",
             Material::Ice => "fs_ice",
+            Material::Veil => "fs_veil",
         }
     }
 
@@ -71,7 +75,7 @@ impl Material {
 
     /// Whether it casts the sun's shadow.
     pub fn casts(self) -> bool {
-        !matches!(self, Material::Water)
+        !matches!(self, Material::Water | Material::Veil)
     }
 }
 
@@ -201,7 +205,13 @@ mod kind {
     pub const CLIMB_FEATURE: u8 = 48;
     pub const SNOW_BANK: u8 = 49;
     pub const SERAC: u8 = 50;
+    pub const PORTAL: u8 = 59;
+    pub const PORTAL_VEIL: u8 = 60;
 }
+
+/// Each portal gate's light by where it leads (`place::portals::CLIMBS`, then Gate Plaza): the Ventoux's limestone
+/// gold, the Alpe's meadow green, the Stelvio's ice blue, the Koppenberg's amber and the sea's turquoise.
+const PORTAL_GLOW: [[u8; 3]; 5] = [[255, 222, 160], [150, 240, 190], [170, 212, 255], [240, 200, 120], [110, 226, 236]];
 
 /// Stone's bonds and tints, as paint.wgsl reads them from alpha (a multiple of 32).
 const STONE_PLAIN: u8 = 0;
@@ -230,6 +240,13 @@ pub fn part_paint(k: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         ("roof", _) if climb => return (white(64 * (island + 1)), Material::Clay),
         ("paint", kind::SNOW_BANK) => return ([255; 4], Material::SnowWall),
         ("paint", kind::SERAC) => return ([255; 4], Material::Ice),
+        ("rock", kind::PORTAL) => return (white(STONE_ASHLAR), Material::Stone),
+        ("slate", kind::PORTAL) => return ([36, 40, 46, 255], Material::Plain),
+        ("gilt", kind::PORTAL) => return ([222, 184, 108, 255], Material::Plain),
+        ("glow", kind::PORTAL) | ("veil", kind::PORTAL_VEIL) => {
+            let [r, g, b] = PORTAL_GLOW[(variant as usize).min(PORTAL_GLOW.len() - 1)];
+            return ([r, g, b, if k == kind::PORTAL { 255 } else { 40 * variant.min(4) }], Material::Veil);
+        }
         ("rock", kind::QUAY) => return (white(STONE_ASHLAR), Material::Stone),
         ("rock", kind::LIGHTHOUSE) => return ([230, 225, 210, 255], Material::Glass),
         ("roof", kind::LIGHTHOUSE) => return ([204, 43, 33, 255], Material::Plaster),

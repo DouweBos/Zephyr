@@ -22,28 +22,30 @@ pub enum SceneryKind {
     SeaLane, Birds,
     /// The road pieces' fixed parts (`pieces::parts`).
     KerbStone, GatewayPost, Bollard, NameSign,
+    /// Summit Isle's portal gates and the veils filling them, a variant per destination (`place::portals`).
+    Portal, PortalVeil,
 }
 
 /// The kinds by WorldLink byte as the asset files' sidecars name them (`"replaces": "climbHouse-2"`).
-pub const KIND_NAMES: [&str; 59] = [
+pub const KIND_NAMES: [&str; 61] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
     "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit",
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
-    "kerbStone", "gatewayPost", "bollard", "nameSign",
+    "kerbStone", "gatewayPost", "bollard", "nameSign", "portal", "portalVeil",
 ];
 
 impl SceneryKind {
     /// The kind for its WorldLink byte.
     pub fn from_raw(raw: u8) -> Option<SceneryKind> {
         use SceneryKind::*;
-        const ALL: [SceneryKind; 59] = [
+        const ALL: [SceneryKind; 61] = [
             Broadleaf, Shrub, Conifer, Poplar, Rock, House, Windmill, Lighthouse, LampPost, StoneWall, Railing, KmMarker,
             HairpinSign, SummitTower, Pier, Deck, Pylon, Cable, Belfry, Chapel, Beacon, Fort, Refuge, MarketHall, SprintBanner,
             ClimbBanner, Boat, FarHouse, SegmentBoard, StartLine, FinishLine, Quay, Parapet, SnowPole, VineBlock, Tussock, Pool,
             Fan, Cow, Sheep, Sailboat, Flag, Bunting, Sails, Horse, Digit, ClimbHouse, FarClimbHouse, ClimbFeature, SnowBank,
-            Serac, HarbourProp, HarbourLight, SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign,
+            Serac, HarbourProp, HarbourLight, SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign, Portal, PortalVeil,
         ];
         ALL.get(raw as usize).copied()
     }

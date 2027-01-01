@@ -78,6 +78,7 @@ fn footing(kind: u8) -> (f64, Sits) {
         K::Boat | K::Sailboat => (2.5, Water),
         K::SeaLane | K::Birds => (0.0, Spans),
         K::KerbStone | K::GatewayPost | K::Bollard | K::NameSign => (0.3, Roadside),
+        K::Portal | K::PortalVeil => (0.0, Spans),
     }
 }
 

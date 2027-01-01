@@ -48,7 +48,8 @@ pub fn allowed(kind: K) -> Allowed {
             Allowed::Edge(EDGE_M)
         }
         // Painted on the road or carrying it; glyphs ride on a sign's face; boats, birds and their lanes are life.
-        K::StartLine | K::FinishLine | K::Digit | K::Quay | K::SeaLane | K::Birds | K::Boat | K::Sailboat => {
+        // A portal's veil fills its gate for riders to ride into.
+        K::StartLine | K::FinishLine | K::Digit | K::Quay | K::SeaLane | K::Birds | K::Boat | K::Sailboat | K::PortalVeil => {
             Allowed::OnRoad
         }
         K::Deck | K::Pier => Allowed::Deck,

@@ -30,6 +30,7 @@ impl Renderer {
             include_str!("shaders/road.wgsl"),
             include_str!("shaders/water.wgsl"),
             include_str!("shaders/surfaces.wgsl"),
+            include_str!("shaders/veil.wgsl"),
         ]
         .join("\n");
         let surfaces_module = module("surfaces", &format!("const SIGHTED: bool = false;\n{surfaces_source}"));

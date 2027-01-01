@@ -1,0 +1,64 @@
+//! Summit Isle's portal gates in the tiles (spec/composites/climb-islands.md): each plaza gate named for its climb,
+//! the return and foot gates for Gate Plaza, each veil facing the road riders come and go by, every model shipped.
+
+mod common;
+
+use common::*;
+use meshes::place::portals::{gates, CLIMBS, HOME};
+use meshes::scenery::SceneryKind as K;
+
+#[test]
+fn each_plaza_gate_wears_its_own_climbs_model_and_the_rest_lead_home() {
+    let w = world();
+    let all = gates(w);
+    let design: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json")).unwrap()).unwrap();
+    let hub: Vec<&str> = design["hub"]["climbs"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+    for climb in &hub {
+        assert!(CLIMBS.contains(climb), "{climb} has no gate model: add it to scenery_portals.py and portals::CLIMBS");
+    }
+    let mut named: Vec<usize> = all.iter().map(|g| g.variant).filter(|v| *v != HOME).collect();
+    named.sort();
+    assert_eq!(named, (0..hub.len()).collect::<Vec<_>>(), "one plaza gate per climb");
+    assert_eq!(all.iter().filter(|g| g.variant == HOME).count(), 2 * hub.len(), "a return gate and a foot gate per climb");
+    for g in &all {
+        let placed = scattered(key0(g.x, g.y));
+        for kind in [K::Portal, K::PortalVeil] {
+            assert!(
+                placed.instances.iter().any(|i| i.kind == kind && i.variant as usize == g.variant && (at(i).0 - g.x).hypot(at(i).1 - g.y) < 0.5),
+                "{kind:?} {} stands in its gate at ({:.0}, {:.0})",
+                g.variant,
+                g.x,
+                g.y
+            );
+        }
+    }
+}
+
+#[test]
+fn each_veil_faces_the_road_riders_come_and_go_by() {
+    let w = world();
+    for g in gates(w) {
+        // Its heading runs on into the gate's spur, the only road that ends there past it; the road riders use is behind.
+        let (ax, ay) = (g.x - g.heading.cos() * 6.0, g.y - g.heading.sin() * 6.0);
+        let (bx, by) = (g.x + g.heading.cos() * 6.0, g.y + g.heading.sin() * 6.0);
+        let on = |x: f64, y: f64| w.map.nearest_road(x, y).map(|h| w.map.roads[h.road].name.clone()).unwrap_or_default();
+        assert!(!on(ax, ay).ends_with("Spur"), "the veil at ({:.0}, {:.0}) faces its spur", g.x, g.y);
+        assert!(on(bx, by).ends_with("Spur"), "the spur runs on behind the veil at ({:.0}, {:.0}): {}", g.x, g.y, on(bx, by));
+    }
+}
+
+#[test]
+fn every_gate_model_ships() {
+    let props = repo().join("world/assets/models/props");
+    for variant in 0..=HOME {
+        for kind in ["portal", "portalVeil"] {
+            let found = std::fs::read_dir(&props).unwrap().any(|e| {
+                let p = e.unwrap().path();
+                p.extension().is_some_and(|x| x == "json")
+                    && std::fs::read_to_string(&p).unwrap().contains(&format!("\"replaces\": \"{kind}-{variant}\""))
+            });
+            assert!(found, "{kind}-{variant} has a model file");
+        }
+    }
+}
