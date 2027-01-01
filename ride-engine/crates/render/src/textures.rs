@@ -22,6 +22,29 @@ pub fn rgba8(device: &wgpu::Device, queue: &wgpu::Queue, label: &str, size: (u32
     texture.create_view(&Default::default())
 }
 
+/// `count` planes of sRGB colour (alpha linear) stacked as an array, for the climates' palette.
+pub fn layers(device: &wgpu::Device, queue: &wgpu::Queue, label: &str, size: (u32, u32), texels: &[u8], count: u32) -> wgpu::TextureView {
+    let extent = wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: count };
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: extent,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    queue.write_texture(
+        texture.as_image_copy(),
+        texels,
+        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(size.0 * 4), rows_per_image: Some(size.1) },
+        extent,
+    );
+    texture.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() })
+}
+
 /// Opaque, as Godot's hint_default_black: before the land cover arrives its alpha reads as vineyard there too.
 pub fn black(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
     rgba8(device, queue, "black", (1, 1), &[0, 0, 0, 255])

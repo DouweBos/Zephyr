@@ -19,6 +19,8 @@ pub struct Picture {
     /// Row by row from the south-west, four bytes a texel.
     pub texels: Vec<u8>,
     pub shore: Vec<u8>,
+    /// The climates on the same grid, when the island has one other than temperate.
+    pub climate: Option<std::sync::Arc<crate::climate_picture::ClimatePicture>>,
 }
 
 impl Picture {
@@ -73,5 +75,7 @@ pub fn paint(w: &World) -> Picture {
             shore[(j * width + i) * 4 + 1] = byte(land.sea_cliff(x, y));
         }
     }
-    Picture { min_x: e.min_x, min_y: e.min_y, step, width, height, texels, shore }
+    let field = world::climate::ClimateField::new(&land.design);
+    let climate = crate::climate_picture::paint(&field, e.min_x, e.min_y, step, width, height).map(std::sync::Arc::new);
+    Picture { min_x: e.min_x, min_y: e.min_y, step, width, height, texels, shore, climate }
 }

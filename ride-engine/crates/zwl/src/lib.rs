@@ -190,6 +190,27 @@ pub struct LandCover {
     pub height: u32,
     pub texels: Vec<u8>,
     pub shore: Option<Vec<u8>>,
+    /// The climates on the same grid, when the island has one other than temperate.
+    pub climate: Option<ClimateCover>,
+}
+
+/// The climates' planes (spec/composites/aeolia-climates.md) and the profiles their texels number, temperate first.
+#[derive(Debug, Clone)]
+pub struct ClimateCover {
+    pub planes: u32,
+    pub layers: Vec<u8>,
+    pub climates: Vec<ClimateInfo>,
+}
+
+/// What the renderer needs of a climate: its air (fog, clouds, drizzle, rain, sun, haze, shimmer, gust, the height its
+/// fog lies below or 0), its grade (warmth, saturation, contrast) and its tree models for broadleaf, shrub and conifer
+/// spots (none keeps the temperate pick).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClimateInfo {
+    pub name: String,
+    pub air: [f32; 9],
+    pub grade: [f32; 3],
+    pub species: [Option<Vec<String>>; 3],
 }
 
 #[derive(Debug, Clone)]
@@ -365,7 +386,32 @@ pub fn decode(kind: u8, payload: &[u8], version: u32) -> Result<Message, Error> 
             let size = (width * height * 4) as usize;
             let texels = p.bytes(size)?.to_vec();
             let shore = (p.remaining() >= size).then(|| p.bytes(size).map(<[u8]>::to_vec)).transpose()?;
-            Message::LandCover(LandCover { min, step, width, height, texels, shore })
+            let climate = if p.remaining() >= 4 {
+                let planes = p.u32()?;
+                let layers = p.bytes(size * planes as usize)?.to_vec();
+                let count = p.u32()?;
+                let mut climates = Vec::with_capacity(count as usize);
+                for _ in 0..count {
+                    let name = p.text()?;
+                    let mut air = [0.0; 9];
+                    for a in &mut air {
+                        *a = p.f32()?;
+                    }
+                    let grade = [p.f32()?, p.f32()?, p.f32()?];
+                    let mut species: [Option<Vec<String>>; 3] = [None, None, None];
+                    for s in &mut species {
+                        let n = p.u8()?;
+                        if n != 255 {
+                            *s = Some((0..n).map(|_| p.text()).collect::<Result<_, _>>()?);
+                        }
+                    }
+                    climates.push(ClimateInfo { name, air, grade, species });
+                }
+                Some(ClimateCover { planes, layers, climates })
+            } else {
+                None
+            };
+            Message::LandCover(LandCover { min, step, width, height, texels, shore, climate })
         }
         _ => return Ok(Message::Other(kind, payload.to_vec())),
     };

@@ -6,6 +6,7 @@
 //! (terrain/*.bin, cover/*.bin), all in `TILE_M` tiles on the island's grid. Writing an unchanged level changes no byte.
 
 mod codec;
+pub mod climate;
 pub mod json;
 pub mod cover;
 pub mod dir;
@@ -18,6 +19,7 @@ pub mod roads;
 pub mod routes;
 pub mod terrain;
 
+pub use climate::ClimateFile;
 pub use cover::{Class, CoverTile, KEEP_CLEAR, PAINTED};
 pub use dir::{LevelDir, LevelStore, MemoryStore};
 pub use instances::{Instance, InstanceTile, Source};

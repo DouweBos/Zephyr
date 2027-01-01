@@ -3,6 +3,7 @@
 //! portfolio. No platform dependencies and no I/O: callers hand in the design's text and the climbs' bytes.
 
 pub mod banks;
+pub mod climate;
 pub mod climb_data;
 pub mod climb_island;
 pub mod climb_signs;

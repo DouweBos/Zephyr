@@ -16,6 +16,7 @@ pub fn run(command: &str, args: &Json, editor: &Editor) -> R<Json> {
         "validate" => Ok(validate(editor)),
         "coast" => coast(editor),
         "show-river" => crate::river_queries::show(args.str_at("river"), editor),
+        "show-climate" => crate::climates::show(args.str_at("name").unwrap_or(""), editor),
         _ => Err(format!("no query called {command}")),
     }
 }
@@ -225,7 +226,8 @@ fn list(what: &str, editor: &Editor) -> R<Json> {
                 ])
             })
             .collect(),
-        _ => return Err("list junctions, roads, regions, landmarks, towns, bridges or islets".into()),
+        "climates" => crate::climates::list(editor)?,
+        _ => return Err("list junctions, roads, regions, landmarks, towns, bridges, islets or climates".into()),
     }))
 }
 

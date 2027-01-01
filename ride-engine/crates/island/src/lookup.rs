@@ -311,6 +311,10 @@ pub fn write_region(s: &RegionSettings, region: &mut Json) -> R<()> {
         }
         region.put("biome", Json::str(v));
     }
+    // Temperate is the default, so it's written as no climate at all.
+    if let Some(v) = &s.climate {
+        region.set("climate", (v != world::climate::TEMPERATE && !v.is_empty()).then(|| Json::str(v)));
+    }
     for (key, value) in [("base", s.base), ("relief", s.relief), ("scale", s.scale), ("forest", s.forest), ("weight", s.weight)] {
         let Some(value) = value else { continue };
         if !(value.is_finite() && (key == "base" || value >= 0.0)) {
@@ -350,6 +354,7 @@ pub fn merged(base: Option<&Json>, s: &RegionSettings) -> RegionSettings {
         scale: Some(s.scale.or_else(|| b("scale").and_then(|v| v.as_num())).unwrap_or(1.0)),
         forest: Some(s.forest.or_else(|| b("forest").and_then(|v| v.as_num())).unwrap_or(0.1)),
         weight: Some(s.weight.unwrap_or(PAINT_WEIGHT)),
+        climate: s.climate.clone().or_else(|| b("climate").and_then(|v| v.as_str()).map(String::from)),
     }
 }
 

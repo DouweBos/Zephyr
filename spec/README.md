@@ -129,6 +129,7 @@ Close gaps continuously:
 - [Island life](composites/world-life.md)
 - [Garage](composites/garage.md)
 - [Achievements and levels](composites/achievements.md)
+- [Aeolia climates](composites/aeolia-climates.md)
 - [Aeolia world design](composites/aeolia-world-design.md)
 - [Island editor](composites/island-editor.md)
 - [Island editor app](composites/island-editor-app.md)

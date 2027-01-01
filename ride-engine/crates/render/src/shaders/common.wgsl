@@ -27,7 +27,7 @@ struct Globals {
     lights: array<vec4<f32>, 24>,  // per rider: front light's position, its direction, rear lens (w its red)
     sky_ring: array<vec4<f32>, 8>, // the horizon every 45° from the sun's bearing, turning from +x toward +z
     sky_blur: array<vec4<f32>, 8>, // the ring blurred round, as a rough surface reflects it
-    shadow_far: vec4<f32>,         // x the last split's reach
+    shadow_far: vec4<f32>,         // x the last split's reach, y the climates' heat shimmer round the camera
     sight: vec4<f32>,              // xyz what the camera frames, w 1 (drone) or 2 (high) when occluders in its line dissolve
     portal: vec4<f32>,             // xyz the gate whose veil is a window (its middle on the road), w how open it is
 };
@@ -42,6 +42,9 @@ struct Globals {
 @group(0) @binding(7) var linear_repeat: sampler;
 @group(0) @binding(8) var<uniform> land: vec4<f32>; // land cover's rect: x, z origin and size in metres
 @group(0) @binding(9) var ao_tex: texture_2d<f32>;  // last frame's ambient occlusion
+// The climates' planes on the land cover's grid (aeolia-climates.md): grass and the climates' share, dry grass and
+// aridity, soil and the snowline in 4000ths of 4 km, rock, sand. Colours sRGB-decoded, alphas as stored.
+@group(0) @binding(12) var climate: texture_2d_array<f32>;
 
 const PI: f32 = 3.14159265;
 

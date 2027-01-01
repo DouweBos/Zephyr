@@ -37,9 +37,19 @@ impl Renderer {
         let window = self.window_plan(scene, scene.camera.transform, projection, clip_from_world, render, cut);
 
         // The hour and weather from the link, or the afternoon Zephyr World starts on.
-        self.look = atmosphere::look(&scene.atmosphere.clone().unwrap_or_else(|| atmosphere::afternoon(scene.sun)));
-        self.look.haze_density *= self.air_scale;
-        self.look.air_density *= self.air_scale;
+        // Then shifted by the climates round the camera, eased so the light never jumps.
+        let mut atmosphere = scene.atmosphere.clone().unwrap_or_else(|| atmosphere::afternoon(scene.sun));
+        self.climate_air.update(scene.land_cover.as_ref(), eye, 1.0 / 60.0);
+        self.climate_air.apply(&mut atmosphere);
+        self.look = atmosphere::look(&atmosphere);
+        self.look.haze_density *= self.air_scale * self.climate_air.haze();
+        self.look.air_density *= self.air_scale * self.climate_air.haze();
+        if self.climate_air.falloff() > 0.0 {
+            // A fog bank lies low: denser on the water than the clear air, thinning to nothing up the hills.
+            self.look.haze_falloff = self.climate_air.falloff();
+            self.look.haze_density = self.look.haze_density.max(0.0042 * atmosphere.fog);
+        }
+        let shimmer = self.climate_air.shimmer(&atmosphere);
         let look = self.look;
         let sun = look.sun_direction.unwrap_or(scene.sun);
         let start = shadow_start(scene, eye);
@@ -66,7 +76,7 @@ impl Renderer {
             sky_horizon: look.sky_horizon.extend(look.reflection).to_array(),
             haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
             shadow: [if focus.is_some() { shadow::RIDERS_RADIUS_M } else { start + shadow::SPLITS[0] }, start + shadow::SPLITS[1], 1.0 / shadow::SIZE as f32, look.shadow_strength],
-            shadow_far: [start + shadow::SPLITS[shadow::FAR], 0.0, 0.0, 0.0],
+            shadow_far: [start + shadow::SPLITS[shadow::FAR], shimmer, 0.0, 0.0],
             sight: if self.skips("sight") { [0.0; 4] } else { sight(scene, eye) },
             portal: window.as_ref().map_or([0.0; 4], |w| w.portal.into.0.extend(w.blend).to_array()),
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
@@ -325,6 +335,7 @@ impl Renderer {
             params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
             jitter: [jitter.0, jitter.1, look.weather.z, 0.0],
             weather: [look.rain, look.weather.y, self.frame as f32 / 60.0, look.wind.x * look.wind.w],
+            grade: [self.climate_air.grade[0], self.climate_air.grade[1], self.climate_air.grade[2], 0.0],
         };
         self.post.run(device, queue, &mut encoder, targets, reflection, self.current, uniform, view, self.timer.as_ref());
         if let (Some(rider), Some(d), false) = (scene.shown_ghost(), &scene.dressing, self.skips("riders")) {

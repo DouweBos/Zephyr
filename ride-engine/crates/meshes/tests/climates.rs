@@ -1,0 +1,87 @@
+//! The climates as the land cover paints them and the link carries them (spec/composites/aeolia-climates.md).
+
+mod common;
+
+use common::*;
+use meshes::climate_picture::{self, ClimatePicture, PLANES, SNOW_STEP};
+use meshes::land_cover::{self, Picture};
+use std::sync::Arc;
+use world::climate::ClimateField;
+use world::design::AeoliaDesign;
+
+fn design() -> AeoliaDesign {
+    let text = std::fs::read_to_string(repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json")).unwrap();
+    AeoliaDesign::parse(&text).unwrap()
+}
+
+fn with(region: &str, climate: &str) -> AeoliaDesign {
+    let mut d = design();
+    d.regions.iter_mut().find(|r| r.name == region).unwrap().climate = Some(climate.into());
+    d
+}
+
+/// A 1 km-step picture of the island's middle, four bytes a texel a plane.
+fn picture(d: &AeoliaDesign) -> Option<ClimatePicture> {
+    climate_picture::paint(&ClimateField::new(d), -12_000.0, -12_000.0, 250.0, 97, 97)
+}
+
+fn texel(p: &ClimatePicture, x: f64, y: f64, plane: usize) -> [u8; 4] {
+    let (i, j) = (((x + 12_000.0) / 250.0).round() as usize, ((y + 12_000.0) / 250.0).round() as usize);
+    let at = plane * p.width * p.height * 4 + (j * p.width + i) * 4;
+    p.layers[at..at + 4].try_into().unwrap()
+}
+
+#[test]
+fn a_temperate_island_paints_no_climate_picture() {
+    assert!(picture(&design()).is_none());
+    assert!(land_cover::aeolia(world()).climate.is_none(), "today's land cover carries nothing new");
+}
+
+#[test]
+fn a_climate_paints_its_palette_and_fades_at_its_border() {
+    let d = with("The Vineyards", "mediterranean");
+    let p = picture(&d).expect("a picture");
+    assert_eq!(p.layers.len(), PLANES * 97 * 97 * 4);
+    let med = ClimateField::new(&d).climates.named("mediterranean").unwrap().clone();
+    let inside = texel(&p, 4500.0, -5500.0, 0);
+    assert_eq!(inside[3], 255, "all Mediterranean in the Vineyards' middle");
+    let want = med.grass.0.map(|c| (c * 255.0).round() as u8);
+    assert_eq!(&inside[..3], &want[..]);
+    assert_eq!(texel(&p, 4500.0, -5500.0, 1)[3], (med.aridity * 255.0).round() as u8);
+    assert_eq!(texel(&p, 4500.0, -5500.0, 2)[3], (med.snow() / SNOW_STEP).round().min(255.0) as u8);
+    assert_eq!(texel(&p, -3500.0, 500.0, 0)[3], 0, "the Downs stay temperate");
+    // Across the border the share falls step by step, never jumping.
+    let shares: Vec<u8> = (0..=24).map(|k| texel(&p, 4500.0, -5500.0 + k as f64 * 250.0, 0)[3]).collect();
+    assert!(shares.windows(2).all(|w| w[0] >= w[1] && w[0] - w[1] < 100), "{shares:?}");
+    assert!(shares.iter().any(|&s| s > 20 && s < 235), "a blend at the border: {shares:?}");
+    let ids = texel(&p, 4500.0, -5500.0, 5);
+    assert_eq!(p.climates[ids[0] as usize].name, "mediterranean");
+}
+
+#[test]
+fn the_climate_goes_over_the_link_whole() {
+    let d = with("Gull Head", "volcanic");
+    let p = picture(&d).unwrap();
+    let cover = Picture {
+        min_x: -12_000.0,
+        min_y: -12_000.0,
+        step: 250.0,
+        width: 97,
+        height: 97,
+        texels: vec![7; 97 * 97 * 4],
+        shore: vec![3; 97 * 97 * 4],
+        climate: Some(Arc::new(p.clone())),
+    };
+    let message = meshes::link::land_cover(&cover);
+    let zwl::Message::LandCover(read) = zwl::decode(message[0], &message[5..], zwl::VERSION).unwrap() else { panic!("a land cover") };
+    let c = read.climate.expect("its climates");
+    assert_eq!((c.planes as usize, &c.layers), (PLANES, &p.layers));
+    assert_eq!(c.climates.len(), p.climates.len());
+    let volcanic = p.climates.iter().position(|k| k.name == "volcanic").unwrap();
+    let (info, want) = (&c.climates[volcanic], &p.climates[volcanic]);
+    assert_eq!(info.air[1], want.air.clouds as f32);
+    assert_eq!(info.grade, [want.grade.warmth, want.grade.saturation, want.grade.contrast].map(|v| v as f32));
+    assert_eq!(info.species[2], want.species.of_kind(2).map(<[String]>::to_vec));
+    assert_eq!(c.climates[0].name, "temperate");
+    assert_eq!(c.climates[0].species, [None, None, None], "temperate keeps today's trees");
+}

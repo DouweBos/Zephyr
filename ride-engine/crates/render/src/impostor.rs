@@ -88,6 +88,8 @@ pub struct Impostors {
     pub shadow: crate::impostor_shadow::ImpostorShadow,
     /// How many broadleaf and conifer models, from the first, the horizon's woods pick among.
     woodland: [usize; 2],
+    /// Each loaded tree's kind and model by its species, for the climates' own species (aeolia-climates.md).
+    species: HashMap<usize, (u8, usize)>,
 }
 
 impl Impostors {
@@ -216,12 +218,13 @@ impl Impostors {
             horizon: Horizon::default(),
             shadow: crate::impostor_shadow::ImpostorShadow::new(device, shadow, &colour_view),
             woodland: [0, 2].map(|kind| dressing.trees.get(&kind).map_or(0, |t| crate::dressing::trees::woodland(t))),
+            species: dressing.trees.iter().flat_map(|(&k, list)| list.iter().enumerate().map(move |(v, t)| (t.species, (k, v)))).collect(),
         }
     }
 
     /// Plants the horizon's woods on the level 1 to 3 tiles that came in.
     pub fn update(&mut self, device: &wgpu::Device, ground: &crate::ground::Ground) {
-        self.horizon.update(device, ground, self.woodland);
+        self.horizon.update(device, ground, self.woodland, &self.species);
     }
 
     /// The tiles' and the ground cover's trees past their crossover, then the horizon's woods.

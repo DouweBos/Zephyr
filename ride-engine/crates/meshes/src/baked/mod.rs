@@ -420,6 +420,13 @@ impl Baked {
             .as_ref()
     }
 
+    /// The climates' picture (`climate.bin`), when the level has one.
+    fn climate(&self) -> Option<Arc<crate::climate_picture::ClimatePicture>> {
+        let bytes = self.store.read(self.manifest.files.climate.as_ref()?)?;
+        let file = level::ClimateFile::decode(&bytes).ok()?;
+        crate::climate_picture::ClimatePicture::from_file(&file).ok().map(Arc::new)
+    }
+
     /// The land cover picture (`land_cover.bin`).
     pub fn land_cover(&self) -> Option<Arc<crate::land_cover::Picture>> {
         self.land_cover
@@ -434,6 +441,7 @@ impl Baked {
                     height: l.height,
                     texels: l.texels,
                     shore: l.shore,
+                    climate: self.climate(),
                 }))
             })
             .clone()

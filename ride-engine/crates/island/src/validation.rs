@@ -69,6 +69,7 @@ pub fn check(editor: &Editor) -> Vec<Issue> {
     for out in crate::lookup::outside_extent(doc, crate::lookup::extent(doc)) {
         issues.push(error("outside-extent", "extent", format!("{out} lies off the extent or within 1 km of its edge")));
     }
+    issues.extend(crate::climates::issues(&design, crate::climates::trees_dir().as_deref()));
     let Ok(preview) = crate::preview::make(&editor.document) else { return issues };
     issues.extend(network(&design, &preview));
     issues.extend(rideable(&design, &preview));

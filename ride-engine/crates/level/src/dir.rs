@@ -26,6 +26,7 @@ pub fn ditches_path(x: i64, y: i64) -> String {
 pub const PLACES: &str = "places.json";
 pub const WATER: &str = "water.json";
 pub const LAND_COVER: &str = "land_cover.bin";
+pub const CLIMATE: &str = "climate.bin";
 
 /// Files held in memory, as the web's workers hand them in once fetched.
 #[derive(Default)]
@@ -137,6 +138,14 @@ impl LevelDir {
 
     pub fn write_land_cover(&self, l: &LandCover) -> Result<bool, String> {
         self.write(LAND_COVER, &l.encode())
+    }
+
+    /// Writes the climates' picture, or removes it when the island is all temperate.
+    pub fn write_climate(&self, c: Option<&crate::ClimateFile>) -> Result<bool, String> {
+        match c {
+            Some(c) => self.write(CLIMATE, &c.encode()),
+            None => self.remove(CLIMATE),
+        }
     }
 
     /// Writes a tile's ditches, removing its file when it holds none.

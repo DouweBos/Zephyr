@@ -33,6 +33,7 @@ fn region_settings() -> Vec<Param> {
         p("scale", Number, "Width of its hills, km."),
         p("forest", Number, "Share of it that's wooded, 0 to 1."),
         p("weight", Number, "Its say where it overlaps other regions: 1 normally; painting defaults to 4 so the paint rules."),
+        p("climate", String, "Its climate (palette, light, weather, plants, sound): a library climate or one of the design's; temperate (today's look) if unset."),
     ]
 }
 
@@ -226,6 +227,10 @@ fn edits() -> Vec<Command> {
             req("maxX", Number, "East edge, km east."),
             req("maxY", Number, "North edge, km north."),
         ]),
+        command("set-climate", E, "Set a climate of the design's own: a library climate changed field by field, or a new one from another.",
+                crate::climates::params()),
+        command("remove-climate", E, "Remove a climate of the design's own; a library climate of that name takes its place.",
+                vec![req("name", String, "The climate's name.")]),
     ]
     .into_iter()
     .chain(crate::river_edit::commands())
@@ -237,7 +242,10 @@ fn queries() -> Vec<Command> {
     vec![
         command("summary", Q, "Counts, total road, the routes and any problems: start here.", vec![]),
         command("list", Q, "List junctions, roads, regions, landmarks, towns, bridges or islets with their indexes.", vec![
-            req("what", one_of(&["junctions", "roads", "regions", "landmarks", "towns", "bridges", "islets"]), "Which."),
+            req("what", one_of(&["junctions", "roads", "regions", "landmarks", "towns", "bridges", "islets", "climates"]), "Which."),
+        ]),
+        command("show-climate", Q, "A climate's profile as the engine uses it, where it comes from and the regions in it.", vec![
+            req("name", String, "The climate's name."),
         ]),
         command("show-road", Q, "A road's design, length, climbing, steepest grade and the routes and segments on it.", vec![
             req("road", String, "The road's name."),

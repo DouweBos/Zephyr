@@ -66,6 +66,9 @@ pub struct Files {
     pub land_cover: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ditches: Option<String>,
+    /// The climates' picture (`climate.bin`), only when the island has a climate other than temperate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub climate: Option<String>,
 }
 
 impl Default for Files {
@@ -80,6 +83,7 @@ impl Default for Files {
             water: Some(crate::dir::WATER.into()),
             land_cover: Some(crate::dir::LAND_COVER.into()),
             ditches: Some("ditches/".into()),
+            climate: None,
         }
     }
 }

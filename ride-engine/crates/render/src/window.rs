@@ -176,6 +176,7 @@ impl Renderer {
                     wgpu::BindGroupEntry { binding: 9, resource: view(&self.window.white) },
                     wgpu::BindGroupEntry { binding: 10, resource: view(&self.window.blank) },
                     wgpu::BindGroupEntry { binding: 11, resource: view(&self.window.blank) },
+                    wgpu::BindGroupEntry { binding: 12, resource: view(&self.land.climate) },
                 ],
             })
         };

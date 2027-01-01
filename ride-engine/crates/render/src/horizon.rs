@@ -38,7 +38,7 @@ pub struct Horizon {
 
 impl Horizon {
     /// Follows the ground's level 1 to 3 grids; `variants` holds how many broadleaf and conifer models there are.
-    pub fn update(&mut self, device: &wgpu::Device, ground: &Ground, variants: [usize; 2]) {
+    pub fn update(&mut self, device: &wgpu::Device, ground: &Ground, variants: [usize; 2], species: &HashMap<usize, (u8, usize)>) {
         if variants.contains(&0) {
             return;
         }
@@ -54,12 +54,21 @@ impl Horizon {
             if key.level < 1 || self.tiles.contains_key(key) {
                 continue;
             }
-            let woods = self.plant(device, *key, grid, variants);
+            let woods = self.plant(device, *key, grid, variants, ground, species);
             self.tiles.insert(*key, (grid.heights.as_ptr().addr(), woods));
         }
     }
 
-    fn plant(&self, device: &wgpu::Device, key: zwl::TileKey, grid: &crate::ground::terrain::Grid, variants: [usize; 2]) -> Vec<Wood> {
+    fn plant(
+        &self,
+        device: &wgpu::Device,
+        key: zwl::TileKey,
+        grid: &crate::ground::terrain::Grid,
+        variants: [usize; 2],
+        ground: &Ground,
+        species: &HashMap<usize, (u8, usize)>,
+    ) -> Vec<Wood> {
+        use crate::dressing::trees::{climate_pick, ClimatePick};
         let level = key.level as usize;
         let cells = grid.cells;
         let n = cells + 1;
@@ -91,11 +100,19 @@ impl Horizon {
                 let conifer = rng.f() < ((height - 35.0) / 90.0).clamp(0.0, 0.92);
                 let (kind, models) = if conifer { (2, variants[1]) } else { (0, variants[0]) };
                 let variant = rng.below(models);
+                // A climate's own species stand in its woods, or none.
+                let (kind, variant, grows) = match climate_pick(ground, kind, x, z) {
+                    ClimatePick::Keep => (kind, variant, true),
+                    ClimatePick::Nothing => (kind, variant, false),
+                    ClimatePick::Species(s) => species.get(&s).map_or((kind, variant, true), |&(k, v)| (k, v, true)),
+                };
                 let s = SCALE[level.min(3)] * rng.range(0.75, 1.3);
                 let turn = Quat::from_rotation_y(rng.f() * std::f32::consts::TAU);
                 let tall = s * rng.range(0.85, 1.2);
                 let m = Mat4::from_scale_rotation_translation(Vec3::new(s, tall, s), turn, Vec3::new(x, height - 0.3, z));
-                groups.entry((kind, variant)).or_default().push(m);
+                if grows {
+                    groups.entry((kind, variant)).or_default().push(m);
+                }
             }
         }
         let mut keys: Vec<_> = groups.keys().copied().collect();

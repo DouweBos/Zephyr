@@ -376,6 +376,9 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
     dir.write_places(&super::features::places_file(w))?;
     dir.write_water(&super::features::water_file(w))?;
     dir.write_land_cover(&super::features::land_cover_file(w))?;
+    let climate = crate::land_cover::aeolia(w).climate.as_ref().map(|c| c.to_file());
+    dir.write_climate(climate.as_ref())?;
+    manifest.files.climate = climate.map(|_| level::dir::CLIMATE.into());
     dir.write_manifest(&manifest)?;
     Ok(report)
 }

@@ -40,6 +40,8 @@ impl Edit {
             SetCoastPoint { .. } => "set-coast-point",
             AddRidge { .. } => "add-ridge",
             RemoveRidge { .. } => "remove-ridge",
+            SetClimate { .. } => "set-climate",
+            RemoveClimate { .. } => "remove-climate",
             AddFlat { .. } => "add-flat",
             RemoveFlat { .. } => "remove-flat",
             AddLake { .. } => "add-lake",
@@ -101,6 +103,7 @@ impl Edit {
             put("scale", num(st.scale));
             put("forest", num(st.forest));
             put("weight", num(st.weight));
+            put("climate", str(&st.climate));
         };
         let spot = |put: &mut dyn FnMut(&str, Option<Json>), sp: &Spot, heading: Option<f64>| {
             match sp {
@@ -251,6 +254,14 @@ impl Edit {
                 put("slope", n(*slope));
             }
             RemoveRidge { pick: p } => put("ridge", pick(p)),
+            SetClimate { name, from, fields } => {
+                put("name", s(name));
+                put("from", from.as_ref().map(|f| Json::str(f)));
+                for (k, v) in fields {
+                    put(k, Some(v.clone()));
+                }
+            }
+            RemoveClimate { name } => put("name", s(name)),
             AddFlat { name, x, y, inner, outer, level } => {
                 put("name", s(name));
                 put("x", n(*x));

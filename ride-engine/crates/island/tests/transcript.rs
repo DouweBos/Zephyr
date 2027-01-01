@@ -85,9 +85,9 @@ fn the_tool_answers_as_swift_did() {
     assert!(failures.is_empty(), "{} of {} steps differ:\n{}", failures.len(), script["steps"].as_array().unwrap().len(), failures.join("\n"));
 }
 
-/// Commands added since Swift's tool (Summit Isle's hub, road decks, the extent and surfaces, rivers), left out of listings
+/// Commands added since Swift's tool (Summit Isle's hub, road decks, the extent and surfaces, rivers, climates), left out of listings
 /// before comparing.
-const NEWER: [&str; 34] = [
+const NEWER: [&str; 40] = [
     "remove-bridge",
     "set-hub",
     "remove_bridge",
@@ -122,10 +122,16 @@ const NEWER: [&str; 34] = [
     "set_road_bridge",
     "set_lake_outflow",
     "show_river",
+    "set-climate",
+    "remove-climate",
+    "show-climate",
+    "set_climate",
+    "remove_climate",
+    "show_climate",
 ];
 
 /// Arguments and summary keys added since, taken out of ours.
-const NEWER_KEYS: [&str; 5] = ["deck", "sectors", "extent", "river", "labels"];
+const NEWER_KEYS: [&str; 6] = ["deck", "sectors", "extent", "river", "labels", "climate"];
 
 /// Wording re-decided since: walls went from 14% to 22% (aeolia-world-design.md, 2027-01-01). Ours, then Swift's.
 const REDECIDED: [(&str, &str); 3] = [
@@ -160,7 +166,7 @@ fn same_but_newer(ours: &str, swift: &str) -> bool {
 fn prune(v: &mut Value) {
     match v {
         Value::Array(items) => {
-            items.retain(|i| !i.get("name").and_then(Value::as_str).is_some_and(|n| NEWER.contains(&n)));
+            items.retain(|i| !i.get("name").and_then(Value::as_str).is_some_and(|n| NEWER.contains(&n)) && i.as_str() != Some("climates"));
             items.iter_mut().for_each(prune);
         }
         Value::Object(map) => {
@@ -174,6 +180,7 @@ fn prune(v: &mut Value) {
             }
             map.values_mut().for_each(prune);
         }
+        Value::String(text) => *text = text.replace(", islets or climates", " or islets"),
         _ => {}
     }
 }

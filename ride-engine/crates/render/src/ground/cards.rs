@@ -132,7 +132,11 @@ impl Cover {
             // The dunes' marram grows in masses a few metres across with open sand between, not as scattered tufts.
             let marram = region[0] > 0.4 && !strip;
             let mass = if marram { self.patches.get(x * 2.6 + 300.0, z * 2.6) + 0.25 * self.detail.get(x, z) } else { 0.0 };
-            let bare = if marram { if mass > 0.02 { 0.0 } else { 0.97 } } else { region[0].max(region[2]).max(region[3]) * if strip { 0.2 } else { 0.75 } };
+            let mut bare = if marram { if mass > 0.02 { 0.0 } else { 0.97 } } else { region[0].max(region[2]).max(region[3]) * if strip { 0.2 } else { 0.75 } };
+            // A dry climate's grass grows in tufts with bare ground between.
+            if let Some(c) = g.climate_at(x, z) {
+                bare = bare.max(c.aridity * c.share * if strip { 0.3 } else { 0.85 });
+            }
             if rng.f() < bare {
                 continue;
             }
@@ -243,6 +247,12 @@ impl Cover {
         let kept = if strip { 1.0 } else { 1.0 - smoothstep(0.0, 1.0, (s.roadside - 8.0).max(0.0) / 13.0) };
         if !crop {
             c = c.lerp(C_VERGE, kept);
+        }
+        // A climate's grass, at the tuft's own lightness, drying as the tuft does.
+        if let Some(k) = g.climate_at(x, z) {
+            let luma = |v: Vec3| v.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+            let own = k.grass.lerp(k.dry, (dryness - 0.35).clamp(0.0, 1.0) * 0.8) * (luma(c) / luma(C_MEADOW)).clamp(0.4, 1.8);
+            c = c.lerp(own, k.share);
         }
         let c = srgb_to_linear(c);
         if crop { c } else { drift(Vec2::new(x, z), c) }

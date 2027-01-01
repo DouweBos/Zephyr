@@ -13,6 +13,8 @@ pub struct PostUniform {
     pub jitter: [f32; 4],
     /// x rain, y daylight, z time in seconds, w the wind across the view
     pub weather: [f32; 4],
+    /// The climates' grade round the camera: x warmth, y saturation, z contrast (0, 1, 1 changes nothing)
+    pub grade: [f32; 4],
 }
 
 pub struct Post {

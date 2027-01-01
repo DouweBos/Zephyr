@@ -166,6 +166,6 @@ pub fn lakes(f: &WaterFile) -> Vec<world::design::Lake> {
 
 /// The land cover picture as the generator painted it.
 pub fn land_cover_file(w: &World) -> LandCover {
-    let p = crate::land_cover::paint(w);
-    LandCover { min_x: p.min_x, min_y: p.min_y, step: p.step, width: p.width, height: p.height, texels: p.texels, shore: p.shore }
+    let p = crate::land_cover::aeolia(w);
+    LandCover { min_x: p.min_x, min_y: p.min_y, step: p.step, width: p.width, height: p.height, texels: p.texels.clone(), shore: p.shore.clone() }
 }

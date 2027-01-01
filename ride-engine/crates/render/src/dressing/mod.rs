@@ -144,7 +144,23 @@ impl Dressing {
             let o = m.w_axis;
             let pinned = i.variant >= trees::PINNED;
             // The dunes grow pines and the odd birch, not the meadows' oaks and limes; half the trees there stay open sand.
-            let dune = !pinned && matches!(i.kind, 0 | 2) && ground.region_at(o.x, o.z)[0] > 0.4;
+            // A climate with its own species grows those instead (aeolia-climates.md).
+            let climate = if pinned { trees::ClimatePick::Keep } else { trees::climate_pick(ground, i.kind, o.x, o.z) };
+            match climate {
+                trees::ClimatePick::Nothing => return false,
+                trees::ClimatePick::Species(s) => {
+                    let k = trees::SPECIES[s].kind;
+                    if let Some((v, tree)) = self.trees.get(&k).and_then(|list| list.iter().enumerate().find(|(_, t)| t.species == s)) {
+                        let placed = trees::jitter(m * Mat4::from_scale(Vec3::splat(tree.scale(i.variant))), k);
+                        let entry = by_model.entry((k, v)).or_default();
+                        entry.1 = entry.1.max(tree.height * placed.y_axis.length());
+                        entry.0.push(placed);
+                        return false;
+                    }
+                }
+                trees::ClimatePick::Keep => {}
+            }
+            let dune = !pinned && climate == trees::ClimatePick::Keep && matches!(i.kind, 0 | 2) && ground.region_at(o.x, o.z)[0] > 0.4;
             if dune {
                 if trees::roll(o.x, o.z, 5.0) < 0.5 {
                     return false;

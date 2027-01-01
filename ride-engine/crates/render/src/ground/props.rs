@@ -74,8 +74,19 @@ impl TreeModels {
         if list.is_empty() {
             return None;
         }
+        // A climate with its own species grows those (aeolia-climates.md); kind is 0 broadleaf, 1 conifer, 2 shrub here.
+        let climate = if self.own { habitat.climate[[0, 2, 1][kind]] } else { crate::dressing::trees::ClimatePick::Keep };
+        match climate {
+            crate::dressing::trees::ClimatePick::Nothing => return None,
+            crate::dressing::trees::ClimatePick::Species(s) => {
+                if let Some((model, (_, scale))) = self.species.iter().find(|(_, v)| v.0 == s) {
+                    return Some((MeshId::App(model.0, model.1), *scale));
+                }
+            }
+            crate::dressing::trees::ClimatePick::Keep => {}
+        }
         // On the dunes the woods are pines and the odd birch (as `Dressing::take_trees` swaps the placed ones).
-        if self.own && habitat.dune && kind < 2 {
+        if self.own && habitat.dune && kind < 2 && climate == crate::dressing::trees::ClimatePick::Keep {
             let stem = if kind == 0 && rng.f() < 0.25 { "birch_0" } else { "pine_0" };
             if let Some(model) = crate::dressing::trees::by_file(stem) {
                 if let Some(s) = self.species.get(&model) {

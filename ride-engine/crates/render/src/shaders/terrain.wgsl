@@ -37,6 +37,28 @@ const DITCH_WATER = vec3<f32>(0.028, 0.055, 0.050);
 const PASTURE_GATE = vec2<f32>(5.0, 10.8);
 const PASTURE_TROUGH = vec2<f32>(52.0, 14.0);
 
+// The ground repainted in a climate's palette: its greens take the climate's grass (and dry grass in drifts) at their
+// own lightness, bare soil opens between them by its aridity, rock and sand take its colours; snow stays snow.
+fn climate_ground(color: vec3<f32>, p: vec2<f32>, uv: vec2<f32>, rockiness: f32, snow: f32, beach: f32) -> vec3<f32> {
+    let grass = textureSampleLevel(climate, linear_clamp, uv, 0, 0.0).rgb;
+    let dry = textureSampleLevel(climate, linear_clamp, uv, 1, 0.0);
+    let soil = textureSampleLevel(climate, linear_clamp, uv, 2, 0.0).rgb;
+    let rock = textureSampleLevel(climate, linear_clamp, uv, 3, 0.0).rgb;
+    let sand = textureSampleLevel(climate, linear_clamp, uv, 4, 0.0).rgb;
+    let lightness = clamp(luma(color) / luma(MEADOW), 0.25, 2.2);
+    var veg = grass * lightness;
+    veg = mix(veg, dry.rgb * mix(0.8, 1.05, smoothstep(0.2, 0.8, lightness)), smoothstep(0.5, 0.75, fbm(p * 0.015 + 4.2)) * (0.35 + 0.5 * dry.a));
+    // Bare ground in patches a few metres to tens across, more of it the drier the climate.
+    let patches = fbm(p * 0.03 + 1.7) * 0.7 + noise(p * 0.21) * 0.3;
+    let bare = smoothstep(1.0 - dry.a - 0.08, 1.0 - dry.a + 0.08, patches) * step(0.001, dry.a);
+    veg = mix(veg, soil * (0.82 + 0.3 * noise(p * 0.11)), bare);
+    var out = mix(color, veg, (1.0 - rockiness) * (1.0 - snow) * (1.0 - beach));
+    let rocky = rock * clamp(luma(color) / luma(ROCK_GREY), 0.35, 1.8);
+    out = mix(out, rocky, rockiness * (1.0 - snow));
+    out = mix(out, sand * (0.94 + 0.08 * noise(p * 0.07)), beach * (1.0 - snow));
+    return out;
+}
+
 fn parcel_pick(cell: vec2<f32>) -> f32 {
     var h = (u32(i32(cell.x)) * 73856093u) ^ (u32(i32(cell.y)) * 19349663u);
     h ^= h >> 13u;
@@ -160,6 +182,16 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     }
 
     let lc = select(textureSampleLevel(land_cover, linear_clamp, lc_uv, 0.0), vec4<f32>(0.0), island);
+    // The climates (aeolia-climates.md): none on temperate ground, where every height below is the same as before.
+    let clim = select(textureSampleLevel(climate, linear_clamp, lc_uv, 0, 0.0), vec4<f32>(0.0), island);
+    let clim_share = clim.a;
+    var clim_lift = 0.0;
+    if (clim_share > 0.0) {
+        // The snowline and the tree line below it move with the climate's snowline (4 km where it has none).
+        let snowline = textureSampleLevel(climate, linear_clamp, lc_uv, 2, 0.0).a * 4000.0;
+        clim_lift = (snowline - 1330.0) * clim_share;
+    }
+    let clim_y = in.world.y - clim_lift;
     let dunes = smoothstep(0.25, 0.65, lc.r);
     let marsh = smoothstep(0.25, 0.65, lc.g);
     let heath = smoothstep(0.25, 0.65, lc.b);
@@ -206,7 +238,7 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     }
     color = mix(color, WOODS * (0.9 + 0.2 * noise(p * 0.06)), forest * 0.85);
 
-    let alp = select(smoothstep(950.0, 1250.0, in.world.y + (mid - 0.5) * 160.0), smoothstep(0.0, 1.0, island_alpine + (mid - 0.5) * 0.3), island);
+    let alp = select(smoothstep(950.0, 1250.0, clim_y + (mid - 0.5) * 160.0), smoothstep(0.0, 1.0, island_alpine + (mid - 0.5) * 0.3), island);
     let alpine = clamp(alp + smoothstep(0.2, 0.34, slope) * 0.6, 0.0, 1.0);
     if (alpine > 0.0) {
         var turf = ALPINE * (0.9 + 0.16 * noise(p * 0.06)) * (0.94 + 0.1 * clumps);
@@ -227,7 +259,7 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         alp_scree = smoothstep(0.75, 0.97, island_alpine) * smoothstep(0.1, 0.22, slope)
             * smoothstep(0.5, 0.6, fan + (fine - 0.5) * 0.06) * (1.0 - forest);
     }
-    let scree = select(smoothstep(800.0, 880.0, in.world.y) * smoothstep(1300.0, 1220.0, in.world.y)
+    let scree = select(smoothstep(800.0, 880.0, clim_y) * smoothstep(1300.0, 1220.0, clim_y)
         * smoothstep(0.5, 0.62, fbm(vec2<f32>(p.x * 0.012, in.world.y * 0.03)) + fine * 0.08) * (1.0 - forest), 0.0, island);
     // Rock: a flat grey in soft bands along its strata, broken stone up close so limestone never reads as snow.
     let patch_ = clamp((fbm(p * 0.07 + 3.7) - 0.5) * 2.8 + 0.5 + (fine - 0.5) * 0.12, 0.0, 1.0);
@@ -265,7 +297,7 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         color = mix(color, grit, alp_scree * (1.0 - rockiness) * 0.9);
     }
 
-    let snow = select(smoothstep(1280.0, 1380.0, in.world.y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope),
+    let snow = select(smoothstep(1280.0, 1380.0, clim_y + (broad - 0.5) * 220.0) * smoothstep(0.55, 0.3, slope),
         smoothstep(0.42, 0.5, island_snow + (mid - 0.5) * 0.4 + (fine - 0.5) * 0.12) * smoothstep(0.5, 0.38, slope), island);
     // Snow worked by the wind: drift ridges and lee hollows, sastrugi close by, crust scoured grey-blue, rock where thin.
     var snow_cover = 0.0;
@@ -315,6 +347,9 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let kept = (1.0 - smoothstep(0.0, 1.0, beyond / 13.0 + (ragged - 0.5) * 1.3 * min(beyond / 3.0, 1.0)))
         * (1.0 - beach) * (1.0 - rockiness) * (1.0 - snow_cover) * (1.0 - dunes * 0.65);
     color = mix(color, VERGE_GREEN, kept);
+    if (clim_share > 0.0) {
+        color = mix(color, climate_ground(color, p, lc_uv, rockiness, snow_cover, beach), clim_share);
+    }
     // Painted turf wherever it's green, brushwork elsewhere; flowers by land.
     let green = smoothstep(0.02, 0.16, (color.g - max(color.r, color.b)) / max(color.g, 1e-4));
     let down = to_eye.y / max(dist, 1e-3);
@@ -359,5 +394,16 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let level = smoothstep(0.5, 0.8, abs(wn.y));
     let t = normalize(mix(cross(vec3<f32>(0.0, 1.0, 0.0), wn), vec3<f32>(1.0, 0.0, 0.0) - wn * wn.x, level) + vec3<f32>(1e-4, 0.0, 0.0));
     let b = normalize(mix(cross(wn, t), vec3<f32>(0.0, 0.0, 1.0) - wn * wn.z, level) + vec3<f32>(0.0, 0.0, 1e-4));
-    return shade(in, front, color, normal_mapped(wn, t, b, nmap), rough, mix(0.3, 0.5, water), 1u);
+    var out = shade(in, front, color, normal_mapped(wn, t, b, nmap), rough, mix(0.3, 0.5, water), 1u);
+    if (g.shadow_far.y > 0.0) {
+        // Heat shimmer: far level ground seen low down wavers into the sky behind it, as hot air bends the light.
+        let grazing = 1.0 - smoothstep(0.004, 0.05, to_eye.y / max(dist, 1e-3));
+        let band = smoothstep(180.0, 700.0, dist) * (1.0 - smoothstep(4000.0, 9000.0, dist)) * smoothstep(0.08, 0.0, slope);
+        let time = g.sun_color.w;
+        let waver = smoothstep(0.35, 0.8, noise(vec2<f32>(p.x * 0.02 + time * 0.9, p.y * 0.02) + vec2<f32>(0.0, sin(p.x * 0.013 + time * 2.3))));
+        let dir = normalize(in.world - g.camera.xyz);
+        let sky = sky_color(vec3<f32>(dir.x, 0.02, dir.z));
+        out.color = vec4<f32>(mix(out.color.rgb, sky, g.shadow_far.y * grazing * band * mix(0.25, 0.7, waver)), 1.0);
+    }
+    return out;
 }

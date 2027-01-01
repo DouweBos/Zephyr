@@ -84,18 +84,31 @@ pub fn placed_height(kind: u8, variant: u8) -> f32 {
 }
 
 /// Where a tree stands, as its species care: how wet (lakeshore or marsh) and how much heath, 0 to 1.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub struct Habitat {
     pub wet: f32,
     pub heath: f32,
     /// On the dunes, whose woods are pines (`TreeModels::tree`).
     pub dune: bool,
+    /// The climate's picks for a broadleaf, shrub and conifer spot (`climate_picks`).
+    pub climate: [ClimatePick; 3],
+}
+
+impl Default for Habitat {
+    fn default() -> Self {
+        Habitat { wet: 0.0, heath: 0.0, dune: false, climate: [ClimatePick::Keep; 3] }
+    }
 }
 
 impl Habitat {
     pub fn at(ground: &crate::ground::Ground, x: f32, z: f32) -> Habitat {
         let region = ground.region_at(x, z);
-        Habitat { wet: ground.lakeshore_at(x, z).max(region[1]).clamp(0.0, 1.0), heath: region[2].clamp(0.0, 1.0), dune: region[0] > 0.4 }
+        Habitat {
+            wet: ground.lakeshore_at(x, z).max(region[1]).clamp(0.0, 1.0),
+            heath: region[2].clamp(0.0, 1.0),
+            dune: region[0] > 0.4,
+            climate: climate_picks(ground, x, z),
+        }
     }
 
     fn weight(&self, s: &Species) -> f32 {
@@ -119,6 +132,44 @@ pub fn pick(species: &[usize], habitat: Habitat, roll: f32) -> usize {
         }
     }
     species.len() - 1
+}
+
+/// What a climate grows at a tree spot (aeolia-climates.md).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ClimatePick {
+    /// Temperate, or a climate that leaves this kind to the habitat's pick.
+    Keep,
+    /// A climate that grows no tree here.
+    Nothing,
+    /// This species (its place in SPECIES).
+    Species(usize),
+}
+
+/// The climate's picks at x, z for a broadleaf, shrub and conifer spot (SPECIES kinds 0, 1, 2): across a border each
+/// tree rolls which climate it belongs to; a climate with no broadleaf grows a conifer there, and the other way round.
+pub fn climate_picks(ground: &crate::ground::Ground, x: f32, z: f32) -> [ClimatePick; 3] {
+    let keep = [ClimatePick::Keep; 3];
+    let Some(climates) = ground.land.as_ref().and_then(|l| l.climate.as_ref()).map(|c| &c.climates) else { return keep };
+    let id = ground.climate_pick(x, z, roll(x, z, 9.0));
+    let Some(info) = climates.get(id).filter(|_| id != 0) else { return keep };
+    let choose = |list: &[String]| -> ClimatePick {
+        let name = &list[((roll(x, z, 10.0) * list.len() as f32) as usize).min(list.len() - 1)];
+        SPECIES.iter().position(|s| s.file == name).map_or(ClimatePick::Keep, ClimatePick::Species)
+    };
+    [0, 1, 2].map(|slot| match &info.species[slot] {
+        None => ClimatePick::Keep,
+        Some(l) if !l.is_empty() => choose(l),
+        Some(_) if slot == 1 => ClimatePick::Nothing,
+        Some(_) => match &info.species[2 - slot] {
+            Some(other) if !other.is_empty() => choose(other),
+            _ => ClimatePick::Nothing,
+        },
+    })
+}
+
+/// The climate's pick for a tree of `kind` (a SPECIES kind; poplars count as broadleaf) at x, z.
+pub fn climate_pick(ground: &crate::ground::Ground, kind: u8, x: f32, z: f32) -> ClimatePick {
+    climate_picks(ground, x, z)[if kind == 1 || kind == 2 { kind as usize } else { 0 }]
 }
 
 /// A hash of a tree's footing in 0..1, salted, so each tree keeps its own pick, size and lean wherever it streams in.

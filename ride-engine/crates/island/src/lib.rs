@@ -6,6 +6,7 @@ mod apply_more;
 pub mod assets;
 pub mod bake;
 mod canvas;
+pub mod climates;
 pub mod cli;
 mod command_table;
 pub mod clearance;

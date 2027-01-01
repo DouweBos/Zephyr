@@ -59,6 +59,7 @@ fn region(v: &Value, at: &str) -> R<Region> {
         forest: num(get(v, "forest", at)?, at)?,
         polygon: opt(v, "polygon").map(|p| points(p, at)).transpose()?.unwrap_or_default(),
         weight: opt_num(v, "weight", at)?.unwrap_or(1.0),
+        climate: opt_str(v, "climate", at)?,
     })
 }
 
@@ -287,6 +288,10 @@ impl AeoliaDesign {
                     climbs: array(get(h, "climbs", "hub")?, "hub.climbs")?.iter().map(|c| string(c, "hub.climbs")).collect::<R<_>>()?,
                 }),
                 None => None,
+            },
+            climates: match opt(v, "climates") {
+                Some(_) => list(v, "climates", |c, at| serde_json::from_value(c.clone()).map_err(|e| format!("{at}: {e}")))?,
+                None => vec![],
             },
         })
     }

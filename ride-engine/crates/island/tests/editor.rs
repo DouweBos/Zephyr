@@ -293,7 +293,7 @@ fn a_bridge_is_removed_and_the_hub_set() {
 fn every_edit_reads_back_from_its_command_and_arguments() {
     let sectors = Some(vec![SectorRow { from: 0.2, to: 0.5, surface: s("cobbles"), name: None }]);
     let road = RoadSettings { road_class: Some(s("lane")), patched: Some(true), sectors, ..Default::default() };
-    let region = RegionSettings { biome: Some(s("dunes")), forest: Some(0.0), ..Default::default() };
+    let region = RegionSettings { biome: Some(s("dunes")), forest: Some(0.0), climate: Some(s("alpine")), ..Default::default() };
     let bridge = BridgeSettings { foot: Some(vec![1.0, 2.0]), foot_elevation: Some(None), ..Default::default() };
     let row = |x, y, kind: &str, height| CoastRow { x, y, kind: s(kind), height };
     let a = || s("a");
@@ -367,6 +367,8 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         Edit::River(RiverEdit::RemoveStructure { river: s("W"), index: 0 }),
         Edit::River(RiverEdit::SetRoadBridge { road: s("R"), water: s("W"), kind: Some(s("bascule")), clearance: Some(2.0) }),
         Edit::River(RiverEdit::SetLakeOutflow { lake: Pick::Name(s("L")), river: None }),
+        Edit::SetClimate { name: s("salt"), from: Some(s("canyon")), fields: vec![(s("aridity"), Json::num(0.9)), (s("conifer"), Json::array(vec![]))] },
+        Edit::RemoveClimate { name: s("salt") },
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();
     let table: BTreeSet<&str> = commands::all().iter().filter(|c| c.kind == Kind::Edit).map(|c| c.name.as_str()).collect();

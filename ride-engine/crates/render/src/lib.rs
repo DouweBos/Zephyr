@@ -5,6 +5,7 @@
 
 mod ao;
 mod batch;
+mod climate;
 mod binds;
 pub mod census;
 mod draw;
@@ -169,6 +170,7 @@ struct Land {
     rect: wgpu::Buffer,
     cover: wgpu::TextureView,
     shore: wgpu::TextureView,
+    climate: wgpu::TextureView,
 }
 
 /// A view's own frame state: its targets and temporal history. The window keeps one, gallery stills another.
@@ -187,6 +189,8 @@ pub struct Renderer {
     pub render_scale: f32,
     /// Scales the haze and aerial perspective; the island editor thins them to see the whole island from high up.
     pub air_scale: f32,
+    /// The climates' air round the camera, eased frame to frame (climate.rs).
+    climate_air: climate::Air,
     /// Whether the ground cover (grass, shrubs, farms, woods) draws; off to measure what it costs.
     pub ground_cover: bool,
     /// The draw distance's share of full, 0–1 (ride_core's `DrawDistance`): the ground cover's reach multiplies by it.
@@ -300,6 +304,13 @@ impl Renderer {
         if let Some(shore) = &l.shore {
             self.land.shore = textures::rgba8(device, queue, "lakeshore", size, shore);
         }
+        let planes = climate::GPU_PLANES;
+        self.land.climate = match &l.climate {
+            Some(c) if c.layers.len() >= (l.width * l.height * 4) as usize * planes => {
+                textures::layers(device, queue, "climate", size, &c.layers[..(l.width * l.height * 4) as usize * planes], planes as u32)
+            }
+            _ => textures::layers(device, queue, "no climate", (1, 1), &[0; 4 * climate::GPU_PLANES], planes as u32),
+        };
         let rect = [l.min[0] - l.step * 0.5, l.min[1] - l.step * 0.5, l.width as f32 * l.step, l.height as f32 * l.step];
         queue.write_buffer(&self.land.rect, 0, bytemuck::bytes_of(&rect));
     }
@@ -328,6 +339,7 @@ impl Renderer {
                         wgpu::BindGroupEntry { binding: 9, resource: view(&self.targets.as_ref().unwrap().ao.view) },
                         wgpu::BindGroupEntry { binding: 10, resource: view(window.0) },
                         wgpu::BindGroupEntry { binding: 11, resource: view(window.1) },
+                        wgpu::BindGroupEntry { binding: 12, resource: view(&self.land.climate) },
                     ],
                 })
             })

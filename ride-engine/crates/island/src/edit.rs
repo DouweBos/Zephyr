@@ -50,6 +50,7 @@ pub struct RegionSettings {
     pub scale: Option<f64>,
     pub forest: Option<f64>,
     pub weight: Option<f64>,
+    pub climate: Option<String>,
 }
 
 /// A stretch of a road's surface as `aeolia.json` writes it: shares of the road from its start, the surface, a name.
@@ -135,6 +136,9 @@ pub enum Edit {
     RemoveSector { road: String, index: i64 },
     /// Rivers, their structures, a road's bridges and a lake's outflow (`river_edit.rs`).
     River(crate::river_edit::RiverEdit),
+    /// A climate of the design's own: `from` another's profile, or its own or the library's, with these fields set.
+    SetClimate { name: String, from: Option<String>, fields: Vec<(String, Json)> },
+    RemoveClimate { name: String },
 }
 
 /// Reads arguments, naming what's missing or the wrong shape.
@@ -284,6 +288,7 @@ impl Args<'_> {
             scale: self.opt_number("scale")?,
             forest: self.opt_number("forest")?,
             weight: self.opt_number("weight")?,
+            climate: self.opt_string("climate")?,
         })
     }
     fn spot(&self) -> R<Spot> {
@@ -453,6 +458,8 @@ impl Edit {
             },
             "remove-sector" => RemoveSector { road: a.string("road")?, index: a.integer("index")? },
             "set-extent" => SetExtent { min_x: a.number("minX")?, min_y: a.number("minY")?, max_x: a.number("maxX")?, max_y: a.number("maxY")? },
+            "set-climate" => SetClimate { name: a.string("name")?, from: a.opt_string("from")?, fields: crate::climates::read(a.node)? },
+            "remove-climate" => RemoveClimate { name: a.string("name")? },
             _ => return Err(format!("no edit called {command}")),
         })
     }

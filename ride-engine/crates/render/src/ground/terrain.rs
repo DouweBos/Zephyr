@@ -36,6 +36,15 @@ pub struct Sample {
     pub uv: Vec2,
 }
 
+/// A climate's ground where it holds (aeolia-climates.md).
+#[derive(Clone, Copy, Debug)]
+pub struct ClimateGround {
+    pub share: f32,
+    pub grass: glam::Vec3,
+    pub dry: glam::Vec3,
+    pub aridity: f32,
+}
+
 #[derive(Default)]
 pub struct Ground {
     pub grids: HashMap<zwl::TileKey, Grid>,
@@ -251,6 +260,37 @@ impl Ground {
         let Some(t) = texels else { return [0.0; 4] };
         let at = (j as usize * l.width as usize + i as usize) * 4;
         [0, 1, 2, 3].map(|k| t[at + k] as f32 / 255.0)
+    }
+
+    /// The climate's ground at a point, where a climate other than temperate holds: its share, grass and dry grass
+    /// (sRGB), and aridity.
+    pub fn climate_at(&self, x: f32, z: f32) -> Option<ClimateGround> {
+        let l = self.land.as_ref()?;
+        let c = l.climate.as_ref()?;
+        let (w, h) = (l.width as usize, l.height as usize);
+        let i = ((x - l.min[0]) / l.step).round();
+        let j = ((-z - l.min[1]) / l.step).round();
+        if i < 0.0 || j < 0.0 || i >= w as f32 || j >= h as f32 || c.layers.len() < w * h * 8 {
+            return None;
+        }
+        let at = (j as usize * w + i as usize) * 4;
+        let (grass, dry) = (&c.layers[at..at + 4], &c.layers[w * h * 4 + at..w * h * 4 + at + 4]);
+        let rgb = |t: &[u8]| glam::Vec3::new(t[0] as f32, t[1] as f32, t[2] as f32) / 255.0;
+        (grass[3] > 0).then(|| ClimateGround { share: grass[3] as f32 / 255.0, grass: rgb(grass), dry: rgb(dry), aridity: dry[3] as f32 / 255.0 })
+    }
+
+    /// Which climate a tree at x, z belongs to, by a roll in 0..1 across a border (climate.rs's shares); 0 is temperate.
+    pub fn climate_pick(&self, x: f32, z: f32, roll: f32) -> usize {
+        let Some(l) = &self.land else { return 0 };
+        let weights = crate::climate::weights(l, x, z);
+        let mut left = roll;
+        for &(id, w) in &weights {
+            left -= w;
+            if left < 0.0 {
+                return id;
+            }
+        }
+        weights.last().map_or(0, |e| e.0)
     }
 
     /// The regions' weights at a point: dunes, marsh, heath, vineyard.

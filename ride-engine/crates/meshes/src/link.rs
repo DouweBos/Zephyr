@@ -133,6 +133,27 @@ pub fn land_cover(picture: &Picture) -> Vec<u8> {
     out.u32(picture.height as u32);
     out.data.extend_from_slice(&picture.texels);
     out.data.extend_from_slice(&picture.shore);
+    // The climates follow, when there are any: the planes, then each profile's air, grade and species.
+    if let Some(c) = &picture.climate {
+        out.u32(crate::climate_picture::PLANES as u32);
+        out.data.extend_from_slice(&c.layers);
+        out.u32(c.climates.len() as u32);
+        for k in &c.climates {
+            out.string(&k.name);
+            let (a, g) = (&k.air, &k.grade);
+            out.floats(&[a.fog, a.clouds, a.drizzle, a.rain, a.sun, a.haze, a.shimmer, a.gust, a.fog_top].map(|v| v as f32));
+            out.floats(&[g.warmth, g.saturation, g.contrast].map(|v| v as f32));
+            for kind in [0, 1, 2] {
+                match k.species.of_kind(kind) {
+                    None => out.u8(255),
+                    Some(list) => {
+                        out.u8(list.len().min(254) as u8);
+                        list.iter().take(254).for_each(|s| out.string(s));
+                    }
+                }
+            }
+        }
+    }
     out.message(Message::LandCover)
 }
 

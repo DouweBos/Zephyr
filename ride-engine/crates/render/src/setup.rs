@@ -54,6 +54,8 @@ impl Renderer {
                 // A gate's window and its motion, which only the veil reads (veil.wgsl).
                 layout_entry(10, texture(d2, float)),
                 layout_entry(11, texture(d2, float)),
+                // The climates' palette planes (aeolia-climates.md), which the terrain repaints from.
+                layout_entry(12, texture(wgpu::TextureViewDimension::D2Array, float)),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -171,6 +173,7 @@ impl Renderer {
             }),
             cover: textures::black(device, queue),
             shore: textures::black(device, queue),
+            climate: textures::layers(device, queue, "no climate", (1, 1), &[0; 4 * climate::GPU_PLANES], climate::GPU_PLANES as u32),
         };
         let sampler = |address_mode, compare| {
             device.create_sampler(&wgpu::SamplerDescriptor {
@@ -187,6 +190,7 @@ impl Renderer {
             look: Look::default(),
             render_scale: 1.0,
             air_scale: 1.0,
+            climate_air: Default::default(),
             ground_cover: true,
             draw_distance: 1.0,
             surfaces,

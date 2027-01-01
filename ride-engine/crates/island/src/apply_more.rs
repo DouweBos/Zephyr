@@ -17,6 +17,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             for p in polygon {
                 if p.len() > 1 { check_point(doc, p[0], p[1])? } else { check_point(doc, f64::NAN, f64::NAN)? }
             }
+            crate::climates::check_region(settings.climate.as_deref(), doc)?;
             let base = region_under(polygon, doc);
             let fallback = format!("Painted {}", settings.biome.as_deref().unwrap_or("region"));
             let mut region = Json::object(vec![("name", Json::str(settings.name.clone().unwrap_or(fallback)))]);
@@ -25,6 +26,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             append(region, "regions", doc)?;
         }
         SetRegion { pick, settings } => {
+            crate::climates::check_region(settings.climate.as_deref(), doc)?;
             let i = region(pick, doc)?;
             doc.modify(&[key("regions"), Step::Index(i)], |r| write_region(settings, r))?;
         }
@@ -210,6 +212,8 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             }
             doc.put_first("extent", Json::numbers(&[*min_x, *min_y, *max_x, *max_y]));
         }
+        SetClimate { name, from, fields } => crate::climates::set(name, from.as_deref(), fields, doc)?,
+        RemoveClimate { name } => crate::climates::remove(name, doc)?,
         _ => crate::apply::rest(edit, doc)?,
     }
     Ok(())

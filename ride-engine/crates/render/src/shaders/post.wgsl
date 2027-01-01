@@ -10,6 +10,8 @@ struct Post {
     jitter: vec4<f32>,
     // x rain, y daylight, z time in seconds, w the wind across the view
     weather: vec4<f32>,
+    // the climates' grade round the camera: x warmth, y saturation, z contrast (0, 1, 1 changes nothing)
+    climate: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
@@ -207,6 +209,16 @@ fn grade(c: vec3<f32>, cloud: f32) -> vec3<f32> {
     return clamp(v * mix(vec3<f32>(1.0), vec3<f32>(0.97, 0.99, 1.03), cloud), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+// A climate's grade over the art direction's, in display space: warmth toward amber or blue, saturation about the
+// luma, contrast about mid-grey.
+fn climate_grade(c: vec3<f32>, k: vec3<f32>) -> vec3<f32> {
+    var v = c * (vec3<f32>(1.0) + vec3<f32>(0.06, 0.012, -0.07) * k.x);
+    let l = dot(v, vec3<f32>(0.2126, 0.7152, 0.0722));
+    v = mix(vec3<f32>(l), v, k.y);
+    v = (v - 0.46) * k.z + 0.46;
+    return clamp(v, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 @group(0) @binding(5) var bloom: texture_2d<f32>;
 
 fn rain_hash(p: vec2<f32>) -> f32 {
@@ -255,7 +267,11 @@ fn fs_output(in: Screen) -> @location(0) vec4<f32> {
         let streak = vec3<f32>(0.78, 0.82, 0.88) * mix(0.15, 1.0, post.weather.y);
         c = mix(c, streak, rain_streaks(in.uv) * 0.035 * clamp(post.weather.x, 0.0, 1.0));
     }
-    c = srgb_to_linear(grade(linear_to_srgb(tonemap(c * post.params.y)), post.jitter.z));
+    var shown = grade(linear_to_srgb(tonemap(c * post.params.y)), post.jitter.z);
+    if (any(post.climate.xyz != vec3<f32>(0.0, 1.0, 1.0))) {
+        shown = climate_grade(shown, post.climate.xyz);
+    }
+    c = srgb_to_linear(shown);
     // A soft vignette, darkest in the corners, as a broadcast lens has.
     let r = length((in.uv - 0.5) * 2.0) / 1.41421;
     c *= mix(1.0, 0.79, smoothstep(0.55, 1.0, r));

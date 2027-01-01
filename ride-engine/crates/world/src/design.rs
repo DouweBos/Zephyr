@@ -97,6 +97,8 @@ pub struct Region {
     pub forest: f64,
     pub polygon: Vec<Vec<f64>>,
     pub weight: f64,
+    /// Its climate's name (`climate.rs`); none is temperate.
+    pub climate: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -295,6 +297,8 @@ pub struct AeoliaDesign {
     pub landmarks: Vec<LandmarkPlan>,
     pub bridges: Vec<BridgePlan>,
     pub hub: Option<HubPlan>,
+    /// The design's own climates, over and beside the library's (`climate::Climates`).
+    pub climates: Vec<crate::climate::Climate>,
 }
 
 pub const DEFAULT_MAX_GRADE: f64 = 0.10;

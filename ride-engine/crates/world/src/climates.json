@@ -1,0 +1,145 @@
+{
+  "comment": "Aeolia's climate library (spec/composites/aeolia-climates.md). Colours are sRGB hex; air and grade shift the forecast; temperate is today's look and is never repainted.",
+  "climates": [
+    {
+      "name": "temperate", "label": "Temperate",
+      "grass": "#6f8f3a", "dry": "#a8a05c", "soil": "#6b5840", "rock": "#8f8a80", "sand": "#d8c79c",
+      "aridity": 0, "snowline": 1330,
+      "air": {}, "grade": {},
+      "ambience": { "birds": 0.6, "insects": 0.2, "frogs": 0, "water": 0, "wind": 0.3 }
+    },
+    {
+      "name": "lowland", "label": "Wet lowland",
+      "grass": "#5f8f3c", "dry": "#a39d62", "soil": "#4a3b2c", "rock": "#8a877f", "sand": "#ddd0aa",
+      "aridity": 0, "snowline": null,
+      "air": { "fog": 0.08, "clouds": 0.12, "drizzle": 0.25, "gust": 1.3, "haze": 1.1 },
+      "grade": { "warmth": -0.08, "saturation": 1.0, "contrast": 0.98 },
+      "ambience": { "birds": 0.5, "insects": 0.1, "frogs": 0.2, "water": 0.4, "wind": 0.6 },
+      "blend": 1200
+    },
+    {
+      "name": "limburg", "label": "Marl hills",
+      "grass": "#718f3b", "dry": "#b0a260", "soil": "#a88a5c", "rock": "#d4cab0", "sand": "#d8c79c",
+      "aridity": 0.05, "snowline": null,
+      "air": { "haze": 1.15 },
+      "grade": { "warmth": 0.05, "saturation": 1.02, "contrast": 1.0 },
+      "ambience": { "birds": 0.7, "insects": 0.3, "frogs": 0, "water": 0.1, "wind": 0.25 }
+    },
+    {
+      "name": "tallforest", "label": "Temperate rainforest",
+      "grass": "#44703a", "dry": "#6f7048", "soil": "#2f2a22", "rock": "#5f6a58", "sand": "#a89c80",
+      "aridity": 0, "snowline": 1500,
+      "species": { "broadleaf": [], "conifer": ["conifer_0", "conifer_1", "fir_0"], "shrub": ["shrub_0", "shrub_1"] },
+      "air": { "fog": 0.18, "clouds": 0.15, "drizzle": 0.35, "sun": 0.82, "gust": 0.4, "haze": 1.25 },
+      "grade": { "warmth": -0.12, "saturation": 0.96, "contrast": 0.96 },
+      "ambience": { "birds": 0.8, "insects": 0.15, "frogs": 0.1, "water": 0.5, "wind": 0.1 },
+      "blend": 600
+    },
+    {
+      "name": "alpine", "label": "Alps",
+      "grass": "#86a040", "dry": "#a69a5a", "soil": "#5d5244", "rock": "#8c8b88", "sand": "#b8b2a4",
+      "aridity": 0.08, "snowline": 1150,
+      "species": { "conifer": ["conifer_0", "conifer_1", "fir_0", "pine_0"], "broadleaf": [], "shrub": ["shrub_0", "shrub_1"] },
+      "air": { "haze": 0.6, "clouds": -0.05, "sun": 1.08, "gust": 1.4 },
+      "grade": { "warmth": -0.1, "saturation": 1.04, "contrast": 1.05 },
+      "ambience": { "birds": 0.3, "insects": 0.15, "frogs": 0, "water": 0.2, "wind": 0.8 },
+      "blend": 500
+    },
+    {
+      "name": "fjord", "label": "Fjord and glacier",
+      "grass": "#557a45", "dry": "#8a8a62", "soil": "#3c3a33", "rock": "#5c5e5e", "sand": "#9c9a90",
+      "aridity": 0.05, "snowline": 850,
+      "species": { "conifer": ["conifer_0", "conifer_1", "fir_0"], "broadleaf": ["birch_0"], "shrub": ["shrub_0", "shrub_1"] },
+      "air": { "fog": 0.15, "clouds": 0.3, "drizzle": 0.45, "sun": 0.85, "haze": 1.2, "gust": 1.1 },
+      "grade": { "warmth": -0.22, "saturation": 0.88, "contrast": 0.97 },
+      "ambience": { "birds": 0.3, "insects": 0.05, "frogs": 0, "water": 0.8, "wind": 0.5 },
+      "blend": 600
+    },
+    {
+      "name": "lakes", "label": "Italian lakes",
+      "grass": "#7c9a46", "dry": "#b4a466", "soil": "#7a5c40", "rock": "#b3ada0", "sand": "#d9ccaa",
+      "aridity": 0.05, "snowline": 1400,
+      "species": { "broadleaf": ["olive_0", "lime_0"], "conifer": ["cypress_0"], "shrub": ["shrub_0", "shrub_1"] },
+      "air": { "haze": 1.35, "clouds": -0.1, "rain": 0.8, "gust": 0.6 },
+      "grade": { "warmth": 0.14, "saturation": 1.03, "contrast": 0.98 },
+      "ambience": { "birds": 0.6, "insects": 0.4, "frogs": 0.1, "water": 0.5, "wind": 0.15 },
+      "blend": 450
+    },
+    {
+      "name": "canyon", "label": "Red rock and salt flat",
+      "grass": "#8f8a52", "dry": "#c2a266", "soil": "#b0653c", "rock": "#a4553a", "sand": "#d4a06e",
+      "aridity": 0.75, "snowline": null,
+      "species": { "broadleaf": [], "conifer": [], "shrub": ["shrub_0", "shrub_1"] },
+      "air": { "clouds": -0.35, "rain": 0.15, "sun": 1.15, "haze": 0.8, "shimmer": 1.0, "gust": 1.3 },
+      "grade": { "warmth": 0.22, "saturation": 1.05, "contrast": 1.06 },
+      "ambience": { "birds": 0.1, "insects": 0.3, "frogs": 0, "water": 0, "wind": 0.5 },
+      "blend": 500
+    },
+    {
+      "name": "mediterranean", "label": "Riviera",
+      "grass": "#7e8a48", "dry": "#bda368", "soil": "#9c5a3a", "rock": "#c9c0ac", "sand": "#e2cfa4",
+      "aridity": 0.35, "snowline": null,
+      "species": { "broadleaf": ["olive_0", "olive_1"], "conifer": ["stone_pine_0", "cypress_0"], "shrub": ["shrub_0", "shrub_1"] },
+      "air": { "clouds": -0.25, "rain": 0.4, "sun": 1.1, "haze": 1.3, "shimmer": 0.35, "gust": 0.8 },
+      "grade": { "warmth": 0.18, "saturation": 1.06, "contrast": 1.02 },
+      "ambience": { "birds": 0.4, "insects": 0.9, "frogs": 0, "water": 0.1, "wind": 0.2 }
+    },
+    {
+      "name": "volcanic", "label": "Volcano",
+      "grass": "#7c8442", "dry": "#9c8a58", "soil": "#2e2b2a", "rock": "#3a3836", "sand": "#2c2b2b",
+      "aridity": 0.6, "snowline": null,
+      "species": { "broadleaf": [], "conifer": ["canary_pine_0"], "shrub": ["shrub_0"] },
+      "air": { "haze": 1.5, "clouds": -0.1, "sun": 1.12, "shimmer": 0.3, "gust": 1.2 },
+      "grade": { "warmth": 0.06, "saturation": 0.95, "contrast": 1.08 },
+      "ambience": { "birds": 0.1, "insects": 0.1, "frogs": 0, "water": 0, "wind": 0.7 },
+      "blend": 500
+    },
+    {
+      "name": "jungle", "label": "Tropical jungle",
+      "grass": "#3e7a2e", "dry": "#6f7a3a", "soil": "#5a3a26", "rock": "#434a3c", "sand": "#d8c08a",
+      "aridity": 0, "snowline": null,
+      "air": { "fog": 0.12, "clouds": 0.1, "drizzle": 0.5, "haze": 1.5, "sun": 0.95, "gust": 0.5 },
+      "grade": { "warmth": 0.1, "saturation": 1.08, "contrast": 0.98 },
+      "ambience": { "birds": 0.9, "insects": 0.8, "frogs": 0.8, "water": 0.4, "wind": 0.1 },
+      "blend": 600
+    },
+    {
+      "name": "atlantic", "label": "Atlantic coast (Cork)",
+      "grass": "#4f8f34", "dry": "#8f9a58", "soil": "#4a3a2a", "rock": "#7f7e78", "sand": "#d6c8a2",
+      "aridity": 0, "snowline": null,
+      "air": { "fog": 0.06, "clouds": 0.2, "drizzle": 0.45, "sun": 0.88, "haze": 1.2, "gust": 1.4 },
+      "grade": { "warmth": -0.04, "saturation": 1.1, "contrast": 0.97 },
+      "ambience": { "birds": 0.6, "insects": 0.1, "frogs": 0, "water": 0.4, "wind": 0.6 },
+      "blend": 900
+    },
+    {
+      "name": "coastfog", "label": "Fog coast (San Francisco)",
+      "grass": "#a6914e", "dry": "#c8a564", "soil": "#7d5e3f", "rock": "#8a8275", "sand": "#d8c59b",
+      "aridity": 0.12, "snowline": null,
+      "species": { "broadleaf": ["oak_0", "oak_1"], "conifer": ["pine_0", "cypress_0"], "shrub": ["shrub_0", "shrub_1"] },
+      "air": { "fog": 0.55, "fogTop": 280, "clouds": 0.05, "rain": 0.6, "sun": 1.02, "haze": 1.15, "gust": 1.2 },
+      "grade": { "warmth": 0.04, "saturation": 1.0, "contrast": 1.0 },
+      "ambience": { "birds": 0.4, "insects": 0.3, "frogs": 0, "water": 0.4, "wind": 0.5 },
+      "blend": 800
+    },
+    {
+      "name": "aegean", "label": "Aegean (Athens, Nafplio)",
+      "grass": "#8d8b4e", "dry": "#d0b77a", "soil": "#b38c5e", "rock": "#d9d3c5", "sand": "#eadfc4",
+      "aridity": 0.5, "snowline": null,
+      "species": { "broadleaf": ["olive_0", "olive_1"], "conifer": ["cypress_0"], "shrub": ["shrub_0", "shrub_1"] },
+      "air": { "clouds": -0.4, "rain": 0.25, "sun": 1.2, "haze": 0.85, "shimmer": 0.5, "gust": 1.1 },
+      "grade": { "warmth": 0.06, "saturation": 0.98, "contrast": 1.1 },
+      "ambience": { "birds": 0.3, "insects": 0.9, "frogs": 0, "water": 0.1, "wind": 0.3 }
+    },
+    {
+      "name": "urban", "label": "City riverside (New York)",
+      "grass": "#5d7c38", "dry": "#8f8a5a", "soil": "#554a3e", "rock": "#7b7772", "sand": "#b9ae99",
+      "aridity": 0.15, "snowline": null,
+      "species": { "broadleaf": ["lime_0"], "conifer": [], "shrub": ["shrub_0"] },
+      "air": { "fog": 0.04, "haze": 1.45, "sun": 0.96, "gust": 0.7 },
+      "grade": { "warmth": 0.03, "saturation": 0.92, "contrast": 1.05 },
+      "ambience": { "birds": 0.2, "city": 0.9, "insects": 0.05, "frogs": 0, "water": 0.2, "wind": 0.2 },
+      "blend": 500
+    }
+  ]
+}
