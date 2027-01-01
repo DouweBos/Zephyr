@@ -15,7 +15,7 @@ repo="$here/.."
 budget=${BUDGET_MS:-14.5}
 rounds=${ROUNDS:-5}
 riders=${RIDERS:-0}
-views=${1:-"alpe-dhuez:11.5 harbour-crit:1.5 stelvio-prato:31 ventoux-bedoin:6.5 newland-ring:6.25 north-coast:23.5"}
+views=${1:-"alpe-dhuez:11.5 harbour-crit:1.5 stelvio-prato:31 ventoux-bedoin:6.5 newland-ring:6.25 north-coast:23.5 beech-hills:6.6 pinewood-gravel:6"}
 lights=$(echo "${2:-midday cloudy}" | tr ' ' ',')
 out=${OUT:-$(mktemp -d)}
 mkdir -p "$out"

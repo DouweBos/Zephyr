@@ -127,7 +127,7 @@ fn fs_leaves(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let dist = length(eye_to);
     let crown = flag(1u);
     let shrub = flag(2u);
-    let near_leaf = select(0.0, 1.0 - smoothstep(6.0, 28.0, dist), crown);
+    let near_leaf = select(0.0, 1.0 - smoothstep(4.0, 16.0, dist), crown);
     // Sampled a mip or two soft: the leaves merge into clusters with clean edges, sharpening up close.
     let c = textureSampleBias(tex0, mat_sampler, in.uv, select(0.75, mix(2.0, 0.6, near_leaf), crown));
     var a = textureSampleBias(tex0, mat_sampler, in.uv, 0.75).a;
@@ -136,16 +136,24 @@ fn fs_leaves(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     if (t < in.lod.x || t >= in.lod.y || t > smoothstep(0.8, 2.4, dist) || sighted_out(in)) {
         discard;
     }
+    // Cards seen edge-on smear into streaks: they thin away.
+    let edge_on = select(1.0, smoothstep(0.1, 0.4, facing), crown);
+    // A fragment that can't reach the cut-off even where the leaf pattern thickens it most is dropped before it.
+    if (a * edge_on * (1.0 + 0.45 * near_leaf) < mat.shorts.w) {
+        discard;
+    }
     var leafy = 0.5;
     if (near_leaf > 0.0) {
-        let q = in.uv * vec2<f32>(55.0, 27.5);
+        // Each cell's leaf sits in its middle half, so the nearest is always among the four cells round the point
+        // and four lookups do what nine would.
+        let q = in.uv * vec2<f32>(55.0, 27.5) - 0.5;
         let cell = floor(q);
         let f = fract(q);
         var d = 1.0;
-        for (var j = -1; j <= 1; j++) {
-            for (var i = -1; i <= 1; i++) {
+        for (var j = 0; j <= 1; j++) {
+            for (var i = 0; i <= 1; i++) {
                 let o = vec2<f32>(f32(i), f32(j));
-                let r = o + vec2<f32>(leaf_hash(cell + o), leaf_hash(cell + o + 7.3)) - f;
+                let r = o + 0.25 + 0.5 * vec2<f32>(leaf_hash(cell + o), leaf_hash(cell + o + 7.3)) - f;
                 d = min(d, dot(r, r));
             }
         }
@@ -161,10 +169,7 @@ fn fs_leaves(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     base *= select(vec3<f32>(1.0), vec3<f32>(0.98, 0.92, 0.7), shrub);
     let albedo = base * mix(1.0, l, 0.5) * shade;
     let ao = mix(select(0.35, 0.75, shrub), 1.0, depth);
-    // Cards seen edge-on smear into streaks: they thin away.
-    if (crown) {
-        a *= smoothstep(0.1, 0.4, facing);
-    }
+    a *= edge_on;
     if (a < mat.shorts.w) {
         discard;
     }

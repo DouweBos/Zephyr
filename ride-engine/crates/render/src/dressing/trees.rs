@@ -18,6 +18,9 @@ pub const LOD_MARGIN: f32 = 12.0;
 pub const LOD_DISTANCE: f32 = 60.0;
 /// Cells wholly past this from the eye cast their trees' impostors rather than their mid models.
 pub const SHADOW_IMPOSTOR_FROM: f32 = LOD_DISTANCE;
+/// The same in the scene's near cascade, where a dense wood's mid models cost the most: past here their shadows,
+/// cast from a plane through the crown either way, come from the impostors' cards.
+pub const SCENE_SHADOW_IMPOSTOR_FROM: f32 = 24.0;
 const NEAR_CELL: f32 = 24.0;
 
 /// SceneryKind raw values Zephyr World draws with its own trees.

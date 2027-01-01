@@ -167,10 +167,11 @@ impl Renderer {
             }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dshadow")) {
                 let woods = self.ground.trees(eye, true);
-                dressing.shadow(&mut pass, scene, &woods, &self.shadows.bind_groups[i], &|a, b| frustum.sees(a, b));
-                if let Some(impostors) = self.impostors.as_ref().filter(|_| far && !self.skips("impostors") && !self.skips("ishadow")) {
+                let from = if far { dressing::trees::SHADOW_IMPOSTOR_FROM } else { dressing::trees::SCENE_SHADOW_IMPOSTOR_FROM };
+                dressing.shadow(&mut pass, scene, &woods, &self.shadows.bind_groups[i], from, &|a, b| frustum.sees(a, b));
+                if let Some(impostors) = self.impostors.as_ref().filter(|_| !self.skips("impostors") && !self.skips("ishadow")) {
                     let groups = scene.tiles.values().flat_map(|t| &t.trees).chain(woods.into_iter());
-                    impostors.shadow.draw(&mut pass, impostors, groups, &self.shadows.bind_groups[i], eye, &|a, b| frustum.sees(a, b));
+                    impostors.shadow.draw(&mut pass, impostors, groups, &self.shadows.bind_groups[i], eye, from, &|a, b| frustum.sees(a, b));
                 }
             }
             if let Some(life) = self.life.as_ref().filter(|_| !far && !self.skips("life")) {

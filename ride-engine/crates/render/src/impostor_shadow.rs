@@ -3,7 +3,7 @@
 
 use glam::Vec3;
 
-use crate::dressing::trees::{TreeGroup, SHADOW_IMPOSTOR_FROM};
+use crate::dressing::trees::TreeGroup;
 use crate::impostor::Impostors;
 use crate::mesh::{Instance, Vertex};
 
@@ -89,7 +89,7 @@ impl ImpostorShadow {
         Self { pipeline, group }
     }
 
-    /// Casts the cells of `groups` whose trees all stand past the crossover into a cascade whose group 0 is `light`.
+    /// Casts the cells of `groups` whose trees all stand past `from` into a cascade whose group 0 is `light`.
     pub fn draw<'a>(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -97,6 +97,7 @@ impl ImpostorShadow {
         groups: impl Iterator<Item = &'a TreeGroup>,
         light: &wgpu::BindGroup,
         eye: Vec3,
+        from: f32,
         sees: &dyn Fn([f32; 3], [f32; 3]) -> bool,
     ) {
         pass.set_pipeline(&self.pipeline);
@@ -119,7 +120,7 @@ impl ImpostorShadow {
                 }
             };
             for cell in &g.cells {
-                let wanted = eye.distance(cell.centre) - cell.reach >= SHADOW_IMPOSTOR_FROM && sees(cell.min.into(), cell.max.into());
+                let wanted = eye.distance(cell.centre) - cell.reach >= from && sees(cell.min.into(), cell.max.into());
                 match &mut run {
                     Some((first, count)) if wanted && *first + *count == cell.first => *count += cell.count,
                     _ => {
