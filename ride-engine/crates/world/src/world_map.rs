@@ -328,26 +328,38 @@ impl WorldMap {
         out
     }
 
-    /// The heading arriving at the end of `t`, radians from +x.
+    /// The heading arriving at the end of `t`, radians from +x; through a gate, the far gate's road riding on.
     pub fn arriving_heading(&self, t: Traversal) -> f64 {
+        if self.portal(t.road).is_some() {
+            return self.departures(self.end(t)).into_iter().find(|o| !hub::is_spur(&self.roads[o.road])).map_or(0.0, |o| self.leaving_heading(o));
+        }
         let arriving = self.samples(t);
         let (a, b) = (arriving[arriving.len().saturating_sub(6)], arriving[arriving.len() - 1]);
         (b.y - a.y).atan2(b.x - a.x)
     }
 
+    fn leaving_heading(&self, o: Traversal) -> f64 {
+        let leaving = self.samples(o);
+        let (p, q) = (leaving[0], leaving[(leaving.len() - 1).min(5)]);
+        (q.y - p.y).atan2(q.x - p.x)
+    }
+
     /// The other roads out of the junction at the end of `t`, each with how far it bends off the arriving heading
-    /// (radians, positive to the left).
+    /// (radians, positive to the left); at a gate a road arrives at, the way through it, straight on. A gate's spur
+    /// is no way on.
     pub fn ways_on(&self, t: Traversal) -> Vec<(Traversal, f64)> {
         let in_heading = self.arriving_heading(t);
-        self.departures(self.end(t))
+        let mut out: Vec<(Traversal, f64)> = self
+            .departures(self.end(t))
             .into_iter()
-            .filter(|o| o.road != t.road)
-            .map(|o| {
-                let leaving = self.samples(o);
-                let (p, q) = (leaving[0], leaving[(leaving.len() - 1).min(5)]);
-                (o, remainder((q.y - p.y).atan2(q.x - p.x) - in_heading, 2.0 * PI))
-            })
-            .collect()
+            .filter(|o| o.road != t.road && !hub::is_spur(&self.roads[o.road]))
+            .map(|o| (o, remainder(self.leaving_heading(o) - in_heading, 2.0 * PI)))
+            .collect();
+        if self.portal(t.road).is_none() {
+            let end = self.end(t);
+            out.extend(self.portals.iter().filter(|p| p.from == end).map(|p| (Traversal { road: p.id, forward: true }, 0.0)));
+        }
+        out
     }
 
     /// The road taken at the end of `t` for a turn: the sharpest left, the straightest on, or the sharpest right.

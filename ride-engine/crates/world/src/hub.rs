@@ -26,6 +26,11 @@ pub struct Portal {
     pub to: String,
 }
 
+/// Whether a road is paving on past a gate (`SPUR_M`), which no way on takes.
+pub fn is_spur(road: &Road) -> bool {
+    road.to.ends_with("-spur") || road.from.ends_with("-spur")
+}
+
 pub fn gate(climb: &str) -> String {
     format!("gate-{climb}")
 }

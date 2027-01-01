@@ -66,10 +66,16 @@ impl FreeRide {
     }
 
     /// Where on the island the rider is, `distance_m` into this free ride.
-    pub fn spot(&self, distance_m: f64) -> Spot {
+    pub fn spot(&self, world: &WorldMap, distance_m: f64) -> Spot {
         let passed = self.route.junctions_m.iter().filter(|&&j| j <= distance_m).count();
         let index = passed.min(self.traversals.len() - 1);
         let along = distance_m - if index == 0 { 0.0 } else { self.route.junctions_m[index - 1] };
+        // In a gate, the next ride starts on the far side's road.
+        if world.portal(self.traversals[index].road).is_some() {
+            if let Some(&after) = self.traversals.get(index + 1) {
+                return Spot::new(after, 0.0);
+            }
+        }
         Spot::new(self.traversals[index], along)
     }
 
@@ -89,10 +95,15 @@ impl FreeRide {
         Some(TurnChoice { junction: world.junction(world.end(arriving))?, to_junction_m, branches, chosen, locked })
     }
 
-    /// The road the next turn would take, its first 60 samples, for the minimap to show.
+    /// The road the next turn would take, its first 60 samples, for the minimap to show; none through a gate, whose
+    /// far side is another island.
     pub fn turn_road(&self, world: &WorldMap) -> Vec<crate::road::RoadSample> {
         let Some(&last) = self.traversals.last() else { return vec![] };
-        world.samples(world.next(last, self.turn)).into_iter().take(60).collect()
+        let next = world.next(last, self.turn);
+        if world.portal(next.road).is_some() {
+            return vec![];
+        }
+        world.samples(next).into_iter().take(60).collect()
     }
 }
 
@@ -176,6 +187,9 @@ pub fn branches(world: &WorldMap, arriving: Traversal) -> Vec<Branch> {
 }
 
 fn branch(world: &WorldMap, arriving: Traversal, t: Traversal, turn: Turn, angle: f64) -> Branch {
+    if let Some(portal) = world.portal(t.road) {
+        return through_gate(world, t, turn, angle, &portal.name);
+    }
     let road = &world.roads[t.road];
     let segment = world
         .segments
@@ -202,4 +216,14 @@ fn branch(world: &WorldMap, arriving: Traversal, t: Traversal, turn: Turn, angle
     }
     let towards = world.junction(world.end(t)).map(|j| j.name.clone());
     Branch { traversal: t, turn, angle, road: road.name.clone(), towards, segment, shape }
+}
+
+/// A gate's card: named for it, towards the junction past the far gate, with the road riding on there drawn straight
+/// ahead from the arch and its climb or sprint.
+fn through_gate(world: &WorldMap, t: Traversal, turn: Turn, angle: f64, name: &str) -> Branch {
+    let on = world.next(t, Turn::Straight);
+    let mut card = branch(world, t, on, turn, angle);
+    card.traversal = t;
+    card.road = name.to_string();
+    card
 }

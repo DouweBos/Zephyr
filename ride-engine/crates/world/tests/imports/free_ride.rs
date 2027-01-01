@@ -31,7 +31,7 @@ fn a_free_ride_carries_on_where_the_last_one_ended() {
     let mut ride = Spot::market_square(world).free_ride(world).0;
     ride.extend_if_needed(world, ride.route.length_m() - 100.0);
     let stop = ride.route.junctions_m[0] + 300.0;
-    let spot = ride.spot(stop);
+    let spot = ride.spot(world, stop);
     assert!(spot.traversal == ride.traversals[1] && (spot.metres - 300.0).abs() < 0.001);
     // The next one starts on that road, that way, that far along: the same point on the island.
     let (next, start_m) = spot.free_ride(world);
@@ -93,4 +93,33 @@ fn every_card_takes_its_own_way_on() {
             }
         }
     }
+}
+
+#[test]
+fn a_free_ride_goes_through_summit_isles_gates_like_any_other_way_on() {
+    let world = aeolia();
+    let lane = world.roads.iter().find(|r| r.to == "gate-alpe-dhuez").expect("the Alpe's gate lane");
+    // Down the lane to the gate: its card is the gate, towards the climb on its far side.
+    let mut ride = FreeRide::new(world, Traversal { road: lane.id, forward: true });
+    let choice = ride.turn_choice(world, 0.0).expect("the gate ahead");
+    let gate = &choice.branches[choice.chosen];
+    assert_eq!((gate.road.as_str(), gate.towards.as_deref()), ("Alpe d'Huez gate", Some("Alpe d'Huez")), "{:?}", choice.branches);
+    assert!(gate.segment.is_some() && !gate.shape.is_empty(), "{gate:?}");
+    assert!(choice.branches.iter().all(|b| !b.road.ends_with("Spur")), "a spur is no way on");
+    // Through it: the road grows through the portal onto the climb, the gate a level 10 m of it.
+    assert!(ride.extend_if_needed(world, ride.route.length_m() - 100.0));
+    assert!(ride.extend_if_needed(world, ride.route.length_m() - 100.0));
+    let climb = world.roads[ride.traversals[2].road].clone();
+    assert_eq!((climb.from.as_str(), climb.to.as_str()), ("alpe-dhuez-foot", "alpe-dhuez-top"));
+    assert_eq!(ride.route.portals_m, [lane.length_m()]);
+    assert!(ride.turn_road(world).iter().all(|s| (s.x - climb.samples[0].x).hypot(s.y - climb.samples[0].y) < 20_000.0));
+    // Stopped in the gate, the next ride starts on the climb.
+    let spot = ride.spot(world, lane.length_m() + 5.0);
+    assert_eq!(spot.traversal, ride.traversals[2]);
+    // Over the top, on past the summit arch and back through the return gate to the plaza.
+    for _ in 0..3 {
+        ride.extend_if_needed(world, ride.route.length_m() - 100.0);
+    }
+    let back = ride.traversals.iter().position(|t| world.portal(t.road).is_some_and(|p| p.to == "gate-alpe-dhuez")).expect("the return gate");
+    assert_eq!(world.roads[ride.traversals[back + 1].road].id, lane.id, "back up the lane to the plaza");
 }

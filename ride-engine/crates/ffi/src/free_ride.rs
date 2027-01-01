@@ -127,7 +127,7 @@ pub unsafe extern "C" fn ride_free_ride_status(ride: *const RideFreeRide, distan
             "toJunctionM": r.ride.metres_to_junction(distance_m),
             "turn": turn,
             "traversals": r.ride.traversals.iter().map(|t| json!([t.road, t.forward])).collect::<Vec<_>>(),
-            "spot": spot_json(&r.world, r.ride.spot(distance_m)),
+            "spot": spot_json(&r.world, r.ride.spot(map, distance_m)),
             "turnRoad": r.ride.turn_road(map).iter().map(|s| json!([s.x, s.y, s.elevation_m])).collect::<Vec<_>>(),
         })
         .to_string(),

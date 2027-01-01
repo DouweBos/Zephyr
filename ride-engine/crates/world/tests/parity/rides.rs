@@ -98,7 +98,7 @@ fn ride_from(world: &WorldMap, spot: Spot) -> Value {
         if at >= ride.route.length_m() {
             break;
         }
-        let s = ride.spot(at);
+        let s = ride.spot(world, at);
         spots.push(json!([at, s.traversal.road, i32::from(s.traversal.forward), s.metres]));
         step += 1;
     }
