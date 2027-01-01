@@ -88,7 +88,7 @@ impl<'a> DrawnGround<'a> {
         let coarse = !(0..=2).any(|dj| {
             (0..=2).any(|di| {
                 let (x, y) = ((corner.0 + di) as f64 * STEP, (corner.1 + dj) as f64 * STEP);
-                self.w.map.nearest_road(x, y).map_or(99.0, |r| r.roadside_m()) < crate::tiles::FINE_REACH_M
+                self.w.fine_ground(x, y)
             })
         });
         self.blocks.lock().unwrap().insert(corner, coarse);

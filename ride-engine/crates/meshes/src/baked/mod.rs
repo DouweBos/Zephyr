@@ -570,6 +570,7 @@ pub fn roads_file(map: &world::WorldMap) -> level::RoadsFile {
                     })
                     .collect(),
                 bridges: r.bridges.iter().map(|&(a, b)| [a, b]).collect(),
+                bridge_kinds: r.bridge_kinds.clone(),
                 samples: r.samples.iter().map(|s| [s.x, s.y, s.elevation_m]).collect(),
             })
             .collect(),
@@ -588,6 +589,7 @@ pub fn roads_from(file: &level::RoadsFile) -> Result<Vec<world::road::Road>, Str
             road.half_width = r.half_width;
             road.reach_m = r.reach_m;
             road.bridges = r.bridges.iter().map(|b| (b[0], b[1])).collect();
+            road.bridge_kinds = r.bridge_kinds.clone();
             road.surfaces = r
                 .surfaces
                 .iter()

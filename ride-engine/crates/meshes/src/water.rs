@@ -1,5 +1,6 @@
 //! Aeolia's rivers, canals and lake as flat water over the tile's grid, and the polder's ditches (app
-//! `Ride/World/InlandWater.swift`). Quads run out past the banks, where the higher ground hides them.
+//! `Ride/World/InlandWater.swift`). Quads run out past the banks, where the higher ground hides them; a sectioned
+//! river's water is its own ribbon (`river_water.rs`), held inside its waterline.
 
 use crate::drawn_ground::DrawnGround;
 use crate::mesh::WorldMesh;
@@ -20,13 +21,21 @@ pub fn water(key: TileKey, w: &World) -> WorldMesh {
     let (cells, step) = (CELLS[key.level], key.step());
     let n = cells + 1;
     let at = |k: usize| (key.min_x() + (k % n) as f64 * step, key.min_y() + (k / n) as f64 * step);
+    // Sectioned rivers draw their own ribbons, inside their waterlines; the grid carries the lakes and plain channels.
+    let (waters, lakes) = w.waters();
+    let sectioned = waters.iter().any(|w| w.sectioned());
+    let still: Vec<world::land::Water> = if sectioned { waters.iter().filter(|w| !w.sectioned()).cloned().collect() } else { vec![] };
     // The sea's plane covers estuaries; water at its level would flicker against it.
     let levels: Vec<Option<f64>> = (0..n * n)
         .map(|k| {
             let (x, y) = at(k);
-            w.water_level(x, y).filter(|&l| l > SEA_LEVEL + 0.3)
+            let level = if sectioned { world::land::water_level(&still, lakes, x, y) } else { w.water_level(x, y) };
+            level.filter(|&l| l > SEA_LEVEL + 0.3)
         })
         .collect();
+    if sectioned {
+        crate::river_water::ribbons(key, w, &mut mesh);
+    }
     if levels.iter().all(|l| l.is_none()) {
         return mesh;
     }

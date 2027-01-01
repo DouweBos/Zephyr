@@ -470,7 +470,7 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
                 roadside = world::swift::smin(roadside, 7.0);
             }
             roadsides[k] = roadside;
-            near[k] = road.as_ref().map_or(99.0, |r| r.roadside_m()) < FINE_REACH_M;
+            near[k] = road.as_ref().map_or(99.0, |r| r.roadside_m()) < FINE_REACH_M || (key.level == 0 && w.on_banks(x, y));
             if let Some(island) = island {
                 islands.push((k, island, road));
             }

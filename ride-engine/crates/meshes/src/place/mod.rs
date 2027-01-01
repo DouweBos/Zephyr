@@ -14,6 +14,7 @@ pub mod life;
 pub mod portals;
 pub mod quays;
 pub mod region;
+pub mod river_works;
 pub mod road_edges;
 pub mod scenery;
 pub mod sea;

@@ -4,7 +4,7 @@
 use super::encode::{self, kind_name};
 use crate::scenery::{SceneryInstance, SceneryKind};
 use crate::simd::M4;
-use crate::tiles::{self, TileKey, FINE_REACH_M};
+use crate::tiles::{self, TileKey};
 use crate::World;
 use level::dir::instances_path;
 use level::{CoverTile, Instance, LevelDir, Manifest, TerrainTile, TileClass, N, TILE_M};
@@ -182,7 +182,7 @@ pub fn ground(w: &World, x: i64, y: i64) -> (TileClass, Option<(TerrainTile, Cov
         .flat_map(|j| (-2..=2 * N as i64).map(move |i| (i, j)))
         .filter(|&(i, j)| {
             let (px, py) = at(i, j);
-            w.map.nearest_road(px, py).is_some_and(|r| r.roadside_m() < FINE_REACH_M)
+            w.fine_ground(px, py)
         })
         .collect();
     let fine_block = |bi: i64, bj: i64| (0..=2).any(|dj| (0..=2).any(|di| near.contains(&(2 * bi + di, 2 * bj + dj))));

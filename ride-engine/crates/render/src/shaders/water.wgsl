@@ -52,13 +52,31 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let pixel = length(fwidth(p)) * 5.0;
     var grad = wave_slope(p, t, down, 22.0, 6, 0.018 * strength, pixel);
     grad += wave_slope(p, t, down, 3.2, 9, 0.03 * strength, pixel);
+    // A river's current (uv, metres a second along world x and z; none on the sea, lakes and plain channels): short
+    // ripples carried down-current at its speed, under the wind's waves, and flecks drawn out along it.
+    let flow = in.uv;
+    let speed = length(flow);
+    var fleck = 0.0;
+    if (speed > 0.002) {
+        let along = flow / speed;
+        let q = p - flow * t;
+        let lively = clamp(0.35 + speed * 1.5, 0.35, 1.6);
+        grad += wave_slope(q, t * 0.2, along, 1.6, 7, 0.022 * lively, pixel);
+        let across = vec2<f32>(-along.y, along.x);
+        let streak = noise(vec2<f32>(dot(q, along) * 0.12, dot(q, across) * 1.1));
+        fleck = smoothstep(0.78, 0.95, streak) * clamp(speed * 2.5, 0.0, 0.6) * clamp(1.0 - pixel * 0.5, 0.0, 1.0);
+    }
+    // Toward its banks (normal.x over normal.y, 1 at the waterline) river water shoals darker, with a broken foam line.
+    let edge = clamp(in.normal.x / max(in.normal.y, 1e-3), 0.0, 1.0);
     let n = normalize(vec3<f32>(-grad.x, 1.0, -grad.y));
     let to_eye = g.camera.xyz - in.world;
     let dist = length(to_eye);
     let view = to_eye / max(dist, 1e-3);
     let facing = clamp(dot(n, view), 0.0, 1.0);
     let inland = in.color.r < 0.9;
-    let albedo = select(mix(DEEP, SHALLOW, (1.0 - facing) * 0.25), INLAND * (0.85 + 0.3 * noise(p * 0.15)), inland);
+    var albedo = select(mix(DEEP, SHALLOW, (1.0 - facing) * 0.25), INLAND * (0.85 + 0.3 * noise(p * 0.15)), inland);
+    let foam = smoothstep(0.86, 1.0, edge) * smoothstep(0.45, 0.7, noise(p * 0.9 - flow * t * 0.9)) * 0.35;
+    albedo = mix(albedo * (1.0 - 0.3 * edge), vec3<f32>(0.62, 0.66, 0.64), clamp(foam + fleck * 0.25, 0.0, 1.0));
     let rough = mix(0.04, 0.16, clamp(dist / 1500.0, 0.0, 1.0));
     // Seen from either side it's lit from above, by Godot's standard BRDF: GGX sun glint, the sky by its env BRDF.
     let color = lit(in, true, albedo, n, rough, 0.0, 0u);

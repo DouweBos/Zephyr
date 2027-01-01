@@ -20,6 +20,7 @@ pub mod road_profile;
 pub mod scenery;
 pub mod simd;
 pub mod tiles;
+pub mod river_water;
 pub mod water;
 
 use std::any::Any;
@@ -182,6 +183,30 @@ impl World {
             (false, Some(waters)) => waters.water_level(x, y),
             _ => self.map.land().water_level(x, y),
         }
+    }
+
+    /// The rivers, canals and lakes: the design's, or the level's water.json.
+    pub fn waters(&self) -> (&[world::land::Water], &[world::land::Lake]) {
+        match (self.map.has_design(), self.level.as_ref().and_then(|l| l.waters())) {
+            (false, Some(waters)) => (&waters.waters, &waters.lakes),
+            _ => (&self.map.land().waters, &self.map.land().lakes),
+        }
+    }
+
+    /// Whether level 0 draws its fine 2 m ground here: near a road, or over a banked river's banks, whose 1:2 and 1:3
+    /// faces the 4 m ground can't hold.
+    pub fn fine_ground(&self, x: f64, y: f64) -> bool {
+        self.map.nearest_road(x, y).is_some_and(|r| r.roadside_m() < crate::tiles::FINE_REACH_M) || self.on_banks(x, y)
+    }
+
+    /// Within a banked river's banks, out to where its land-side slope meets the land.
+    pub fn on_banks(&self, x: f64, y: f64) -> bool {
+        self.waters().0.iter().filter(|w| w.extras.banks.is_some()).any(|w| {
+            !w.line.is_far(x, y, w.reach()) && {
+                let a = w.across(x, y);
+                a.d < a.section.reach().min(a.section.crest_band().map_or(0.0, |c| c.1) + 20.0)
+            }
+        })
     }
 
     /// On a landmark's ground, kept clear of houses.

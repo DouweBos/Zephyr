@@ -14,8 +14,8 @@ use world::swift::{smax, smin};
 
 pub fn aeolia_bridges(key: TileKey, w: &World, out: &mut TileScenery) {
     for road in w.map.roads.iter().filter(|r| !r.bridges.is_empty() && !w.map.decks.contains_key(&r.id)) {
-        for &span in &road.bridges {
-            bridge(road, span, key, out);
+        for (i, &span) in road.bridges.iter().enumerate() {
+            bridge(road, span, deck_variant(road.bridge_kind(i)), key, out);
         }
     }
     gallery(key, w, out);
@@ -31,7 +31,13 @@ fn deck_point(road: &Road, metres: f64, across: f64, lift: f64) -> V3 {
     )
 }
 
-fn bridge(road: &Road, span: (f64, f64), key: TileKey, out: &mut TileScenery) {
+/// The deck's material by the bridge's kind: stone, else concrete until the Ronde Hoep's scenery models steel bascules
+/// and timber bridges.
+fn deck_variant(kind: &str) -> usize {
+    if kind == "stone" { 1 } else { 0 }
+}
+
+fn bridge(road: &Road, span: (f64, f64), variant: usize, key: TileKey, out: &mut TileScenery) {
     let length = span.1 - span.0;
     let marks: Vec<f64> = stride_through(span.0, span.1, smin(5.0, length / 2.0)).collect();
     // The paving's half width over the span, its widest (a town's street, a paved shoulder) included.
@@ -45,11 +51,11 @@ fn bridge(road: &Road, span: (f64, f64), key: TileKey, out: &mut TileScenery) {
             continue;
         }
         let t = beam(deck_point(road, a, 0.0, -0.05), deck_point(road, b, 0.0, -0.05), (hw * 2.0 + 1.2) as f32, 0.9);
-        out.place(SceneryKind::Deck, 1, t);
+        out.place(SceneryKind::Deck, variant, t);
         for side in [-1.0, 1.0] {
             let across = side * (hw + 0.45);
             let t = beam(deck_point(road, a, across, 0.95), deck_point(road, b, across, 0.95), 0.4, 0.95);
-            out.place(SceneryKind::Deck, 1, t);
+            out.place(SceneryKind::Deck, variant, t);
         }
     }
     let heading = point(road, span.0).heading as f32;
@@ -63,7 +69,7 @@ fn bridge(road: &Road, span: (f64, f64), key: TileKey, out: &mut TileScenery) {
             continue;
         }
         let t = column(v3(top.x, top.y - 6.0, top.z), top, heading, along as f32, (hw * 2.0 + 1.6) as f32);
-        out.place(SceneryKind::Pier, 1, t);
+        out.place(SceneryKind::Pier, variant, t);
     }
 }
 

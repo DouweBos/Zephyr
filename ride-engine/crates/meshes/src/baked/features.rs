@@ -96,22 +96,72 @@ pub fn climb_placements(p: &PlacesFile) -> Result<Vec<Placement>, String> {
 /// The design's rivers and lakes, as written.
 pub fn water_file(w: &World) -> WaterFile {
     let design = &w.map.land().design;
-    WaterFile {
-        rivers: design
-            .rivers
+    WaterFile { rivers: design.rivers.iter().map(river_row).collect(), lakes: design.lakes.iter().map(lake_row).collect() }
+}
+
+fn river_row(r: &world::design::River) -> River {
+    let e = &r.extras;
+    River {
+        name: r.name.clone(),
+        canal: r.canal,
+        valley: r.valley.clone(),
+        line: r.line.clone(),
+        banks: e.banks.map(|b| level::places::Banks {
+            freeboard: b.freeboard,
+            crest: b.crest,
+            slope: b.slope,
+            inner: b.inner,
+            sides: b.sides.name().into(),
+        }),
+        flow: e.flow,
+        structures: e
+            .structures
             .iter()
-            .map(|r| River { name: r.name.clone(), canal: r.canal, valley: r.valley.clone(), line: r.line.clone() })
+            .map(|s| level::places::Structure { at: s.at, kind: s.kind.name().into(), name: s.name.clone(), chamber: s.chamber })
             .collect(),
-        lakes: design.lakes.iter().map(|l| Lake { name: l.name.clone(), level: l.level, polygon: l.polygon.clone() }).collect(),
     }
 }
 
+fn lake_row(l: &world::design::Lake) -> Lake {
+    Lake { name: l.name.clone(), level: l.level, polygon: l.polygon.clone(), outflow: l.outflow.clone() }
+}
+
 pub fn rivers(f: &WaterFile) -> Vec<world::design::River> {
-    f.rivers.iter().map(|r| world::design::River { name: r.name.clone(), canal: r.canal, valley: r.valley.clone(), line: r.line.clone() }).collect()
+    use world::river::{Banks, RiverExtras, Sides, Structure, StructureKind};
+    f.rivers
+        .iter()
+        .map(|r| world::design::River {
+            name: r.name.clone(),
+            canal: r.canal,
+            valley: r.valley.clone(),
+            line: r.line.clone(),
+            extras: RiverExtras {
+                banks: r.banks.as_ref().map(|b| Banks {
+                    freeboard: b.freeboard,
+                    crest: b.crest,
+                    slope: b.slope,
+                    inner: b.inner,
+                    sides: Sides::named(&b.sides).unwrap_or(Sides::Both),
+                }),
+                flow: r.flow,
+                structures: r
+                    .structures
+                    .iter()
+                    .filter_map(|s| {
+                        let kind = StructureKind::named(&s.kind)?;
+                        Some(Structure { at: s.at, kind, name: s.name.clone(), chamber: s.chamber })
+                    })
+                    .collect(),
+            },
+        })
+        .collect()
 }
 
 pub fn lakes(f: &WaterFile) -> Vec<world::design::Lake> {
-    f.lakes.iter().map(|l| world::design::Lake { name: l.name.clone(), level: l.level, polygon: l.polygon.clone() }).collect()
+    f.lakes
+        .iter()
+        .map(|l| world::design::Lake { name: l.name.clone(), level: l.level, polygon: l.polygon.clone(), outflow: l.outflow.clone() })
+        .collect()
 }
 
 /// The land cover picture as the generator painted it.
