@@ -34,7 +34,7 @@ onmessage = async ({ data }) => {
         const roads = await fetch(levelBase + "roads.json").then(r => (r.ok ? r.arrayBuffer() : null), () => null);
         if (roads) builder.add_level_file("roads.json", new Uint8Array(roads));
       }
-      postMessage({ type: "ready", far: builder.far_tiles(), routes: data.lead ? builder.routes() : null, ms: performance.now() - started });
+      postMessage({ type: "ready", sight: builder.sight(), routes: data.lead ? builder.routes() : null, ms: performance.now() - started });
     } else if (data.type === "route") {
       postMessage({ type: "route", id: data.id, json: builder.route_json(data.id) });
     } else if (data.type === "landCover") {

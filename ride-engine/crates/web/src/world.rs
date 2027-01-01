@@ -55,9 +55,10 @@ impl WorldBuilder {
         self.files.insert(path, bytes.to_vec());
     }
 
-    /// The world's far tiles as level, x, y triples: all the main thread's stream needs of the world.
-    pub fn far_tiles(&self) -> Vec<i32> {
-        ride_core::meshes::tiles::far_tiles(&self.world).iter().flat_map(|k| [k.level as i32, k.x as i32, k.y as i32]).collect()
+    /// The world's far tiles and the climb islands they belong to, as `Sight`'s numbers: all the main thread's stream
+    /// needs of the world, so it sees only the far ground of the island the camera's on.
+    pub fn sight(&self) -> Vec<f64> {
+        ride_core::meshes::tiles::sight(&self.world).to_numbers()
     }
 
     /// The route library: `[{id, name, style}]` from the level's routes.json when served, else Aeolia's loops in the

@@ -223,3 +223,16 @@ fn a_climb_island_is_out_of_sight_of_aeolia_and_the_others() {
         assert!(mine.iter().all(|t| !aeolias.contains(t)), "{}'s far ground isn't Aeolia's", island.id);
     }
 }
+
+/// The web's main thread zones far tiles from the numbers its worker sends, as the Mac does from the world.
+#[test]
+fn the_webs_sight_sees_what_the_world_does() {
+    let w = world();
+    let sight = tiles::Sight::from_numbers(&tiles::sight(w).to_numbers());
+    assert_eq!(sight, *tiles::sight(w));
+    let market = w.map.junctions.iter().find(|j| j.id == "market").unwrap();
+    let feet = w.map.islands.iter().map(|i| i.road()[0]).map(|s| (s.x, s.y));
+    for (x, y) in feet.chain([(market.x, market.y)]) {
+        assert_eq!(tiles::TileKey::wanted_among(&sight.in_sight(x, y), x, y), tiles::TileKey::wanted(w, x, y));
+    }
+}

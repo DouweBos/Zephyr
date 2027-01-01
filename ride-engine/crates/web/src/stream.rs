@@ -6,6 +6,7 @@
 use std::collections::{BTreeSet, HashSet, VecDeque};
 
 use ride_core::meshes::TileKey;
+use ride_core::meshes::tiles::Sight;
 use ride_core::zwl;
 
 #[cfg(test)]
@@ -17,8 +18,8 @@ const LEAD: f64 = 2.5;
 const MAX_LEAD: f64 = 900.0;
 
 pub struct WebStream {
-    /// The world's far tiles, from the worker that built it: all `wanted` needs of the world.
-    far: Vec<TileKey>,
+    /// The world's far tiles and islands, from the worker that built it: all `wanted` needs of the world.
+    sight: Sight,
     /// Built messages (the land cover, tiles) waiting for the frame budget to apply them.
     arrived: VecDeque<Vec<u8>>,
     sent: HashSet<TileKey>,
@@ -37,9 +38,9 @@ fn decode(bytes: &[u8]) -> Result<zwl::Message, String> {
 }
 
 impl WebStream {
-    pub fn new(far: Vec<TileKey>) -> Self {
+    pub fn new(sight: Sight) -> Self {
         Self {
-            far,
+            sight,
             arrived: VecDeque::new(),
             sent: HashSet::new(),
             building: HashSet::new(),
@@ -97,14 +98,23 @@ impl WebStream {
 
     /// The tiles wanted round the camera at `at` (map x east, y north) at `now_s`, up to `free` of the missing ones
     /// to build now, nearest first along the way; the tiles left behind whose ground is covered go through `apply`.
-    pub fn plan(&mut self, (x, y): (f64, f64), now_s: f64, free: usize, apply: &mut dyn FnMut(zwl::Message)) -> Vec<TileKey> {
+    #[cfg(test)]
+    pub fn plan(&mut self, at: (f64, f64), now_s: f64, free: usize, apply: &mut dyn FnMut(zwl::Message)) -> Vec<TileKey> {
+        self.plan_toward(at, None, now_s, free, apply)
+    }
+
+    /// `plan`, also wanting the tiles round `beyond`, the far side of a gate the rider nears, as on the Mac.
+    pub fn plan_toward(&mut self, (x, y): (f64, f64), beyond: Option<(f64, f64)>, now_s: f64, free: usize, apply: &mut dyn FnMut(zwl::Message)) -> Vec<TileKey> {
         self.track(x, y, now_s);
         let (mut rx, mut ry) = (self.velocity.0 * LEAD, self.velocity.1 * LEAD);
         let reach = rx.hypot(ry);
         if reach > MAX_LEAD {
             (rx, ry) = (rx * MAX_LEAD / reach, ry * MAX_LEAD / reach);
         }
-        self.wanted = TileKey::wanted_ahead_among(&self.far, x, y, (x + rx, y + ry));
+        self.wanted = TileKey::wanted_ahead_among(&self.sight.in_sight(x, y), x, y, (x + rx, y + ry));
+        if let Some((bx, by)) = beyond {
+            self.wanted.extend(TileKey::wanted_among(&self.sight.in_sight(bx, by), bx, by));
+        }
         let soon = (x + rx * 0.5, y + ry * 0.5);
         let distance = |k: &TileKey| {
             let c = k.center();

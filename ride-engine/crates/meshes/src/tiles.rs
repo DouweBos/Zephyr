@@ -132,39 +132,91 @@ impl TileKey {
 /// How far round a classic climb's island its own far tiles count as its, metres.
 pub const ZONE_MARGIN_M: f64 = 3000.0;
 
+/// What decides which far tiles a camera sees: each classic climb island's bounds and which far tiles are its. Plain
+/// data, so a front end that builds its world elsewhere (the web's workers) zones the far tiles as the Mac does.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sight {
+    /// Each classic climb island's index in the world and its bounds (min x, min y, max x, max y).
+    pub islands: Vec<(usize, [f64; 4])>,
+    /// Every far tile and the islands whose ground it reaches over, none for Aeolia's.
+    pub far: Vec<(TileKey, Vec<usize>)>,
+}
+
+impl Sight {
+    pub fn of(w: &World) -> Self {
+        let islands: Vec<(usize, [f64; 4])> = w
+            .map
+            .islands
+            .iter()
+            .enumerate()
+            .filter(|(_, i)| !i.climb.is_imported)
+            .map(|(k, i)| (k, [i.min_x, i.min_y, i.max_x, i.max_y]))
+            .collect();
+        // A far tile is an island's if it reaches over its ground, whatever its middle is near.
+        let over = |k: &TileKey, b: &[f64; 4]| {
+            let (x0, y0) = (k.min_x(), k.min_y());
+            x0 < b[2] && x0 + k.size() > b[0] && y0 < b[3] && y0 + k.size() > b[1]
+        };
+        let far = far_tiles(w).iter().map(|k| (*k, islands.iter().filter(|(_, b)| over(k, b)).map(|(j, _)| *j).collect())).collect();
+        Self { islands, far }
+    }
+
+    /// The classic climb's island a point is on or off the shore of: the nearest within the margin, so islands moored
+    /// closer than two margins split the sea between them. None for Aeolia's waters.
+    pub fn zone(&self, x: f64, y: f64) -> Option<usize> {
+        let off = |b: &[f64; 4]| (b[0] - x).max(x - b[2]).max(0.0).hypot((b[1] - y).max(y - b[3]).max(0.0));
+        self.islands.iter().map(|(k, b)| (*k, off(b))).filter(|&(_, d)| d < ZONE_MARGIN_M).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(k, _)| k)
+    }
+
+    /// The far tiles a camera at (x, y) can see: those of the island it's on, or Aeolia's (with the imports) off them.
+    pub fn in_sight(&self, x: f64, y: f64) -> Vec<TileKey> {
+        let here = self.zone(x, y);
+        self.far.iter().filter(|(_, of)| here.map_or(of.is_empty(), |n| of.contains(&n))).map(|(k, _)| *k).collect()
+    }
+
+    /// Flat numbers for the web's worker to hand the main thread: the island count, each island's index and bounds,
+    /// then each far tile's level, x, y, how many islands it's over and their indexes.
+    pub fn to_numbers(&self) -> Vec<f64> {
+        let mut out = vec![self.islands.len() as f64];
+        for (k, b) in &self.islands {
+            out.push(*k as f64);
+            out.extend(b);
+        }
+        for (t, of) in &self.far {
+            out.extend([t.level as f64, t.x as f64, t.y as f64, of.len() as f64]);
+            out.extend(of.iter().map(|j| *j as f64));
+        }
+        out
+    }
+
+    pub fn from_numbers(n: &[f64]) -> Self {
+        let count = n.first().map_or(0, |c| *c as usize);
+        let (head, tail) = n[1..].split_at((count * 5).min(n.len().saturating_sub(1)));
+        let islands = head.chunks_exact(5).map(|c| (c[0] as usize, [c[1], c[2], c[3], c[4]])).collect();
+        let (mut far, mut rest) = (vec![], tail);
+        while let [level, x, y, count, more @ ..] = rest {
+            let (of, after) = more.split_at((*count as usize).min(more.len()));
+            far.push((TileKey::new(*level as usize, *x as i64, *y as i64), of.iter().map(|j| *j as usize).collect()));
+            rest = after;
+        }
+        Self { islands, far }
+    }
+}
+
 /// The classic climb's island a point is on or off the shore of, by its index: each is a world of its own, out of
 /// sight of Aeolia, Summit Isle and the others. None for Aeolia's waters.
 pub fn zone(w: &World, x: f64, y: f64) -> Option<usize> {
-    // The nearest island within the margin, so islands moored closer than two margins split the sea between them.
-    let off = |i: &world::climb_island::ClimbIsland| (i.min_x - x).max(x - i.max_x).max(0.0).hypot((i.min_y - y).max(y - i.max_y).max(0.0));
-    w.map
-        .islands
-        .iter()
-        .enumerate()
-        .filter(|(_, i)| !i.climb.is_imported)
-        .map(|(k, i)| (k, off(i)))
-        .filter(|&(_, d)| d < ZONE_MARGIN_M)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(k, _)| k)
+    sight(w).zone(x, y)
+}
+
+/// The world's `Sight`, worked out once.
+pub fn sight(w: &World) -> std::sync::Arc<Sight> {
+    w.memo("sight", Sight::of)
 }
 
 /// The far tiles a camera at (x, y) can see: those of the island it's on, or Aeolia's (with the imports) off them.
 pub fn far_in_sight(w: &World, x: f64, y: f64) -> Vec<TileKey> {
-    let here = zone(w, x, y);
-    // A far tile is an island's if it reaches over its ground, whatever its middle is near.
-    let over = |k: &TileKey, i: &world::climb_island::ClimbIsland| {
-        let (x0, y0) = (k.min_x(), k.min_y());
-        x0 < i.max_x && x0 + k.size() > i.min_x && y0 < i.max_y && y0 + k.size() > i.min_y
-    };
-    let islands: Vec<(usize, &world::climb_island::ClimbIsland)> = w.map.islands.iter().enumerate().filter(|(_, i)| !i.climb.is_imported).collect();
-    far_tiles(w)
-        .iter()
-        .filter(|k| match here {
-            Some(n) => islands.iter().any(|&(j, i)| j == n && over(k, i)),
-            None => !islands.iter().any(|&(_, i)| over(k, i)),
-        })
-        .copied()
-        .collect()
+    sight(w).in_sight(x, y)
 }
 
 /// Every 4 km tile with land in it, Aeolia's and the climb islands'.

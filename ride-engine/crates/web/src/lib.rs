@@ -111,13 +111,12 @@ impl RideEngine {
         self.engine.scene.orbit(yaw, pitch, distance);
     }
 
-    /// Starts the world the workers build: `far` is the builder's `far_tiles`. Tiles follow the ride's camera.
-    pub fn world_begin(&mut self, far: Vec<i32>) {
+    /// Starts the world the workers build: `sight` is the builder's `sight`. Tiles follow the ride's camera.
+    pub fn world_begin(&mut self, sight: Vec<f64>) {
         if let Ok(hello) = ride_core::zwl::decode(1, &ride_core::meshes::link::hello()[5..], ride_core::zwl::VERSION) {
             self.engine.scene.apply(&self.engine.device, &self.engine.queue, hello);
         }
-        let far = far.chunks_exact(3).map(|k| TileKey::new(k[0] as usize, k[1] as i64, k[2] as i64)).collect();
-        self.stream = Some(WebStream::new(far));
+        self.stream = Some(WebStream::new(ride_core::meshes::tiles::Sight::from_numbers(&sight)));
     }
 
     /// A worker's built message (the land cover or a tile), applied within the next frames' budgets.
@@ -140,7 +139,8 @@ impl RideEngine {
         let (Some(stream), true) = (&mut self.stream, self.engine.ride.is_some() || self.hosted.is_some()) else { return vec![] };
         let t = self.engine.scene.camera.transform.w_axis;
         let (device, queue, scene) = (&self.engine.device, &self.engine.queue, &mut self.engine.scene);
-        let jobs = stream.plan((t.x as f64, -t.z as f64), now_ms() / 1000.0, free as usize, &mut |m| scene.apply(device, queue, m));
+        let beyond = self.engine.poser.as_ref().and_then(|p| p.beyond).or_else(|| self.engine.ride.as_ref().and_then(|r| r.poser.beyond));
+        let jobs = stream.plan_toward((t.x as f64, -t.z as f64), beyond, now_ms() / 1000.0, free as usize, &mut |m| scene.apply(device, queue, m));
         jobs.iter().flat_map(|k| [k.level as i32, k.x as i32, k.y as i32]).collect()
     }
 

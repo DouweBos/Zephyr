@@ -52,9 +52,9 @@ export class World {
 
   // Ride `engine` through this world: it applies the land cover and tiles from now on. Call after `engine.dress()`.
   async attach(engine) {
-    const { far } = await this.ready;
+    const { sight } = await this.ready;
     this.engine = engine;
-    engine.world_begin(far);
+    engine.world_begin(sight);
     this.#post(this.workers[0], { type: "landCover" });
   }
 
@@ -93,7 +93,7 @@ export class World {
       if (data.routes) {
         this.timings.built = performance.now();
         this.timings.buildMs = data.ms;
-        resolve({ far: data.far, routes: data.routes });
+        resolve({ sight: data.sight, routes: data.routes });
       }
     } else if (data.type === "built") {
       entry.inflight--;

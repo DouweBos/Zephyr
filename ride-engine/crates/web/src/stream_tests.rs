@@ -16,7 +16,7 @@ fn deliver(stream: &mut WebStream, jobs: &[TileKey]) {
 
 #[test]
 fn jobs_go_out_nearest_level_first_up_to_the_free_workers_and_never_twice() {
-    let mut stream = WebStream::new(vec![]);
+    let mut stream = WebStream::new(Sight::default());
     let first = stream.plan((100.0, 100.0), 0.0, 4, &mut |_| {});
     assert_eq!(first.len(), 4);
     assert!(first.iter().all(|k| k.level == 0), "{first:?}");
@@ -32,7 +32,7 @@ fn jobs_go_out_nearest_level_first_up_to_the_free_workers_and_never_twice() {
 
 #[test]
 fn a_tile_no_longer_wanted_is_dropped_unapplied_and_a_failed_one_asked_for_again() {
-    let mut stream = WebStream::new(vec![]);
+    let mut stream = WebStream::new(Sight::default());
     let jobs = stream.plan((100.0, 100.0), 0.0, 100, &mut |_| {});
     // The camera jumps 20 km away before anything is built.
     let there = stream.plan((20_000.0, 100.0), 0.1, 100, &mut |_| {});
@@ -49,7 +49,7 @@ fn a_tile_no_longer_wanted_is_dropped_unapplied_and_a_failed_one_asked_for_again
 
 #[test]
 fn the_budget_holds_back_the_rest_for_the_next_frame_after_one_message() {
-    let mut stream = WebStream::new(vec![]);
+    let mut stream = WebStream::new(Sight::default());
     let jobs = stream.plan((100.0, 100.0), 0.0, 3, &mut |_| {});
     for &key in &jobs {
         stream.arrived(built(key));
@@ -63,7 +63,7 @@ fn the_budget_holds_back_the_rest_for_the_next_frame_after_one_message() {
 
 #[test]
 fn tiles_left_behind_go_only_once_their_ground_is_covered() {
-    let mut stream = WebStream::new(vec![]);
+    let mut stream = WebStream::new(Sight::default());
     let jobs = stream.plan((100.0, 100.0), 0.0, 1000, &mut |_| {});
     deliver(&mut stream, &jobs);
     // A jump far along: nothing over the old ground is wanted any more, so the old tiles go at once.
@@ -71,7 +71,7 @@ fn tiles_left_behind_go_only_once_their_ground_is_covered() {
     let ahead = stream.plan((100.0, 9000.0), 10.0, 1000, &mut |m| removed.push(m));
     assert!(!removed.is_empty() && !ahead.is_empty());
     // One near tile on: the level 1 tile there gives way to level 0 and stays until that's in.
-    let mut stream = WebStream::new(vec![]);
+    let mut stream = WebStream::new(Sight::default());
     let jobs = stream.plan((100.0, 100.0), 0.0, 1000, &mut |_| {});
     deliver(&mut stream, &jobs);
     let mut removed = vec![];
@@ -86,11 +86,27 @@ fn tiles_left_behind_go_only_once_their_ground_is_covered() {
 
 #[test]
 fn speed_is_smoothed_and_a_jump_is_not_speed() {
-    let mut stream = WebStream::new(vec![]);
+    let mut stream = WebStream::new(Sight::default());
     for k in 0..120 {
         stream.track(400.0 * k as f64 / 60.0, -3600.0, k as f64 / 60.0);
     }
     assert!((stream.velocity.0 - 400.0).abs() < 40.0 && stream.velocity.1.abs() < 1.0, "{:?}", stream.velocity);
     stream.track(20_000.0, -3600.0, 121.0 / 60.0);
     assert_eq!(stream.velocity, (0.0, 0.0));
+}
+
+#[test]
+fn far_tiles_are_only_the_island_the_camera_is_on_and_the_far_side_of_a_gate_is_wanted_too() {
+    // Aeolia's far tile at the origin, a climb island's 40 km north.
+    let (aeolia, island) = (TileKey::new(3, 2, 0), TileKey::new(3, 4, 10));
+    let sight = Sight { islands: vec![(0, [8_000.0, 40_960.0, 20_000.0, 45_000.0])], far: vec![(aeolia, vec![]), (island, vec![0])] };
+    let mut stream = WebStream::new(sight);
+    stream.plan((100.0, 100.0), 0.0, 0, &mut |_| {});
+    assert!(stream.wanted.contains(&aeolia) && !stream.wanted.contains(&island));
+    // Nearing a gate to the island: its far tile is wanted before the cut, its road's too.
+    stream.plan_toward((100.0, 100.0), Some((10_000.0, 41_000.0)), 0.1, 0, &mut |_| {});
+    assert!(stream.wanted.contains(&aeolia) && stream.wanted.contains(&island) && stream.wanted.contains(&TileKey::new(0, 39, 160)));
+    // Through it: the island's alone.
+    stream.plan((10_000.0, 41_000.0), 5.0, 0, &mut |_| {});
+    assert!(!stream.wanted.contains(&aeolia) && !stream.wanted.contains(&TileKey::new(0, 0, 0)));
 }
