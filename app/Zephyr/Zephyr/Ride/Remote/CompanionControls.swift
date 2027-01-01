@@ -43,7 +43,7 @@ struct CompanionControlBar: View {
                             Button("End ride", role: .destructive) { tap(.finish, .success) }
                             Button("Keep riding", role: .cancel) {}
                         } message: {
-                            Text("The Mac saves it once it's longer than a minute.")
+                            Text("The \(status.hostName) saves it once it's longer than a minute.")
                         }
                 }
                 .padding(Theme.Spacing.xs)

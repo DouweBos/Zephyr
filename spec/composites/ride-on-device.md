@@ -51,7 +51,7 @@ Status: observed
 | Battery under 10%, not charging | The banner in red |
 | No trainer | Start without a trainer, as on the Mac |
 | The app briefly in the background | The trainer stays connected and the ride goes on; back, the screen carries on where it was |
-| A Mac riding nearby while the device rides | No companion banner or cover: the device is the rider's own |
+| A Mac riding nearby while the device rides | No companion banner or cover: the device is the rider's own, and it hosts its own companion |
 
 ## Rules
 
@@ -84,7 +84,7 @@ Status: observed
 
 - **iPad:** the stand layout holds the Mac's HUD cards, larger to read from the bike, but moves them to the screen's edges so the road ahead stays clear, where the Mac stacks the numbers and workout over the top middle; portrait stacks it because the world is wider than it is tall.
 - **iPhone:** numbers lead, since a handlebar phone is read at a glance and the world is small; Numbers only saves battery and heat on long rides.
-- **Mac:** unchanged; hosting the companion stays the Mac's, so an iPad or iPhone ride has no companion of its own. (see Open questions)
+- **Mac:** unchanged, and still hosts the companion; an iPad or iPhone riding hosts one too ([Ride companion](ride-companion.md)).
 - **Simulator:** its GPU isn't the device's; frame times measured there say little about a real iPad or iPhone.
 
 ## Conformance
@@ -100,7 +100,7 @@ Status: observed
 
 ## Open questions
 
-- Should an iPad ride host an iPhone companion, as the Mac does? Owner: Douwe.
+None.
 
 ## Implementations
 

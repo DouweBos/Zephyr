@@ -45,6 +45,7 @@ struct RideRemoteView: View {
             }
         }
         .tint(Theme.accent)
+        .environment(\.companionHost, status?.hostName ?? "Mac")
         // On the bars for the whole ride, so it mustn't dim; finished, the phone may sleep again.
         .keepsScreenAwake(status.map { $0.phase != .finished } ?? false)
         .onChange(of: status) { old, new in
@@ -57,7 +58,7 @@ struct RideRemoteView: View {
         ContentUnavailableView {
             Label("No ride on the Mac", systemImage: "display")
         } description: {
-            Text("Open Zephyr Ride on a Mac on the same network and this becomes its companion.")
+            Text("Open Zephyr Ride on a Mac, or ride on an iPad, on the same network and this becomes its companion.")
         }
     }
 
@@ -148,7 +149,7 @@ struct RideRemoteBanner: View {
             HStack(spacing: Theme.Spacing.md) {
                 Image(systemName: "display").font(.title3).foregroundStyle(Theme.accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Control your ride on the Mac").font(.rowTitle).foregroundStyle(Theme.textPrimary)
+                    Text("Control your ride on the \(status.hostName)").font(.rowTitle).foregroundStyle(Theme.textPrimary)
                     Text(status.title).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -162,7 +163,7 @@ struct RideRemoteBanner: View {
             .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.glass), interactive: true)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Control your ride on the Mac, \(status.title)")
+        .accessibilityLabel("Control your ride on the \(status.hostName), \(status.title)")
     }
 }
 
@@ -285,4 +286,9 @@ extension RideRemoteCourse {
 extension RideRemoteStatus {
     /// The draft's watts at the Mac's speed: only air drag shrinks, so the rider's weight doesn't enter.
     var draftWatts: Double? { draft.map { RidePhysics(riderKg: 75).draftSaving(speed: speed / 3.6, draft: $0) } }
+}
+
+extension EnvironmentValues {
+    /// What the companion calls the device riding: Mac, iPad or iPhone.
+    @Entry var companionHost = "Mac"
 }

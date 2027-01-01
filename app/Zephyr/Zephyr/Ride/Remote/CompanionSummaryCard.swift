@@ -10,6 +10,7 @@ import ZephyrKit
 struct CompanionSummaryCard: View {
     let summary: RideRemoteStatus.Summary
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.companionHost) private var host
 
     private var heading: String {
         guard summary.isSaved else { return "Ride not saved" }
@@ -22,7 +23,7 @@ struct CompanionSummaryCard: View {
             if summary.isSaved {
                 if let title = summary.title { Text(title).font(.rowTitle).foregroundStyle(Theme.textSecondary) }
                 if summary.awaitsSave == true {
-                    Label("Waiting for Save on the Mac", systemImage: "desktopcomputer")
+                    Label("Waiting for Save on the \(host)", systemImage: host == "Mac" ? "desktopcomputer" : "ipad.landscape")
                         .font(.subheadline).foregroundStyle(Theme.textSecondary)
                 }
                 let columns = Array(repeating: GridItem(.flexible(), alignment: .leading), count: typeSize.isAccessibilitySize ? 1 : 3)

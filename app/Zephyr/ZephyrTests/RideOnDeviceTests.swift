@@ -83,6 +83,7 @@ struct RideOnDeviceTests {
 
     @Test func theDeviceRidingIsNotTheCompanion() throws {
         let app = AppSession.mock()
+        app.device = .pad
         #expect(!app.ridesOnThisDevice)
         app.startZephyrRide(route: try #require(EngineRoutes.route(id: "polder-loop")))
         #expect(app.ridesOnThisDevice && !app.showsRideRemote && !app.offersRideRemote)

@@ -10,6 +10,7 @@ import ZephyrKit
 
 struct CompanionEventCard: View {
     let event: RideRemoteStatus.EventStatus
+    @Environment(\.companionHost) private var host
     /// Sends the sticky bottle or a rival to the Mac.
     var send: (RideRemoteCommand) -> Void = { _ in }
 
@@ -44,7 +45,7 @@ struct CompanionEventCard: View {
             Text(event.name).font(.headline).foregroundStyle(Theme.textPrimary)
             Text(Format.clock(Int(seconds.rounded(.up)))).font(.metricHero).foregroundStyle(Theme.accent)
                 .accessibilityLabel("Starts in \(Int(seconds.rounded(.up))) seconds")
-            Text("\(Format.km(event.distanceM)) · warm up on the Mac's trainer").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+            Text("\(Format.km(event.distanceM)) · warm up on the \(host)'s trainer").font(.monoCaption).foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .card()

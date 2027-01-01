@@ -99,6 +99,23 @@ nonisolated public struct RideRemoteStatus: Codable, Hashable, Sendable {
   /// Set for each phone: another phone connected first and drives the ride, so this one only watches. Nil from an
   /// older Mac.
   public var viewOnly: Bool?
+  /// The device riding and hosting: a Mac, or an iPad or iPhone riding itself. Nil from an older Mac.
+  public var host: HostDevice?
+
+  public enum HostDevice: String, Codable, Hashable, Sendable {
+    case mac, iPad, iPhone
+
+    public var name: String {
+      switch self {
+      case .mac: "Mac"
+      case .iPad: "iPad"
+      case .iPhone: "iPhone"
+      }
+    }
+  }
+
+  /// What the companion calls the device riding: "the Mac" unless an iPad or iPhone says it's riding.
+  public var hostName: String { (host ?? .mac).name }
 
   public struct Summary: Codable, Hashable, Sendable {
     public var isSaved: Bool

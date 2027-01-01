@@ -95,7 +95,7 @@ struct CompanionMapCard: View {
                                 pack: (status.pack ?? []).map(course.local), rivals: (status.rivals ?? []).map(course.local),
                                 placements: course.placements, style: .companion)
                 } else {
-                    CompanionPlaceholder(text: "Waiting for the road from the Mac")
+                    CompanionPlaceholder(text: "Waiting for the road from the \(status.hostName)")
                 }
             }
             .frame(height: 300)
@@ -125,7 +125,7 @@ struct CompanionProfileCard: View {
             if let course {
                 UpcomingProfileView(route: course.route, position: here(course), placements: course.placements, height: 84)
             } else {
-                CompanionPlaceholder(text: "Waiting for the road from the Mac").frame(height: 84)
+                CompanionPlaceholder(text: "Waiting for the road from the \(status.hostName)").frame(height: 84)
             }
         }
         .card(padding: Theme.Spacing.md)

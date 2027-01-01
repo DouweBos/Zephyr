@@ -62,9 +62,13 @@ final class AppSession {
     var openedWorkoutFile: WorkoutImportModel?
     private(set) var ride: RideViewModel?
     /// Zephyr Ride: the ride on the big screen, and a workout waiting to be matched to a route.
-    var zephyrRide: ZephyrRideSession?
+    var zephyrRide: ZephyrRideSession? {
+        didSet { if (zephyrRide == nil) != (oldValue == nil) { updateRideRemoteHosting() } }
+    }
     /// A ride waiting on its route's room being measured, the loading card showing meanwhile.
-    var zephyrRideStarting: ZephyrRideStart?
+    var zephyrRideStarting: ZephyrRideStart? {
+        didSet { if (zephyrRideStarting == nil) != (oldValue == nil) { updateRideRemoteHosting() } }
+    }
     @ObservationIgnored var startsZephyrRideWhenReady = false
     /// Where this rider's last free ride ended.
     let freeRideMemory: FreeRideMemory
@@ -100,6 +104,11 @@ final class AppSession {
     @ObservationIgnored let companionActivity = CompanionActivity()
     var showsRideRemote = false
     @ObservationIgnored var macIsAwake = true
+    @ObservationIgnored var isInForeground = false
+    /// Which device this is, for the companion's role; tests set an iPad or iPhone.
+    @ObservationIgnored var device = RideDeviceKind.current
+    /// A `-ZephyrRoute`/`-ZephyrPacer`/`-ZephyrEvent` ride is on its way: this device rides, so it's no companion.
+    @ObservationIgnored var launchRidePending = LaunchOptions.route != nil || LaunchOptions.pacer != nil || LaunchOptions.event != nil
     /// The Mac's ride the companion last came up for, so closing it keeps it closed for that ride.
     @ObservationIgnored var companionRideShown: String?
     private(set) var strength: StrengthSessionTarget?
@@ -223,6 +232,10 @@ final class AppSession {
         if launch {
             await launchRideFromOptions()
             if let pick = LaunchOptions.event { await launchEvent(pick) }
+        }
+        if launchRidePending {
+            launchRidePending = false
+            updateRideRemoteHosting()
         }
         if isSignedIn {
             async let statuses: Void = connections.refreshStatuses()

@@ -50,6 +50,7 @@ struct RideCompanionTests {
 
     @Test func thePhoneRebuildsTheRoadAndComesUpOncePerRide() throws {
         let mac = AppSession.mock(), phone = AppSession.mock()
+        phone.device = .phone
         let ride = try riding(mac)
         var clock = Date.now
         tick(ride, seconds: 20, from: &clock)
@@ -84,8 +85,48 @@ struct RideCompanionTests {
         #expect(client.isIncompatible)
     }
 
+    @Test func anIPadRidingHostsAnIPhoneAsItsCompanion() throws {
+        let pad = AppSession.mock(), phone = AppSession.mock()
+        (pad.device, phone.device) = (.pad, .phone)
+        // Not riding, the iPad is a companion like the phone; riding, it hosts and is never one.
+        #expect(pad.rideRemoteRole == .companion && phone.rideRemoteRole == .companion)
+        let ride = try riding(pad)
+        #expect(pad.rideRemoteRole == .host && pad.hostsRideRemote)
+        pad.companionRideChanged(to: "a-mac-ride")
+        #expect(!pad.showsRideRemote && !pad.offersRideRemote)
+        var clock = Date.now
+        tick(ride, seconds: 20, from: &clock)
+        let client = phone.rideRemoteClient
+        client.receive(.hello(RideRemoteHello()))
+        client.receive(.setup(ride.remoteSetup))
+        client.receive(pad.rideRemoteMessage)
+        let status = try #require(client.status)
+        #expect(phone.showsRideRemote && status.host == .iPad && status.hostName == "iPad")
+        #expect(try #require(client.course).route.lengthM == ride.route.lengthM)
+        // The phone's taps drive the iPad's ride.
+        pad.performRideRemote(.togglePause)
+        #expect(ride.isPaused)
+        // The ride closed, the iPad stops hosting, says so, and goes back to being a companion.
+        ride.finish()
+        pad.closeZephyrRide()
+        #expect(pad.rideRemoteRole == .companion && !pad.hostsRideRemote)
+        client.receive(pad.rideRemoteMessage)
+        #expect(client.status == nil && !phone.showsRideRemote)
+    }
+
+    @Test func theMacHostsWhetherOrNotItRides() throws {
+        let mac = AppSession.mock()
+        #expect(mac.device == .mac && mac.rideRemoteRole == .host)
+        _ = try riding(mac)
+        #expect(mac.rideRemoteRole == .host && mac.rideRemoteMessage != .idle)
+        #expect(RideRemoteRole(isMac: true, signedIn: true, awake: false, riding: true) == .none)
+        #expect(RideRemoteRole(isMac: false, signedIn: false, awake: true, riding: true) == .none)
+        #expect(RideRemoteRole(isMac: false, signedIn: true, awake: true, riding: false) == .companion)
+    }
+
     @Test func aDroppedLinkHoldsTheRideWhileItReconnectsThenLetsItGo() async throws {
         let mac = AppSession.mock(), phone = AppSession.mock()
+        phone.device = .phone
         _ = try riding(mac)
         let client = phone.rideRemoteClient
         // The grace runs out when the test says, so a busy machine can't stretch or race it.

@@ -1,8 +1,8 @@
 // Ride/Remote/AppSession+RideRemote.swift
 // Zephyr
 //
-// The iPhone companion's two ends: the Mac hosts while Zephyr is open, awake and signed in, the phone looks for it while
-// in the foreground.
+// The iPhone companion's two ends: the Mac hosts while Zephyr is open, awake and signed in; an iPhone or iPad hosts
+// while it rides itself and otherwise looks for a host while in the foreground.
 
 import Foundation
 import ZephyrKit
@@ -28,8 +28,13 @@ extension AppSession {
     }
 
     /// The Mac advertises the companion's link whenever Zephyr is open, awake and signed in, ride or not, so the
-    /// iPhone's assistant reaches it too; with no ride it says idle.
-    var hostsRideRemote: Bool { isSignedIn && macIsAwake }
+    /// iPhone's assistant reaches it too; with no ride it says idle. An iPhone or iPad hosts only while it rides.
+    var hostsRideRemote: Bool { rideRemoteRole == .host }
+
+    var rideRemoteRole: RideRemoteRole {
+        RideRemoteRole(isMac: device == .mac, signedIn: isSignedIn, awake: macIsAwake,
+                              riding: ridesOnThisDevice || launchRidePending)
+    }
 
     /// With the rider's phone off the link (locked, out of Wi-Fi), its Live Activity is kept current through the
     /// Worker; back on the link, the phone updates it itself.
@@ -45,10 +50,21 @@ extension AppSession {
         }
     }
 
+    /// Only the device that's riding hosts, and a device that's riding is never a companion.
     func updateRideRemoteHosting() {
-        #if os(macOS)
-        if hostsRideRemote { hostRideRemote() } else { stopHostingRideRemote() }
-        #endif
+        switch rideRemoteRole {
+        case .host:
+            rideRemoteClient.stop()
+            showsRideRemote = false
+            hostRideRemote()
+        case .companion:
+            stopHostingRideRemote()
+            #if os(iOS)
+            if isInForeground { rideRemoteClient.start() }
+            #endif
+        case .none:
+            stopHostingRideRemote()
+        }
     }
 
     /// The phone's Live Activity got its push token: the Worker learns it's this rider's, and the Mac hears it in hello.
@@ -79,6 +95,11 @@ extension AppSession {
         if ride.phase == .finished, ride.savedActivity != nil { status.progress = lastRideProgress }
         if ride.phase == .finished { status.summary = remoteSummary(ride) }
         status.riderID = rider?.id
+        status.host = switch device {
+        case .mac: .mac
+        case .pad: .iPad
+        case .phone: .iPhone
+        }
         // Named only on a Mac several riders share, where it's worth saying who's on the bike.
         if sharesMacWithRiders { status.riderName = rider?.profile.displayName }
         return .status(status)
@@ -137,19 +158,22 @@ extension AppSession {
     }
 
     func findRideRemote() {
+        isInForeground = true
         companionActivity.endKeepAlive()
-        rideRemoteClient.start()
+        updateRideRemoteHosting()
     }
 
     /// Off to the background: a ride on the lock screen keeps the link while iOS allows, so it stays current a while.
     func rideRemoteWentToBackground() {
+        isInForeground = false
+        guard rideRemoteRole == .companion else { return }
         companionActivity.keepAlive { [weak self] in self?.suspendRideRemote() }
     }
 
     /// The companion comes up once for each ride the Mac opens, and goes when the ride does.
     func companionRideChanged(to id: String?) {
         guard let id else { return showsRideRemote = false }
-        guard id != companionRideShown, !ridesOnThisDevice else { return }
+        guard id != companionRideShown, rideRemoteRole == .companion else { return }
         companionRideShown = id
         showsRideRemote = true
     }
@@ -167,7 +191,7 @@ extension AppSession {
     var ridesOnThisDevice: Bool { ride != nil || zephyrRide != nil || zephyrRideStarting != nil }
 
     /// The banner offering a Mac's ride: only while the companion is closed and this device isn't riding.
-    var offersRideRemote: Bool { rideRemoteClient.status != nil && !showsRideRemote && !ridesOnThisDevice }
+    var offersRideRemote: Bool { rideRemoteClient.status != nil && !showsRideRemote && rideRemoteRole == .companion }
 
     /// A ride on this iPhone or iPad shows on its own lock screen as a Mac's does through the companion; nil ends it.
     func showOwnRideActivity() {
@@ -181,5 +205,19 @@ extension AppSession {
 
     func sendRideRemote(_ command: RideRemoteCommand) {
         rideRemoteClient.send(command)
+    }
+}
+
+/// Which end of the companion's link a device is.
+enum RideRemoteRole: Equatable {
+    case host, companion, none
+
+    /// The Mac hosts while awake and signed in; an iPhone or iPad hosts while it rides and is a companion otherwise.
+    init(isMac: Bool, signedIn: Bool, awake: Bool, riding: Bool) {
+        if isMac {
+            self = signedIn && awake ? .host : .none
+        } else {
+            self = riding ? (signedIn ? .host : .none) : .companion
+        }
     }
 }
