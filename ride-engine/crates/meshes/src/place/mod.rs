@@ -22,4 +22,5 @@ pub mod sea;
 pub mod seafront;
 pub mod town;
 pub mod town_plan;
+pub mod tunnels;
 mod town_yards;

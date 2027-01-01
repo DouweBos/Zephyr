@@ -358,6 +358,7 @@ pub fn scenery(key: TileKey, w: &World) -> TileScenery {
 pub fn clutter(key: TileKey, w: &World, ground: &dyn crate::clutter::Ground, out: &mut TileScenery) {
     if key.level <= 1 {
         crate::place::scenery::clutter(key, w, ground, out);
+        crate::tunnels::keep_out(w, out);
     }
 }
 
@@ -388,7 +389,7 @@ pub fn sunk(height: f64, x: f64, y: f64, level: usize, w: &World) -> (f64, Optio
     let road = w.map.nearest_road(x, y);
     let mut h = height;
     if level > 0 {
-        if let Some(r) = &road {
+        if let Some(r) = road.as_ref().filter(|r| !r.tunnel) {
             h -= 1.2 * smoothstep(26.0, 10.0, r.roadside_m());
         }
     }
@@ -526,6 +527,21 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
         }
     }
     let d = |k: u32| drawn[k as usize];
+    // A portal's mouth is holed in the near tiles' ground; its headwall and lining close round the hole.
+    let all_bores = crate::tunnels::bores(w);
+    let bores: Vec<&crate::tunnels::Bore> =
+        if key.level == 0 { crate::tunnels::in_tile(w, key).into_iter().map(|b| &all_bores[b]).collect() } else { vec![] };
+    let triangle = |mesh: &mut WorldMesh, a: u32, b: u32, c: u32| {
+        if !bores.is_empty() {
+            let (pa, pb, pc) = (mesh.positions[a as usize], mesh.positions[b as usize], mesh.positions[c as usize]);
+            let (x, y) = (((pa.x + pb.x + pc.x) / 3.0) as f64, -((pa.z + pb.z + pc.z) / 3.0) as f64);
+            let (low, high) = (pa.y.min(pb.y).min(pc.y) as f64, pa.y.max(pb.y).max(pc.y) as f64);
+            if crate::tunnels::holed(&bores, x, y, low, high) {
+                return;
+            }
+        }
+        mesh.triangle(a, b, c);
+    };
     for j in 0..cells {
         for i in 0..cells {
             if !coarse.is_empty() && coarse[(j / 2) * (cells / 2) + i / 2] {
@@ -534,14 +550,14 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
                 }
                 let a = (j * n + i) as u32;
                 let (b, c, e) = (a + 2, a + 2 * n as u32 + 2, a + 2 * n as u32);
-                mesh.triangle(d(a), d(b), d(c));
-                mesh.triangle(d(a), d(c), d(e));
+                triangle(&mut mesh, d(a), d(b), d(c));
+                triangle(&mut mesh, d(a), d(c), d(e));
                 continue;
             }
             let a = (j * n + i) as u32;
             let (b, c, e) = (a + 1, a + n as u32 + 1, a + n as u32);
-            mesh.triangle(d(a), d(b), d(c));
-            mesh.triangle(d(a), d(c), d(e));
+            triangle(&mut mesh, d(a), d(b), d(c));
+            triangle(&mut mesh, d(a), d(c), d(e));
         }
     }
     // Skirts: a curtain down from each edge, hiding the gap to a coarser neighbour.

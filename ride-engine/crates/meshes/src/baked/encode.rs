@@ -14,6 +14,7 @@ const KINDS: [SceneryKind; KIND_NAMES.len()] = {
         Flag, Bunting, Sails, Horse, Digit, ClimbHouse, FarClimbHouse, ClimbFeature, SnowBank, Serac, HarbourProp, HarbourLight,
         SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign, Portal, PortalVeil, LockWall, LockGate, LockHouse,
         FarmCourt, VillageChurch, WaysideCross, CastleRuin, MarlCave,
+        TunnelPortal, TunnelLining, TunnelLamp,
     ]
 };
 

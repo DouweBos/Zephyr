@@ -100,7 +100,12 @@ pub fn features(w: &World) -> Value {
         .iter()
         .filter_map(|t| map.junction(&t.junction).map(|j| json!({ "name": j.name, "x": j.x, "y": j.y, "radiusM": t.core_m().max(120.0) })))
         .collect();
-    json!({ "roads": roads, "junctions": junctions, "towns": towns })
+    let mut out = json!({ "roads": roads, "junctions": junctions, "towns": towns });
+    let tunnels = crate::tunnels::map_lines(w);
+    if !tunnels.is_empty() {
+        out["tunnels"] = json!(tunnels);
+    }
+    out
 }
 
 #[derive(Clone, Copy, Default)]

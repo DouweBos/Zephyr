@@ -23,6 +23,7 @@ pub mod scenery;
 pub mod simd;
 pub mod tiles;
 pub mod river_water;
+pub mod tunnels;
 pub mod water;
 
 use std::any::Any;
@@ -135,7 +136,15 @@ impl World {
     /// measured against the tarmac as drawn.
     pub fn route(&self, id: &str) -> Option<world::route::Route> {
         let (forward, back) = id.strip_suffix(world::route_library::REVERSE).map_or((id, false), |f| (f, true));
-        let mut route = self.route_entries().iter().find(|e| e.id == forward).and_then(|e| world::route_library::from_entry(&self.map, e))?;
+        // `stops:a,b,…` rides those junctions in turn, to look at a road no library route takes (a design copy's).
+        let adhoc = forward.strip_prefix("stops:").map(|s| world::route_library::Entry {
+            id: forward.into(),
+            name: forward.into(),
+            style: world::route::RouteStyle::Hills,
+            stops: s.split(',').map(String::from).collect(),
+        });
+        let entry = adhoc.or_else(|| self.route_entries().into_iter().find(|e| e.id == forward))?;
+        let mut route = world::route_library::from_entry(&self.map, &entry)?;
         if back {
             route = world::route_library::reversed(&self.map, &route);
         }

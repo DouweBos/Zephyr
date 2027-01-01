@@ -11,7 +11,7 @@ use crate::mesh::{part_paint, GpuMesh, Material};
 use crate::scene::Model;
 
 /// The app's `SceneryKind` by raw value (the meshes crate's `SceneryKind` order).
-const KINDS: [&str; 69] = [
+const KINDS: [&str; 72] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
@@ -19,6 +19,7 @@ const KINDS: [&str; 69] = [
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
     "kerbStone", "gatewayPost", "bollard", "nameSign", "portal", "portalVeil", "lockWall", "lockGate", "lockHouse",
     "farmCourt", "villageChurch", "waysideCross", "castleRuin", "marlCave",
+    "tunnelPortal", "tunnelLining", "tunnelLamp",
 ];
 /// The parked cars, camper and bikes the renderer sets behind the crowds (`setpieces`): no level places them, so their
 /// raw value stays clear of the app's kinds.
@@ -161,6 +162,8 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         // Turf and ivy on Heuvelland's caves and ruins: the meadow's green, not the stand-in trees' bright leaves.
         "leaves" | "foliage" if limburg(kind, variant) => ([62, 92, 30, 255], Material::Foliage),
         // A lit lantern or lamp globe: alpha 255 tells the glass to glow.
+        // A masonry tunnel's sodium lanterns burn amber.
+        "lamp" if KINDS.get(kind as usize) == Some(&"tunnelLamp") && variant == 1 => ([255, 168, 64, 255], Material::Glass),
         "lantern" | "lamp" => ([230, 225, 210, 255], Material::Glass),
         "door" => plaster([0.5, 0.15, 0.12]),
         "shutter" => plaster([0.36, 0.5, 0.4]),

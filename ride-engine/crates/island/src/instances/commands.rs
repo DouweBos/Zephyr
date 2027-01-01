@@ -85,6 +85,7 @@ fn footing(kind: u8) -> (f64, Sits) {
         K::Portal | K::PortalVeil => (0.0, Spans),
         K::LockWall | K::LockGate => (0.0, Spans),
         K::LockHouse => (3.5, Ground),
+        K::TunnelPortal | K::TunnelLining | K::TunnelLamp => (0.0, Spans),
     }
 }
 

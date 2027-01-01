@@ -49,7 +49,9 @@ pub fn allowed(kind: K) -> Allowed {
         }
         // Painted on the road or carrying it; glyphs ride on a sign's face; boats, birds and their lanes are life.
         // A portal's veil fills its gate for riders to ride into.
-        K::StartLine | K::FinishLine | K::Digit | K::Quay | K::SeaLane | K::Birds | K::Boat | K::Sailboat | K::PortalVeil => {
+        // A tunnel's lining and lamps stand round its road, its portals across it.
+        K::StartLine | K::FinishLine | K::Digit | K::Quay | K::SeaLane | K::Birds | K::Boat | K::Sailboat | K::PortalVeil
+        | K::TunnelPortal | K::TunnelLining | K::TunnelLamp => {
             Allowed::OnRoad
         }
         K::Deck | K::Pier => Allowed::Deck,

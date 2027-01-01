@@ -29,10 +29,12 @@ pub enum SceneryKind {
     /// Heuvelland's landmarks (`place::heuvelland`): a carrée farm, a marl church, a wayside cross (0) or field chapel
     /// (1), a castle ruin and a marl cave's mouth.
     FarmCourt, VillageChurch, WaysideCross, CastleRuin, MarlCave,
+    /// A road tunnel's headwall at each end, its lining pieces and its lamps, a variant per style (`place::tunnels`).
+    TunnelPortal, TunnelLining, TunnelLamp,
 }
 
 /// The kinds by WorldLink byte as the asset files' sidecars name them (`"replaces": "climbHouse-2"`).
-pub const KIND_NAMES: [&str; 69] = [
+pub const KIND_NAMES: [&str; 72] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
@@ -40,13 +42,14 @@ pub const KIND_NAMES: [&str; 69] = [
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
     "kerbStone", "gatewayPost", "bollard", "nameSign", "portal", "portalVeil", "lockWall", "lockGate", "lockHouse",
     "farmCourt", "villageChurch", "waysideCross", "castleRuin", "marlCave",
+    "tunnelPortal", "tunnelLining", "tunnelLamp",
 ];
 
 impl SceneryKind {
     /// The kind for its WorldLink byte.
     pub fn from_raw(raw: u8) -> Option<SceneryKind> {
         use SceneryKind::*;
-        const ALL: [SceneryKind; 69] = [
+        const ALL: [SceneryKind; 72] = [
             Broadleaf, Shrub, Conifer, Poplar, Rock, House, Windmill, Lighthouse, LampPost, StoneWall, Railing, KmMarker,
             HairpinSign, SummitTower, Pier, Deck, Pylon, Cable, Belfry, Chapel, Beacon, Fort, Refuge, MarketHall, SprintBanner,
             ClimbBanner, Boat, FarHouse, SegmentBoard, StartLine, FinishLine, Quay, Parapet, SnowPole, VineBlock, Tussock, Pool,
@@ -54,6 +57,7 @@ impl SceneryKind {
             Serac, HarbourProp, HarbourLight, SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign, Portal, PortalVeil,
             LockWall, LockGate, LockHouse,
             FarmCourt, VillageChurch, WaysideCross, CastleRuin, MarlCave,
+            TunnelPortal, TunnelLining, TunnelLamp,
         ];
         ALL.get(raw as usize).copied()
     }

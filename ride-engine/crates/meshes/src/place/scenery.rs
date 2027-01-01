@@ -156,8 +156,10 @@ pub fn placed(key: TileKey, w: &World) -> TileScenery {
     crate::place::portals::portals(key, w, &mut out);
     crate::place::aeolia_bridges::aeolia_bridges(key, w, &mut out);
     crate::place::river_works::river_works(key, w, &mut out);
+    crate::place::tunnels::tunnels(key, w, &mut out);
     keep_clumps_off_roads(w, &mut out, 0);
     crate::place::clearance::keep_off_roads(w, &mut out, 0);
+    crate::tunnels::keep_out(w, &mut out);
     out
 }
 
