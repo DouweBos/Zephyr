@@ -23,6 +23,7 @@ impl RideEngine {
     /// Rides `route_json` (ride_core's route format) from `start_m`. `day`: days since 2001-01-01, seeding the bunch.
     pub fn start_ride(&mut self, route_json: &str, start_m: f64, ftp: f64, kg: f64, day: i32, unix: f64) -> Result<(), JsValue> {
         let route = ride_core::route_json::route_from_json(route_json).map_err(|e| JsValue::from_str(&e))?;
+        self.engine.scene.tunnels = ride_core::tunnels::bores_on_route(&route);
         if self.engine.frame_scales.is_empty() {
             self.add_riders();
         }

@@ -125,6 +125,8 @@ impl RideEngine {
     /// world). It replaces any ride under way.
     pub fn host_start(&mut self, setup_json: &str) -> Result<(), JsValue> {
         let hosted = Hosted::new(setup_json).map_err(|e| JsValue::from_str(&e))?;
+        // The world is in the workers: the tunnels are lit from the ride's route.
+        self.engine.scene.tunnels = ride_core::tunnels::bores_on_route(&hosted.host.session.route);
         if self.engine.frame_scales.is_empty() {
             self.add_riders();
         }
