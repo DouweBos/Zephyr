@@ -19,6 +19,7 @@ nonisolated extension Route {
                             "gainM": g.gainM, "averageGrade": g.averageGrade, "surface": String(describing: g.surface)] as [String: Any]]
       },
       "junctionsM": junctionsM,
+      "portalsM": portalsM,
       "traversals": traversals.map { ["road": $0.road, "forward": $0.forward] as [String: Any] },
       "turnaroundsM": turnaroundsM,
       "track": track.flatMap { [Double($0.x), Double($0.y)] },
@@ -54,6 +55,7 @@ nonisolated extension Route {
       return RouteSegment(segment: segment, startM: s["startM"] as? Double ?? 0, endM: s["endM"] as? Double ?? 0)
     }
     junctionsM = numbers("junctionsM")
+    portalsM = numbers("portalsM")
     traversals = (o["traversals"] as? [[String: Any]] ?? []).compactMap { t in
       (t["road"] as? Int).map { Traversal(road: $0, forward: t["forward"] as? Bool ?? true) }
     }

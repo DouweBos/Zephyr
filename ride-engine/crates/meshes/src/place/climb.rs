@@ -228,14 +228,16 @@ pub fn kilometre_numbers(mark: &Landmark, face: &M4, out: &mut TileScenery) {
     place_glyphs(&format!("{}%", (mark.grade * 100.0).round() as i64), KILOMETRE_GRADE, face, out);
 }
 
-/// The Ventoux's weather station just past its top; far tiles carry it too, so it's seen from below.
+/// The Ventoux's weather station just past its top, left of any run-out to a return gate; far tiles carry it too, so
+/// it's seen from below.
 pub fn summit_stations(key: TileKey, w: &World, out: &mut TileScenery) {
     for island in w.map.islands.iter().filter(|i| i.id == "ventoux-bedoin") {
         let Some(road) = climb_road(w, island) else { continue };
         let s = &road.samples;
         let (top, before) = (s[s.len() - 1], s[s.len().saturating_sub(6)]);
         let heading = (top.y - before.y).atan2(top.x - before.x);
-        let (x, y) = (top.x + cosd(heading) * 45.0, top.y + sind(heading) * 45.0);
+        let aside = if w.map.roads.iter().any(|r| r.from == island.top_junction()) { 22.0 } else { 0.0 };
+        let (x, y) = (top.x + cosd(heading) * 45.0 - sind(heading) * aside, top.y + sind(heading) * 45.0 + cosd(heading) * aside);
         if !key.contains(x, y) {
             continue;
         }

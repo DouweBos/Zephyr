@@ -65,7 +65,10 @@ const char *ride_engine_routes(void);
 /// segments, junctions, traversals, turnarounds, the 1 m track and the riders' room; `room` 1 measures that room
 /// against the drawn junction pieces, as a ride needs it (slower, once per route). NULL for an unknown id.
 const char *ride_engine_route(const char *id, uint8_t room);
-/// Why the last ride_engine_routes or ride_engine_route on this thread answered NULL.
+/// The classic climbs behind Summit Isle's gates in their order, as GET /api/world/climbs lists them (segmentID,
+/// routeID, name, side, country, lengthKm, gainM, averagePct, maxPct): the lobby's list offline. NULL with no design.
+const char *ride_engine_climbs(void);
+/// Why the last ride_engine_routes, ride_engine_route or ride_engine_climbs on this thread answered NULL.
 const char *ride_engine_routes_error(void);
 
 // MARK: The ride

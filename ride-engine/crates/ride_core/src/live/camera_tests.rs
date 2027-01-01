@@ -208,3 +208,32 @@ fn no_camera_goes_under_the_ground_or_behind_a_hill() {
         }
     }
 }
+
+#[test]
+fn the_camera_cuts_through_a_gate_and_the_far_island_streams_in_first() {
+    let route = route("market-to-the-alpe");
+    let gate = route.portals_m[0];
+    let far = route.position(gate + 10.0);
+    let mut poser = super::pose::Poser::new(&[1.0]);
+    let mut beyond_before = None;
+    let mut d = gate - 700.0;
+    while d < gate + 60.0 {
+        let s = subject(&route, d, 10.0, 85.0, 0.0, 0.0);
+        poser.through_gates(&route, d);
+        let shot = poser.rig.shot(&s, 1.0 / 60.0, 56.0, &ground);
+        // Never further from the rider than a chase camera sits, whichever side of the gate.
+        assert!(shot.from.distance(s.position) < 12.0, "camera {} m off at {d}", shot.from.distance(s.position));
+        if d > gate - 590.0 && d < gate {
+            beyond_before = beyond_before.or(poser.beyond);
+        }
+        d += 10.0 / 60.0;
+    }
+    let (bx, by) = beyond_before.expect("the far side streams in before the gate");
+    assert!((bx - far.x).hypot(by - far.y) < 1.0);
+    assert!(poser.beyond.is_none_or(|b| b != (bx, by)), "past the gate it no longer asks for it");
+    // Nobody leans into the jump to another island: the lane runs straight into its gate.
+    for k in -20..12 {
+        let c = super::posture::curvature(&route, gate + k as f64, 6.0);
+        assert!(c.abs() < 0.01, "curvature {c} at {k} m from the gate");
+    }
+}

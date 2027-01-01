@@ -9,6 +9,12 @@ pub fn shipped() -> Editor {
     Editor::new(island::shipped::TEXT, None).unwrap()
 }
 
+/// Aeolia as it was with its climbs bridged off the coast (frozen with the parity goldens), for the bridge edits.
+pub fn bridged() -> Editor {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden/world/aeolia.json");
+    Editor::new(&std::fs::read_to_string(path).unwrap(), None).unwrap()
+}
+
 pub fn preview(e: &Editor) -> Arc<Preview> {
     make(&e.document).unwrap()
 }

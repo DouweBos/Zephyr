@@ -1,7 +1,7 @@
 //! The island editor's edits (spec/composites/island-editor.md): each changes just its part of `aeolia.json`, the
 //! world reads the result, and undo puts it back.
 mod common;
-use common::{changed_lines, list, preview, shipped};
+use common::{bridged, changed_lines, list, preview, shipped};
 use island::commands::{self, Kind};
 use island::edit::{BridgeSettings, CoastRow, Edit, Pick, RegionSettings, RoadSettings, Spot};
 use island::json::Json;
@@ -188,7 +188,7 @@ fn landmarks_are_placed_moved_and_removed() {
 
 #[test]
 fn a_bridge_is_re_anchored() {
-    let mut e = shipped();
+    let mut e = bridged();
     let settings = BridgeSettings { bridgehead: Some(s("lighthouse")), foot: Some(vec![12.5, -9.0]), foot_elevation: Some(None), ..Default::default() };
     e.apply(&Edit::SetBridge { island: s("alpe-dhuez"), settings: settings.clone() }).unwrap();
     let bridge = list(&e, "bridges").iter().find(|b| b.str_at("island") == Some("alpe-dhuez")).unwrap().clone();
@@ -267,12 +267,25 @@ fn flats_and_lakes_shape_the_ground() {
 }
 
 #[test]
-fn the_shipped_bridges_are_the_ones_the_world_builds() {
-    let placements = world::climb_island::placements(island::shipped::design());
-    let heads: Vec<&str> = placements.iter().map(|p| p.bridgehead.as_str()).collect();
-    let names: Vec<&str> = placements.iter().map(|p| p.bridge_name.as_str()).collect();
-    assert_eq!(heads, ["east-bay", "east-cross", "north-bay", "hook-sluice"]);
-    assert_eq!(names, ["Vent Viaduct", "Oisans Bridge", "North Bay Bridge", "Hook Causeway"]);
+fn the_shipped_climbs_wait_behind_summit_isles_gates_not_bridges() {
+    assert!(world::climb_island::placements(island::shipped::design()).is_empty());
+    let hub = island::shipped::design().hub.as_ref().unwrap();
+    assert_eq!(hub.plaza, "gate-plaza");
+    assert_eq!(hub.climbs, ["ventoux-bedoin", "alpe-dhuez", "stelvio-prato", "koppenberg"]);
+    assert_eq!(island::shipped::placements(), &hub.climbs);
+}
+
+#[test]
+fn a_bridge_is_removed_and_the_hub_set() {
+    let mut e = bridged();
+    e.apply(&Edit::RemoveBridge { island: s("koppenberg") }).unwrap();
+    assert!(list(&e, "bridges").iter().all(|b| b.str_at("island") != Some("koppenberg")));
+    assert!(e.apply(&Edit::RemoveBridge { island: s("koppenberg") }).is_err());
+    let mut e = shipped();
+    e.apply(&Edit::SetHub { plaza: s("gate-plaza"), climbs: vec![s("alpe-dhuez"), s("koppenberg")] }).unwrap();
+    assert_eq!(changed_lines(SHIPPED, &e.text()), 1);
+    assert_eq!(preview(&e).design.hub.as_ref().unwrap().climbs, ["alpe-dhuez", "koppenberg"]);
+    assert!(e.apply(&Edit::SetHub { plaza: s("nowhere"), climbs: vec![s("alpe-dhuez")] }).is_err());
 }
 
 #[test]
@@ -308,6 +321,8 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         Edit::MoveLandmark { pick: Pick::Index(3), spot: Spot::Point(1.0, 2.0), heading: Some(1.5) },
         Edit::RemoveLandmark { pick: Pick::Name(s("C")) },
         Edit::SetBridge { island: s("koppenberg"), settings: bridge },
+        Edit::RemoveBridge { island: s("koppenberg") },
+        Edit::SetHub { plaza: a(), climbs: vec![s("alpe-dhuez")] },
         Edit::MoveCoastPoint { index: 3, x: -12.0, y: 1.0 },
         Edit::InsertCoastPoint { index: 4, x: -12.0, y: 2.0, kind: s("cliff"), height: Some(40.0) },
         Edit::RemoveCoastPoint { index: 4 },

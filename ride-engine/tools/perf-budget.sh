@@ -5,7 +5,7 @@
 # budget, as the GPU here is shared and noisy. Passes overlap on the GPU, so "span ms" (first pass's start to last's end)
 # is the frame's own time. Stills of each view land in $OUT (a temporary folder) to look at.
 #
-#   ride-engine/tools/perf-budget.sh ["alpe-dhuez:11.5 harbour-crit:1.5:50"] ["midday cloudy"]
+#   ride-engine/tools/perf-budget.sh ["alpe-dhuez:4.13 harbour-crit:1.5:50"] ["midday cloudy"]
 #
 # A view's third field packs that many others into one race bunch round you with fans along both verges (the crowded
 # views: a summit finish and a town). RIDERS poses that many others round you in the rest (the app draws up to 45).
@@ -16,7 +16,7 @@ repo="$here/.."
 budget=${BUDGET_MS:-14.5}
 rounds=${ROUNDS:-5}
 riders=${RIDERS:-0}
-views=${1:-"alpe-dhuez:11.5 harbour-crit:1.5 stelvio-prato:31 ventoux-bedoin:6.5 newland-ring:6.25 north-coast:23.5 beech-hills:6.6 pinewood-gravel:6 alpe-dhuez:11.5:50 harbour-crit:1.5:50"}
+views=${1:-"alpe-dhuez:4.13 harbour-crit:1.5 stelvio-prato:25.56 ventoux-bedoin:0.67 newland-ring:6.25 north-coast:23.5 beech-hills:6.6 pinewood-gravel:6 alpe-dhuez:4.13:50 harbour-crit:1.5:50 market-to-the-alpe:9.62"}
 lights=$(echo "${2:-midday cloudy}" | tr ' ' ',')
 out=${OUT:-$(mktemp -d)}
 mkdir -p "$out"

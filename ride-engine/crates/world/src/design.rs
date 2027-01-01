@@ -183,6 +183,8 @@ pub struct RoadPlan {
     pub town: Vec<(f64, f64)>,
     pub patched: bool,
     pub follow: Option<Follow>,
+    /// Carried on its bridge across the sea the whole way, at an even grade between its ends (the Summit Bridge).
+    pub deck: Option<BridgeKind>,
 }
 
 #[derive(Clone, Debug)]
@@ -206,6 +208,13 @@ pub struct BridgePlan {
     pub foot: Vec<f64>,
     pub heading: f64,
     pub foot_elevation: Option<f64>,
+}
+
+/// Summit Isle: its plaza junction and the climbs its gates lead to, in their order round it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HubPlan {
+    pub plaza: String,
+    pub climbs: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -277,6 +286,7 @@ pub struct AeoliaDesign {
     pub streets: Vec<Street>,
     pub landmarks: Vec<LandmarkPlan>,
     pub bridges: Vec<BridgePlan>,
+    pub hub: Option<HubPlan>,
 }
 
 pub const DEFAULT_MAX_GRADE: f64 = 0.10;

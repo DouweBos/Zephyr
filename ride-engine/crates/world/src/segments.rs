@@ -217,7 +217,11 @@ pub fn segment(id: &str, name: &str, kind: SegmentKind, road: &Road, from: f64, 
 pub fn along(segments: &[Segment], roads: &[Road], traversals: &[Traversal]) -> Vec<RouteSegment> {
     let (mut out, mut offset) = (vec![], 0.0);
     for t in traversals {
-        let road = &roads[t.road];
+        // A portal's id is past the roads: its gate is level road with no segment on it.
+        let Some(road) = roads.get(t.road) else {
+            offset += crate::hub::GATE_M;
+            continue;
+        };
         for s in segments.iter().filter(|s| s.road == road.id && s.forward() == t.forward) {
             let at = |m: f64| if t.forward { m } else { road.length_m() - m };
             out.push(RouteSegment { segment: s.clone(), start_m: offset + at(s.start_m), end_m: offset + at(s.end_m) });

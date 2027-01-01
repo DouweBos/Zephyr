@@ -54,7 +54,7 @@ impl TileKey {
 
     /// The tiles to show around a point, by level.
     pub fn wanted(w: &World, x: f64, y: f64) -> BTreeSet<TileKey> {
-        Self::wanted_among(&far_tiles(w), x, y)
+        Self::wanted_among(&far_in_sight(w, x, y), x, y)
     }
 
     /// `wanted` from the world's `far_tiles`, for a front end that builds its world elsewhere (the web's workers).
@@ -94,7 +94,7 @@ impl TileKey {
     /// `wanted` with level 0 along the way to `ahead` in place of the level 1 under it, so a fast rider arrives on
     /// road that's already built. `ahead` stays within level 1's ring.
     pub fn wanted_ahead(w: &World, x: f64, y: f64, ahead: (f64, f64)) -> BTreeSet<TileKey> {
-        Self::wanted_ahead_among(&far_tiles(w), x, y, ahead)
+        Self::wanted_ahead_among(&far_in_sight(w, x, y), x, y, ahead)
     }
 
     /// `wanted_ahead` from the world's `far_tiles`.
@@ -127,6 +127,44 @@ impl TileKey {
     pub fn can_drop(&self, wanted: &BTreeSet<TileKey>, delivered: &std::collections::HashSet<TileKey>) -> bool {
         !wanted.contains(self) && wanted.iter().all(|k| !k.overlaps(self) || delivered.contains(k))
     }
+}
+
+/// How far round a classic climb's island its own far tiles count as its, metres.
+pub const ZONE_MARGIN_M: f64 = 3000.0;
+
+/// The classic climb's island a point is on or off the shore of, by its index: each is a world of its own, out of
+/// sight of Aeolia, Summit Isle and the others. None for Aeolia's waters.
+pub fn zone(w: &World, x: f64, y: f64) -> Option<usize> {
+    // The nearest island within the margin, so islands moored closer than two margins split the sea between them.
+    let off = |i: &world::climb_island::ClimbIsland| (i.min_x - x).max(x - i.max_x).max(0.0).hypot((i.min_y - y).max(y - i.max_y).max(0.0));
+    w.map
+        .islands
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| !i.climb.is_imported)
+        .map(|(k, i)| (k, off(i)))
+        .filter(|&(_, d)| d < ZONE_MARGIN_M)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(k, _)| k)
+}
+
+/// The far tiles a camera at (x, y) can see: those of the island it's on, or Aeolia's (with the imports) off them.
+pub fn far_in_sight(w: &World, x: f64, y: f64) -> Vec<TileKey> {
+    let here = zone(w, x, y);
+    // A far tile is an island's if it reaches over its ground, whatever its middle is near.
+    let over = |k: &TileKey, i: &world::climb_island::ClimbIsland| {
+        let (x0, y0) = (k.min_x(), k.min_y());
+        x0 < i.max_x && x0 + k.size() > i.min_x && y0 < i.max_y && y0 + k.size() > i.min_y
+    };
+    let islands: Vec<(usize, &world::climb_island::ClimbIsland)> = w.map.islands.iter().enumerate().filter(|(_, i)| !i.climb.is_imported).collect();
+    far_tiles(w)
+        .iter()
+        .filter(|k| match here {
+            Some(n) => islands.iter().any(|&(j, i)| j == n && over(k, i)),
+            None => !islands.iter().any(|&(_, i)| over(k, i)),
+        })
+        .copied()
+        .collect()
 }
 
 /// Every 4 km tile with land in it, Aeolia's and the climb islands'.

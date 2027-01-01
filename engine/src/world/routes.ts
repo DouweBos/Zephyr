@@ -51,10 +51,11 @@ export const RIDDEN: Ridden[] = [
   r("island-tour", "alpine", 73, 45),
   r("grand-tour", "hills", 84, 86),
   r("tour-of-aeolia", "alpine", 93, 9),
-  r("ventoux-bedoin", "classic", 55, 72),
-  r("alpe-dhuez", "classic", 42, 54),
-  r("stelvio-prato", "classic", 62, 81),
-  r("koppenberg", "classic", 17, 22),
+  r("market-to-the-alpe", "alpine", 34, 12),
+  r("ventoux-bedoin", "classic", 22, 72),
+  r("alpe-dhuez", "classic", 14, 54),
+  r("stelvio-prato", "classic", 26, 81),
+  r("koppenberg", "classic", 3, 22),
 ];
 
 /** A loop round the island, ridden either way; a classic climb is up and back already. */

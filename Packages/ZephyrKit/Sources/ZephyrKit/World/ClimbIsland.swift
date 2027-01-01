@@ -76,7 +76,7 @@ nonisolated public struct ClimbIsland: Sendable, Identifiable {
 
   public static let all: [ClimbIsland] = placements.compactMap { p in
     ClimbData.load(p.id).map { ClimbIsland(p, climb: $0) }
-  }
+  } + mooredClimbs(AeoliaDesign.aeolia.hubClimbs.filter { id in !placements.contains { $0.id == id } }.compactMap(ClimbData.load))
 
   init(_ p: Placement, climb: ClimbData) {
     id = p.id

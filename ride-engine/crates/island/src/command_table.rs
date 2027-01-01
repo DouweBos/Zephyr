@@ -18,6 +18,7 @@ fn road_settings() -> Vec<Param> {
         p("reach", Number, "How far either side the ground is shaped to it, metres."),
         p("smoothing", Integer, "Samples (10 m) the ground under it is averaged over each way (20 if unset)."),
         p("patched", Boolean, "Rough patches, for quiet roads."),
+        p("deck", one_of(&["viaduct", "cableStayed", "girder", "causeway", "none"]), "Carry it across the sea on a bridge of this build, at an even grade between its ends (the Summit Bridge); none lays it on the ground."),
         p("town", Spans, "Shares of it from its start that run through a town, [[from, to], …] (0 to 1): a boulevard draws red cycle lanes, kerbs and footpaths there and is a main road with grey edge lines elsewhere; [] for none."),
     ]
 }
@@ -152,6 +153,13 @@ fn edits() -> Vec<Command> {
             p("kind", one_of(&BridgeKind::NAMES), "The bridge's build."),
             p("name", String, "The bridge's name."),
             p("footElevation", NullableNumber, "The foot's height, metres; null keeps the climb's real heights."),
+        ]),
+        command("remove-bridge", E, "Remove a climb island's bridge: the climb is moored and reached through Summit Isle's gates instead.", vec![
+            req("island", String, "The climb island whose bridge goes."),
+        ]),
+        command("set-hub", E, "Set Summit Isle's Gate Plaza junction and the climbs its gates lead to, in their order round the plaza.", vec![
+            req("plaza", String, "The plaza's junction id."),
+            req("climbs", Strings, "The climbs' ids, in order: one gate each."),
         ]),
         command("move-coast-point", E, "Drag a point of the coast; the land grows or shrinks with it.", vec![
             req("index", Integer, "The point's index round the coast, from 0 (see coast)."),

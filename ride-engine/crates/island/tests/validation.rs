@@ -38,7 +38,10 @@ fn the_shipped_island_has_no_problems() {
 fn the_preview_builds_the_same_roads_as_the_world() {
     let p = preview(&shipped());
     let world = world_map();
-    assert_eq!(p.roads.len(), world.roads.len() - world.islands.len() * 2);
+    // The world adds each island's climb road, and for each climb behind Summit Isle a gate lane, a run-out and the
+    // spurs past its three gates.
+    let hub = p.design.hub.as_ref().map_or(0, |h| h.climbs.len());
+    assert_eq!(p.roads.len(), world.roads.len() - world.islands.len() - hub * 5);
     for road in &p.roads {
         assert!(road.samples == world.roads[road.id].samples, "{}", road.name);
     }
@@ -50,9 +53,13 @@ fn route_lengths_and_climbing_match_the_route_library() {
     assert_eq!(p.routes.len(), route_library::PLANS.len());
     assert!(p.routes.iter().all(|r| r.resolves()));
     for route in route_library::aeolia(&world_map()) {
+        // The preview draws no gates, so a route through them is measured on Aeolia's side only.
+        if !route.portals_m.is_empty() {
+            continue;
+        }
         let info = p.routes.iter().find(|r| r.id == route.id).unwrap();
         // Routes are resampled evenly, so their length differs from the roads' by a sample or so a road.
-        assert!((info.length_m - route.length_m()).abs() < 150.0, "{}", route.id);
+        assert!((info.length_m - route.length_m()).abs() < 150.0, "{}: {} vs {}", route.id, info.length_m, route.length_m());
     }
     let col = p.segments.iter().find(|s| s.id == "col-du-vent-north").unwrap();
     assert!(col.gain_m > 800.0 && col.average_grade() > 0.08);
@@ -134,7 +141,7 @@ fn a_landmark_on_the_road_is_caught() {
 
 #[test]
 fn a_bridge_from_nowhere_or_onto_land_is_caught() {
-    let mut e = shipped();
+    let mut e = common::bridged();
     let settings = BridgeSettings { foot: Some(vec![-16.2, -8.8]), ..Default::default() };
     e.apply(&Edit::SetBridge { island: s("koppenberg"), settings }).unwrap();
     let found = codes(&e);

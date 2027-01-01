@@ -5,7 +5,7 @@ import { fromMs, TrainingCalendar } from "../src/core/calendar";
 import { counterIds, type EngineContext } from "../src/core/context";
 import type { PlannedSession } from "../src/core/models";
 import { aeolia, bundledLibrary, eventDay, eventLoadTSS, fitEvent, GROUP_RIDE_INTENSITY_BAND, intensityFactor, publicEventDay, worldRoute } from "../src/index";
-import { expectParity, goldenContext, loadGolden } from "./support/golden";
+import { bridged, expectParity, goldenContext, loadGolden } from "./support/golden";
 
 const REFERENCE_DATE_S = 978_307_200;
 const instant = (referenceSeconds: number) => fromMs((referenceSeconds + REFERENCE_DATE_S) * 1000);
@@ -43,7 +43,7 @@ describe("events calendar parity", () => {
       const planned = c.input.planned
         ? { session: sessions.find((s) => s.id === c.input.planned.sessionID)!, template: ctx.lib.template(c.input.planned.workoutID)! }
         : undefined;
-      const answer = eventDay(ctx, aeolia, { day, now: instant(now), planned, sessions, tomorrow, ftp, kg, limit });
+      const answer = eventDay(ctx, bridged, { day, now: instant(now), planned, sessions, tomorrow, ftp, kg, limit });
       expectParity(
         {
           ...answer,

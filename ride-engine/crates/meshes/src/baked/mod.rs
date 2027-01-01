@@ -523,6 +523,7 @@ pub fn roads_file(map: &world::WorldMap) -> level::RoadsFile {
     level::RoadsFile {
         spacing_m: world::route::SPACING,
         pieces: None,
+        portals: map.portals.iter().map(|p| level::roads::Portal { name: p.name.clone(), from: p.from.clone(), to: p.to.clone() }).collect(),
         junctions: map
             .junctions
             .iter()

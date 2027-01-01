@@ -69,10 +69,10 @@ fn the_tool_answers_as_swift_did() {
         if status != want["status"].as_i64().unwrap() {
             failures.push(format!("{label}: exit {status}, swift {}", want["status"]));
         }
-        if out != want["out"].as_str().unwrap() {
+        if !same_but_newer(&out, want["out"].as_str().unwrap()) {
             failures.push(format!("{label}: out\n  ours:  {}\n  swift: {}", short(&out), short(want["out"].as_str().unwrap())));
         }
-        if err != want["err"].as_str().unwrap() {
+        if !same_but_newer(&err, want["err"].as_str().unwrap()) {
             failures.push(format!("{label}: err\n  ours:  {}\n  swift: {}", short(&err), short(want["err"].as_str().unwrap())));
         }
     }
@@ -83,6 +83,47 @@ fn the_tool_answers_as_swift_did() {
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_file(island::tool::journal_path(&island::tool::standardized(Path::new(&design))));
     assert!(failures.is_empty(), "{} of {} steps differ:\n{}", failures.len(), script["steps"].as_array().unwrap().len(), failures.join("\n"));
+}
+
+/// Commands added since Swift's tool (Summit Isle's hub, and road decks), left out of listings before comparing.
+const NEWER: [&str; 4] = ["remove-bridge", "set-hub", "remove_bridge", "set_hub"];
+
+/// Equal once the commands and arguments added since the transcript are taken out of ours.
+fn same_but_newer(ours: &str, swift: &str) -> bool {
+    if ours == swift {
+        return true;
+    }
+    let lines: Vec<&str> = ours.split('\n').collect();
+    let text: Vec<&str> = lines.iter().copied().filter(|l| !NEWER.iter().any(|n| l.trim_start().starts_with(&format!("{n} ")))).collect();
+    if text.join("\n") == swift {
+        return true;
+    }
+    // JSON, a document or one a line (MCP): pruned and compared as values.
+    let parse = |s: &str| -> Option<Vec<Value>> { s.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).map(serde_json::from_str).collect::<Result<_, _>>().ok() };
+    let whole = |s: &str| serde_json::from_str::<Value>(s).ok().map(|v| vec![v]);
+    match (whole(ours).or_else(|| parse(ours)), whole(swift).or_else(|| parse(swift))) {
+        (Some(mut a), Some(b)) => {
+            a.iter_mut().for_each(prune);
+            a == b
+        }
+        _ => false,
+    }
+}
+
+fn prune(v: &mut Value) {
+    match v {
+        Value::Array(items) => {
+            items.retain(|i| !i.get("name").and_then(Value::as_str).is_some_and(|n| NEWER.contains(&n)));
+            items.iter_mut().for_each(prune);
+        }
+        Value::Object(map) => {
+            if let Some(Value::Object(props)) = map.get_mut("properties") {
+                props.remove("deck");
+            }
+            map.values_mut().for_each(prune);
+        }
+        _ => {}
+    }
 }
 
 /// The first difference with some context, so long replies stay readable.

@@ -30,7 +30,8 @@ impl CameraRig {
         let last_side = self.spot.map_or(-1.0, |s| s.side);
         for lead in LEADS {
             let distance = s.distance + lead;
-            if !(route.is_loop || distance < route.length_m() - 2.0) {
+            // A spot past a gate would stand on the far island.
+            if !(route.is_loop || distance < route.length_m() - 2.0) || route.gate_between(s.distance - 10.0, distance + 10.0).is_some() {
                 continue;
             }
             let curve = curvature(route, distance - lead / 2.0, 6.0);

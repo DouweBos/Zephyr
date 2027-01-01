@@ -76,8 +76,20 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
   public var segments: [RouteSegment] = []
   /// Where one road meets the next, in route metres round a lap: where riders join and leave a group.
   public var junctionsM: [Double] = []
+  /// Where each of Summit Isle's gates starts, in route metres: a level 10 m step from one island to another.
+  public var portalsM: [Double] = []
 
   public static let spacing = 10.0
+
+  /// The points between the gates either side of `distanceM` (all of them without gates), for a map of where you are.
+  public func piece(containing distanceM: Double) -> ArraySlice<RoutePoint> {
+    guard !portalsM.isEmpty else { return points[...] }
+    let d = wrap(distanceM)
+    let start = portalsM.filter { $0 + Self.spacing <= d }.max().map { $0 + Self.spacing } ?? 0
+    let end = portalsM.filter { $0 + Self.spacing > d }.min() ?? lengthM
+    let from = max(0, min(points.count - 1, Int(start / Self.spacing))), to = max(from, min(points.count - 1, Int(end / Self.spacing)))
+    return points[from...to]
+  }
 
   public var lengthM: Double { Double(isLoop ? points.count : points.count - 1) * Self.spacing }
   /// Route metres at the top of its last KOM in a lap: where a summit finish puts the line.
@@ -113,7 +125,10 @@ nonisolated public struct Route: Hashable, Sendable, Identifiable {
   /// The grade the trainer simulates: the average over the next `ahead` metres, so the road has no steps.
   public func smoothedGrade(at distanceM: Double, ahead: Double = Route.gradeSmoothingM) -> Double {
     let from = wrap(distanceM)
-    let to = isLoop ? from + ahead : min(lengthM, from + ahead)
+    var to = isLoop ? from + ahead : min(lengthM, from + ahead)
+    // A gate is level, and the far island's heights are no slope: read only this side of it.
+    if portalsM.contains(where: { from >= $0 && from < $0 + Self.spacing }) { return 0 }
+    if let gate = portalsM.filter({ $0 > from && $0 < to }).min() { to = gate }
     guard to > from + 1 else { return point(at: from).grade }
     return (elevation(at: to) - elevation(at: from)) / (to - from)
   }

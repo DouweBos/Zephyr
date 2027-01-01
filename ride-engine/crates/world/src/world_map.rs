@@ -1,11 +1,12 @@
 //! Aeolia: the island's ground, roads and junctions, with the classic climbs' and imported routes' islands moored
-//! off it (ZephyrKit `WorldMap`, `HarbourBasins`).
+//! off it and Summit Isle's portals through to the climbs (ZephyrKit `WorldMap`, `HarbourBasins`).
 
 use crate::road_curve;
 use crate::banks::RoadBanks;
 use crate::climb_data::ClimbData;
 use crate::climb_island::{self, ClimbIsland};
 use crate::design::BridgeKind;
+use crate::hub::{self, Portal};
 use crate::land::{AeoliaLand, BASIN_DEPTH};
 use crate::road::{Junction, Road, RoadSample, Traversal, ROAD_HALF_WIDTH};
 use crate::road_builder;
@@ -71,6 +72,8 @@ pub struct WorldMap {
     pub roads: Vec<Road>,
     pub islands: Vec<ClimbIsland>,
     pub decks: HashMap<usize, BridgeKind>,
+    /// Summit Isle's ways through to the climbs and back, numbered on from the roads.
+    pub portals: Vec<Portal>,
     pub segments: Vec<Segment>,
     pub towns: Vec<Town>,
     pub fit: RoadFit,
@@ -79,7 +82,8 @@ pub struct WorldMap {
 }
 
 impl WorldMap {
-    /// A world from its ground, the bundled climbs (matched to the design's bridges by id) and imported routes.
+    /// A world from its ground, the bundled climbs (those the design bridges by id, then the hub's moored in its
+    /// order) and imported routes.
     pub fn new(land: Arc<AeoliaLand>, bundled: Vec<ClimbData>, imported: Vec<ClimbData>) -> Self {
         let design = &land.design;
         let aeolia = road_builder::junctions(design, &land);
@@ -91,6 +95,13 @@ impl WorldMap {
                 Some(ClimbIsland::new(p, pool.remove(k)))
             })
             .collect();
+        let gated: Vec<ClimbData> = design
+            .hub
+            .iter()
+            .flat_map(|h| h.climbs.iter())
+            .filter_map(|id| pool.iter().position(|c| &c.id == id).map(|k| pool.remove(k)))
+            .collect();
+        islands.extend(climb_island::moored_climbs(gated));
         let moored = climb_island::moored(imported, &islands);
         islands.extend(moored);
         let mut junctions = aeolia.clone();
@@ -99,17 +110,36 @@ impl WorldMap {
         }
         let local = road_builder::roads(&aeolia, design, &land, &village_centres(&design.centres));
         let fit = RoadFit::new(&local);
-        let (links, decks) = climb_island::roads(&islands, &junctions, local.len());
+        let (links, mut decks) = climb_island::roads(&islands, &junctions, local.len());
+        for (k, plan) in design.roads.iter().enumerate() {
+            if let (Some(kind), true) = (plan.deck.filter(|d| d.is_deck()), local.iter().any(|r| r.id == k)) {
+                decks.insert(k, kind);
+            }
+        }
         let mut roads = local;
         roads.extend(links);
+        let mut portals = vec![];
+        if let Some(plan) = &design.hub {
+            let built = hub::build(plan, &junctions, &roads, &islands, roads.len());
+            junctions.extend(built.junctions);
+            roads.extend(built.roads);
+            portals = built.portals;
+        }
         let towns = Town::all(design);
-        Self::with_index(Some(land), junctions, roads, islands, decks, towns, fit)
+        Self::with_index(Some(land), junctions, roads, islands, decks, portals, towns, fit)
     }
 
     /// A world from roads, junctions, climb islands and towns as a baked level holds them, with no design: its ground
     /// comes from the level's files, and asking for the design's (`land`, `height`, `terrain`) is a bug.
-    pub fn from_parts(junctions: Vec<Junction>, roads: Vec<Road>, islands: Vec<ClimbIsland>, decks: HashMap<usize, BridgeKind>, towns: Vec<Town>) -> Self {
-        Self::with_index(None, junctions, roads, islands, decks, towns, RoadFit::new(&[]))
+    pub fn from_parts(
+        junctions: Vec<Junction>,
+        roads: Vec<Road>,
+        islands: Vec<ClimbIsland>,
+        decks: HashMap<usize, BridgeKind>,
+        portals: Vec<Portal>,
+        towns: Vec<Town>,
+    ) -> Self {
+        Self::with_index(None, junctions, roads, islands, decks, portals, towns, RoadFit::new(&[]))
     }
 
     fn with_index(
@@ -118,9 +148,13 @@ impl WorldMap {
         roads: Vec<Road>,
         islands: Vec<ClimbIsland>,
         decks: HashMap<usize, BridgeKind>,
+        mut portals: Vec<Portal>,
         towns: Vec<Town>,
         fit: RoadFit,
     ) -> Self {
+        for (k, p) in portals.iter_mut().enumerate() {
+            p.id = roads.len() + k;
+        }
         let segments = segments::place(&roads, &islands);
         let banks = RoadBanks::new(&junctions, &roads, &islands, &towns);
         let mut index: HashMap<i64, Vec<(usize, usize)>> = HashMap::new();
@@ -134,7 +168,12 @@ impl WorldMap {
                 }
             }
         }
-        Self { land, junctions, roads, islands, decks, segments, towns, fit, banks, index }
+        Self { land, junctions, roads, islands, decks, portals, segments, towns, fit, banks, index }
+    }
+
+    /// The portal a traversal's id stands for, when it isn't a road.
+    pub fn portal(&self, id: usize) -> Option<&Portal> {
+        id.checked_sub(self.roads.len()).and_then(|k| self.portals.get(k))
     }
 
     /// The design's ground. Panics in a world built from a baked level alone, where nothing may be generated from it.
@@ -262,10 +301,16 @@ impl WorldMap {
     }
 
     pub fn end(&self, t: Traversal) -> &str {
+        if let Some(p) = self.portal(t.road) {
+            return if t.forward { &p.to } else { &p.from };
+        }
         if t.forward { &self.roads[t.road].to } else { &self.roads[t.road].from }
     }
 
     pub fn start(&self, t: Traversal) -> &str {
+        if let Some(p) = self.portal(t.road) {
+            return if t.forward { &p.from } else { &p.to };
+        }
         if t.forward { &self.roads[t.road].from } else { &self.roads[t.road].to }
     }
 
@@ -328,8 +373,12 @@ impl WorldMap {
         }
     }
 
-    /// A ride along these roads in order, as a route, along the curve each road is drawn on.
+    /// A ride along these roads in order, as a route, along the curve each road is drawn on; through a portal it
+    /// rides on from the far gate.
     pub fn route(&self, id: &str, name: &str, style: RouteStyle, traversals: &[Traversal], is_loop: bool) -> Route {
+        if traversals.iter().any(|t| self.portal(t.road).is_some()) {
+            return self.route_through_gates(id, name, style, traversals, is_loop);
+        }
         let (mut samples, mut laid, mut joins): (Vec<RoadSample>, Vec<SurfaceStretch>, Vec<f64>) = (vec![], vec![], vec![]);
         let mut road_m = 0.0;
         for &t in traversals {
@@ -401,24 +450,135 @@ impl WorldMap {
         route
     }
 
-    /// Junction ids in order round a loop, as the roads joining each to the next.
+    /// Junction ids in order round a loop, as the roads (or portals) joining each to the next.
     pub fn traversals(&self, stops: &[&str]) -> Option<Vec<Traversal>> {
-        traversals(stops, &self.roads)
+        let mut out = vec![];
+        for w in stops.windows(2) {
+            if let Some(p) = self.portals.iter().find(|p| p.from == w[0] && p.to == w[1]) {
+                out.push(Traversal { road: p.id, forward: true });
+                continue;
+            }
+            let mut ridden: Vec<Traversal> = out.clone();
+            ridden.retain(|t: &Traversal| t.road < self.roads.len());
+            out.push(next_traversal(w[0], w[1], &self.roads, &ridden)?);
+        }
+        Some(out)
     }
+
+    /// `route` through Summit Isle's gates: each stretch between gates its own piece, each gate a level `GATE_M`.
+    fn route_through_gates(&self, id: &str, name: &str, style: RouteStyle, traversals: &[Traversal], is_loop: bool) -> Route {
+        let per_step = SPACING / road_curve::ROUTE_STEPS as f64;
+        // Each piece's dense samples and the road metres it starts at; laid surfaces and joins in road metres.
+        let (mut pieces, mut starts): (Vec<Vec<RoadSample>>, Vec<f64>) = (vec![vec![]], vec![0.0]);
+        let (mut laid, mut joins, mut road_m): (Vec<SurfaceStretch>, Vec<f64>, f64) = (vec![], vec![], 0.0);
+        for &t in traversals {
+            joins.push(road_m);
+            if self.portal(t.road).is_some() {
+                road_m += hub::GATE_M;
+                pieces.push(vec![]);
+                starts.push(road_m);
+                continue;
+            }
+            let road = &self.roads[t.road];
+            let mut next = road_curve::dense(&road.samples, road_curve::ROUTE_STEPS);
+            if !t.forward {
+                next.reverse();
+            }
+            for s in &road.surfaces {
+                let a = if t.forward { s.start_m } else { road.length_m() - s.end_m };
+                let b = if t.forward { s.end_m } else { road.length_m() - s.start_m };
+                laid.push(SurfaceStretch::new(road_m + a, road_m + b, s.surface, s.name.clone(), s.half_width));
+            }
+            road_m += road.length_m();
+            let piece = pieces.last_mut().expect("a piece");
+            if piece.is_empty() {
+                piece.extend(next);
+            } else {
+                piece.extend_from_slice(&next[1..]);
+            }
+        }
+        let wraps = pieces.last().is_some_and(|p| p.is_empty());
+        if wraps {
+            pieces.pop();
+            starts.pop();
+        }
+        let mut route = Route::through_gates(id, name, style, &pieces, is_loop, wraps);
+        // Road metres to route metres, piece by piece: each spread evenly over its whole tens of metres, each gate
+        // its own ten.
+        let spans: Vec<(f64, f64, Vec<f64>)> = {
+            let mut at = 0.0;
+            pieces
+                .iter()
+                .map(|p| {
+                    let mut arc = vec![0.0];
+                    for w in p.windows(2) {
+                        arc.push(arc[arc.len() - 1] + (w[1].x - w[0].x).hypot(w[1].y - w[0].y));
+                    }
+                    let length = ((arc[arc.len() - 1] / SPACING).round()).max(1.0) * SPACING;
+                    let span = (at, length, arc);
+                    at += length + hub::GATE_M;
+                    span
+                })
+                .collect()
+        };
+        let length = route.length_m();
+        let scale = |m: f64| -> f64 {
+            let k = starts.iter().rposition(|&s| s <= m + 1e-9).unwrap_or(0);
+            let (at, piece_m, arc) = &spans[k];
+            let u = (m - starts[k]) / per_step;
+            let last = arc.len() - 1;
+            if u >= last as f64 {
+                // In the gate after this piece: its ten metres, evenly.
+                let gate = (m - starts[k] - last as f64 * per_step) / hub::GATE_M;
+                return smin(length, at + piece_m + smin(1.0, smax(0.0, gate)) * hub::GATE_M);
+            }
+            let i = (u.max(0.0) as usize).min(last.saturating_sub(1));
+            let total = smax(1e-9, arc[last]);
+            let along = arc[i] + (arc[(i + 1).min(last)] - arc[i]) * (u - i as f64);
+            smin(length, at + along * piece_m / total)
+        };
+        laid.sort_by(|a, b| a.start_m.partial_cmp(&b.start_m).unwrap());
+        let scaled: Vec<SurfaceStretch> =
+            laid.into_iter().map(|s| SurfaceStretch { start_m: scale(s.start_m), end_m: scale(s.end_m), ..s }).collect();
+        route.surfaces = cover(&scaled, length, ROAD_HALF_WIDTH);
+        route.junctions_m = (if is_loop { &joins[..] } else { &joins[1.min(joins.len())..] }).iter().map(|&j| scale(j)).collect();
+        let n = traversals.len();
+        route.turnarounds_m = (0..n)
+            .filter_map(|k| {
+                if !((k > 0 || is_loop) && n > 1) {
+                    return None;
+                }
+                let (before, after) = (traversals[(k + n - 1) % n], traversals[k]);
+                (before.road == after.road && before.forward != after.forward).then(|| scale(joins[k]))
+            })
+            .collect();
+        let mut ridden: Vec<usize> = traversals.iter().map(|t| t.road).filter(|&r| r < self.roads.len()).collect();
+        ridden.sort_unstable();
+        ridden.dedup();
+        route.measure_room(&road_curve::PavedRoads::new(&ridden.iter().map(|&r| &self.roads[r]).collect::<Vec<_>>()));
+        let mut segs: Vec<RouteSegment> = segments::along(&self.segments, &self.roads, traversals)
+            .into_iter()
+            .map(|s| RouteSegment { start_m: scale(s.start_m), end_m: scale(s.end_m), segment: s.segment })
+            .collect();
+        segs.sort_by(|a, b| a.start_m.partial_cmp(&b.start_m).unwrap());
+        route.segments = segs;
+        route
+    }
+}
+
+/// The road joining `a` to `b` a route takes: one not ridden yet where two join the same pair.
+fn next_traversal(a: &str, b: &str, roads: &[Road], ridden: &[Traversal]) -> Option<Traversal> {
+    let joins = |r: &&Road| (r.from == a && r.to == b) || (r.from == b && r.to == a);
+    let road = roads.iter().filter(joins).find(|r| !ridden.iter().any(|t| t.road == r.id)).or_else(|| roads.iter().find(joins))?;
+    Some(Traversal { road: road.id, forward: road.from == a })
 }
 
 /// Where two roads join the same junctions, a route takes the one it hasn't ridden yet: out one way, back the other.
 pub fn traversals(stops: &[&str], roads: &[Road]) -> Option<Vec<Traversal>> {
     let mut out: Vec<Traversal> = vec![];
     for w in stops.windows(2) {
-        let (a, b) = (w[0], w[1]);
-        let joins = |r: &&Road| (r.from == a && r.to == b) || (r.from == b && r.to == a);
-        let road = roads
-            .iter()
-            .filter(joins)
-            .find(|r| !out.iter().any(|t| t.road == r.id))
-            .or_else(|| roads.iter().find(joins))?;
-        out.push(Traversal { road: road.id, forward: road.from == a });
+        let next = next_traversal(w[0], w[1], roads, &out)?;
+        out.push(next);
     }
     Some(out)
 }

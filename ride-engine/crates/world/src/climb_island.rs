@@ -1,5 +1,6 @@
-//! A real climb laid in the sea off Aeolia as an island of its own, reached by a bridge from a coast junction
-//! (ZephyrKit `ClimbIsland`, `ClimbRoads`, `ImportedIslands`).
+//! A real climb laid in the sea as an island of its own: the classic climbs moored north of Aeolia and reached through
+//! Summit Isle's gates (`hub`), imported routes moored south of it (ZephyrKit `ClimbIsland`, `ClimbRoads`,
+//! `ImportedIslands`). A design may still bridge one off a coast junction (`bridges`).
 
 use crate::climb_data::{ClimbCover, ClimbData};
 use crate::design::{AeoliaDesign, BridgeKind};
@@ -72,6 +73,8 @@ pub struct ClimbIsland {
     pub min_y: f64,
     pub max_x: f64,
     pub max_y: f64,
+    /// Where it was laid, as a baked level keeps it.
+    pub placement: Placement,
 }
 
 fn to_world(x: f64, y: f64, origin: RoadSample, foot: (f64, f64), c: f64, s: f64) -> (f64, f64) {
@@ -98,6 +101,7 @@ impl ClimbIsland {
         }
         let fold = |v: &[f64], f: fn(f64, f64) -> f64| v.iter().copied().reduce(f).unwrap();
         Self {
+            placement: p.clone(),
             id: p.id.clone(),
             bridgehead: p.bridgehead.clone(),
             bridge: p.bridge,
@@ -293,8 +297,6 @@ pub fn roads(islands: &[ClimbIsland], junctions: &[Junction], first_id: usize) -
             if island.bridge.is_deck() {
                 decks.insert(id, island.bridge);
             }
-        } else if !island.climb.is_imported {
-            continue;
         }
         let mut up = Road::new(
             first_id + roads.len(),
@@ -319,6 +321,36 @@ pub fn roads(islands: &[ClimbIsland], junctions: &[Junction], first_id: usize) -
         roads.push(up);
     }
     (roads, decks)
+}
+
+/// The classic climbs' islands in the hub's order, each in its own patch of sea north of Aeolia, laid west to east,
+/// real north up and at real heights. No bridge reaches them: riders come through their gates (`hub`), so the ground
+/// behind each foot still falls away to a shore.
+pub fn moored_climbs(climbs: Vec<ClimbData>) -> Vec<ClimbIsland> {
+    let bottom = EXTENT.max_y + MOORING_GAP_M;
+    let mut west = EXTENT.min_x;
+    let mut out = vec![];
+    for climb in climbs {
+        let (bx0, by0, bx1, _) = climb.bounds();
+        let road = &climb.road;
+        let lowest = road.iter().map(|s| s.elevation_m).reduce(smin).unwrap_or(0.0);
+        let ahead = road[(road.len() - 1).min(100)];
+        let heading = (ahead.y - road[0].y).atan2(ahead.x - road[0].x) * 180.0 / PI;
+        let foot = (west + road[0].x - bx0, bottom + (road[0].y - by0));
+        let placement = Placement {
+            id: climb.id.clone(),
+            bridgehead: String::new(),
+            bridge: BridgeKind::Causeway,
+            bridge_name: String::new(),
+            foot: (foot.0 / 1000.0, foot.1 / 1000.0),
+            heading,
+            foot_elevation_m: Some(road[0].elevation_m + smax(0.0, MOORING_FLOOR_M - lowest)),
+            fades_behind: true,
+        };
+        west += bx1 - bx0 + MOORING_GAP_M;
+        out.push(ClimbIsland::new(&placement, climb));
+    }
+    out
 }
 
 /// Imported routes' islands, each moored in its own patch of sea south of everything, laid west to east.

@@ -201,3 +201,25 @@ fn the_ventoux_summit_road_is_walled_both_sides() {
     let count = walls.iter().filter(|i| i.kind == K::Parapet && i.variant == 4).count();
     assert!(count > 100, "{count} lengths of wall");
 }
+
+/// Each climb island is out of sight of Aeolia and Summit Isle and of every other island: the far tiles wanted round a
+/// camera are its own world's only (spec `zephyr-world.md`).
+#[test]
+fn a_climb_island_is_out_of_sight_of_aeolia_and_the_others() {
+    let w = world();
+    let zones = |x: f64, y: f64| -> BTreeSet<Option<usize>> {
+        tiles::TileKey::wanted(w, x, y).iter().map(|k| tiles::zone(w, k.center().0, k.center().1)).collect()
+    };
+    let plaza = w.map.junctions.iter().find(|j| j.id == "gate-plaza").unwrap();
+    let market = w.map.junctions.iter().find(|j| j.id == "market").unwrap();
+    let aeolias = tiles::far_in_sight(w, market.x, market.y);
+    for (x, y) in [(market.x, market.y), (plaza.x, plaza.y)] {
+        assert_eq!(zones(x, y), BTreeSet::from([None]), "Aeolia sees no island");
+    }
+    for (k, island) in w.map.islands.iter().enumerate() {
+        let foot = island.road()[0];
+        let mine = tiles::far_in_sight(w, foot.x, foot.y);
+        assert!(tiles::zone(w, foot.x, foot.y) == Some(k) && !mine.is_empty(), "{} sees its own far ground", island.id);
+        assert!(mine.iter().all(|t| !aeolias.contains(t)), "{}'s far ground isn't Aeolia's", island.id);
+    }
+}

@@ -9,6 +9,7 @@ pub mod climb_signs;
 pub mod design;
 pub mod free_ride;
 pub mod hairpins;
+pub mod hub;
 pub mod import;
 pub mod land;
 pub mod landmarks;

@@ -283,7 +283,7 @@ Status: observed
 - [Mac] Given each region, when the land cover goes to Zephyr World, then the Vineyards, dunes, heath and the marsh round the boardwalk carry their own weight and the Downs stay grass. test `regions.rs#each_region_paints_its_ground`, test `regions.rs#it_goes_over_the_link_whole`
 - [Mac] [iPhone] Given the polder's fields, when their near tiles are built, then their ditches hold water on the parcel lines, just over the ground, and none lies off the polder. test `ground.rs#the_ditches_hold_water`
 - [Mac] [iPhone] Given Aeolia's roads, when their crossings and the col are built, then every crossing has a stone deck with parapets and the col's south side runs through a roofed gallery with pillars along its drop. test `road_edges.rs#every_crossing_has_a_bridge`, test `road_edges.rs#a_gallery_roofs_the_col_road`
-- [Mac] Given Summit Isle, when the design is validated, then it's an islet joined to Aeolia only by the Summit Bridge's deck, and its Gate Plaza is a junction with a gate lane for each climb of the hub's list. no coverage: lands with the world step
+- [Mac] Given Summit Isle, when the design is validated, then it's an islet joined to Aeolia only by the Summit Bridge's deck, and its Gate Plaza is a junction with a gate lane for each climb of the hub's list. test `climb_portals.rs#the_summit_bridge_is_a_deck_over_the_sea`, test `climb_portals.rs#summit_isles_gates_lead_to_each_climb_in_order`
 - [Mac] [iPhone] Given the island, when its surfaces are counted, then it has cobbles, bricks, gravel, the boardwalk and rough asphalt. test `RoadSurfaceTests.swift#theIslandHasEverySurface`
 
 ### Decided

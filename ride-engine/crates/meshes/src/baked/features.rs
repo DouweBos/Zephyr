@@ -12,7 +12,6 @@ use world::towns;
 
 /// The places as the generator laid them.
 pub fn places_file(w: &World) -> PlacesFile {
-    let design = &w.map.land().design;
     PlacesFile {
         towns: w.map.towns.iter().map(|t| Town { junction: t.junction.clone(), kind: t.kind.name().into() }).collect(),
         landmarks: w
@@ -29,8 +28,13 @@ pub fn places_file(w: &World) -> PlacesFile {
                 grade: m.grade,
             })
             .collect(),
-        climbs: world::climb_island::placements(design)
-            .into_iter()
+        // Bridged or moored behind Summit Isle's gates, in the world's order; imported islands aren't the level's.
+        climbs: w
+            .map
+            .islands
+            .iter()
+            .filter(|i| !i.climb.is_imported)
+            .map(|i| i.placement.clone())
             .map(|p| ClimbIsland {
                 id: p.id,
                 bridgehead: p.bridgehead,
@@ -70,7 +74,7 @@ pub fn landmarks(p: &PlacesFile) -> Vec<world::landmarks::Landmark> {
         .collect()
 }
 
-/// The climb islands' bridges as the design places them.
+/// The climb islands as the world laid them: bridged, or moored behind Summit Isle's gates.
 pub fn climb_placements(p: &PlacesFile) -> Result<Vec<Placement>, String> {
     p.climbs
         .iter()

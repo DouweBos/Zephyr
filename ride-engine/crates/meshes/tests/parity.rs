@@ -28,7 +28,9 @@ fn world() -> &'static World {
     static W: OnceLock<World> = OnceLock::new();
     W.get_or_init(|| {
         let res = repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
-        let design = std::fs::read_to_string(res.join("Aeolia/aeolia.json")).unwrap();
+        // Aeolia as it was when Swift streamed these, its climbs still bridged: they moved behind Summit Isle's gates
+        // since, deliberately, which Swift never built.
+        let design = std::fs::read_to_string(repo().join("ride-engine/tests/golden/world/aeolia.json")).unwrap();
         let mut names: Vec<_> = std::fs::read_dir(res.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
         names.sort();
         let climbs: Vec<Vec<u8>> = names.iter().map(|p| std::fs::read(p).unwrap()).collect();

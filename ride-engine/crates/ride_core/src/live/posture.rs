@@ -4,10 +4,10 @@
 use sim::route::Route;
 use std::f64::consts::PI;
 
-/// How sharply the road turns at `distance_m`, in 1/m (positive turning left), from its heading `span` metres either side.
+/// How sharply the road turns at `distance_m`, in 1/m (positive turning left), from its heading `span` metres either
+/// side; a gate reads as road carried straight on, so nobody leans into the jump to another island.
 pub fn curvature(route: &Route, distance_m: f64, span: f64) -> f64 {
-    let turn = sim::rng::remainder(route.position(distance_m + span).heading - route.position(distance_m - span).heading, 2.0 * PI);
-    turn / (2.0 * span)
+    route.curvature(distance_m, span)
 }
 
 /// The lean that balances a bend, atan(v²/(g·r)), capped short of where tyres let go and eased in.

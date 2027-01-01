@@ -145,6 +145,12 @@ impl WorldStream {
     /// Hands `apply` what has been built, for up to `budget` (at least one message), and asks for the tiles wanted
     /// round `at` (map x east, y north) that aren't in yet. Removals go at once.
     pub fn update(&mut self, at: Option<(f64, f64)>, budget: Duration, apply: &mut dyn FnMut(zwl::Message)) {
+        self.update_toward(at, None, budget, apply);
+    }
+
+    /// `update`, also asking for the tiles round `beyond`, the far side of a gate the rider nears, so they're in when
+    /// the camera cuts there.
+    pub fn update_toward(&mut self, at: Option<(f64, f64)>, beyond: Option<(f64, f64)>, budget: Duration, apply: &mut dyn FnMut(zwl::Message)) {
         self.collect();
         let started = Instant::now();
         while let Some(message) = self.arrived.front() {
@@ -164,7 +170,7 @@ impl WorldStream {
             apply(message);
         }
         if let (Some(world), Some(at)) = (self.world.clone(), at) {
-            self.stream(&world, at, apply);
+            self.stream(&world, at, beyond, apply);
         }
     }
 
@@ -185,7 +191,7 @@ impl WorldStream {
         }
     }
 
-    fn stream(&mut self, world: &Arc<World>, (x, y): (f64, f64), apply: &mut dyn FnMut(zwl::Message)) {
+    fn stream(&mut self, world: &Arc<World>, (x, y): (f64, f64), beyond: Option<(f64, f64)>, apply: &mut dyn FnMut(zwl::Message)) {
         self.track(x, y, Instant::now());
         let (mut rx, mut ry) = (self.velocity.0 * LEAD, self.velocity.1 * LEAD);
         let reach = rx.hypot(ry);
@@ -193,6 +199,9 @@ impl WorldStream {
             (rx, ry) = (rx * MAX_LEAD / reach, ry * MAX_LEAD / reach);
         }
         self.wanted = TileKey::wanted_ahead(world, x, y, (x + rx, y + ry));
+        if let Some((bx, by)) = beyond {
+            self.wanted.extend(TileKey::wanted(world, bx, by));
+        }
         // Nearest first along the way: a tile ahead counts from where the camera will be.
         let soon = (x + rx * 0.5, y + ry * 0.5);
         let distance = |k: &TileKey| {

@@ -35,6 +35,8 @@ pub struct RoadSettings {
     pub smoothing: Option<f64>,
     pub patched: Option<bool>,
     pub town: Option<Vec<(f64, f64)>>,
+    /// A bridge kind to carry it across the sea on, or "none" to lay it on the ground again.
+    pub deck: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -95,6 +97,9 @@ pub enum Edit {
     MoveLandmark { pick: Pick, spot: Spot, heading: Option<f64> },
     RemoveLandmark { pick: Pick },
     SetBridge { island: String, settings: BridgeSettings },
+    RemoveBridge { island: String },
+    /// Summit Isle's plaza junction and the climbs its gates lead to, in order.
+    SetHub { plaza: String, climbs: Vec<String> },
     MoveCoastPoint { index: i64, x: f64, y: f64 },
     InsertCoastPoint { index: i64, x: f64, y: f64, kind: String, height: Option<f64> },
     RemoveCoastPoint { index: i64 },
@@ -151,6 +156,11 @@ impl Args<'_> {
             return Ok(None);
         }
         self.node.get(key).and_then(|v| v.as_bool()).map(Some).ok_or_else(|| format!("{key} is true or false"))
+    }
+    fn strings(&self, key: &str) -> R<Vec<String>> {
+        let bad = || format!("{} needs {key} (a list of ids)", self.command);
+        let list = self.node.get(key).and_then(|v| v.as_array()).ok_or_else(bad)?;
+        list.iter().map(|v| v.as_str().map(String::from).ok_or_else(bad)).collect()
     }
     fn spans(&self, key: &str) -> R<Option<Vec<(f64, f64)>>> {
         if !self.has(key) {
@@ -224,6 +234,7 @@ impl Args<'_> {
             smoothing: self.opt_number("smoothing")?,
             patched: self.opt_bool("patched")?,
             town: self.spans("town")?,
+            deck: self.opt_string("deck")?,
             ..Default::default()
         })
     }
@@ -367,6 +378,8 @@ impl Edit {
                 }
                 SetBridge { island: a.string("island")?, settings: s }
             }
+            "remove-bridge" => RemoveBridge { island: a.string("island")? },
+            "set-hub" => SetHub { plaza: a.string("plaza")?, climbs: a.strings("climbs")? },
             "move-coast-point" => MoveCoastPoint { index: a.integer("index")?, x: a.number("x")?, y: a.number("y")? },
             "insert-coast-point" => InsertCoastPoint {
                 index: a.integer("index")?,

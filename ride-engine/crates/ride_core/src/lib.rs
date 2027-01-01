@@ -189,7 +189,9 @@ impl Engine {
             // A loading card covers the first build, so it may take more of each frame.
             let budget = std::time::Duration::from_millis(if stream.progress() < 1.0 { 12 } else { 4 });
             let (device, queue, scene) = (&self.device, &self.queue, &mut self.scene);
-            stream.update(at, budget, &mut |m| scene.apply(device, queue, m));
+            // The app's hosted ride poses through `poser`, the engine's own ride through its `LiveRide`.
+            let beyond = self.poser.as_ref().and_then(|p| p.beyond).or_else(|| self.ride.as_ref().and_then(|r| r.poser.beyond));
+            stream.update_toward(at, beyond, budget, &mut |m| scene.apply(device, queue, m));
         }
     }
 

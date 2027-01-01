@@ -59,13 +59,25 @@ impl DrawnRoads {
         ids.dedup();
         let mut cells: HashMap<(i64, i64), Vec<Seg>> = HashMap::new();
         for id in ids {
-            let road = world.roads.iter().find(|r| r.id == id).unwrap();
+            // A gate's portal has no road to draw.
+            let Some(road) = world.roads.iter().find(|r| r.id == id) else { continue };
             let line = world::road_curve::dense(&road.samples, steps);
             for i in 0..line.len() - 1 {
                 let (a, b) = (line[i], line[i + 1]);
                 let along = i as f64 / steps as f64 * Route::SPACING;
                 let s = Seg { ax: a.x, ay: a.y, bx: b.x, by: b.y, half_width: road.half_width_at(along) };
                 for k in keys(a.x.min(b.x), a.x.max(b.x), a.y.min(b.y), a.y.max(b.y)) {
+                    cells.entry(k).or_default().push(s);
+                }
+            }
+        }
+        // Each gate's arch stands on a stone threshold running 8 m either side of it (meshes `place::portals`).
+        for &g in &route.portals_m {
+            for (at, side) in [(g, g - 1.0), (g + Route::SPACING, g + Route::SPACING + 1.0)] {
+                let p = route.position(at);
+                let (dx, dy) = (p.heading.cos() * 8.0, p.heading.sin() * 8.0);
+                let s = Seg { ax: p.x - dx, ay: p.y - dy, bx: p.x + dx, by: p.y + dy, half_width: route.half_width(side) + 2.6 };
+                for k in keys(s.ax.min(s.bx), s.ax.max(s.bx), s.ay.min(s.by), s.ay.max(s.by)) {
                     cells.entry(k).or_default().push(s);
                 }
             }

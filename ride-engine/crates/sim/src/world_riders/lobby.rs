@@ -86,7 +86,7 @@ const fn r(id: &'static str, style: Style, km: f64, even: u32) -> Ridden {
 }
 
 /// Every one of Aeolia's routes, the classic climbs too, so whichever you ride someone else is riding it.
-pub const RIDDEN: [Ridden; 37] = [
+pub const RIDDEN: [Ridden; 38] = [
     r("polder-ring", Style::Flats, 14.0, 9),
     r("polder-loop", Style::Flats, 19.0, 9),
     r("windmill-run", Style::Flats, 28.0, 9),
@@ -120,10 +120,11 @@ pub const RIDDEN: [Ridden; 37] = [
     r("island-tour", Style::Alpine, 73.0, 45),
     r("grand-tour", Style::Hills, 84.0, 86),
     r("tour-of-aeolia", Style::Alpine, 93.0, 9),
-    r("ventoux-bedoin", Style::Classic, 55.0, 72),
-    r("alpe-dhuez", Style::Classic, 42.0, 54),
-    r("stelvio-prato", Style::Classic, 62.0, 81),
-    r("koppenberg", Style::Classic, 17.0, 22),
+    r("market-to-the-alpe", Style::Alpine, 34.0, 12),
+    r("ventoux-bedoin", Style::Classic, 22.0, 72),
+    r("alpe-dhuez", Style::Classic, 14.0, 54),
+    r("stelvio-prato", Style::Classic, 26.0, 81),
+    r("koppenberg", Style::Classic, 3.0, 22),
 ];
 
 /// Rides start in 10-minute slots; the longest lasts 3 hours.

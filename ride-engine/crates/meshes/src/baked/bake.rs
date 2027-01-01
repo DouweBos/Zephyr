@@ -136,6 +136,13 @@ pub fn bounds(w: &World) -> [i64; 4] {
     for k in far.iter() {
         b = [b[0].min(k.x * per), b[1].min(k.y * per), b[2].max(k.x * per + per), b[3].max(k.y * per + per)];
     }
+    // And every tile a rider anywhere on the roads can want (the 4096 m block round them either way), so a level
+    // standing alone never has to generate one (Summit Isle lies near the design's southern edge).
+    let block = |v: f64| (v / 4096.0).floor() as i64;
+    for s in w.map.roads.iter().flat_map(|r| r.samples.iter()) {
+        let (x, y) = (block(s.x), block(s.y));
+        b = [b[0].min((x - 1) * per), b[1].min((y - 1) * per), b[2].max((x + 2) * per), b[3].max((y + 2) * per)];
+    }
     b
 }
 

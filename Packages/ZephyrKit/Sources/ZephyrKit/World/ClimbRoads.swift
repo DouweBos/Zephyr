@@ -24,13 +24,11 @@ nonisolated extension ClimbIsland {
     var roads: [Road] = [], decks: [Int: BridgeKind] = [:]
     for island in islands {
       let climb = island.road
-      // Imported routes' islands have no bridge: the climb road is all there is.
+      // Moored islands (imports, and the climbs behind Summit Isle's gates) have no bridge: the climb road is all there is.
       if let head = junctions.first(where: { $0.id == island.bridgehead }) {
         let bridgeID = firstID + roads.count
         roads.append(island.bridge(from: head, to: climb, id: bridgeID))
         if island.bridge.isDeck { decks[bridgeID] = island.bridge }
-      } else if !island.climb.isImported {
-        continue
       }
       var up = Road(id: firstID + roads.count, name: "\(island.climb.name) \(island.climb.side)", from: island.footJunction,
                     to: island.topJunction, samples: Self.even(island.climb.isImported ? climb : Road.withoutSpurs(climb)))

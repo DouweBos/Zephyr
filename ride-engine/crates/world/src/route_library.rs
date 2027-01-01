@@ -1,5 +1,6 @@
-//! Zephyr Ride's named routes: loops through Aeolia's junctions, the classic climbs out and back over their bridges,
-//! and imported routes (ZephyrKit `RouteLibrary`, `ClimbRoutes`, `ImportedRoutes`).
+//! Zephyr Ride's named routes: loops through Aeolia's junctions (some through Summit Isle's gates), the classic climbs
+//! from their feet round through their gates, and imported routes (ZephyrKit `RouteLibrary`, `ClimbRoutes`,
+//! `ImportedRoutes`).
 
 use crate::road::{Road, Traversal};
 use crate::route::{Route, RouteStyle};
@@ -112,10 +113,32 @@ pub const PLANS: &[Plan] = &[
             "east-cross", "ridge-foot", "col", "north-bay", "beacon", "mere-end", "market", "havenmouth",
         ],
     },
+    // Down the Vale to Havenmouth, over the Summit Bridge and through the Alpe's gate, up the hairpins and home.
+    Plan {
+        id: "market-to-the-alpe",
+        name: "Market to the Alpe",
+        style: A,
+        stops: &[
+            "market", "havenmouth", "quay", "summit-isle", "gate-plaza", "gate-alpe-dhuez", "alpe-dhuez-foot", "alpe-dhuez-top", "alpe-dhuez-summit-gate",
+            "gate-alpe-dhuez", "gate-plaza", "summit-isle", "quay", "fort-hill", "havenmouth", "market",
+        ],
+    },
 ];
 
 pub fn plans() -> impl Iterator<Item = &'static Plan> {
     PLANS.iter()
+}
+
+impl Plan {
+    /// Whether it rides through Summit Isle's gates, so only a design with the hub has it.
+    pub fn through_gates(&self) -> bool {
+        self.stops.iter().any(|s| s.starts_with("gate-"))
+    }
+}
+
+/// The plans a world has the roads for: those through the gates only with a hub.
+pub fn plans_with(has_hub: bool) -> impl Iterator<Item = &'static Plan> {
+    plans().filter(move |p| has_hub || !p.through_gates())
 }
 
 /// The loops round Aeolia itself.
@@ -141,7 +164,7 @@ pub struct Entry {
 
 /// The library as written: Aeolia's loops by their stops, then the classic climbs by their islands.
 pub fn entries(world: &WorldMap) -> Vec<Entry> {
-    let loops = plans().map(|p| Entry { id: p.id.into(), name: p.name.into(), style: p.style, stops: p.stops.iter().map(|s| s.to_string()).collect() });
+    let loops = plans_with(!world.portals.is_empty()).map(|p| Entry { id: p.id.into(), name: p.name.into(), style: p.style, stops: p.stops.iter().map(|s| s.to_string()).collect() });
     let climbs = world.islands.iter().filter(|i| !i.climb.is_imported).map(|i| Entry {
         id: i.id.clone(),
         name: i.climb.name.clone(),
@@ -193,13 +216,23 @@ pub fn by_id(world: &WorldMap, id: &str) -> Option<Route> {
     climb_by_id(world, id)
 }
 
-/// Each classic climb from its bridgehead, up and back.
+/// Each classic climb, from its foot round through its gates, or from its bridgehead up and back.
 pub fn climbs(world: &WorldMap) -> Vec<Route> {
-    world.islands.iter().filter_map(|island| climb(world, island)).collect()
+    world.islands.iter().filter(|i| !i.climb.is_imported).filter_map(|island| climb(world, island)).collect()
 }
 
-/// One island's classic climb from its bridgehead, up and back.
+/// One island's classic climb: from its foot up through the return gate, round its lane on Summit Isle's plaza and
+/// back through its gate, a loop of hill repeats; bridged, from its bridgehead up and back.
 fn climb(world: &WorldMap, island: &crate::climb_island::ClimbIsland) -> Option<Route> {
+    let gate = crate::hub::gate(&island.id);
+    if let Some(lane) = world.roads.iter().find(|r| r.to == gate) {
+        let (foot, top, summit) = (island.foot_junction(), island.top_junction(), crate::hub::summit_gate(&island.id));
+        let stops = [foot.as_str(), top.as_str(), summit.as_str(), gate.as_str(), lane.from.as_str(), gate.as_str(), foot.as_str()];
+        let t = world.traversals(&stops)?;
+        let mut route = world.route(&island.id, &island.climb.name, RouteStyle::Classic, &t, true);
+        route.traversals = t;
+        return Some(route);
+    }
     let bridge = world.roads.iter().find(|r| r.from == island.bridgehead && r.to == island.foot_junction())?;
     let climb = world.roads.iter().find(|r| r.from == island.foot_junction() && r.to == island.top_junction())?;
     let t = vec![

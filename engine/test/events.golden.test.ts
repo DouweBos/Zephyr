@@ -1,7 +1,6 @@
 // Parity with ZephyrKit's events, plan side (Golden/EventsGoldenTests.swift).
 import { describe, it } from "vitest";
 import {
-  aeolia,
   availability,
   canJoin,
   estimateEventLoad,
@@ -20,7 +19,7 @@ import {
   raceIntensity,
   warningMessage,
 } from "../src/index";
-import { expectParity, goldenContext, loadGolden } from "./support/golden";
+import { bridged, expectParity, goldenContext, loadGolden } from "./support/golden";
 
 const loadFacts = (load: EventLoad | undefined) =>
   load && {
@@ -44,7 +43,7 @@ describe("events parity", () => {
     for (const c of file.cases) {
       // The goldens carry the template as the app reads it, served; the engine takes its own by id.
       const planned = c.input.session ? { session: c.input.session, template: ctx.lib.template(c.input.template.id)! } : undefined;
-      expectParity(eventsOn(ctx, aeolia, c.input.day, planned), c);
+      expectParity(eventsOn(ctx, bridged, c.input.day, planned), c);
     }
   });
 
@@ -58,8 +57,8 @@ describe("events parity", () => {
         const { event, ftp, kg, time: at } = c.input;
         expectParity(
           {
-            load: loadFacts(estimateEventLoad(ctx, aeolia, event, ftp, kg)),
-            distanceM: eventDistanceM(aeolia, event),
+            load: loadFacts(estimateEventLoad(ctx, bridged, event, ftp, kg)),
+            distanceM: eventDistanceM(bridged, event),
             leaderWattsPerKg: leaderWattsPerKg(event),
             availability: availability(event, at),
             canJoin: canJoin(event, at),
@@ -77,11 +76,11 @@ describe("events parity", () => {
     for (const c of file.cases) {
       const { now, sessions, tomorrow, planned, ftp, kg, limit } = c.input;
       const ride = planned ? { session: planned.session, template: ctx.lib.template(planned.template.id)! } : undefined;
-      const events = eventsOn(ctx, aeolia, now, ride);
+      const events = eventsOn(ctx, bridged, now, ride);
       expectParity(
         {
-          fits: events.map((e) => fitFacts(fitEvent(ctx, aeolia, e, sessions, tomorrow, ftp, kg))),
-          offers: eventOffers(ctx, aeolia, events, sessions, tomorrow, now, ftp, kg, limit).map(fitFacts),
+          fits: events.map((e) => fitFacts(fitEvent(ctx, bridged, e, sessions, tomorrow, ftp, kg))),
+          offers: eventOffers(ctx, bridged, events, sessions, tomorrow, now, ftp, kg, limit).map(fitFacts),
         },
         c,
       );

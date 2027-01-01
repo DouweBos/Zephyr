@@ -1,3 +1,5 @@
+import bridgedJson from "../golden/world/world-bridged.json";
+import type { World } from "../../src/events/world";
 // Loads the Swift engine's goldens (written by scripts/write-goldens.sh) and compares the TypeScript engine's answers
 // with them (spec/composites/backend.md, Parity).
 import { readFileSync } from "node:fs";
@@ -124,3 +126,7 @@ export function expectParity(actual: unknown, golden: GoldenCase): void {
   const diffs = differences(a, e);
   expect(diffs, `case ${golden.name}`).toEqual([]);
 }
+
+/** Aeolia's routes as they were when Swift froze these goldens, its classic climbs still bridged off the coast: since then
+ * they moved deliberately behind Summit Isle's gates and start at their foot, which Swift never saw. */
+export const bridged = bridgedJson as unknown as World;

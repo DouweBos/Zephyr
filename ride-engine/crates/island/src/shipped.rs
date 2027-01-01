@@ -21,7 +21,11 @@ pub fn centres() -> &'static Centres {
     C.get_or_init(|| village_centres(&design().centres))
 }
 
+/// The shipped classic climbs: the hub's, in its gates' order, else those the design bridges.
 pub fn placements() -> &'static Vec<String> {
     static P: OnceLock<Vec<String>> = OnceLock::new();
-    P.get_or_init(|| world::climb_island::placements(design()).into_iter().map(|p| p.id).collect())
+    P.get_or_init(|| match &design().hub {
+        Some(hub) => hub.climbs.clone(),
+        None => world::climb_island::placements(design()).into_iter().map(|p| p.id).collect(),
+    })
 }

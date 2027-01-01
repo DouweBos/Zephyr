@@ -127,8 +127,8 @@ fn no_clutter_on_a_junctions_tarmac() {
 #[test]
 fn a_climb_islands_woods_scatter_from_the_cover_and_give_way_to_the_author() {
     let w = world();
-    // The pinewoods round Alpe d'Huez's hairpins, 12 km along the route.
-    let p = w.route("alpe-dhuez").unwrap().position(12_000.0);
+    // The pinewoods round Alpe d'Huez's hairpins, 8 km up from its foot.
+    let p = w.route("alpe-dhuez").unwrap().position(8_000.0);
     let (lx, ly) = level::tile_of(p.x, p.y);
     let dir = std::env::temp_dir().join(format!("zephyr-level-woods-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

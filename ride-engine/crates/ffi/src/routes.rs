@@ -115,6 +115,17 @@ pub unsafe extern "C" fn ride_engine_route(id: *const c_char, room: u8) -> *cons
     }
 }
 
+/// The classic climbs behind Summit Isle's gates in their order, as `GET /api/world/climbs` lists them (segmentID,
+/// routeID, name, side, country, lengthKm, gainM, averagePct, maxPct): the lobby's list offline. NULL with no design
+/// loaded (see `ride_engine_routes_error`). Lives as `ride_engine_routes`' string does. Any thread.
+#[unsafe(no_mangle)]
+pub extern "C" fn ride_engine_climbs() -> *const c_char {
+    match world() {
+        Ok(w) => hand_out(serde_json::to_string(&ride_core::world::hub::listed(&w.map.islands)).unwrap_or_default()),
+        Err(e) => fail(e),
+    }
+}
+
 /// Why the last `ride_engine_routes` or `ride_engine_route` on this thread answered NULL.
 #[unsafe(no_mangle)]
 pub extern "C" fn ride_engine_routes_error() -> *const c_char {
@@ -181,6 +192,12 @@ mod tests {
                 assert!(!route.room_left.is_empty());
                 assert!(!route.track.is_empty() && !route.segments.is_empty());
             }
+            // Offline, the same climbs as the server's list in its order; a gated route keeps its gates through JSON.
+            let climbs: Value = serde_json::from_str(CStr::from_ptr(ride_engine_climbs()).to_str().unwrap()).unwrap();
+            let served: Value = serde_json::from_str(&std::fs::read_to_string(res.join("../../../../../engine/catalog/world.json")).unwrap()).unwrap();
+            assert_eq!(climbs, served["climbs"]);
+            let text = CStr::from_ptr(ride_engine_route(c"market-to-the-alpe".as_ptr(), 0)).to_str().unwrap().to_string();
+            assert_eq!(ride_core::route_json::route_from_json(&text).unwrap().portals_m.len(), 2);
             assert!(ride_engine_route(c"nowhere".as_ptr(), 0).is_null());
             assert_eq!(CStr::from_ptr(ride_engine_routes_error()).to_str().unwrap(), "no route nowhere");
         }

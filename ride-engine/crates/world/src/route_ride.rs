@@ -29,7 +29,14 @@ impl Route {
     /// The grade the trainer simulates: the average over the next `ahead` metres, so the road has no steps.
     pub fn smoothed_grade(&self, distance_m: f64, ahead: f64) -> f64 {
         let from = self.wrap(distance_m);
-        let to = if self.is_loop { from + ahead } else { self.length_m().min(from + ahead) };
+        let mut to = if self.is_loop { from + ahead } else { self.length_m().min(from + ahead) };
+        // A gate is level, and the far island's heights are no slope: read only this side of it.
+        if self.gate_at(from).is_some() {
+            return 0.0;
+        }
+        if let Some(gate) = self.gate_between(from, to) {
+            to = gate;
+        }
         if !(to > from + 1.0) {
             return self.point(from).grade;
         }

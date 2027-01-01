@@ -47,6 +47,13 @@ pub struct Road {
     pub samples: Vec<[f64; 3]>,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Portal {
+    pub name: String,
+    pub from: String,
+    pub to: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RoadsFile {
@@ -54,6 +61,10 @@ pub struct RoadsFile {
     pub spacing_m: f64,
     pub junctions: Vec<Junction>,
     pub roads: Vec<Road>,
+    /// Summit Isle's portals, each from the gate a rider rides into to the one they come out of (numbered on from the
+    /// roads in this order).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub portals: Vec<Portal>,
     /// The junction and road-change pieces, typed by the engine (`meshes::pieces::RoadPieces`); absent until set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pieces: Option<serde_json::Value>,

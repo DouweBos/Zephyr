@@ -133,7 +133,7 @@ impl CameraRig {
 
     fn chase(&mut self, s: &Subject, dt: f32, ground: Ground) -> Shot {
         // The grade round the rider, eased, so the frame rides up a climb and over a crest with the road.
-        let (behind, ahead) = (s.route.position(s.distance - 4.0), s.route.position(s.distance + 12.0));
+        let (behind, ahead) = (s.route.position_toward(s.distance, s.distance - 4.0), s.route.position_toward(s.distance, s.distance + 12.0));
         let rise = (ahead.elevation_m - behind.elevation_m) as f32;
         let wanted = rise.atan2(16.0).clamp(-0.22, 0.22);
         let climb = self.climb.map_or(wanted, |c| c + (wanted - c) * ease(dt, 2.0));
@@ -147,7 +147,7 @@ impl CameraRig {
         from.y = from.y.max(ground(from.x, from.z) + 0.7);
         from = lifted(from, s.position + UP, ground);
         // Half way to the road ahead in a bend, then down the grade and tipped down to it.
-        let road = s.route.position(s.distance + CHASE_LOOK_AHEAD_M);
+        let road = s.route.position_toward(s.distance, s.distance + CHASE_LOOK_AHEAD_M);
         let toward = Vec3::new(road.x as f32, 0.0, -road.y as f32) + right_of(road.heading) * s.lane - Vec3::new(s.position.x, 0.0, s.position.z);
         let flat = (s.forward + if toward.length() > 1.0 { toward.normalize() } else { s.forward }).normalize();
         let pitch = climb - CHASE_PITCH;
@@ -183,7 +183,7 @@ impl CameraRig {
         local.x += s.crank.sin() * 0.035 * s.standing * pedalling;
         let lean_up = UP * s.lean.cos() - s.right * s.lean.sin();
         let eye = s.position + s.right * local.x + lean_up * local.y - s.forward * local.z;
-        let ahead = s.route.position(s.distance + 14.0);
+        let ahead = s.route.position_toward(s.distance, s.distance + 14.0);
         let along = (world(ahead, 1.5) + s.right * s.lane - eye).normalize();
         let flat = Vec3::new(along.x, 0.0, along.z).normalize();
         let pitch = along.y.clamp(-0.5, 0.5).asin() - EYE_PITCH;

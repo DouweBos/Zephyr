@@ -94,3 +94,16 @@ fn level_zero_is_in_well_ahead_at_riding_and_test_speeds() {
         assert!(worst >= 200.0, "{speed} m/s: only {worst} m");
     }
 }
+
+#[test]
+fn the_level_alone_holds_every_tile_wanted_on_summit_isle() {
+    // A tile the level doesn't hold can't be built from it alone: the stream's builders would fail on it.
+    let mut src = source();
+    src.level = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../world/level/aeolia"));
+    let w = src.world().unwrap();
+    let level = w.level.as_ref().expect("built from the level");
+    for j in w.map.junctions.iter().filter(|j| j.id.starts_with("gate-") || j.id == "summit-isle" || j.id == "gate-plaza") {
+        let missing: Vec<_> = TileKey::wanted(&w, j.x, j.y).into_iter().filter(|k| !level.covers(*k)).collect();
+        assert!(missing.is_empty(), "{}: the level lacks {missing:?}", j.id);
+    }
+}

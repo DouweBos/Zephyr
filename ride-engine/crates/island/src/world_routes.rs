@@ -55,7 +55,7 @@ fn facts(w: &World) -> String {
             route
         })
         .collect();
-    let climbs: Vec<Value> = w.map.islands.iter().map(|i| json!({ "segmentID": i.id, "name": i.climb.name })).collect();
+    let climbs: Vec<Value> = world::hub::listed(&w.map.islands).iter().map(|c| serde_json::to_value(c).unwrap_or_default()).collect();
     let segments: Vec<&str> = w.map.segments.iter().map(|s| s.id.as_str()).collect();
     let lines: Vec<String> = routes.iter().map(|r| format!("    {r}")).collect();
     format!(

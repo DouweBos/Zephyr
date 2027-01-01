@@ -77,7 +77,8 @@ impl Preview {
     pub fn new(design: AeoliaDesign, land: Arc<AeoliaLand>) -> Self {
         let junctions = road_builder::junctions(&design, &land);
         let roads = road_builder::roads(&junctions, &buildable(&design), &land, crate::shipped::centres());
-        let routes = route_library::PLANS.iter().map(|p| resolve(p, &roads)).collect();
+        let beyond = beyond_the_hub(&design);
+        let routes = route_library::plans_with(design.hub.is_some()).map(|p| resolve(p, &roads, &beyond)).collect();
         let segments = segments::PLANS.iter().map(|p| measure(p, &roads)).collect();
         Preview { junctions, roads, routes, segments, design, land }
     }
@@ -169,11 +170,25 @@ pub fn traversals(stops: &[String], roads: &[Road]) -> Option<Vec<Traversal>> {
     Some(out)
 }
 
-fn resolve(plan: &route_library::Plan, roads: &[Road]) -> RouteInfo {
+/// The junctions the world adds through Summit Isle's gates (each hub climb's gate, foot, top and return gate), which
+/// the preview, building Aeolia's roads alone, takes on trust.
+pub fn beyond_the_hub(design: &AeoliaDesign) -> Vec<String> {
+    let Some(hub) = &design.hub else { return vec![] };
+    hub.climbs
+        .iter()
+        .flat_map(|c| [world::hub::gate(c), format!("{c}-foot"), format!("{c}-top"), world::hub::summit_gate(c)])
+        .collect()
+}
+
+fn resolve(plan: &route_library::Plan, roads: &[Road], beyond: &[String]) -> RouteInfo {
     let stops: Vec<String> = plan.stops.iter().map(|s| s.to_string()).collect();
     let (mut missing, mut length, mut climb) = (vec![], 0.0, 0.0);
+    let gated = stops.iter().any(|s| beyond.contains(s));
     for w in stops.windows(2) {
         let (a, b) = (&w[0], &w[1]);
+        if beyond.contains(a) || beyond.contains(b) {
+            continue;
+        }
         let Some(road) = roads.iter().find(|r| (&r.from == a && &r.to == b) || (&r.from == b && &r.to == a)) else {
             missing.push(format!("{a} → {b}"));
             continue;
@@ -181,7 +196,7 @@ fn resolve(plan: &route_library::Plan, roads: &[Road]) -> RouteInfo {
         length += road.length_m();
         climb += if &road.from == a { gain(&road.samples) } else { gain(&reversed(&road.samples)) };
     }
-    if missing.is_empty() {
+    if missing.is_empty() && !gated {
         if let Some(ts) = traversals(&stops, roads) {
             // Out-and-back legs ride the other road home where there is one.
             let by_id = |id: usize| roads.iter().find(|r| r.id == id);

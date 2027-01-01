@@ -1,7 +1,6 @@
 // Parity with ZephyrKit's progression (Golden/ProgressGoldenTests.swift).
 import { describe, it } from "vitest";
 import {
-  aeolia,
   bestStreak,
   computeProgression,
   currentStreak,
@@ -24,7 +23,7 @@ import {
   type World,
   xpToNext,
 } from "../src/index";
-import { expectParity, type GoldenCase, goldenContext, loadGolden } from "./support/golden";
+import { bridged, expectParity, type GoldenCase, goldenContext, loadGolden } from "./support/golden";
 import { fixture } from "./support/metrics";
 
 const levelFacts = (l: Level) => ({ ...l, progress: levelProgress(l), xpToNext: xpToNext(l) });
@@ -39,7 +38,7 @@ const progressionFacts = (p: Progression) => ({
   shortLevel: levelFacts(minutesShortOfNextLevel(p, 30).level),
 });
 
-const world = (input: unknown): World => (input === "aeolia" ? aeolia : (input as World));
+const world = (input: unknown): World => (input === "aeolia" ? bridged : (input as World));
 
 // `Int.formatted()` groups digits in the writer's locale; the engine groups with commas.
 function commaGrouped(value: unknown): unknown {
@@ -110,7 +109,7 @@ describe("progression parity", () => {
     const file = loadGolden("progress/fixtures");
     const ctx = goldenContext(file);
     for (const c of file.cases) {
-      parity(progressionFacts(computeProgression(ctx, fixture(c.input.fixture), c.input.plan, c.input.now, aeolia)), c);
+      parity(progressionFacts(computeProgression(ctx, fixture(c.input.fixture), c.input.plan, c.input.now, bridged)), c);
     }
   });
 });

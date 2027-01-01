@@ -207,11 +207,15 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
   let streets: [Town.Street]
   let landmarks: [LandmarkPlan]
   let bridges: [BridgePlan]
+  /// The classic climbs behind Summit Isle's gates, in the gates' order (the ride engine builds the gates).
+  let hubClimbs: [String]
 
   enum CodingKeys: String, CodingKey {
     case coast, islets, `default`, regions, ridges, flats, rivers, lakes, clearings, junctions, roads, centres, towns, streets, landmarks,
-         bridges
+         bridges, hub
   }
+
+  struct Hub: Decodable { let climbs: [String] }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -230,6 +234,7 @@ nonisolated struct AeoliaDesign: Decodable, Sendable {
     streets = try c.decodeIfPresent([Town.Street].self, forKey: .streets) ?? []
     landmarks = try c.decode([LandmarkPlan].self, forKey: .landmarks)
     bridges = try c.decodeIfPresent([BridgePlan].self, forKey: .bridges) ?? []
+    hubClimbs = try c.decodeIfPresent(Hub.self, forKey: .hub)?.climbs ?? []
     // Centres mix names and numbers: [junction, surface, metres].
     var rows: [[String]] = []
     var list = try c.nestedUnkeyedContainer(forKey: .centres)

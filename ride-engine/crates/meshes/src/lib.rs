@@ -94,7 +94,8 @@ impl World {
         decks.extend(more);
         islands.extend(moored);
         let towns = baked::features::towns(places)?;
-        let map = WorldMap::from_parts(junctions, roads, islands, decks, towns);
+        let portals = file.portals.iter().map(|p| world::hub::Portal { id: 0, name: p.name.clone(), from: p.from.clone(), to: p.to.clone() }).collect();
+        let map = WorldMap::from_parts(junctions, roads, islands, decks, portals, towns);
         Ok(Self::new(map).with_level(level))
     }
 
@@ -134,7 +135,7 @@ impl World {
     /// carriageways, so riders through a junction keep to its piece and nobody cuts its corners.
     pub fn paved(&self, route: &world::route::Route) -> world::road_curve::PavedRoads {
         let trims = pieces::trims(self);
-        let mut ridden: Vec<usize> = route.traversals.iter().map(|t| t.road).collect();
+        let mut ridden: Vec<usize> = route.traversals.iter().map(|t| t.road).filter(|&r| r < self.map.roads.len()).collect();
         ridden.sort_unstable();
         ridden.dedup();
         let roads: Vec<_> = ridden.iter().map(|&r| (&self.map.roads[r], trims[r].0, self.map.roads[r].length_m() - trims[r].1)).collect();

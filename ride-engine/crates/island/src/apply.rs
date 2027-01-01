@@ -237,6 +237,21 @@ pub(crate) fn rest(edit: &Edit, doc: &mut Json) -> R<()> {
             let i = landmark(pick, doc)?;
             remove(i, "landmarks", doc)?;
         }
+        RemoveBridge { island } => {
+            let Some(i) = list(doc, "bridges").iter().position(|b| b.str_at("island") == Some(island)) else {
+                let known: Vec<&str> = list(doc, "bridges").iter().filter_map(|b| b.str_at("island")).collect();
+                return Err(format!("no bridge to {island}; the islands are {}", known.join(", ")));
+            };
+            remove(i, "bridges", doc)?;
+        }
+        SetHub { plaza, climbs } => {
+            junction(plaza, doc)?;
+            if climbs.is_empty() || climbs.iter().any(String::is_empty) {
+                return Err("a hub leads to at least one climb, by its id".into());
+            }
+            let hub = Json::object(vec![("plaza", Json::str(plaza)), ("climbs", Json::array(climbs.iter().map(|c| Json::str(c)).collect()))]);
+            doc.set("hub", Some(hub));
+        }
         SetBridge { island, settings } => {
             let Some(i) = list(doc, "bridges").iter().position(|b| b.str_at("island") == Some(island)) else {
                 let known: Vec<&str> = list(doc, "bridges").iter().filter_map(|b| b.str_at("island")).collect();

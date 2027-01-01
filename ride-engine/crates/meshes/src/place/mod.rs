@@ -11,6 +11,7 @@ pub mod common;
 pub mod course;
 pub mod harbours;
 pub mod life;
+pub mod portals;
 pub mod quays;
 pub mod region;
 pub mod road_edges;

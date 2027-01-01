@@ -17,8 +17,10 @@ pub fn golden(name: &str) -> Value {
 
 const RESOURCES: &str = "Packages/ZephyrKit/Sources/ZephyrKit/Resources";
 
+/// Aeolia's design as it was when Swift wrote these goldens, its climbs still bridged off the coast: since then they
+/// moved deliberately to their own moorings behind Summit Isle's gates, which Swift never built.
 pub fn design_text() -> String {
-    std::fs::read_to_string(repo().join(RESOURCES).join("Aeolia/aeolia.json")).unwrap()
+    std::fs::read_to_string(repo().join("ride-engine/tests/golden/world/aeolia.json")).unwrap()
 }
 
 pub fn climbs() -> Vec<ClimbData> {

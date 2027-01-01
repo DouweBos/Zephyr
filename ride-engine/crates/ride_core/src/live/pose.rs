@@ -40,7 +40,16 @@ pub struct Poser {
     watched: Option<i64>,
     /// The sim's clock at the last frame, to tell when it has ticked.
     clock: Option<f64>,
+    /// The subject's distance at the last frame, to cut the camera as they pass through a gate.
+    last_distance: Option<f64>,
+    /// Where the far side of a gate the subject nears comes out (map x, y), so its island streams in before they get there.
+    pub beyond: Option<(f64, f64)>,
 }
+
+/// How far before a gate its far island starts streaming in.
+pub const GATE_PREFETCH_M: f64 = 600.0;
+/// How far past a gate its far side stays wanted, metres.
+const GATE_KEEP_M: f64 = 40.0;
 
 /// Where the subject of the last frame stood, for a still taken from it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,7 +73,7 @@ impl Poser {
                 lane: Glide::default(),
             })
             .collect();
-        Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None, clock: None }
+        Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None, clock: None, last_distance: None, beyond: None }
     }
 
     /// A new frame size for a rider (a pace partner re-dressed), keeping their stroke.
@@ -157,12 +166,35 @@ impl Poser {
             },
         };
         self.subject = Some(StillSubject { position: subject.position, forward: subject.forward, right: subject.right });
+        self.through_gates(subject.route, subject.distance);
         let shot = self.rig.shot(&subject, dt, FIELD_OF_VIEW, ground);
         self.shot = Some(shot);
         // The rider's eye rides the bike's buzz; the others shake a little more, as a camera on a car would.
         let buzz = if self.rig.mode == CameraMode::FirstPerson { 1.0 } else { 1.4 };
         let camera = avatar::looking(shot.from + shake * buzz, shot.look + shake * 0.6, shot.up);
         zwl::Frame { camera: transform(camera), field_of_view: shot.field_of_view, riders, view: self.rig.mode as u8 }
+    }
+
+    /// Cuts the camera as the subject passes a gate's middle, and points the stream at the far side of the next gate.
+    pub(super) fn through_gates(&mut self, route: &Route, distance: f64) {
+        if route.portals_m.is_empty() {
+            (self.last_distance, self.beyond) = (None, None);
+            return;
+        }
+        let half = world::route::SPACING / 2.0;
+        if let Some(last) = self.last_distance {
+            let (lo, hi) = if distance >= last { (last, distance) } else { (distance, last) };
+            let crossed = route.gate_between(lo - half, hi - half).is_some_and(|g| g + half > lo && g + half <= hi);
+            if crossed || (hi - lo) > 500.0 {
+                self.rig.cut();
+            }
+        }
+        self.last_distance = Some(distance);
+        // Kept a little past the gate too: a frame drawn from the camera before the cut still keeps the far side.
+        self.beyond = route.gate_between(distance - world::route::SPACING - GATE_KEEP_M, distance + GATE_PREFETCH_M).map(|g| {
+            let p = route.position(g + world::route::SPACING);
+            (p.x, p.y)
+        });
     }
 
     /// The rider standing still at `distance` with the camera at `camera` (camera-to-world): the Garage's stage.

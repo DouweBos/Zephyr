@@ -235,6 +235,15 @@ pub fn write_road(s: &RoadSettings, road: &mut Json, renaming: bool) -> R<()> {
     if let Some(v) = s.patched {
         road.put("patched", Json::bool(v));
     }
+    if let Some(v) = &s.deck {
+        if v == "none" {
+            road.set("deck", None);
+        } else if world::design::BridgeKind::named(v).is_none() {
+            return Err(format!("a deck is {} or none", world::design::BridgeKind::NAMES.join(", ")));
+        } else {
+            road.put("deck", Json::str(v));
+        }
+    }
     if let Some(t) = &s.town {
         if t.is_empty() {
             road.set("town", None);

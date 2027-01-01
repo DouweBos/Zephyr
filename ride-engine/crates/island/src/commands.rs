@@ -25,6 +25,8 @@ pub enum Shape {
     Polygon,
     /// Shares along a road: `[[from, to], …]`, each 0 to 1.
     Spans,
+    /// A list of ids: `["a", "b"]`.
+    Strings,
     NullableNumber,
     Pick,
     Edits,
@@ -100,6 +102,7 @@ fn schema(shape: &Shape) -> Json {
             Json::object(vec![("type", Json::str("array")), ("items", point(2.0)), ("minItems", Json::num(3.0))])
         }
         Shape::Spans => Json::object(vec![("type", Json::str("array")), ("items", point(2.0))]),
+        Shape::Strings => Json::object(vec![("type", Json::str("array")), ("items", Json::object(vec![("type", Json::str("string"))]))]),
         Shape::Coast => {
             let point = Json::object(vec![("type", Json::str("array")), ("minItems", Json::num(3.0)), ("maxItems", Json::num(4.0))]);
             Json::object(vec![("type", Json::str("array")), ("items", point), ("minItems", Json::num(3.0))])

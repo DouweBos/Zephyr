@@ -131,6 +131,12 @@ fn drawn_places_across_never_step_along_the_road() {
             let mut d = 0.0;
             while d < route.length_m().min(15_000.0) {
                 let pose = lanes::drawn_pose(&route, d, lane, 0.0, 9.0);
+                // Through a gate the rider is cut to the far island, as the camera is.
+                if route.gate_at(d).is_some() {
+                    (last, step) = (None, None);
+                    d += 0.01;
+                    continue;
+                }
                 if let Some((x, y)) = last {
                     let moved = (pose.x - x).hypot(pose.y - y);
                     // Every 1 cm along the road moves the rider about as far as the last: a turnaround's half circle
@@ -147,3 +153,26 @@ fn drawn_places_across_never_step_along_the_road() {
     }
 }
 
+
+#[test]
+fn through_a_gate_you_ride_on_without_a_pause() {
+    let route = super::camera_tests::route("market-to-the-alpe");
+    let gate = route.portals_m[0];
+    let mut ride = LiveRide::new(route, RideOptions { start_m: gate - 80.0, day: 9500, ..Default::default() }, &[1.0]);
+    let mut last: Option<DVec2> = None;
+    while ride.session.distance < gate + 40.0 {
+        ride.manual = Some((350.0, 88.0));
+        ride.tick(1.0 / 60.0);
+        ride.frame(1.0 / 60.0, &ground);
+        let m = &ride.poser.you;
+        let (Some(d), Some(lane)) = (m.glide.shown(), m.lane.shown()) else { continue };
+        let p = lanes::drawn_pose(&ride.session.route, d, lane, 0.0, ride.session.speed);
+        let p = DVec2::new(p.x, p.y);
+        // Every frame moves you on, a frame's riding, except the one cut to the far island.
+        if let (Some(q), true) = (last, ride.session.speed > 3.0) {
+            let step = (p - q).length();
+            assert!(step > ride.session.speed / 60.0 * 0.5 && (step < 0.5 || step > 1000.0), "a step of {step} m at {} m from the gate", d - gate);
+        }
+        last = Some(p);
+    }
+}

@@ -1,11 +1,14 @@
 import Foundation
+import ZephyrKitTestDesign
 @testable import ZephyrKit
 
-/// The route library for ZephyrKit's tests: the repository level's routes.json, built through the Swift world the
-/// goldens compare the engine against (the app takes its library from the engine, `ride_engine_routes`).
+/// The route library for ZephyrKit's tests: main's bridged routes.json, built through the Swift world on the frozen
+/// design the goldens compare the engine against (the app takes its library from the engine, `ride_engine_routes`).
 enum TestRoutes {
   static let url = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent().appendingPathComponent("../../../../world/level/aeolia/routes.json").standardizedFileURL
+    .deletingLastPathComponent().appendingPathComponent("../Fixtures/routes-bridged.json").standardizedFileURL
+  /// The design the tests read: `ZephyrKitTestDesign` points ZephyrKit at it as the tests load.
+  static let linked = zephyr_frozen_design_linked()
 
   struct Entry: Decodable {
     let id: String
@@ -15,6 +18,7 @@ enum TestRoutes {
   }
 
   private static let installed: Void = {
+    _ = linked
     let routes = build()
     RouteBook.install { routes }
   }()

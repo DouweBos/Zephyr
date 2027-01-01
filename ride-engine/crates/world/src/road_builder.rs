@@ -119,8 +119,11 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
             }
         }
         pins.push((line.len() - 1, b.elevation_m));
-        let crossings = bridges(&line, &land.waters);
-        let mut heights = if plan.grade == Grade::Steady {
+        let crossings = if plan.deck.is_some() { vec![] } else { bridges(&line, &land.waters) };
+        let mut heights = if plan.deck.is_some() {
+            // A deck spans the sea at an even grade between its ends; no corner pins it.
+            crate::road_alignment::steady_profile(&line, &[pins[0], pins[pins.len() - 1]])
+        } else if plan.grade == Grade::Steady {
             crate::road_alignment::steady_profile(&line, &pins)
         } else {
             crate::road_alignment::profile(&line, &pins, plan.lift, plan.max_grade, plan.smoothing, land)
@@ -131,11 +134,20 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
         road.road_class = plan.road_class;
         road.half_width = plan.road_class.half_width();
         road.reach_m = plan.reach.unwrap_or(if plan.road_class == RoadClass::Boulevard { REACH_M } else { REACH_M * 0.8 });
-        road.bridges = crossings.iter().map(|c| c.0).collect();
+        road.bridges = if plan.deck.is_some() { deck_span(&line, land, road.length_m()) } else { crossings.iter().map(|c| c.0).collect() };
         road.surfaces = stretches(&road, plan, centres);
         out.push(road);
     }
     out
+}
+
+/// A deck's bridge: from where it leaves the land to where it reaches land again, so it meets its junctions as a road.
+fn deck_span(line: &[Pt], land: &AeoliaLand, length: f64) -> Vec<(f64, f64)> {
+    let sea: Vec<usize> = (0..line.len()).filter(|&i| land.height(line[i].0, line[i].1) < 0.5).collect();
+    match (sea.first(), sea.last()) {
+        (Some(&a), Some(&b)) => vec![(smax(0.0, a as f64 * SPACING - SPACING), smin(length, b as f64 * SPACING + SPACING))],
+        _ => vec![],
+    }
 }
 
 /// Every stretch of water the line crosses, and the height its bridge must clear.

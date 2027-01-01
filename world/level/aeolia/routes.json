@@ -63,6 +63,12 @@
       "stops": ["havenmouth","saltpans","sea-sluice","dyke-gate","north-dyke","windmill-corner","hawthorn","market","chapel-hill","vintners-cross","east-cross","ridge-foot","col","north-bay","beacon","mere-end","market","havenmouth"],
       "style": "alpine"
     },
+    {
+      "id": "market-to-the-alpe",
+      "name": "Market to the Alpe",
+      "stops": ["market","havenmouth","quay","summit-isle","gate-plaza","gate-alpe-dhuez","alpe-dhuez-foot","alpe-dhuez-top","alpe-dhuez-summit-gate","gate-alpe-dhuez","gate-plaza","summit-isle","quay","fort-hill","havenmouth","market"],
+      "style": "alpine"
+    },
     {"id":"ventoux-bedoin","name":"Mont Ventoux","stops":["ventoux-bedoin"],"style":"classic"},
     {"id":"alpe-dhuez","name":"Alpe d'Huez","stops":["alpe-dhuez"],"style":"classic"},
     {"id":"stelvio-prato","name":"Passo dello Stelvio","stops":["stelvio-prato"],"style":"classic"},

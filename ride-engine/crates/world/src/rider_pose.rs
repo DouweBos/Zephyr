@@ -41,7 +41,9 @@ impl Route {
 
     /// How sharply the road turns at `distance_m`, in 1/m (positive turning left), from its heading `span` metres either side.
     pub fn curvature(&self, distance_m: f64, span: f64) -> f64 {
-        let turn = remainder(self.position(distance_m + span).heading - self.position(distance_m - span).heading, 2.0 * PI);
+        // Seen from where it's measured, so a gate's jump to another island reads as road carried straight on.
+        let (ahead, behind) = (self.position_toward(distance_m, distance_m + span), self.position_toward(distance_m, distance_m - span));
+        let turn = remainder(ahead.heading - behind.heading, 2.0 * PI);
         turn / (2.0 * span)
     }
 
@@ -156,8 +158,10 @@ impl Route {
                 let v = smax(0.0, s) as f32;
                 if side > 0.0 { right[k] = v } else { left[k] = v }
             }
-            // Nobody rides a tighter circle than a bike turns; a turnaround's own half circle sees to itself.
-            let turning = self.turnarounds_m.iter().any(|&t| self.wrapped_gap(d, t).abs() < Self::turnaround_reach(widest) + 3.0);
+            // Nobody rides a tighter circle than a bike turns; a turnaround's own half circle sees to itself, and a gate's
+            // jump to another island is no bend.
+            let turning = self.turnarounds_m.iter().any(|&t| self.wrapped_gap(d, t).abs() < Self::turnaround_reach(widest) + 3.0)
+                || self.near_gate(d, 6.0);
             let mut bend = self.curvature(d - 2.0, 1.5);
             for o in [0.0, 2.0] {
                 let c = self.curvature(d + o, 1.5);
@@ -174,8 +178,27 @@ impl Route {
                 }
             }
         }
+        // Inside a gate each side holds the room the road has where it meets it, so nothing eases toward the jump.
+        if !self.portals_m.is_empty() {
+            for side in [&mut right, &mut left] {
+                let held = side.clone();
+                for (k, v) in side.iter_mut().enumerate() {
+                    let d = k as f64 * Self::ROOM_SPACING;
+                    if let Some(g) = self.gate_at(d) {
+                        let edge = if self.wrap(d) < g + crate::route::SPACING / 2.0 { g - Self::ROOM_SPACING } else { g + crate::route::SPACING + Self::ROOM_SPACING };
+                        let j = (self.wrap(edge) / Self::ROOM_SPACING).round() as usize;
+                        *v = held[j.min(held.len() - 1)];
+                    }
+                }
+            }
+        }
         self.room_right = eased(right, self.is_loop);
         self.room_left = eased(left, self.is_loop);
+    }
+
+    /// Whether a gate lies within `reach` metres either side of `d`.
+    fn near_gate(&self, d: f64, reach: f64) -> bool {
+        self.gate_at(d).is_some() || self.gate_between(d - reach - crate::route::SPACING, d + reach).is_some()
     }
 }
 

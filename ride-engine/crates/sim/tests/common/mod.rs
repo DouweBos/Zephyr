@@ -92,7 +92,7 @@ pub fn golden_route(id: &str) -> sim::route::Route {
     let cases = golden("routes");
     let (_, input, _) = cases.iter().find(|(name, _, _)| name == id).unwrap_or_else(|| panic!("no route {id}"));
     let want = route(input);
-    let got = world::route_library::by_id(aeolia(), id).unwrap_or_else(|| panic!("world builds no route {id}"));
+    let got = world::route_library::by_id(golden_aeolia(), id).unwrap_or_else(|| panic!("world builds no route {id}"));
     assert!(got.points == want.points, "{id}: the world crate's points differ from the golden's");
     assert!(got.surfaces == want.surfaces && got.segments == want.segments && got.junctions_m == want.junctions_m, "{id}: stretches differ");
     built.lock().unwrap().insert(id.to_string(), got.clone());
@@ -104,7 +104,7 @@ pub fn golden_route(id: &str) -> sim::route::Route {
 pub fn rebuilt_route(v: &Value) -> sim::route::Route {
     let want = route(v);
     let style = sim::route::RouteStyle::Hills;
-    let mut got = aeolia().route(&want.id, &want.name, style, &want.traversals, want.is_loop);
+    let mut got = golden_aeolia().route(&want.id, &want.name, style, &want.traversals, want.is_loop);
     got.traversals = want.traversals.clone();
     assert!(got.points == want.points, "{}: the world crate's points differ from the golden's", want.id);
     assert!(got.surfaces == want.surfaces && got.segments == want.segments, "{}: stretches differ", want.id);
@@ -119,6 +119,23 @@ pub fn aeolia() -> &'static world::WorldMap {
         let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let resources = repo.join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
         let design = world::AeoliaDesign::parse(&std::fs::read_to_string(resources.join("Aeolia/aeolia.json")).unwrap()).unwrap();
+        let mut names: Vec<_> = std::fs::read_dir(resources.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
+        names.sort();
+        let climbs = names.iter().map(|p| world::climb_data::ClimbData::read(&std::fs::read(p).unwrap()).expect("climb")).collect();
+        world::WorldMap::new(Arc::new(world::AeoliaLand::new(design)), climbs, vec![])
+    })
+}
+
+/// Aeolia as it was when Swift wrote the goldens, its climbs still bridged off the coast: since then they moved
+/// deliberately behind Summit Isle's gates, which Swift never built.
+pub fn golden_aeolia() -> &'static world::WorldMap {
+    use std::sync::{Arc, OnceLock};
+    static MAP: OnceLock<world::WorldMap> = OnceLock::new();
+    MAP.get_or_init(|| {
+        let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let resources = repo.join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
+        let text = std::fs::read_to_string(repo.join("ride-engine/tests/golden/world/aeolia.json")).unwrap();
+        let design = world::AeoliaDesign::parse(&text).unwrap();
         let mut names: Vec<_> = std::fs::read_dir(resources.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
         names.sort();
         let climbs = names.iter().map(|p| world::climb_data::ClimbData::read(&std::fs::read(p).unwrap()).expect("climb")).collect();

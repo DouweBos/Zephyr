@@ -127,6 +127,10 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
         town,
         patched: opt(v, "patched").map(|b| b.as_bool().ok_or(format!("{at}: patched is true or false"))).transpose()?.unwrap_or(false),
         follow,
+        deck: match opt_str(v, "deck", at)? {
+            Some(k) => Some(BridgeKind::named(&k).ok_or_else(|| format!("{at}: no bridge kind {k}"))?),
+            None => None,
+        },
     })
 }
 
@@ -261,6 +265,13 @@ impl AeoliaDesign {
             bridges: match opt(v, "bridges") {
                 Some(_) => list(v, "bridges", bridge)?,
                 None => vec![],
+            },
+            hub: match opt(v, "hub") {
+                Some(h) => Some(HubPlan {
+                    plaza: string(get(h, "plaza", "hub")?, "hub.plaza")?,
+                    climbs: array(get(h, "climbs", "hub")?, "hub.climbs")?.iter().map(|c| string(c, "hub.climbs")).collect::<R<_>>()?,
+                }),
+                None => None,
             },
         })
     }

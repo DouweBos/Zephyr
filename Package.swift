@@ -27,9 +27,10 @@ let package = Package(
       resources: [.copy("Resources/Climbs"), .copy("Resources/Aeolia")],
       swiftSettings: swiftSettings
     ),
+    .target(name: "ZephyrKitTestDesign", path: "Packages/ZephyrKit/Tests/ZephyrKitTestDesign"),
     .testTarget(
       name: "ZephyrKitTests",
-      dependencies: ["ZephyrKit"],
+      dependencies: ["ZephyrKit", "ZephyrKitTestDesign"],
       path: "Packages/ZephyrKit/Tests/ZephyrKitTests",
       swiftSettings: swiftSettings
     ),

@@ -32,6 +32,8 @@ impl Edit {
             MoveLandmark { .. } => "move-landmark",
             RemoveLandmark { .. } => "remove-landmark",
             SetBridge { .. } => "set-bridge",
+            RemoveBridge { .. } => "remove-bridge",
+            SetHub { .. } => "set-hub",
             MoveCoastPoint { .. } => "move-coast-point",
             InsertCoastPoint { .. } => "insert-coast-point",
             RemoveCoastPoint { .. } => "remove-coast-point",
@@ -80,6 +82,7 @@ impl Edit {
             put("reach", num(st.reach));
             put("smoothing", num(st.smoothing));
             put("patched", st.patched.map(Json::bool));
+            put("deck", str(&st.deck));
             put("town", st.town.as_ref().map(|t| Json::array(t.iter().map(|&(a, b)| Json::numbers(&[a, b])).collect())));
         };
         let region = |put: &mut dyn FnMut(&str, Option<Json>), st: &RegionSettings| {
@@ -200,6 +203,11 @@ impl Edit {
                 spot(&mut put, sp, *heading);
             }
             RemoveLandmark { pick: p } => put("landmark", pick(p)),
+            RemoveBridge { island } => put("island", s(island)),
+            SetHub { plaza, climbs } => {
+                put("plaza", s(plaza));
+                put("climbs", Some(Json::array(climbs.iter().map(|c| Json::str(c)).collect())));
+            }
             SetBridge { island, settings: st } => {
                 put("island", s(island));
                 put("bridgehead", str(&st.bridgehead));

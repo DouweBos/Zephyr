@@ -96,6 +96,9 @@ pub struct Route {
     /// How far a rider's centre may sit right and left of the line every `ROOM_SPACING` metres and stay on the tarmac.
     pub room_right: Vec<f32>,
     pub room_left: Vec<f32>,
+    /// Where each of Summit Isle's gates starts, route metres: the next `SPACING` metres are the gate, level, the
+    /// first half at the near gate and the second at the far one (spec/composites/climb-islands.md).
+    pub portals_m: Vec<f64>,
 }
 
 impl Route {
@@ -136,6 +139,111 @@ impl Route {
         route
     }
 
+    /// A route through pieces of road joined by gates, each piece spread evenly so it ends on its last sample, each gate
+    /// a level `SPACING` metres between one piece's end and the next one's start; a loop closes on its first point, or
+    /// through one more gate when `wraps_through_gate`.
+    pub fn through_gates(id: &str, name: &str, style: RouteStyle, pieces: &[Vec<RoadSample>], is_loop: bool, wraps_through_gate: bool) -> Self {
+        let split = (SPACING / TRACK_STEP) as usize;
+        let (mut line, mut dense, mut gates): (Vec<RoadSample>, Vec<RoadSample>, Vec<usize>) = (vec![], vec![], vec![]);
+        let hold = |dense: &mut Vec<RoadSample>, a: RoadSample, b: RoadSample| {
+            for j in 1..split {
+                dense.push(if j < split / 2 { a } else { b });
+            }
+        };
+        for piece in pieces.iter().filter(|p| p.len() > 1) {
+            let points = resample_evenly_split(piece, 1);
+            let track = resample_evenly_split(piece, split);
+            if let (Some(&a), false) = (dense.last(), line.is_empty()) {
+                gates.push(line.len() - 1);
+                hold(&mut dense, a, track[0]);
+            }
+            line.extend(points);
+            dense.extend(track);
+        }
+        if is_loop && line.len() > 1 {
+            if wraps_through_gate {
+                gates.push(line.len() - 1);
+                let last = dense[dense.len() - 1];
+                hold(&mut dense, last, line[0]);
+            } else {
+                line.pop();
+                dense.pop();
+            }
+        }
+        let n = line.len();
+        let points: Vec<RoutePoint> = (0..n)
+            .map(|i| {
+                let a = line[i];
+                let gate = gates.contains(&i);
+                let next = if is_loop { Some(line[(i + 1) % n]) } else { line.get(i + 1).copied() };
+                let heading = match next {
+                    Some(b) if !gate => (b.y - a.y).atan2(b.x - a.x),
+                    _ => {
+                        let q = line[if i == 0 { 0 } else { i - 1 }];
+                        (a.y - q.y).atan2(a.x - q.x)
+                    }
+                };
+                let grade = if gate { 0.0 } else { (next.unwrap_or(a).elevation_m - a.elevation_m) / SPACING };
+                RoutePoint { distance_m: i as f64 * SPACING, x: a.x, y: a.y, elevation_m: a.elevation_m, grade, heading }
+            })
+            .collect();
+        let mut route = Self::from_points(id, name, style, points, is_loop);
+        route.track = dense.iter().map(|s| [s.x as f32, s.y as f32]).collect();
+        route.portals_m = gates.iter().map(|&i| i as f64 * SPACING).collect();
+        route
+    }
+
+    /// The gate a distance (wrapped) is in, by where it starts.
+    pub fn gate_at(&self, distance_m: f64) -> Option<f64> {
+        let d = self.wrap(distance_m);
+        self.portals_m.iter().copied().find(|&p| d >= p && d < p + SPACING)
+    }
+
+    /// The first gate starting after `from` and before `to` (route metres, `to` past a loop's end allowed), in the
+    /// same metres as `from`.
+    pub fn gate_between(&self, from: f64, to: f64) -> Option<f64> {
+        if self.portals_m.is_empty() || to <= from {
+            return None;
+        }
+        let length = self.length_m();
+        let lap = if self.is_loop && length > 0.0 { (from / length).floor() * length } else { 0.0 };
+        let mut best: Option<f64> = None;
+        for k in 0..3 {
+            for &p in &self.portals_m {
+                let at = lap + p + k as f64 * length;
+                if at > from && at < to && best.is_none_or(|b| at < b) {
+                    best = Some(at);
+                }
+                if !self.is_loop {
+                    break;
+                }
+            }
+            if !self.is_loop {
+                break;
+            }
+        }
+        best
+    }
+
+    /// Where the road is `distance_m` along as seen from `from_m`: on `from_m`'s side of any gate between them, the
+    /// road carried straight on past its end, so nothing looks through a gate to the far island.
+    pub fn position_toward(&self, from_m: f64, distance_m: f64) -> RoutePosition {
+        let (lo, hi) = if distance_m >= from_m { (from_m, distance_m) } else { (distance_m, from_m) };
+        let Some(gate) = self.gate_between(lo - SPACING, hi) else { return self.position(distance_m) };
+        let middle = gate + SPACING / 2.0;
+        let along = |base: RoutePosition, m: f64| RoutePosition {
+            x: base.x + base.heading.cos() * m,
+            y: base.y + base.heading.sin() * m,
+            elevation_m: base.elevation_m,
+            heading: base.heading,
+        };
+        match (from_m < middle, distance_m < middle) {
+            (true, false) => along(self.position(gate), distance_m - gate),
+            (false, true) => along(self.position(gate + SPACING), distance_m - gate - SPACING),
+            _ => self.position(distance_m),
+        }
+    }
+
     /// A route from points already every `SPACING` metres; climbs and steady stretches are found from them.
     pub fn from_points(id: &str, name: &str, style: RouteStyle, points: Vec<RoutePoint>, is_loop: bool) -> Self {
         let climbs = climbs(&points, is_loop);
@@ -148,7 +256,7 @@ impl Route {
     }
 
     pub fn gain_m(&self) -> f64 {
-        self.points.windows(2).fold(0.0, |s, w| s + smax(0.0, w[1].elevation_m - w[0].elevation_m))
+        self.points.windows(2).fold(0.0, |s, w| if self.portals_m.contains(&w[0].distance_m) { s } else { s + smax(0.0, w[1].elevation_m - w[0].elevation_m) })
     }
 
     /// Distance on the route: wrapped onto a loop for laps, held to the ends of an open route.
@@ -164,6 +272,19 @@ impl Route {
     /// on, so the rider glides round a bend on the road rather than across its chord, at an even pace.
     pub fn position(&self, distance_m: f64) -> RoutePosition {
         let d = self.wrap(distance_m);
+        if let Some(gate) = self.gate_at(d) {
+            // Through a gate: straight on through the near arch for its first half, then on towards the far one, over
+            // the stone threshold each arch stands on, so nobody stops or leaves the paving.
+            let i = (gate / SPACING).round() as usize;
+            let (a, b) = (self.points[i], self.points[self.node(i as i64 + 1, self.points.len())]);
+            let (base, m) = if d - gate < SPACING / 2.0 { (a, d - gate) } else { (b, d - gate - SPACING) };
+            return RoutePosition {
+                x: base.x + base.heading.cos() * m,
+                y: base.y + base.heading.sin() * m,
+                elevation_m: base.elevation_m,
+                heading: base.heading,
+            };
+        }
         let u = d / SPACING;
         let n = self.points.len();
         let i = (n - 1).min(u as usize);

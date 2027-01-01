@@ -1,5 +1,6 @@
-//! The climb islands' bridges, unit blocks stretched into place (app `BridgeScenery.swift`): stone piers for the
-//! viaduct, concrete piers, pylons and stays for the cable-stayed bridge, rock armour along the causeway.
+//! Bridges carried across the sea (the Summit Bridge, and any climb island a design still bridges), unit blocks
+//! stretched into place (app `BridgeScenery.swift`): stone piers for the viaduct, concrete piers, pylons and stays
+//! for the cable-stayed bridge, rock armour along the causeway.
 
 use crate::place::climb::roadside;
 use crate::scenery::{SceneryKind, TileScenery};
@@ -8,21 +9,24 @@ use crate::num::{cosd, sind};
 use crate::tiles::TileKey;
 use crate::World;
 use world::design::BridgeKind;
-use world::road::{Road, RoadClass, RoadSample};
+use world::road::{Road, RoadSample};
 use world::route::SPACING;
 use world::swift::{smax, smin};
 
 pub fn bridges(key: TileKey, w: &World, out: &mut TileScenery) {
     for road in &w.map.roads {
-        let Some(island) = w.map.islands.iter().find(|i| i.foot_junction() == road.to && i.bridgehead == road.from)
-        else {
-            continue;
+        let kind = match w.map.decks.get(&road.id) {
+            Some(&kind) => kind,
+            None => match w.map.islands.iter().find(|i| i.foot_junction() == road.to && i.bridgehead == road.from) {
+                Some(island) => island.bridge,
+                None => continue,
+            },
         };
         let (s, hw) = (&road.samples, road.half_width);
         let in_tile = |i: usize| key.contains(s[i].x, s[i].y);
         let point = |i: usize, lift: f64| v3(s[i].x as f32, (s[i].elevation_m + lift) as f32, (-s[i].y) as f32);
         let ground = |i: usize| w.map.terrain(s[i].x, s[i].y);
-        match island.bridge {
+        match kind {
             BridgeKind::Causeway => {
                 // Rock armour down both banks, every 12 m.
                 for i in 0..s.len() - 1 {
@@ -37,7 +41,7 @@ pub fn bridges(key: TileKey, w: &World, out: &mut TileScenery) {
                 }
             }
             BridgeKind::Viaduct | BridgeKind::Girder | BridgeKind::CableStayed => {
-                let stone = island.bridge == BridgeKind::Viaduct;
+                let stone = kind == BridgeKind::Viaduct;
                 // The slab carries the paving to its edge, the pass's paved shoulder included.
                 let edge = hw + road.shoulder_at(0.0);
                 let variant = usize::from(stone);
@@ -67,8 +71,8 @@ pub fn bridges(key: TileKey, w: &World, out: &mut TileScenery) {
                     }
                     i += spacing;
                 }
-                if island.bridge == BridgeKind::CableStayed {
-                    cable_stays(s, key, w, out);
+                if kind == BridgeKind::CableStayed {
+                    cable_stays(s, hw as f32, key, w, out);
                 }
             }
         }
@@ -85,20 +89,26 @@ pub fn parapets(road: &Road, stone: bool, key: TileKey, w: &World, out: &mut Til
         let offset = road.half_width_at(metres) + road.shoulder_at(metres) + 0.2;
         v3((p.x + sind(p.heading) * side * offset) as f32, (p.elevation + 1.0) as f32, (-(p.y - cosd(p.heading) * side * offset)) as f32)
     };
+    // Round a bend a length's chord would cut into the carriageway, so it shortens to a sample.
+    let straight = |i: usize| {
+        let (a, b, m) = (edge(i, 0.0), edge(i + 3, 0.0), (edge(i + 1, 0.0) + edge(i + 2, 0.0)) * 0.5);
+        let (d, e) = ((b.x - a.x, b.z - a.z), (m.x - a.x, m.z - a.z));
+        (d.0 * e.1 - d.1 * e.0).abs() / d.0.hypot(d.1).max(1e-3) < 0.1
+    };
     let mut i = 0;
     while i + 3 < s.len() {
+        let step = if straight(i) { 3 } else { 1 };
         if in_tile(edge(i, 0.0), key) && w.map.terrain(s[i].x, s[i].y) < s[i].elevation_m - 2.0 {
             for side in [-1.0, 1.0] {
-                out.place(SceneryKind::Deck, usize::from(stone), beam(edge(i, side), edge(i + 3, side), 0.4, 1.05));
+                out.place(SceneryKind::Deck, usize::from(stone), beam(edge(i, side), edge(i + step, side), 0.4, 1.05));
             }
         }
-        i += 3;
+        i += step;
     }
 }
 
-/// Two pylons over the deepest water, each with a fan of stays to the deck either side.
-pub fn cable_stays(s: &[RoadSample], key: TileKey, w: &World, out: &mut TileScenery) {
-    let hw = RoadClass::Pass.half_width() as f32;
+/// Two pylons over the deepest water, each with a fan of stays to the deck either side, `hw` its paving's half width.
+pub fn cable_stays(s: &[RoadSample], hw: f32, key: TileKey, w: &World, out: &mut TileScenery) {
     let over: Vec<usize> = (0..s.len()).filter(|&i| w.map.terrain(s[i].x, s[i].y) < -5.0).collect();
     let (Some(&first), Some(&last)) = (over.first(), over.last()) else { return };
     if last - first <= 80 {
