@@ -119,14 +119,28 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
             }
         }
         pins.push((line.len() - 1, b.elevation_m));
-        let crossings = if plan.deck.is_some() { vec![] } else { bridges_named(&line, &land.waters, &plan.bridges) };
+        // Tunnels in samples: inside them the road doesn't follow the ground over it, and no river under the hill
+        // lifts it.
+        let last = (line.len() - 1) as f64;
+        let spans: Vec<(usize, usize)> = plan
+            .tunnels
+            .iter()
+            .map(|t| ((t.from.clamp(0.0, 1.0) * last).round() as usize, (t.to.clamp(0.0, 1.0) * last).round() as usize))
+            .filter(|(a, b)| b > a)
+            .collect();
+        let under = |m: f64| spans.iter().any(|&(a, b)| m >= a as f64 * SPACING && m <= b as f64 * SPACING);
+        let crossings: Vec<((f64, f64), f64, String)> = if plan.deck.is_some() {
+            vec![]
+        } else {
+            bridges_named(&line, &land.waters, &plan.bridges).into_iter().filter(|c| !under((c.0 .0 + c.0 .1) / 2.0)).collect()
+        };
         let mut heights = if plan.deck.is_some() {
             // A deck spans the sea at an even grade between its ends; no corner pins it.
             crate::road_alignment::steady_profile(&line, &[pins[0], pins[pins.len() - 1]])
         } else if plan.grade == Grade::Steady {
             crate::road_alignment::steady_profile(&line, &pins)
         } else {
-            crate::road_alignment::profile(&line, &pins, plan.lift, plan.max_grade, plan.smoothing, land)
+            crate::road_alignment::profile_through(&line, &pins, plan.lift, plan.max_grade, plan.smoothing, land, &spans)
         };
         let clearances: Vec<((f64, f64), f64)> = crossings.iter().map(|c| (c.0, c.1)).collect();
         heights = clear(&heights, &clearances);
@@ -140,6 +154,11 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
             road.bridge_kinds = crossings.iter().map(|c| c.2.clone()).collect();
         }
         road.surfaces = stretches(&road, plan, centres);
+        road.tunnels = spans
+            .iter()
+            .zip(plan.tunnels.iter().filter(|t| (t.to.clamp(0.0, 1.0) * last).round() > (t.from.clamp(0.0, 1.0) * last).round()))
+            .map(|(&(a, b), t)| crate::tunnel::Tunnel { start_m: a as f64 * SPACING, end_m: b as f64 * SPACING, style: t.style, name: t.name.clone() })
+            .collect();
         out.push(road);
     }
     out

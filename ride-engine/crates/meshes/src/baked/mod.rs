@@ -580,6 +580,11 @@ pub fn roads_file(map: &world::WorldMap) -> level::RoadsFile {
                     .collect(),
                 bridges: r.bridges.iter().map(|&(a, b)| [a, b]).collect(),
                 bridge_kinds: r.bridge_kinds.clone(),
+                tunnels: r
+                    .tunnels
+                    .iter()
+                    .map(|t| level::roads::Tunnel { start_m: t.start_m, end_m: t.end_m, style: t.style.name().into(), name: t.name.clone() })
+                    .collect(),
                 samples: r.samples.iter().map(|s| [s.x, s.y, s.elevation_m]).collect(),
             })
             .collect(),
@@ -599,6 +604,14 @@ pub fn roads_from(file: &level::RoadsFile) -> Result<Vec<world::road::Road>, Str
             road.reach_m = r.reach_m;
             road.bridges = r.bridges.iter().map(|b| (b[0], b[1])).collect();
             road.bridge_kinds = r.bridge_kinds.clone();
+            road.tunnels = r
+                .tunnels
+                .iter()
+                .map(|t| {
+                    let style = world::tunnel::TunnelStyle::named(&t.style).ok_or(format!("road {}: no tunnel style {}", r.id, t.style))?;
+                    Ok(world::tunnel::Tunnel { start_m: t.start_m, end_m: t.end_m, style, name: t.name.clone() })
+                })
+                .collect::<Result<_, String>>()?;
             road.surfaces = r
                 .surfaces
                 .iter()

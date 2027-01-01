@@ -31,6 +31,7 @@ pub fn route_from_json(text: &str) -> Result<Route, String> {
     route.traversals = serde_json::from_value(field("traversals")).map_err(|e| format!("traversals: {e}"))?;
     route.junctions_m = serde_json::from_value(field("junctionsM")).map_err(|e| format!("junctionsM: {e}"))?;
     route.portals_m = serde_json::from_value(field("portalsM")).map_err(|e| format!("portalsM: {e}"))?;
+    route.tunnels = serde_json::from_value(field("tunnels")).map_err(|e| format!("tunnels: {e}"))?;
     // The 1 m track, turnarounds and room, when the sender built the route (a route without them runs on its chords).
     let floats = |k: &str| -> Result<Vec<f32>, String> { serde_json::from_value(field(k)).map_err(|e| format!("{k}: {e}")) };
     route.track = floats("track")?.chunks_exact(2).map(|p| [p[0], p[1]]).collect();
@@ -53,6 +54,7 @@ pub fn route_to_json(route: &Route) -> String {
         "traversals": route.traversals,
         "junctionsM": route.junctions_m,
         "portalsM": route.portals_m,
+        "tunnels": route.tunnels,
         "profileLiftsM": route.profile_lifts(),
         "track": route.track.iter().flatten().collect::<Vec<_>>(),
         "turnaroundsM": route.turnarounds_m,

@@ -77,6 +77,13 @@ impl RoadBanks {
                     list.push(Clear { x: road.samples[i].x, y: road.samples[i].y, radius: BRIDGE_M });
                 }
             }
+            // A portal's notch has rock walls, not grassy banks.
+            for t in &road.tunnels {
+                for metres in [t.start_m, t.end_m] {
+                    let i = (road.samples.len() as i64 - 1).min(((metres / SPACING).round() as i64).max(0)) as usize;
+                    list.push(Clear { x: road.samples[i].x, y: road.samples[i].y, radius: crate::tunnel::APPROACH_M + 10.0 });
+                }
+            }
         }
         let mut clears: HashMap<i64, Vec<Clear>> = HashMap::new();
         for c in list {

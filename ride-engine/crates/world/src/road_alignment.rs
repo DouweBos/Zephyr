@@ -133,8 +133,26 @@ pub fn steady_profile(line: &[Pt], pins: &[(usize, f64)]) -> Vec<f64> {
 
 /// The road's height: the ground smoothed, plus any lift, pulled to its pinned heights and held under `max_grade`.
 pub fn profile(line: &[Pt], pins: &[(usize, f64)], lift: f64, max_grade: f64, smoothing: i64, land: &AeoliaLand) -> Vec<f64> {
+    profile_through(line, pins, lift, max_grade, smoothing, land, &[])
+}
+
+/// Samples out from a portal where the road leaves the ground for its line under the hill.
+const TUNNEL_APPROACH: usize = 12;
+
+/// `profile` with tunnels, in samples: under each the road runs on from the ground at its portals, not over the hill.
+pub fn profile_through(line: &[Pt], pins: &[(usize, f64)], lift: f64, max_grade: f64, smoothing: i64, land: &AeoliaLand, tunnels: &[(usize, usize)]) -> Vec<f64> {
     let n = line.len();
-    let ground: Vec<f64> = line.iter().map(|q| land.road_ground(q.0, q.1, lift)).collect();
+    let mut ground: Vec<f64> = line.iter().map(|q| land.road_ground(q.0, q.1, lift)).collect();
+    // A straight line from the ground well out from each portal: the approaches sink into cuttings under it.
+    for &(a, b) in tunnels {
+        let (a, b) = (a.min(n - 1), b.min(n - 1));
+        let (ea, eb) = (a.saturating_sub(TUNNEL_APPROACH), (b + TUNNEL_APPROACH).min(n - 1));
+        let (ga, gb) = (ground[ea], ground[eb]);
+        for i in ea + 1..eb {
+            let line = ga + (gb - ga) * (i - ea) as f64 / (eb - ea) as f64;
+            ground[i] = if i > a && i < b { line } else { ground[i].min(line) };
+        }
+    }
     // On a dyke's crest the road stays on it; the grade limit ramps it up on the polder side instead of into the dyke.
     let crest: Vec<Option<f64>> = line.iter().map(|q| land.crest_at(q.0, q.1)).collect();
     let on_crest = |h: Vec<f64>| -> Vec<f64> { h.iter().zip(&crest).map(|(v, c)| c.map_or(*v, |c| smax(*v, c))).collect() };

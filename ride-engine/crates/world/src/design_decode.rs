@@ -110,6 +110,22 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
             sunken.push((num(&row[0], at)?, num(&row[1], at)?));
         }
     }
+    let mut tunnels = vec![];
+    if let Some(rows) = opt(v, "tunnels").and_then(Value::as_array) {
+        for row in rows {
+            let row = array(row, at)?;
+            if row.len() < 3 {
+                return Err(format!("{at}: a tunnel is [from, to, style, name?]"));
+            }
+            let style = string(&row[2], at)?;
+            tunnels.push(crate::tunnel::TunnelPlan {
+                from: num(&row[0], at)?,
+                to: num(&row[1], at)?,
+                style: crate::tunnel::TunnelStyle::named(&style).ok_or_else(|| format!("{at}: no tunnel style {style}"))?,
+                name: row.get(3).map(|n| string(n, at)).transpose()?,
+            });
+        }
+    }
     let follow = match opt(v, "follow") {
         Some(f) => {
             object(f, at)?;
@@ -144,6 +160,7 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
             None => None,
         },
         bridges: crate::river::decode_bridges(v, at)?,
+        tunnels,
     })
 }
 

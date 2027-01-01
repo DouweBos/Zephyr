@@ -197,6 +197,8 @@ pub struct RoadPlan {
     pub deck: Option<BridgeKind>,
     /// The bridges it crosses rivers on, where the design names their kind or clearance.
     pub bridges: Vec<crate::river::RoadBridge>,
+    /// Stretches that run under the ground (spec/composites/tunnels.md).
+    pub tunnels: Vec<crate::tunnel::TunnelPlan>,
 }
 
 #[derive(Clone, Debug)]

@@ -52,8 +52,22 @@ pub struct Road {
     /// Each bridge's kind in `bridges`' order, where the design names any; none: all stone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bridge_kinds: Vec<String>,
+    /// Where it runs under the ground (spec/composites/tunnels.md).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tunnels: Vec<Tunnel>,
     /// x, y and height, metres.
     pub samples: Vec<[f64; 3]>,
+}
+
+/// A stretch of road under the ground: metres from the road's `from` end, its style (`rock` or `masonry`), its name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Tunnel {
+    pub start_m: f64,
+    pub end_m: f64,
+    pub style: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -37,6 +37,7 @@ pub mod shapes;
 pub mod surface;
 pub mod swift;
 pub mod towns;
+pub mod tunnel;
 pub mod world_map;
 
 pub use design::AeoliaDesign;

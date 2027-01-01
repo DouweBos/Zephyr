@@ -99,6 +99,8 @@ pub struct Route {
     /// Where each of Summit Isle's gates starts, route metres: the next `SPACING` metres are the gate, level, the
     /// first half at the near gate and the second at the far one (spec/composites/climb-islands.md).
     pub portals_m: Vec<f64>,
+    /// Where the route runs through a tunnel, route metres (spec/composites/tunnels.md).
+    pub tunnels: Vec<crate::tunnel::Tunnel>,
 }
 
 impl Route {
@@ -261,6 +263,12 @@ impl Route {
         let climbs = climbs(&points, is_loop);
         let steady_sections = steady_sections(&points, &climbs, is_loop);
         Self { id: id.into(), name: name.into(), style, is_loop, points, climbs, steady_sections, ..Default::default() }
+    }
+
+    /// The tunnel at `distance_m` (wrapped onto a loop), if any.
+    pub fn tunnel_at(&self, distance_m: f64) -> Option<&crate::tunnel::Tunnel> {
+        let d = self.wrap(distance_m);
+        self.tunnels.iter().find(|t| t.contains(d))
     }
 
     pub fn length_m(&self) -> f64 {

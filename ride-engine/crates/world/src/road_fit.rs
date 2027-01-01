@@ -28,7 +28,8 @@ impl RoadFit {
             let reach = sigma * 2.5;
             let cells = (reach / STEP).ceil() as i64;
             for (k, s) in road.samples.iter().enumerate() {
-                if road.is_bridge(k as f64 * SPACING) || skip(s.x, s.y) {
+                // Over water the bridge, under the hill the tunnel: neither pulls the ground to the road.
+                if road.is_bridge(k as f64 * SPACING) || road.is_tunnel(k as f64 * SPACING) || skip(s.x, s.y) {
                     continue;
                 }
                 let ci = ((s.x - e.min_x) / STEP).round() as i64;

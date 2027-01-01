@@ -101,6 +101,8 @@ pub struct Road {
     pub bridge_kinds: Vec<String>,
     /// How far either side the ground is shaped to it, metres.
     pub reach_m: f64,
+    /// Where it runs under the ground, metres from `from`.
+    pub tunnels: Vec<crate::tunnel::Tunnel>,
 }
 
 impl Road {
@@ -117,6 +119,7 @@ impl Road {
             bridges: vec![],
             bridge_kinds: vec![],
             reach_m: crate::road_builder::REACH_M,
+            tunnels: vec![],
         }
     }
 
@@ -127,6 +130,15 @@ impl Road {
     /// The kind of its `index`th bridge: stone unless the design names another.
     pub fn bridge_kind(&self, index: usize) -> &str {
         self.bridge_kinds.get(index).map_or("stone", String::as_str)
+    }
+
+    /// The tunnel `metres` lies in, if any.
+    pub fn tunnel_at(&self, metres: f64) -> Option<&crate::tunnel::Tunnel> {
+        self.tunnels.iter().find(|t| t.contains(metres))
+    }
+
+    pub fn is_tunnel(&self, metres: f64) -> bool {
+        self.tunnel_at(metres).is_some()
     }
 
     pub fn is_bridge(&self, metres: f64) -> bool {

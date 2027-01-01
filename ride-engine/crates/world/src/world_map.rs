@@ -16,6 +16,7 @@ use crate::segments::{self, RouteSegment, Segment};
 use crate::surface::{cover, village_centres, RoadSurface, SurfaceStretch};
 use crate::swift::{remainder, smax, smin, smoothstep};
 use crate::towns::Town;
+use crate::tunnel::Tunnel;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -25,6 +26,8 @@ pub const REACH_M: f64 = 90.0;
 pub const CELL_M: f64 = 64.0;
 pub const BASIN_RADIUS_M: f64 = 650.0;
 pub const QUAY_WIDTH_M: f64 = 9.0;
+/// How far past the shoulder a portal's notch reaches the hillside, metres (inside its headwall's wings).
+pub const NOTCH_M: f64 = 3.0;
 
 pub fn key(cx: i64, cy: i64) -> i64 {
     (cx << 32) | (cy as i32 as u32 as i64)
@@ -58,6 +61,10 @@ pub struct RoadHit {
     pub path_verge_m: f64,
     /// In a sunken lane (a holle weg) between steep banks.
     pub sunken: bool,
+    /// Inside a tunnel's portal zone: the ground here is the hill over the road, not cut to it.
+    pub tunnel: bool,
+    /// How fully this is in a portal's notch (`tunnel::notch`), 0 on open road.
+    pub notch: f64,
 }
 
 impl RoadHit {
@@ -174,6 +181,11 @@ impl WorldMap {
         let mut index: HashMap<i64, Vec<(usize, usize)>> = HashMap::new();
         for road in &roads {
             for i in 0..road.samples.len().saturating_sub(1) {
+                // Deep in a tunnel the road is no roadside to the ground over it: the hill grows as if it weren't there.
+                let deep = road.tunnels.iter().any(|t| t.depth(i as f64 * SPACING) > crate::tunnel::PORTAL_ZONE_M && t.depth((i + 1) as f64 * SPACING) > crate::tunnel::PORTAL_ZONE_M);
+                if deep {
+                    continue;
+                }
                 let (a, b) = (road.samples[i], road.samples[i + 1]);
                 for cx in cell(smin(a.x, b.x) - REACH_M)..=cell(smax(a.x, b.x) + REACH_M) {
                     for cy in cell(smin(a.y, b.y) - REACH_M)..=cell(smax(a.y, b.y) + REACH_M) {
@@ -233,6 +245,8 @@ impl WorldMap {
                     along_m: along,
                     path_verge_m: road.path_verge_m(along, side),
                     sunken: road.stretch(along).is_some_and(|s| s.sunken),
+                    tunnel: road.is_tunnel(along),
+                    notch: if road.tunnels.is_empty() { 0.0 } else { crate::tunnel::notch(&road.tunnels, along) },
                 });
             }
         }
@@ -250,6 +264,10 @@ impl WorldMap {
         if (self.decks.contains_key(&road.road) || road.bridge) && raw < road.elevation_m - 1.5 {
             return raw;
         }
+        // Under the hill the ground stays the hill's.
+        if road.tunnel {
+            return raw;
+        }
         let class = self.roads[road.road].road_class;
         // On a dyke's crest the dyke is the road's bank: the road shapes only the crest, and digs no ditch.
         let on_crest = {
@@ -265,7 +283,11 @@ impl WorldMap {
         if on_crest && self.land().crest_at(x, y).is_none() {
             return raw;
         }
-        let bank = if on_crest { SHOULDER_M + 1.0 } else { SHOULDER_M + smin(REACH_M - SHOULDER_M, easy + (steep - easy) * cut) };
+        let mut bank = if on_crest { SHOULDER_M + 1.0 } else { SHOULDER_M + smin(REACH_M - SHOULDER_M, easy + (steep - easy) * cut) };
+        // Towards a portal the cutting narrows to a steep notch the headwall stands across.
+        if road.notch > 0.0 && raw > road.elevation_m {
+            bank += (SHOULDER_M + NOTCH_M - bank) * road.notch;
+        }
         let w = smoothstep(bank, SHOULDER_M, road.roadside_m());
         let sink = if road.surface == RoadSurface::Boardwalk { 0.85 } else { 0.12 };
         let h = self.harbour_basin(x, y, raw + (road.elevation_m - sink - raw) * w + rise);
@@ -424,6 +446,7 @@ impl WorldMap {
             return self.route_through_gates(id, name, style, traversals, is_loop);
         }
         let (mut samples, mut laid, mut joins): (Vec<RoadSample>, Vec<SurfaceStretch>, Vec<f64>) = (vec![], vec![], vec![]);
+        let mut bores: Vec<Tunnel> = vec![];
         let mut road_m = 0.0;
         for &t in traversals {
             let road = &self.roads[t.road];
@@ -439,6 +462,7 @@ impl WorldMap {
                 let b = if t.forward { s.end_m } else { road.length_m() - s.start_m };
                 laid.push(SurfaceStretch::new(offset + a, offset + b, s.surface, s.name.clone(), s.half_width));
             }
+            bores.extend(laid_tunnels(road, t.forward, offset));
             if samples.is_empty() {
                 samples.extend(next);
             } else {
@@ -469,6 +493,7 @@ impl WorldMap {
         let scaled: Vec<SurfaceStretch> =
             laid.into_iter().map(|s| SurfaceStretch { start_m: scale(s.start_m), end_m: scale(s.end_m), ..s }).collect();
         route.surfaces = cover(&scaled, length, ROAD_HALF_WIDTH);
+        route.tunnels = bores.into_iter().map(|t| Tunnel { start_m: scale(t.start_m), end_m: scale(t.end_m), ..t }).collect();
         route.junctions_m = (if is_loop { &joins[..] } else { &joins[1.min(joins.len())..] }).iter().map(|&j| scale(j)).collect();
         // Where the route rides back down the road it came up: a dead end's turnaround.
         let n = traversals.len();
@@ -515,6 +540,7 @@ impl WorldMap {
         // Each piece's dense samples and the road metres it starts at; laid surfaces and joins in road metres.
         let (mut pieces, mut starts): (Vec<Vec<RoadSample>>, Vec<f64>) = (vec![vec![]], vec![0.0]);
         let (mut laid, mut joins, mut road_m): (Vec<SurfaceStretch>, Vec<f64>, f64) = (vec![], vec![], 0.0);
+        let mut bores: Vec<Tunnel> = vec![];
         for &t in traversals {
             joins.push(road_m);
             if self.portal(t.road).is_some() {
@@ -533,6 +559,7 @@ impl WorldMap {
                 let b = if t.forward { s.end_m } else { road.length_m() - s.start_m };
                 laid.push(SurfaceStretch::new(road_m + a, road_m + b, s.surface, s.name.clone(), s.half_width));
             }
+            bores.extend(laid_tunnels(road, t.forward, road_m));
             road_m += road.length_m();
             let piece = pieces.last_mut().expect("a piece");
             if piece.is_empty() {
@@ -585,6 +612,7 @@ impl WorldMap {
         let scaled: Vec<SurfaceStretch> =
             laid.into_iter().map(|s| SurfaceStretch { start_m: scale(s.start_m), end_m: scale(s.end_m), ..s }).collect();
         route.surfaces = cover(&scaled, length, ROAD_HALF_WIDTH);
+        route.tunnels = bores.into_iter().map(|t| Tunnel { start_m: scale(t.start_m), end_m: scale(t.end_m), ..t }).collect();
         route.junctions_m = (if is_loop { &joins[..] } else { &joins[1.min(joins.len())..] }).iter().map(|&j| scale(j)).collect();
         let n = traversals.len();
         route.turnarounds_m = (0..n)
@@ -608,6 +636,17 @@ impl WorldMap {
         route.segments = segs;
         route
     }
+}
+
+/// A road's tunnels ridden one way, in road metres from `offset`.
+fn laid_tunnels(road: &Road, forward: bool, offset: f64) -> Vec<Tunnel> {
+    road.tunnels
+        .iter()
+        .map(|t| {
+            let (a, b) = if forward { (t.start_m, t.end_m) } else { (road.length_m() - t.end_m, road.length_m() - t.start_m) };
+            Tunnel { start_m: offset + a, end_m: offset + b, ..t.clone() }
+        })
+        .collect()
 }
 
 /// The road joining `a` to `b` a route takes: one not ridden yet where two join the same pair.
