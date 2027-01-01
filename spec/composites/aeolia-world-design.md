@@ -304,6 +304,7 @@ Status: observed
 - Walls may reach 22%, on lanes and for at most 1.5 km; steeper than 16% elsewhere is a warning. This re-decides "walls stay at 14% at most" (2026-12-29), for the Limburg walls. (confirmed by Douwe, 2027-01-01)
 - The island's extent is part of its design, and the climb islands moor 5 km beyond it. (confirmed by Douwe, 2027-01-01)
 - Rivers and canals may stand above the land behind banks (bed, waterline, inner slope, crest at its freeboard, land-side slope), roads along them ride the crest, water shows only inside its banks and runs at its flow; mountain rivers fall with the land and lakes may drain by an outflow; narrow water is never filled in; every river edit is an island-tool command, validated. (confirmed by Douwe, 2027-01-01)
+- Until the map is frozen, a pass redraws the whole island rather than bolting blocks onto it, and asks first how far it may go; size is free, as the level streams versioned tiles. The design rules a pass is judged against are in [Designing Aeolia's map](../../docs/MAP-DESIGN.md). (confirmed by Douwe, 2027-01-02)
 - The design is edited in an island editor that agents can drive too, every edit a CLI command and an MCP tool ([Island editor](island-editor.md)). (confirmed by Douwe, 2026-12-29)
 
 ## Interactions

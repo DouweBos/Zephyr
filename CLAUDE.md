@@ -86,6 +86,7 @@ scripts/zephyr-island serve --open                       # the editor app in a b
 - Its model is tested by `cargo test -p island` in `ride-engine/`, which also replays the frozen transcript of the retired Swift tool (`ride-engine/tests/golden/island/`).
 - `ZEPHYR_AEOLIA_DESIGN=<file>` makes the world read another design (the app, ZephyrKit and the island tool's previews; `TEST_RUNNER_ZEPHYR_AEOLIA_DESIGN` for xcodebuild's tests), to render an edited copy without touching the shipped file.
 - Experiment on a copy under `/tmp` and keep edits to the real design to deliberate ones.
+- Map design passes follow `docs/MAP-DESIGN.md` (what a good map entails, and the checklist to run before showing a render).
 - Assets: `zephyr-island assets list|show <id>|check [<id>]|snapshot <id> [--variant v] [--angle a] [--compare <id>] [--out png]` (MCP `assets_*`) lists the world's model files (`world/assets/generated/`, modelled ones in `world/assets/models/<category>/<id>.glb` with `_mid`/`_far` levels and a `<id>.json` sidecar), vets them against the budgets (`assets check` exits 3 on errors: run it on a new model file before the world uses it) and renders stills of them through the ride engine's renderer (`viewer::stage`), by id or by the `<kind>-<variant>` a file stands in for (`house-2`).
 
 ## ZephyrAuth

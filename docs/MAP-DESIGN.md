@@ -1,0 +1,60 @@
+# Designing Aeolia's map
+
+The rules a map pass is judged against: read before drawing, and check each render against them before showing it. Douwe's decisions are marked with the date; the rest are the reviewer's standing critiques, written down so a pass needs fewer rounds. The spec ([Aeolia world design](../spec/composites/aeolia-world-design.md)) says what's built; this says what good looks like.
+
+## Process
+
+- **Redraw, don't bolt on.** Until Douwe says the map is frozen, a pass may reshape the whole outline, move regions and retire routes, segments and places. Adding a new rectangular block or peninsula to today's island is the wrong answer (Douwe, 2027-01-02).
+- **Ask how far a pass may go** before starting one, and say what the pass will and won't move.
+- **Work on a copy** (`--design`/`ZEPHYR_ISLAND_DESIGN` under the worktrees folder), never the shipped design, until the pass is agreed.
+- **Judge your own render first.** Before showing a map, go through the checklist at the end and fix what fails; list what still fails and why.
+- **Size is free.** Area isn't a constraint; the engine streams versioned tiles (Douwe, 2027-01-01). Don't shrink or fold real places to save space.
+- **After release** the map grows without breaking existing routes and segments; that rule isn't in force yet.
+
+## Where things come from
+
+- **Prefer Dutch when the Netherlands has it** (Douwe, 2027-01-01): flats and polders from the Amsterdam polders (the Ronde Hoep and the Amstel), hills from Limburg (Heuvelland). Everything else comes from abroad; the app isn't Dutch throughout.
+- **Real places at 1:1** where a real route is the point (the Argolic Gulf from Xiropigado to Nafplio and Epidaurus, the Golden Gate into the Marin Headlands, the Ronde Hoep and the Amstel into Amsterdam). Keep their shape, grades and distances; rotating a whole piece is allowed.
+- **Names:** real names where a place is part of a real route, invented ones otherwise (Douwe, 2027-01-01). Inspired-by regions (New York, Cork, Athens, the redwoods) get invented names and may take liberties.
+- **Climate isn't realistic island-wide:** neighbouring regions may have very different climates, as long as the transition between them is believable.
+- **Respectful** treatment of real towns and landmarks; no parody.
+
+## One landmass
+
+- **It reads as one real place, not a collage.** Someone seeing the outline cold should take it for a real island.
+- **No straight coastlines, rectangles or ruler edges.** No coast run, region border or polder block with a straight edge over about 1 km unless it's a real man-made line (a dyke, a canal, a quay).
+- **No appendages.** No region that sticks out of the island as a slab, arm or box; each region sits inside the outline with land or water round it that explains it.
+- **Regions join through geography**, never a seam: a ridge, a valley, a river, a pass, a cape, a bay, a change of height. The look blends across the border (climate border widths).
+- **The outline tells its story.** Capes where hard rock reaches the sea, bays where soft ground or rivers meet it, dunes on the windward flats, cliffs on the high coasts, estuaries at river mouths, islets off headlands.
+- **Rain shadow and height make sense.** Dry country sits in the lee of the spine or at height; lush country on the windward side and in valleys; snow only on the highest ground.
+- **Neighbours make sense.** Don't put two famous real places side by side where their juxtaposition jars (San Francisco's Marina beside a Greek fishing village); separate them with invented land, water or a ridge, or give each its own coast.
+- **Real windows blend out.** A real 1:1 piece blends into invented coast over a band (500 m or more) at its edges, so its window's box never shows.
+
+## Variety and riding
+
+- **Variety over the whole island,** by area: no one kind of country (flat polder, say) over about a quarter of the land. Compare against a big game world's combined worlds, not a single map.
+- **Flats aren't a grid.** Polder roads follow dykes, rivers and old lines; a few turns square, but the network isn't graph paper. Put interest along the flats: rivers, villages, windmills, dykes, water.
+- **Every region has a reason to ride it:** a signature climb, sprint, loop or view, and at least one route that starts or ends in it.
+- **Roads are physically plausible** (Douwe, 2027-01-01): no glass bridges, floating decks or roads through the sky. Bridges cross water or valleys on piers; tunnels go through real hills; grades match the terrain under them.
+- **Real climbs keep their real numbers.** Where generated terrain can't give a real climb its height or grade, record it as an engine gap (terrain import), not a compromise in the route.
+- **Routes in every length and style** (the portfolio rules in the spec): flat loops for easy rides, walls, long climbs, crits, epics.
+- **Connections, not dead ends:** regions link by more than one road where the geography allows, so loops exist.
+
+## Rendering the map for review
+
+- **Labels readable:** no piled-up names; show junction names only when zoomed in; town names over road names.
+- **Water reads as water:** depth from the coast, no blocky wedges.
+- **Show the whole island and zooms at every former seam** and at each real piece.
+
+## Checklist before showing a map
+
+1. Would someone take the outline for a real island? Any slab, box or arm?
+2. Any straight coast or region edge over 1 km that isn't a real dyke, canal or quay?
+3. Does each region join its neighbours through a ridge, valley, river, pass or bay?
+4. Do climate and height make sense (dry in the lee, snow only up high)?
+5. Any jarring neighbours among the real places?
+6. Do the real 1:1 pieces keep their shape, and does their window blend out?
+7. Is any kind of country over about a quarter of the land? Are the flats a grid?
+8. Does every region have a reason to ride it and a route through it?
+9. Are all roads physically plausible, with real climbs at real numbers (or an engine gap logged)?
+10. Are the labels and water clean in the render?
