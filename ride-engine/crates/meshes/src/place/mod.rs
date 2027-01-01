@@ -17,7 +17,7 @@ pub mod region;
 pub mod road_edges;
 pub mod scenery;
 pub mod sea;
-mod seafront;
+pub mod seafront;
 pub mod town;
 pub mod town_plan;
 mod town_yards;

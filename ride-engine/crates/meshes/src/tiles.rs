@@ -3,7 +3,7 @@
 
 use crate::drawn_ground::smoothstep;
 use crate::mesh::WorldMesh;
-use crate::scenery::TileScenery;
+use crate::scenery::{SceneryInstance, SceneryKind, TileScenery};
 use crate::simd::{normalize, v2, v3, V2, V3};
 use crate::World;
 use std::collections::BTreeSet;
@@ -279,7 +279,54 @@ pub fn build(key: TileKey, w: &World) -> TileGeometry {
     let ditches = crate::water::ditches(key, w);
     tile.water.append(&ditches, &crate::simd::M4::IDENTITY);
     tile.scenery = w.level.as_ref().and_then(|l| l.scenery(key, w)).unwrap_or_else(|| scenery(key, w));
+    if key.level == 2 {
+        skyline(key, w, &mut tile.scenery);
+    }
     tile
+}
+
+/// Whether a placement is a landmark a rider steers by (a windmill, the lighthouse, a church tower or chapel, a fort,
+/// a refuge, a market hall, a summit's mast or weather station, a climb's chapel, the seafront's wheel): drawn in the
+/// far tiles too, so it stands on the skyline from kilometres off.
+pub fn is_landmark(kind: SceneryKind, variant: u8) -> bool {
+    use SceneryKind::*;
+    match kind {
+        Windmill | Lighthouse | SummitTower | Belfry | Chapel | Beacon | Fort | Refuge | MarketHall => true,
+        ClimbFeature => variant == crate::place::climb_villages::ClimbFeature::Chapel as u8,
+        HarbourProp => variant as usize == crate::place::seafront::FERRIS_WHEEL,
+        _ => false,
+    }
+}
+
+/// A far tile's landmarks, as the near tiles place them (the level's, or the generator's), drawn there as their far
+/// models until the near tiles come in with the same.
+pub fn skyline(key: TileKey, w: &World, out: &mut TileScenery) {
+    // A far tile has the summit's mast of its own (`place::climb::summit_stations`).
+    let keep = |i: &SceneryInstance| is_landmark(i.kind, i.variant) && i.kind != SceneryKind::SummitTower;
+    let mut marks = match w.level.as_ref().filter(|l| l.covers(key)) {
+        Some(l) => l.skyline(key, keep),
+        None => {
+            let mut placed = TileScenery::default();
+            crate::place::scenery::landmarks(key, w, &mut placed);
+            crate::place::town_plan::place(key, w, &mut placed);
+            crate::place::climb_villages::climb_one_offs(key, w, &mut placed);
+            placed.instances.into_iter().filter(keep).collect()
+        }
+    };
+    // In one order whichever way they came, so a level's far tile is the generator's.
+    let order = |i: &SceneryInstance| {
+        let o = i.transform.cols[3];
+        (i.kind as u8, i.variant, o.x.to_bits(), o.z.to_bits(), o.y.to_bits())
+    };
+    marks.sort_by_key(order);
+    marks.dedup_by_key(|i| order(i));
+    // Not where the far tile already stands one of its own (a town's hall in its skyline).
+    let own = |m: &SceneryInstance| {
+        let o = m.transform.cols[3];
+        out.instances.iter().any(|i| i.kind == m.kind && { let p = i.transform.cols[3]; (p.x - o.x).hypot(p.z - o.z) < 20.0 })
+    };
+    marks.retain(|m| !own(m));
+    out.instances.extend(marks);
 }
 
 /// Everything the generator places in a tile: `placed`, then a near tile's clutter scattered from the cover classes.

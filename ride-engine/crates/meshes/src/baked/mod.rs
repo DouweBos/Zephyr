@@ -255,6 +255,21 @@ impl Baked {
         inner(key.min_y()).all(|y| inner(key.min_x()).all(|x| self.class(x, y) != TileClass::Generated))
     }
 
+    /// The placements the near tiles draw inside `key` that `keep` picks, as level 1 stands them: a far tile's
+    /// landmarks (`tiles::skyline`).
+    pub fn skyline(&self, key: TileKey, keep: impl Fn(&SceneryInstance) -> bool) -> Vec<SceneryInstance> {
+        let mut out = vec![];
+        for y in span(key.min_y(), key.size()) {
+            for x in span(key.min_x(), key.size()) {
+                let placed = self.load_placed(x, y);
+                for i in placed.instances.iter().filter(|i| i.levels.contains(&1) && key.contains(i.at[0] as f64, i.at[1] as f64)) {
+                    out.extend(encode::scenery(i, 1).filter(&keep));
+                }
+            }
+        }
+        out
+    }
+
     fn load_placed(&self, x: i64, y: i64) -> Arc<Placed> {
         self.placed.lock().unwrap().get_or((x, y), || {
             let text = self.store.read(&instances_path(x, y)).map(|b| String::from_utf8_lossy(&b).into_owned());

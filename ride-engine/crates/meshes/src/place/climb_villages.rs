@@ -122,6 +122,15 @@ pub fn climb_villages(key: TileKey, w: &World, out: &mut TileScenery) {
     }
 }
 
+/// Every climb island's one-offs (chapel, terrace, pass sign) in the tile, at any level: a far tile's skyline.
+pub fn climb_one_offs(key: TileKey, w: &World, out: &mut TileScenery) {
+    for island in &w.map.islands {
+        if let Some(road) = climb_road(w, island) {
+            climb_features(island, road, key, w, out);
+        }
+    }
+}
+
 fn heading_at(s: &[RoadSample], i: usize) -> f64 {
     let (a, b) = (s[i.saturating_sub(1)], s[(s.len() - 1).min(i + 1)]);
     (b.y - a.y).atan2(b.x - a.x)
