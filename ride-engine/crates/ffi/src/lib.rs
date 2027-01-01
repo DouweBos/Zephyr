@@ -102,6 +102,18 @@ pub unsafe extern "C" fn ride_engine_resize(engine: *mut RideEngine, width: u32,
     }
 }
 
+/// The render quality from the next frame: 0 Full, 1 Balanced, 2 Saver (ride_core's `QualityTier`; anything else is
+/// Saver). The devices step down with heat and Low Power Mode.
+///
+/// # Safety
+/// `engine` must be live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_engine_set_quality(engine: *mut RideEngine, tier: u8) {
+    if let Some(engine) = unsafe { engine.as_mut() } {
+        engine.engine.set_quality(ride_core::QualityTier::from_u8(tier));
+    }
+}
+
 /// Draws a frame. 0 when drawn, -1 when not (`ride_engine_last_error` says why; a skipped frame is normal).
 ///
 /// # Safety

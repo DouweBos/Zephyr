@@ -17,6 +17,9 @@ void ride_engine_destroy(RideEngine *engine);
 /// the atmosphere and an event's course. The world itself the engine builds (ride_engine_build_world).
 void ride_engine_feed(RideEngine *engine, const uint8_t *bytes, size_t length);
 void ride_engine_resize(RideEngine *engine, uint32_t width, uint32_t height);
+/// The render quality from the next frame: 0 Full (60 Hz, full resolution), 1 Balanced (60 Hz, lower resolution),
+/// 2 Saver (30 Hz, lower still, no ground cover); anything else is Saver.
+void ride_engine_set_quality(RideEngine *engine, uint8_t tier);
 /// 0 when a frame was drawn, -1 when not (see ride_engine_last_error).
 /// `interval_ms`: time since the last frame, for dynamic resolution; 0 or less leaves the scale as it is.
 int32_t ride_engine_render(RideEngine *engine, float interval_ms);

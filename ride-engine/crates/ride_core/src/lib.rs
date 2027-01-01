@@ -6,6 +6,7 @@ pub mod dress;
 pub mod gates;
 mod hosted;
 pub mod live;
+mod quality;
 mod resolution;
 #[cfg(not(target_arch = "wasm32"))]
 mod still;
@@ -19,6 +20,7 @@ pub mod world_source;
 pub mod world_stream;
 
 pub use live::{LiveRide, RideOptions, RideState};
+pub use quality::QualityTier;
 pub use resolution::DynamicResolution;
 use render::{Renderer, Scene};
 
