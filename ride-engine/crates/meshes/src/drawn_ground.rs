@@ -102,13 +102,30 @@ pub fn surface(x: f64, y: f64, w: &World, ground: Option<&DrawnGround>, lift: f6
     let below = ground.map_or_else(|| w.map.height(x, y), |g| g.sample(x, y).0);
     let Some(hit) = w.map.nearest_road(x, y) else { return below };
     let road = &w.map.roads[hit.road];
-    let last = road.samples.len() - 1;
-    let i = (hit.along_m / SPACING) as usize;
-    let (cut_from, cut_to) = crate::pieces::trims(w)[road.id];
-    let (from, to) = ((i.saturating_sub(2) as f64 * SPACING).max(cut_from), (last.min(i + 3) as f64 * SPACING).min(road.length_m() - cut_to));
-    let mut ribbon = WorldMesh::default();
-    crate::road_mesh::span(road, from, to, lift, &crate::pieces::change::by_road(w)[road.id], &mut ribbon);
-    let mut top = ribbon.top(x as f32, -y as f32);
+    // Near a road's end the roads meeting there are drawn under it too, where no junction piece joins them.
+    let end = if hit.along_m < 30.0 { Some(&road.from) } else if hit.along_m > road.length_m() - 30.0 { Some(&road.to) } else { None };
+    let mut top: Option<f32> = None;
+    for r in w.map.roads.iter().filter(|r| r.id == road.id || end.is_some_and(|j| &r.from == j || &r.to == j)) {
+        let last = r.samples.len() - 1;
+        let i = if r.id == road.id {
+            (hit.along_m / SPACING) as usize
+        } else {
+            (0..=last).min_by(|&a, &b| {
+                let d = |k: usize| (r.samples[k].x - x).hypot(r.samples[k].y - y);
+                d(a).total_cmp(&d(b))
+            }).unwrap_or(0)
+        };
+        let (cut_from, cut_to) = crate::pieces::trims(w)[r.id];
+        let (from, to) = ((i.saturating_sub(2) as f64 * SPACING).max(cut_from), (last.min(i + 3) as f64 * SPACING).min(r.length_m() - cut_to));
+        if from >= to {
+            continue;
+        }
+        let mut ribbon = WorldMesh::default();
+        crate::road_mesh::span(r, from, to, lift, &crate::pieces::change::by_road(w)[r.id], &mut ribbon);
+        if let Some(t) = ribbon.top(x as f32, -y as f32) {
+            top = Some(top.map_or(t, |v| v.max(t)));
+        }
+    }
     // Through a junction the piece is what's drawn.
     for (centre, mesh) in crate::pieces::junction_mesh::meshes(w, lift).iter() {
         if (centre.0 - x).hypot(centre.1 - y) < 80.0 {
