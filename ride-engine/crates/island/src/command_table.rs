@@ -5,6 +5,7 @@ use crate::editor::PLACEABLE_LANDMARKS;
 use crate::lookup::COAST_KINDS;
 use world::design::{Biome, BridgeKind, TownKind};
 use world::road::RoadClass;
+use world::tunnel::TunnelStyle;
 
 fn road_settings() -> Vec<Param> {
     vec![
@@ -124,6 +125,25 @@ fn edits() -> Vec<Command> {
             req("index", Integer, "The point's index in its path."),
             p("radius", Number, "Bend radius, metres (0: the road's own)."),
             p("pin", Number, "Height the road passes this corner at, metres (0: none)."),
+        ]),
+        command("add-tunnel", E, "Run a stretch of a road under the ground, with a portal at each end.", vec![
+            req("road", String, "The road's name."),
+            req("from", Number, "Where it starts, metres along the road from its from end."),
+            req("to", Number, "Where it ends, metres along the road from its from end."),
+            p("style", one_of(&TunnelStyle::NAMES), "rock: a shotcrete collar in a rock face, white lamps (default); masonry: an ashlar headwall and arch, sodium lamps."),
+            p("name", String, "Its name."),
+        ]),
+        command("set-tunnel", E, "Move a road's tunnel, or change its style or name (an empty name clears it).", vec![
+            req("road", String, "The road's name."),
+            req("index", Integer, "The tunnel's index on the road, from 0, in order along it."),
+            p("from", Number, "Where it starts, metres along the road."),
+            p("to", Number, "Where it ends, metres along the road."),
+            p("style", one_of(&TunnelStyle::NAMES), "rock or masonry."),
+            p("name", String, "Its name."),
+        ]),
+        command("remove-tunnel", E, "Remove one of a road's tunnels.", vec![
+            req("road", String, "The road's name."),
+            req("index", Integer, "The tunnel's index on the road, from 0."),
         ]),
         command("paint-region", E,
                 "Paint land cover: a new region over a polygon; unset ground settings come from the region under its middle.",

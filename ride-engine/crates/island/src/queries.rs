@@ -254,6 +254,9 @@ fn road(name: &str, editor: &Editor) -> R<Json> {
             [s.first(), s.last()].into_iter().flatten().map(|e| Json::numbers(&[e.x / 1000.0, e.y / 1000.0, e.elevation_m.round()])).collect();
         out.put("ends", Json::array(ends));
         out.put("bridges", Json::array(road.bridges.iter().map(|b| Json::numbers(&[b.0.round(), b.1.round()])).collect()));
+        if !road.tunnels.is_empty() {
+            out.put("tunnels", crate::tunnels::listing(road, &p));
+        }
     } else {
         out.put("built", Json::bool(false));
     }
@@ -303,14 +306,20 @@ fn profile(args: &Json, editor: &Editor) -> R<Json> {
     if let Some(river) = args.str_at("river") {
         return crate::river_queries::profile(river, step, editor);
     }
+    let mut tunnels = None;
     let points = if let Some(road) = args.str_at("road") {
+        tunnels = p.road(road).filter(|r| !r.tunnels.is_empty()).map(crate::tunnels::stretches);
         p.profile_road(road, step).ok_or_else(|| format!("no road called {road}"))?
     } else if let Some(route) = args.str_at("route") {
         p.profile_route(route, step).ok_or_else(|| format!("no route {route}, or it doesn't resolve"))?
     } else {
         return Err("profile needs road or route".into());
     };
-    Ok(profile_json(points.iter().map(|q| [q.distance_m, q.elevation_m, q.ground_m])))
+    let mut out = profile_json(points.iter().map(|q| [q.distance_m, q.elevation_m, q.ground_m]));
+    if let Some(t) = tunnels {
+        out.put("tunnels", t);
+    }
+    Ok(out)
 }
 
 pub fn profile_step(args: &Json) -> f64 {

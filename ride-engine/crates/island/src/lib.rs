@@ -31,6 +31,7 @@ mod river_queries;
 pub mod serve;
 pub mod shipped;
 pub mod tool;
+pub mod tunnels;
 pub mod validation;
 mod validation_more;
 pub mod world_routes;

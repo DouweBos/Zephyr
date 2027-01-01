@@ -77,6 +77,7 @@ pub fn check(editor: &Editor) -> Vec<Issue> {
     issues.extend(landmarks(&design, &preview));
     issues.extend(bridges(&design, &preview));
     issues.extend(crate::river_checks::check(&preview));
+    issues.extend(crate::tunnels::check(&design, &preview));
     issues
 }
 

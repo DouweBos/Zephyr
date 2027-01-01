@@ -12,14 +12,15 @@ pub fn crossings(p: &Preview, crossing_m: f64, junction_clear_m: f64) -> Vec<Iss
     let key = |cx: i64, cy: i64| (cx << 32) | (cy as i32 as u32 as i64);
     let mut grid: HashMap<i64, Vec<(usize, f64, f64)>> = HashMap::new();
     for road in &p.roads {
-        for s in &road.samples {
+        // A road deep in a tunnel passes under whatever crosses the hill above it.
+        for (_, s) in road.samples.iter().enumerate().filter(|(k, _)| !crate::tunnels::under(road, *k as f64 * world::route::SPACING)) {
             grid.entry(key((s.x / cell).floor() as i64, (s.y / cell).floor() as i64)).or_default().push((road.id, s.x, s.y));
         }
     }
     let mut reported: HashSet<(usize, usize)> = HashSet::new();
     let mut out = vec![];
     for a in &p.roads {
-        for s in &a.samples {
+        for (_, s) in a.samples.iter().enumerate().filter(|(k, _)| !crate::tunnels::under(a, *k as f64 * world::route::SPACING)) {
             let (cx, cy) = ((s.x / cell).floor() as i64, (s.y / cell).floor() as i64);
             for dx in -1..=1 {
                 for dy in -1..=1 {

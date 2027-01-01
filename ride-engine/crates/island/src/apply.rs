@@ -204,6 +204,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             })?;
         }
         River(r) => crate::river_apply::apply(r, doc)?,
+        AddTunnel { .. } | SetTunnel { .. } | RemoveTunnel { .. } => crate::tunnels::apply(edit, doc)?,
         _ => crate::apply_more::apply(edit, doc)?,
     }
     Ok(())

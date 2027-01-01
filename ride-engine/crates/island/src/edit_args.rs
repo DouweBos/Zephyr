@@ -19,6 +19,9 @@ impl Edit {
             InsertRoadPoint { .. } => "insert-road-point",
             RemoveRoadPoint { .. } => "remove-road-point",
             SetRoadPoint { .. } => "set-road-point",
+            AddTunnel { .. } => "add-tunnel",
+            SetTunnel { .. } => "set-tunnel",
+            RemoveTunnel { .. } => "remove-tunnel",
             PaintRegion { .. } => "paint-region",
             SetRegion { .. } => "set-region",
             RemoveRegion { .. } => "remove-region",
@@ -175,6 +178,25 @@ impl Edit {
                 put("index", i(*index));
                 put("radius", num(*radius));
                 put("pin", num(*pin));
+            }
+            AddTunnel { road: r, from, to, style, name } => {
+                put("road", s(r));
+                put("from", n(*from));
+                put("to", n(*to));
+                put("style", s(style));
+                put("name", str(name));
+            }
+            SetTunnel { road: r, index, from, to, style, name } => {
+                put("road", s(r));
+                put("index", i(*index));
+                put("from", num(*from));
+                put("to", num(*to));
+                put("style", str(style));
+                put("name", str(name));
+            }
+            RemoveTunnel { road: r, index } => {
+                put("road", s(r));
+                put("index", i(*index));
             }
             PaintRegion { polygon, settings } => {
                 put("polygon", points(polygon));
