@@ -12,7 +12,7 @@ use super::rider::{Look, Paints};
 use crate::lod::{self, Lod};
 use crate::mesh::{GpuMesh, Material, Vertex};
 
-/// A bike model's index lists, the same for every rider (only the paint in the vertices differs).
+/// A bike piece's index lists, the same for every rider (only the paint in the vertices differs).
 pub struct Shared {
     indices: wgpu::Buffer,
     count: u32,
@@ -45,19 +45,6 @@ pub fn prepare(library: &assets::Library) {
             });
         }
     });
-}
-
-fn share(device: &wgpu::Device, p: &assets::Primitive, levels: &[lod::Level]) -> Shared {
-    use wgpu::util::DeviceExt;
-    Shared {
-        indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("bike"),
-            contents: bytemuck::cast_slice(&p.indices),
-            usage: wgpu::BufferUsages::INDEX,
-        }),
-        count: p.indices.len() as u32,
-        lods: lod::upload(device, levels),
-    }
 }
 
 /// The rider's pieces (RiderAvatar.pieces): body, rear wheel, front wheel, crank, then thigh, shin and shoe per leg.
@@ -107,7 +94,7 @@ fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
 pub fn parts(
     device: &wgpu::Device,
     library: &assets::Library,
-    shared: &mut HashMap<String, Vec<Shared>>,
+    shared: &mut HashMap<String, Shared>,
     index: usize,
     paints: &Paints,
     look: Option<&Look>,
@@ -150,41 +137,96 @@ pub fn parts(
     };
     let mut out = Vec::new();
     for (piece, names) in PARTS {
-        for &name in names {
-            let file = part_file(library, name, rims, frame_model);
-            let Some(model) = library.model(&file) else { continue };
-            let offset = if name == "pedal" { PEDAL } else { Vec3::ZERO };
-            let merged = model.merged();
-            let shared = shared.entry(file).or_insert_with_key(|file| {
+        // All of a piece's files and materials in one mesh: a draw per piece, not one per material.
+        let files: Vec<(String, Vec3)> = names
+            .iter()
+            .map(|&name| (part_file(library, name, rims, frame_model), if name == "pedal" { PEDAL } else { Vec3::ZERO }))
+            .filter(|(file, _)| library.has(file))
+            .collect();
+        let models: Vec<(Vec<assets::Primitive>, Vec3, Levels)> = files
+            .iter()
+            .filter_map(|(file, offset)| {
+                let merged = library.model(file)?.merged();
                 let levels = levels(library, file, &merged);
-                merged.iter().zip(levels.iter()).map(|(p, l)| share(device, p, l)).collect()
-            });
-            for (p, s) in merged.iter().zip(shared.iter()) {
-                if let Some(mesh) = gpu_mesh(device, p, s, offset, |at| unorm(colour(&p.material, at))) {
-                    out.push((piece, mesh));
-                }
-            }
+                Some((merged, *offset, levels))
+            })
+            .collect();
+        let key = files.iter().map(|f| f.0.as_str()).collect::<Vec<_>>().join("|");
+        let shared = shared.entry(key).or_insert_with(|| share(device, &models));
+        let painted = models.iter().flat_map(|(merged, offset, _)| {
+            merged.iter().flat_map(move |p| (0..p.positions.len()).map(move |i| (p, i, *offset)))
+        });
+        if let Some(mesh) = gpu_mesh(device, painted, shared, |p, at| unorm(colour(&p.material, at))) {
+            out.push((piece, mesh));
         }
     }
     out
 }
 
-fn gpu_mesh(device: &wgpu::Device, p: &assets::Primitive, shared: &Shared, offset: Vec3, paint: impl Fn(Vec3) -> [u8; 4]) -> Option<GpuMesh> {
+/// A piece's primitives' index lists end to end, and its levels, so the piece draws as its primitives would apart.
+fn share(device: &wgpu::Device, models: &[(Vec<assets::Primitive>, Vec3, Levels)]) -> Shared {
     use wgpu::util::DeviceExt;
-    if p.indices.is_empty() {
+    let mut parts: Vec<(u32, &[u32], &[lod::Level])> = Vec::new();
+    let mut base = 0u32;
+    for (merged, _, levels) in models {
+        for (p, l) in merged.iter().zip(levels.iter()) {
+            parts.push((base, &p.indices, l));
+            base += p.positions.len() as u32;
+        }
+    }
+    let join = |pick: &dyn Fn(&[u32], &[lod::Level]) -> Vec<u32>| -> Vec<u32> {
+        parts.iter().flat_map(|(base, whole, levels)| pick(whole, levels).into_iter().map(move |i| i + base)).collect()
+    };
+    let whole = join(&|whole, _| whole.to_vec());
+    // A level at each distance some primitive's own level comes in from (those within a sixth of each other as one,
+    // at the farther), each primitive at the level it would draw there alone.
+    let mut froms: Vec<f32> = parts.iter().flat_map(|p| p.2.iter().map(|l| l.from)).collect();
+    froms.sort_by(f32::total_cmp);
+    let mut steps: Vec<f32> = Vec::new();
+    for f in froms {
+        match steps.last_mut() {
+            Some(last) if f <= *last * 1.15 => *last = f,
+            _ => steps.push(f),
+        }
+    }
+    let mut levels: Vec<lod::Level> = Vec::new();
+    for from in steps {
+        fn at(own: &[lod::Level], from: f32) -> Option<&lod::Level> {
+            own.iter().rev().find(|l| l.from <= from)
+        }
+        let error = parts.iter().filter_map(|p| at(p.2, from)).map(|l| l.error).fold(0.0, f32::max);
+        let indices = join(&|whole, own| at(own, from).map_or_else(|| whole.to_vec(), |l| l.indices.clone()));
+        levels.push(lod::Level { indices, from, error });
+    }
+    Shared {
+        indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("bike"),
+            contents: bytemuck::cast_slice(&whole),
+            usage: wgpu::BufferUsages::INDEX,
+        }),
+        count: whole.len() as u32,
+        lods: lod::upload(device, &levels),
+    }
+}
+
+fn gpu_mesh<'a>(
+    device: &wgpu::Device,
+    vertices: impl Iterator<Item = (&'a assets::Primitive, usize, Vec3)>,
+    shared: &Shared,
+    paint: impl Fn(&assets::Primitive, Vec3) -> [u8; 4],
+) -> Option<GpuMesh> {
+    use wgpu::util::DeviceExt;
+    if shared.count == 0 {
         return None;
     }
     let (mut min, mut max) = (Vec3::MAX, Vec3::MIN);
-    let vertices: Vec<Vertex> = p
-        .positions
-        .iter()
-        .enumerate()
-        .map(|(i, &at)| {
-            let local = Vec3::from(at);
+    let vertices: Vec<Vertex> = vertices
+        .map(|(p, i, offset)| {
+            let local = Vec3::from(p.positions[i]);
             let position = local + offset;
             min = min.min(position);
             max = max.max(position);
-            Vertex { position: position.into(), normal: p.normals.get(i).copied().unwrap_or([0.0, 1.0, 0.0]), uv: [0.0; 2], color: paint(local) }
+            Vertex { position: position.into(), normal: p.normals.get(i).copied().unwrap_or([0.0, 1.0, 0.0]), uv: [0.0; 2], color: paint(p, local) }
         })
         .collect();
     Some(GpuMesh {

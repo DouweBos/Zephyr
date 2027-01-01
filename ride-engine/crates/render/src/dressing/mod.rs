@@ -110,7 +110,7 @@ pub struct Dressing {
     bodies: Option<rider::Bodies>,
     bike: bool,
     looks: HashMap<u8, rider::Look>,
-    bikes: HashMap<String, Vec<bike::Shared>>,
+    bikes: HashMap<String, bike::Shared>,
 }
 
 impl Dressing {
