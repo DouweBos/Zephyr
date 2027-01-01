@@ -9,6 +9,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from buildings_kit import Model, reset  # noqa: E402
+from buildings_heuvelland import HOUSES as HEUVELLAND  # noqa: E402
+from buildings_heuvelland_farm import FARM  # noqa: E402
+from buildings_heuvelland_ruins import RUINS  # noqa: E402
+from buildings_heuvelland_sacred import SACRED  # noqa: E402
 from buildings_landmarks import LANDMARKS  # noqa: E402
 from buildings_parts import Facade, chimney, door, gabled_block, roof, window  # noqa: E402
 
@@ -108,7 +112,7 @@ def write(category, stem, replaces, name, build):
 def main():
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     reset()
-    everything = [("buildings", stem, *spec) for stem, spec in HOUSES.items()] + LANDMARKS
+    everything = [("buildings", stem, *spec) for stem, spec in HOUSES.items()] + LANDMARKS + HEUVELLAND + FARM + SACRED + RUINS
     for category, stem, replaces, name, build in everything:
         if not only or stem in only:
             write(category, stem, replaces, name, build)

@@ -290,9 +290,10 @@ fn plan(dressing: &Dressing) -> Vec<Shot> {
                 continue;
             }
             let (lo, hi) = tree.bounds;
-            let (centre, size) = ((lo + hi) * 0.5, hi - lo);
-            let width = size.x.max(size.z) * 1.04;
-            let tall = size.y * 1.02;
+            // The cards cross at the trunk, not the crown's middle: a lopsided crown's two pictures keep one trunk.
+            let centre = Vec3::new(0.0, (lo.y + hi.y) * 0.5, 0.0);
+            let width = 2.0 * lo.abs().max(hi.abs()).with_y(0.0).max_element() * 1.04;
+            let tall = (hi.y - lo.y) * 1.02;
             let pixels = ((HEIGHT as f32 * width / tall).ceil() as u32).clamp(64, HEIGHT * 2);
             // From +z the picture's left is -x; from +x its left is +z.
             for (toward, across) in [(Vec3::Z, Vec3::X), (Vec3::X, Vec3::NEG_Z)] {

@@ -54,13 +54,14 @@ pub struct Species {
 }
 
 /// Within a kind, the woodland species come first: the horizon's woods draw only those (`woodland`). The climates' own
-/// species come last, with no habitat, so only a climate naming them grows them (aeolia-climates.md).
+/// species come last, with no habitat, so only a climate naming them grows them (aeolia-climates.md), then the
+/// trees placed by hand in one region (Heuvelland's hoogstam fruit trees and lane beeches).
 const PLAIN: [f32; 3] = [0.0, 0.0, 0.0];
 const GREEN: [f32; 3] = [0.62, 0.74, 0.46];
 /// An olive's leaves: grey-green, the silver of their undersides in the atlas itself.
 const OLIVE: [f32; 3] = [0.56, 0.64, 0.6];
 
-pub const SPECIES: [Species; 22] = [
+pub const SPECIES: [Species; 25] = [
     Species { kind: 0, file: "oak_0", height: 10.5, bark: [0.38, 0.33, 0.28], tint: [0.62, 0.74, 0.34], leaf: GREEN, plates: PLAIN, foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
     Species { kind: 0, file: "oak_1", height: 11.0, bark: [0.38, 0.33, 0.28], tint: [0.6, 0.72, 0.33], leaf: GREEN, plates: PLAIN, foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
     Species { kind: 0, file: "beech_0", height: 11.5, bark: [0.52, 0.52, 0.49], tint: [0.5, 0.74, 0.36], leaf: GREEN, plates: PLAIN, foliage: "broadleaf", habitat: [0.17, 0.0, 0.04] },
@@ -83,9 +84,12 @@ pub const SPECIES: [Species; 22] = [
     Species { kind: 2, file: "stone_pine_0", height: 15.5, bark: [0.44, 0.4, 0.36], tint: [0.52, 0.62, 0.44], leaf: [0.36, 0.5, 0.3], plates: [0.58, 0.38, 0.26], foliage: "needles", habitat: [0.0, 0.0, 0.0] },
     Species { kind: SHRUB_KIND, file: "maquis_0", height: 1.7, bark: [0.36, 0.32, 0.28], tint: [0.62, 0.68, 0.56], leaf: [0.4, 0.52, 0.32], plates: PLAIN, foliage: "olive", habitat: [0.0, 0.0, 0.0] },
     Species { kind: 2, file: "stone_pine_1", height: 11.0, bark: [0.44, 0.4, 0.36], tint: [0.5, 0.6, 0.42], leaf: [0.36, 0.5, 0.3], plates: [0.58, 0.38, 0.26], foliage: "needles", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 0, file: "hoogstam_apple_0", height: 7.8, bark: [0.43, 0.4, 0.36], tint: [0.6, 0.78, 0.4], leaf: GREEN, plates: PLAIN, foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 0, file: "hoogstam_pear_0", height: 12.0, bark: [0.27, 0.24, 0.21], tint: [0.5, 0.7, 0.34], leaf: GREEN, plates: PLAIN, foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 0, file: "beech_2", height: 22.0, bark: [0.6, 0.6, 0.57], tint: [0.5, 0.74, 0.35], leaf: GREEN, plates: PLAIN, foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
 ];
 
-/// SPECIES before the climates' own: today's trees, whose places in the impostor atlas stay put.
+/// SPECIES before the climates' and Heuvelland's own: today's trees, whose places in the impostor atlas stay put.
 pub const TEMPERATE_SPECIES: usize = 16;
 
 /// A tree file's stem (`oak_1`) as its kind and its model's place among that kind's.

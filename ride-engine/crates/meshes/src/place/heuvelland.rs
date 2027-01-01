@@ -13,9 +13,9 @@ use world::road::Road;
 
 /// The broadleaf variants that pin Heuvelland's trees (`render::dressing::trees::PINNED` plus their place among the
 /// broadleaves): the hoogstam apple and pear, and the canopy beech.
-pub const HOOGSTAM_APPLE: usize = 16 + 8;
-pub const HOOGSTAM_PEAR: usize = 16 + 9;
-pub const CANOPY_BEECH: usize = 16 + 10;
+pub const HOOGSTAM_APPLE: usize = 16 + 10;
+pub const HOOGSTAM_PEAR: usize = 16 + 11;
+pub const CANOPY_BEECH: usize = 16 + 12;
 
 /// Hoogstam spacing: rows 11 m apart, trees 10 m along them, as grazed high-stem orchards are planted.
 const ROW_M: f64 = 11.0;

@@ -26,16 +26,23 @@ class Species:
     `clump_level` branches' ends, so the crown reads as full, rounded masses) or "column" (clumps stacked up the leader
     into a Lombardy poplar's spindle, or with `profile="flame"` an Italian cypress's). `leader` metres of trunk carry on
     up through the crown. `taper` is how much of its girth the trunk loses up its length, `limb` a child's girth against
-    its parent's where it leaves, `trunk_wander` how crooked the bole grows. `squash` draws the clumps up toward the
-    highest, flattening the crown's top (a stone pine's parasol); `tip` how sharply a flame's top is drawn in; `stems` splits the bole into that many twisted stems
-    from the foot, as an old olive's splits and hollows. `dome` raises the crown's middle that many metres over its rim,
-    and `dome_fill` clumps close the middle."""
+    its parent's where it leaves, `trunk_wander` how crooked the bole grows and `lean` how far it tilts. `squash` draws
+    the clumps up toward the highest, flattening the crown's top (a stone pine's parasol); `tip` how sharply a flame's
+    top is drawn in; `stems` splits the bole into that many twisted stems from the foot, as an old olive's splits and
+    hollows. `dome` raises the crown's middle that many metres over its rim, and `dome_fill` clumps close the middle.
+    `buttress` is how far root buttresses swell the foot, `reach` how much longer the limbs grow towards +x (a wood
+    edge's or lane bank's tree reaching for the light) and `limb_droop` how far the first limbs arch down towards their
+    tips. `prune` cuts away the wood hanging below the crown's foliage (below `lift` over the bole), as an orchard's
+    grazed trees are kept. `limb_step` is the metres between the first limbs' rings, longer for a big tree's long,
+    straight limbs; `limb_clumps` the fractions along them that carry clumps of their own, a beech's sprays lying along
+    its limbs in tiers."""
 
     defaults = dict(leader=0.0, wander=0.12, foliage="twigs", clump_level=2, clump_radius=(1.5, 2.0), clump_flat=1.0,
                     clump_cards=11.0, clump_low=-0.75, twig_levels=(), fronds=False, cone=False, face_up=0.0,
                     taper_children=False, flare=1.6, mid_keep=0.26, clump_gap=0.82, clump_inner=1.6, whorl=0, mid_bark=2,
                     hollow=0.0, holes=0.0, lift=0.0, lobes=0, spacing=0.0, grow=1.0, hang_from=0.2, profile="spindle",
-                    taper=0.85, limb=0.55, trunk_wander=0.12, squash=1.0, tip=0.85, stems=1, dome=0.0, dome_fill=0)
+                    taper=0.85, limb=0.55, trunk_wander=0.12, squash=1.0, tip=0.85, stems=1, dome=0.0, dome_fill=0,
+                    lean=0.06, buttress=0.0, reach=0.0, limb_droop=0.0, prune=False, limb_step=0.35, limb_clumps=())
 
     def __init__(self, **kw):
         self.__dict__.update(Species.defaults)
@@ -79,6 +86,29 @@ SPECIES = {
                      length=(2.6, 1.4, 0.7), start=(0.75, 0.25, 0.2), droop=(0.0, 0.04, 0.1, 0.15), up=(0.3, 0.15, 0.05, 0.0),
                      wander=0.2, leaf_size=(0.9, 1.15), leaf_every=0.2, leaf_levels=(2, 3), crown=(0, 0, 3.0),
                      foliage="clumps", clump_level=2, clump_radius=(0.85, 1.1), clump_cards=30.0, flare=1.3, clump_inner=9.0, clump_gap=1.0),
+    # A Limburg hoogstam apple in a grazed orchard: a clear, leaning 2 m stem, a few gnarled scaffold limbs from one
+    # crown point, arching out and down into a wide, open, flattened dome with sky through its middle.
+    "hoogstam_apple": Species(height=2.5, trunk_radius=0.2, levels=4, children=(5, 4, 4, 3), angle=(60, 44, 40, 38),
+                              length=(4.6, 2.3, 1.1, 0.45), start=(0.86, 0.2, 0.2, 0.3), droop=(0.0, 0.1, 0.12, 0.1, 0.06),
+                              up=(0.2, 0.16, 0.08, 0.04, 0.02), wander=0.3, lean=0.16, taper=0.4, flare=1.35,
+                              limb_droop=0.12, crown=(0, 0, 4.4), leaf_size=(0.9, 1.15),
+                              foliage="clumps", clump_level=3, clump_radius=(0.65, 0.85), clump_cards=30.0, clump_inner=9.0, clump_low=-0.45,
+                              clump_gap=1.0, clump_flat=0.8, hollow=0.45, spacing=0.0, grow=1.0, holes=0.12, lobes=1, lift=0.3, prune=True, mid_keep=0.34),
+    # A hoogstam pear: the same clear stem, then a leader up through a tall, narrow, upswept pyramid-oval crown.
+    "hoogstam_pear": Species(height=2.6, leader=6.4, trunk_radius=0.25, levels=3, children=(12, 5, 4), angle=(56, 40, 34),
+                             length=(6.0, 2.0, 0.8), start=(0.24, 0.2, 0.25), droop=(0.0, 0.08, 0.12, 0.14), up=(0.45, 0.2, 0.1, 0.02),
+                             wander=0.22, lean=0.05, taper=0.8, flare=1.4, taper_children=True, crown=(0, 0, 6.0),
+                             leaf_size=(0.85, 1.1), foliage="clumps", clump_level=2, clump_radius=(0.8, 1.0), clump_cards=30.0,
+                             clump_inner=9.0, clump_gap=1.0, hollow=0.3, spacing=0.0, grow=1.0, holes=0.15, lobes=1, lift=0.2, mid_keep=0.32,
+                             prune=True),
+    # A mature beech at a wood's edge or on a sunken lane's bank: a straight smooth bole on buttressed roots, great
+    # near-level limbs reaching out over the open side (+x), and a dense crown of flat sprays in tiers.
+    "beech_edge": Species(height=5.0, leader=11.0, trunk_radius=0.62, levels=2, children=(12, 6), angle=(70, 50),
+                          length=(9.5, 3.6), start=(0.3, 0.1), droop=(0.0, 0.04, 0.1), up=(0.32, 0.04, 0.06),
+                          wander=0.17, lean=0.02, taper=0.75, flare=1.5, buttress=0.9, reach=0.35, limb_droop=0.12,
+                          taper_children=True, crown=(0, 0, 12.0), leaf_size=(1.3, 1.7), foliage="clumps", clump_level=2,
+                          clump_radius=(2.0, 2.5), clump_flat=0.5, clump_cards=8.0, clump_inner=2.5, clump_gap=0.9, face_up=0.3, limb_clumps=(0.45, 0.7),
+                          mid_bark=1, mid_keep=0.34, limb_step=0.6, hollow=0.3, spacing=0.42, grow=1.1, holes=0.03, lobes=2, lift=-1.0),
     # A Lombardy poplar: one tall leader in a dense, lobed spindle of short, steep shoots that hides it to the foot.
     "poplar": Species(height=1.2, leader=18.0, trunk_radius=0.3, levels=1, children=(54,), angle=(24,),
                       length=(2.2,), start=(0.04,), droop=(0.0, 0.0), up=(0.6, 0.6), wander=0.06,
@@ -141,6 +171,7 @@ SPECIES = {
 PLAN = [
     ("oak_0", "oak", 3), ("oak_1", "oak", 2), ("beech_0", "beech", 1), ("beech_1", "beech", 2), ("lime_0", "lime", 1),
     ("birch_0", "birch", 1), ("willow_0", "willow", 1), ("apple_0", "apple", 1),
+    ("hoogstam_apple_0", "hoogstam_apple", 1), ("hoogstam_pear_0", "hoogstam_pear", 1), ("beech_2", "beech_edge", 1),
     ("poplar_0", "poplar", 1), ("poplar_1", "poplar", 2),
     ("shrub_0", "shrub", 1), ("shrub_1", "shrub", 2),
     ("conifer_0", "conifer", 1), ("conifer_1", "conifer", 2), ("fir_0", "fir", 1), ("pine_0", "pine", 1),
@@ -186,12 +217,14 @@ def grow(origin, direction, length, radius, level, sp, rng, step=0.35):
     points, radii = [origin.copy()], [radius]
     d = direction.normalized()
     n = max(3, int(length / step))
+    taper = sp.taper if level == 0 else 0.85
     for i in range(1, n + 1):
         t = i / n
         wander = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * (sp.wander if level > 0 else sp.trunk_wander)
-        d = (d + wander + Vector((0, 0, sp.up[level] - sp.droop[level] * t))).normalized()
+        sag = sp.droop[level] * t + (sp.limb_droop * t * t if level == 1 else 0.0)
+        d = (d + wander + Vector((0, 0, sp.up[level] - sag))).normalized()
         points.append(points[-1] + d * (length / n))
-        radii.append(radius * (1 - t * (sp.taper if level == 0 else 0.85)) + 0.004)
+        radii.append(radius * (1 - t * taper) + 0.004)
     return Branch(points, radii, level)
 
 
@@ -199,7 +232,7 @@ def tree(sp, seed):
     rng = random.Random(seed)
     branches = []
     if sp.height + sp.leader > 0:
-        lean = Vector((rng.uniform(-0.06, 0.06), rng.uniform(-0.06, 0.06), 1)).normalized()
+        lean = Vector((rng.uniform(-sp.lean, sp.lean), rng.uniform(-sp.lean, sp.lean), 1)).normalized()
         parents = []
         spin = rng.uniform(0, math.tau)
         for k in range(sp.stems):
@@ -248,14 +281,27 @@ def tree(sp, seed):
                 if sp.cone and level == 1:
                     scale = max(0.06, 1.05 - t)
                 length = sp.length[level - 1] * scale * rng.uniform(0.8, 1.2)
-                child = grow(p, cd, length, max(r * sp.limb, 0.012), level, sp, rng, step=0.25 if level > 1 else 0.35)
+                if sp.reach and level == 1:
+                    flat = Vector((cd.x, cd.y, 0))
+                    toward = flat.normalized().x if flat.length > 0.01 else 0.0
+                    length *= 1 + sp.reach * toward
+                    cd = (cd + Vector((sp.reach * 0.5, 0, 0))).normalized()
+                child = grow(p, cd, length, max(r * sp.limb, 0.012), level, sp, rng, step=0.25 if level > 1 else sp.limb_step)
+                child.parent = parent
                 nxt.append(child)
         branches.extend(nxt)
         parents = nxt
+    if sp.prune:
+        cut = branches[0].at(min(sp.height / branches[0].length(), 1.0))[0].z + sp.lift
+        dropped = set()
+        for b in branches:
+            if b.level >= 2 and (id(b.parent) in dropped or b.points[0].z < cut or b.points[-1].z < cut - 0.3):
+                dropped.add(id(b))
+        branches = [b for b in branches if id(b) not in dropped]
     return branches
 
 
-def tube_mesh(branches, bm, uv_layer, colour, sides_for, max_level):
+def tube_mesh(branches, bm, uv_layer, colour, sides_for, max_level, sp):
     for b in branches:
         if b.level > max_level:
             continue
@@ -273,9 +319,12 @@ def tube_mesh(branches, bm, uv_layer, colour, sides_for, max_level):
             if rings:
                 along += (p - b.points[keep[keep.index(i) - 1]]).length
             ring = []
+            # Root buttresses: lobes swelling the bole's foot, fading out by 1.6 m up.
+            swell = max(0.0, 1 - (p.z + 0.3) / 1.9) ** 2 * sp.buttress if b.level == 0 else 0.0
             for s in range(sides + 1):
                 a = math.tau * s / sides
-                v = bm.verts.new(p + (frame * math.cos(a) + other * math.sin(a)) * b.radii[i])
+                r = b.radii[i] * (1 + swell * (0.5 + 0.5 * math.cos(5 * a + 0.7)) ** 1.5)
+                v = bm.verts.new(p + (frame * math.cos(a) + other * math.sin(a)) * r)
                 ring.append((v, s / sides, along))
             rings.append(ring)
         circumference = math.tau * b.radii[0]
@@ -396,6 +445,10 @@ def clumps(branches, sp, rng):
             z += 1.1
         return out
     for b in branches:
+        if b.level == 1 and sp.clump_level > 1:
+            for t in sp.limb_clumps:
+                r = rng.uniform(*sp.clump_radius) * 0.8 * sp.clump_gap
+                out.append((b.at(t)[0], Vector((r, r, r * sp.clump_flat))))
         if b.level != sp.clump_level:
             continue
         for t in ((1.0,) if b.length() < sp.clump_inner else (0.55, 1.0)):
@@ -564,7 +617,7 @@ def build(name, sp, seed, mid=False):
     # Near, every limb down to the twigs shows through the gaps between clumps; mid keeps the limbs, not the twigs.
     top = min(getattr(sp, "bark_levels", sp.levels), min(sp.mid_bark, sp.levels - 1) if mid else sp.levels)
     # A conifer's many limbs are thin enough to read as three-sided.
-    tube_mesh(branches, bm, uv, colour, lambda level: 3 if sp.cone and level else (10, 6, 4, 3)[min(level, 3)], top)
+    tube_mesh(branches, bm, uv, colour, lambda level: 3 if sp.cone and level else (14 if sp.buttress else 10, 6, 4, 3)[min(level, 3)], top, sp)
     bark_faces = len(bm.faces)
     if sp.foliage == "twigs":
         cards = leaf_cards(branches, sp, rng)
