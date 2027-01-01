@@ -67,6 +67,8 @@ pub struct WorldStream {
     pub error: Option<String>,
     /// The ways through Summit Isle's gates, once the world is in.
     ways: Option<Vec<meshes::place::portals::Way>>,
+    /// Whether the world's tunnels have gone to the scene.
+    tunnels_sent: bool,
 }
 
 fn decode(bytes: &[u8]) -> Result<zwl::Message, String> {
@@ -135,6 +137,7 @@ impl WorldStream {
             facing: None,
             error: None,
             ways: None,
+            tunnels_sent: false,
         }
     }
 
@@ -158,6 +161,13 @@ impl WorldStream {
         let way = meshes::place::portals::facing(ways, x, y, crate::gates::REACH_M)?;
         let ready = TileKey::wanted(&world, way.out.x, way.out.y).iter().filter(|k| k.level <= 1).all(|k| self.sent.contains(k));
         Some(crate::gates::portal(&way, ready))
+    }
+
+    /// The world's tunnels, once, when it's in.
+    pub fn take_tunnels(&mut self) -> Option<Vec<render::TunnelBore>> {
+        let world = self.world.clone().filter(|_| !self.tunnels_sent)?;
+        self.tunnels_sent = true;
+        Some(crate::tunnels::bores(&world))
     }
 
     pub fn wanted_count(&self) -> usize {
@@ -201,6 +211,7 @@ impl WorldStream {
             match done {
                 Done::World(Ok((world, intro))) => {
                     self.world = Some(world);
+                    self.tunnels_sent = false;
                     self.arrived.extend(intro);
                 }
                 Done::World(Err(e)) => self.error = Some(e),

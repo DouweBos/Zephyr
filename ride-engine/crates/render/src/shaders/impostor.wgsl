@@ -107,7 +107,7 @@ fn fs_impostor(in: ImpostorOut, @builtin(front_facing) front: bool) -> FragmentO
     base.before = in.before;
     let view = normalize(to_eye);
     let light = sunlight(albedo, n, view, in.world, 0.75, 0.12, 2u);
-    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before) * ao;
+    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before) * ao * tunnel_sky;
     var out: FragmentOut;
     out.color = vec4<f32>(haze(albedo * (light.diffuse + fill) + light.specular, in.world), 1.0);
     out.motion = motion(base);

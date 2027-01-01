@@ -171,6 +171,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut scene = render::Scene::default();
     scene.pose_override = args.pose;
+    if let Some(w) = &world {
+        scene.tunnels = ride_core::tunnels::bores(w);
+    }
     if let Some(dir) = &args.assets {
         scene.set_assets(device, queue, assets::Library::from_dir(dir));
     }

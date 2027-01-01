@@ -13,6 +13,7 @@ mod still;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod ghost_render_tests;
 pub mod route_json;
+pub mod tunnels;
 pub mod world_riders;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod world_source;
@@ -203,6 +204,9 @@ impl Engine {
             stream.face((-z.x as f64, z.z as f64));
             stream.update_toward(at, beyond, budget, &mut |m| scene.apply(device, queue, m));
             scene.portal = at.and_then(|(x, y)| stream.portal(x, y));
+            if let Some(bores) = stream.take_tunnels() {
+                scene.tunnels = bores;
+            }
         }
     }
 

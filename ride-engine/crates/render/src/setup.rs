@@ -224,6 +224,7 @@ impl Renderer {
             current: 0,
             previous: None,
             far_cascade: None,
+            adapted: 0.0,
             overlay: None,
             ghost: None,
             window: window::Window::new(device, queue, window_sky),

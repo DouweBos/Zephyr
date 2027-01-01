@@ -36,6 +36,7 @@ mod sky;
 mod targets;
 mod textures;
 pub mod timer;
+pub mod tunnel_light;
 mod window;
 
 use bytemuck::{Pod, Zeroable};
@@ -45,6 +46,7 @@ use wgpu::util::DeviceExt;
 use draw::Frustum;
 use mesh::Material;
 pub use portal::Portal;
+pub use tunnel_light::Bore as TunnelBore;
 pub use scene::{Camera, Scene};
 use targets::{DEPTH, HDR, MOTION, Targets};
 
@@ -82,6 +84,8 @@ struct Globals {
     shadow_far: [f32; 4],
     sight: [f32; 4],
     portal: [f32; 4],
+    tunnel: [f32; 4],
+    tunnels: [[f32; 4]; tunnel_light::SEGMENTS * 3],
 }
 
 /// Zephyr World's look (look.gd, stylized.gd): the light, the sky, the haze and the camera's exposure.
@@ -180,6 +184,7 @@ pub struct View {
     current: usize,
     previous: Option<(Mat4, Vec3)>,
     far_cascade: Option<Mat4>,
+    adapted: f32,
 }
 
 pub struct Renderer {
@@ -235,6 +240,8 @@ pub struct Renderer {
     previous: Option<(Mat4, Vec3)>,
     /// The far cascade as last drawn: it's redrawn every other frame, as it moves a texel at most between.
     far_cascade: Option<Mat4>,
+    /// How far the camera's eye has adapted to a tunnel's dark, 0 to 1 (`tunnel_light::adapt`).
+    adapted: f32,
     /// The island editor's lines, made once a scene has any.
     overlay: Option<overlay::Overlay>,
     /// Your best's ghost's pipelines, made once a dressed scene shows one.
@@ -285,6 +292,7 @@ impl Renderer {
         std::mem::swap(&mut self.current, &mut view.current);
         std::mem::swap(&mut self.previous, &mut view.previous);
         std::mem::swap(&mut self.far_cascade, &mut view.far_cascade);
+        std::mem::swap(&mut self.adapted, &mut view.adapted);
         // The world bind group points at the targets' AO.
         self.bind_group = None;
     }

@@ -102,6 +102,8 @@ pub struct Scene {
     pub beyond: Option<glam::Vec2>,
     /// The gate the camera looks into and where it leads, for its veil to be a window onto that place.
     pub portal: Option<crate::Portal>,
+    /// The world's tunnels, for their light, the camera's exposure in them and culling from inside.
+    pub tunnels: Vec<crate::TunnelBore>,
 }
 
 impl Default for Scene {
@@ -130,6 +132,7 @@ impl Default for Scene {
             retired: Default::default(),
             beyond: None,
             portal: None,
+            tunnels: Vec::new(),
         }
     }
 }

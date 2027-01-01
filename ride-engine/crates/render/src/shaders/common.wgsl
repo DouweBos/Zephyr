@@ -30,6 +30,9 @@ struct Globals {
     shadow_far: vec4<f32>,         // x the last split's reach, y the climates' heat shimmer round the camera
     sight: vec4<f32>,              // xyz what the camera frames, w 1 (drone) or 2 (high) when occluders in its line dissolve
     portal: vec4<f32>,             // xyz the gate whose veil is a window (its middle on the road), w how open it is
+    tunnel: vec4<f32>,             // x the tunnel segments below, y their lamps' energy
+    tunnels: array<vec4<f32>, 96>, // per segment: road start (w depth in from its portal), end (w depth), [clear half
+                                   // width, style, lamps along it, 1 or 2 where its start or end is a portal]
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -227,6 +230,67 @@ struct Light {
     specular: vec3<f32>,
 };
 
+// A tunnel's light at a point (tunnel_light.rs): how much of the sun and the sky's fill reach it, and its lamps' light.
+struct Bore {
+    sun: f32,
+    sky: f32,
+    lamp: vec3<f32>,
+};
+
+// The sky's share at the last point `sunlight` lit, for its caller's fill and reflection.
+var<private> tunnel_sky: f32 = 1.0;
+
+// Inside a bore near the camera the daylight falls off from its portals (the sky over 30 m, the sun over 8 m) and
+// the lamps along its crown light it, brightest under each, a little bounced light everywhere in it.
+fn tunnel_light(world: vec3<f32>, n: vec3<f32>) -> Bore {
+    var out: Bore;
+    out.sun = 1.0;
+    out.sky = 1.0;
+    out.lamp = vec3<f32>(0.0);
+    let count = u32(g.tunnel.x);
+    for (var i = 0u; i < count; i++) {
+        let a = g.tunnels[i * 3u];
+        let b = g.tunnels[i * 3u + 1u];
+        let m = g.tunnels[i * 3u + 2u];
+        let d = b.xyz - a.xyz;
+        let flat = vec2<f32>(d.x, d.z);
+        let t = dot(vec2<f32>(world.x - a.x, world.z - a.z), flat) / max(dot(flat, flat), 1e-4);
+        if (t < -0.02 || t > 1.02) {
+            continue;
+        }
+        let tc = clamp(t, 0.0, 1.0);
+        let on = a.xyz + d * tc;
+        let up = world.y - on.y;
+        if (length(vec2<f32>(world.x - on.x, world.z - on.z)) > m.x + 1.2 || up < -1.5 || up > 8.5) {
+            continue;
+        }
+        let depth = mix(a.w, b.w, tc);
+        let day = clamp(1.0 - depth / 30.0, 0.0, 1.0);
+        out.sky = day * day;
+        out.sun = 1.0 - smoothstep(0.0, 8.0, depth);
+        let colour = select(vec3<f32>(0.92, 0.96, 1.0), vec3<f32>(1.0, 0.6, 0.24), m.y > 0.5);
+        let side = normalize(vec3<f32>(-flat.y, 0.0, flat.x));
+        let across = 0.6 * m.x;
+        let lamps = max(m.z, 1.0);
+        let k0 = round(tc * lamps);
+        var sum = 0.0;
+        for (var k = k0 - 1.0; k <= k0 + 1.0; k += 1.0) {
+            if (k < 0.0 || k > lamps || (k == 0.0 && m.w == 1.0) || (k == lamps && m.w == 2.0)) {
+                continue;
+            }
+            let base = a.xyz + d * (k / lamps) + vec3<f32>(0.0, 5.55, 0.0);
+            for (var s = -1.0; s <= 1.0; s += 2.0) {
+                let to = base + side * (s * across) - world;
+                let dist = max(length(to), 1e-3);
+                sum += max(dot(n, to / dist), 0.0) / (1.0 + dist * dist / 12.0);
+            }
+        }
+        out.lamp = colour * g.tunnel.y * (sum + 0.12);
+        return out;
+    }
+    return out;
+}
+
 // The stylized sun: the banded ramp, cast shadows cool and deep, a sheen toward the sun. `kind` 0 plain, 1 ground,
 // 2 crown, 3 rider (stylized_light.gdshaderinc's STYLIZED_GROUND, _CROWN and _RIDER).
 fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, roughness: f32, specular: f32, kind: u32) -> Light {
@@ -236,6 +300,9 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
     if (riders_cast) {
         shadow = min(shadow, rider_shadow(world, n));
     }
+    let bore = tunnel_light(world, n);
+    tunnel_sky = bore.sky;
+    shadow *= bore.sun;
     let attenuation = shadow;
     var sun = g.sun_color.rgb * g.sun.w;
     // A low warm sun on brick and tile compounds into oxblood: reds take it whiter, and no dimmer.
@@ -261,7 +328,7 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
     } else if (kind == 3u) {
         ramp = mix(88.0 / 255.0, 1.0, (ramp - 44.0 / 255.0) / (211.0 / 255.0));
     }
-    out.diffuse += sun * shadow * ramp / PI + headlights(world, n);
+    out.diffuse += sun * shadow * ramp / PI + headlights(world, n) + bore.lamp;
     out.diffuse -= sun * (1.0 - attenuation) * smoothstep(0.0, 0.3, ndl) * vec3<f32>(0.02, 0.026, 0.034) / PI;
     if (kind == 3u) {
         let graze = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
@@ -389,8 +456,8 @@ fn lit(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>, roughne
     }
     let view = normalize(g.camera.xyz - in.world);
     let light = sunlight(albedo, n, view, in.world, roughness, specular, kind);
-    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * screen_occlusion(in.before, kind);
-    return albedo * (light.diffuse + fill) + light.specular + sky_reflection(n, view, roughness, specular).rgb;
+    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * screen_occlusion(in.before, kind) * tunnel_sky;
+    return albedo * (light.diffuse + fill) + light.specular + sky_reflection(n, view, roughness, specular).rgb * tunnel_sky;
 }
 
 // A lit colour hazed once, with its motion.
@@ -413,10 +480,10 @@ fn shade_mirror(in: VertexOut, front: bool, albedo: vec3<f32>, normal: vec3<f32>
     }
     let view = normalize(g.camera.xyz - in.world);
     let light = sunlight(albedo, n, view, in.world, roughness, specular, 0u);
-    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before);
+    let fill = g.ambient.rgb * mix(0.55, 1.0, n.y * 0.5 + 0.5) * occlusion(in.before) * tunnel_sky;
     var out = finish(in, albedo * (light.diffuse + fill) + light.specular);
     let f0 = 0.16 * specular * specular;
-    out.motion.z = env_brdf(roughness, clamp(dot(n, view), 1e-4, 1.0), f0) * haze_keep(in.world);
+    out.motion.z = env_brdf(roughness, clamp(dot(n, view), 1e-4, 1.0), f0) * haze_keep(in.world) * tunnel_sky;
     out.motion.w = roughness;
     return out;
 }

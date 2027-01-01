@@ -62,6 +62,12 @@ impl Renderer {
             _ => self.far_cascade = Some(cascades[shadow::FAR]),
         }
         let rider_lights = lights::gather(scene, eye, look.weather.x);
+        // In a tunnel: the bores' light, the eye adapting to their dark, and the world outside cut to the portals.
+        let bores = tunnel_light::gather(&scene.tunnels, eye);
+        self.adapted = tunnel_light::adapt(self.adapted, tunnel_light::darkness(&scene.tunnels, eye), 1.0 / 60.0, cut);
+        let exposure = tunnel_light::exposure(look.exposure, self.adapted);
+        let outside = tunnel_light::outside_view(&scene.tunnels, eye, clip_from_world);
+        let sealed = outside.as_ref().is_some_and(|o| o.sealed);
         let globals = Globals {
             view_proj: jittered.to_cols_array_2d(),
             clip_from_world: clip_from_world.to_cols_array_2d(),
@@ -71,7 +77,7 @@ impl Renderer {
             camera: eye.extend(scene.sea_level).to_array(),
             sun: sun.extend(look.sun_energy).to_array(),
             sun_color: look.sun_color.extend(self.frame as f32 / 60.0).to_array(),
-            ambient: look.ambient.extend(look.exposure).to_array(),
+            ambient: look.ambient.extend(exposure).to_array(),
             sky_zenith: look.sky_zenith.extend(1.0).to_array(),
             sky_horizon: look.sky_horizon.extend(look.reflection).to_array(),
             haze: [look.haze_density, look.haze_falloff, look.wetness, look.rain],
@@ -79,6 +85,8 @@ impl Renderer {
             shadow_far: [start + shadow::SPLITS[shadow::FAR], shimmer, 0.0, 0.0],
             sight: if self.skips("sight") { [0.0; 4] } else { sight(scene, eye) },
             portal: window.as_ref().map_or([0.0; 4], |w| w.portal.into.0.extend(w.blend).to_array()),
+            tunnel: bores.header,
+            tunnels: bores.segments,
             wind: [look.wind.x, look.wind.y, look.wind.z, self.frame as f32 / 60.0],
             view: [render.0 as f32, render.1 as f32, jitter.0, jitter.1],
             sky_sunward: look.sky_sunward.extend(look.sun_bearing).to_array(),
@@ -188,7 +196,7 @@ impl Renderer {
                     }
                 };
             }
-            if self.skips("shadows") {
+            if self.skips("shadows") || sealed {
                 continue;
             }
             let casts = |_: &mut wgpu::RenderPass<'_>, m: Material| m.casts();
@@ -232,6 +240,8 @@ impl Renderer {
         let targets = self.targets.as_ref().unwrap();
         {
             let frustum = Frustum::new(clip_from_world);
+            // What lies outside a tunnel the camera is in: only what shows through its portals.
+            let outer = Frustum::new(outside.as_ref().map_or(clip_from_world, |o| o.clip));
             let timer = self.timer.as_ref();
             let split = self.split > 0;
             let mut pass = scene_pass(&mut encoder, targets, true, timer.and_then(|t| t.pass(if split { "scenery" } else { "scene" })));
@@ -264,36 +274,37 @@ impl Renderer {
             }
             if let Some(dressing) = self.dressing.as_ref().filter(|_| !self.skips("dressing") && !self.skips("dscene")) {
                 next!("trees");
-                dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| frustum.sees(a, b));
+                dressing.draw(&mut pass, scene, &self.ground.trees(eye, false), &|a, b| outer.sees(a, b));
             }
             if self.ground_cover && !self.skips("cover") && !self.skips("cscene") {
                 next!("cover");
                 let (mut bound, mut binds) = (None, crate::binds::Binds::default());
-                for d in ground_draws.iter().filter(|d| frustum.sees(d.min, d.max)) {
+                for d in ground_draws.iter().filter(|d| outer.sees(d.min, d.max)) {
                     if bound != Some(d.mesh.material) {
                         bound = Some(d.mesh.material);
                         select(&mut pass, d.mesh.material);
                     }
                     d.issue(&mut pass, &mut binds);
                 }
-                self.ground.draw(&mut pass, scene, eye, &|min, max| frustum.sees(min, max));
+                self.ground.draw(&mut pass, scene, eye, &|min, max| outer.sees(min, max));
             }
             if let Some(impostors) = self.impostors.as_ref().filter(|_| !self.skips("impostors")) {
                 next!("impostors");
                 let woods = self.ground.trees(eye, false);
                 let groups = scene.tiles.values().flat_map(|t| &t.trees).chain(woods.into_iter());
-                impostors.draw(&mut pass, groups, eye, &|min, max| frustum.sees(min, max));
+                impostors.draw(&mut pass, groups, eye, &|min, max| outer.sees(min, max));
             }
             if let Some(life) = self.life.as_ref().filter(|_| !self.skips("life")) {
                 next!("life");
                 pass.set_bind_group(0, &bind_group, &[]);
-                life.draw(&mut pass, eye, &|min, max| frustum.sees(min, max));
+                life.draw(&mut pass, eye, &|min, max| outer.sees(min, max));
             }
             // The ground after the cut-out trees, grass and life, so depth rejects its costly shading wherever they
             // cover it: the GPU's hidden surface removal can't see through their discards.
             if parts.ground && !self.skips("gscene") {
                 next!("ground");
                 pass.set_bind_group(0, &bind_group, &[]);
+                // Whole: the tiles' ground batches carry the road through the bore too.
                 draw::batches(&mut pass, scene, &self.batches, &self.identity, &frustum, eye, draw::Parts { ground: true, scenery: false, without_gate: None }, select);
             }
             if !self.skips("riders") {
@@ -332,7 +343,7 @@ impl Renderer {
         let reflection = if wet { Some(&targets.reflection.view) } else { None };
         let uniform = post::PostUniform {
             sizes: [render.0 as f32, render.1 as f32, size.0 as f32, size.1 as f32],
-            params: [if cut { 0.0 } else { 0.9 }, look.exposure, look.bloom, look.bloom_threshold],
+            params: [if cut { 0.0 } else { 0.9 }, exposure, look.bloom, look.bloom_threshold * exposure / look.exposure.max(1e-3)],
             jitter: [jitter.0, jitter.1, look.weather.z, 0.0],
             weather: [look.rain, look.weather.y, self.frame as f32 / 60.0, look.wind.x * look.wind.w],
             grade: [self.climate_air.grade[0], self.climate_air.grade[1], self.climate_air.grade[2], 0.0],
