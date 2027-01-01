@@ -52,7 +52,10 @@ fn climate_ground(color: vec3<f32>, p: vec2<f32>, uv: vec2<f32>, rockiness: f32,
     let patches = fbm(p * 0.03 + 1.7) * 0.7 + noise(p * 0.21) * 0.3;
     let bare = smoothstep(1.0 - dry.a - 0.08, 1.0 - dry.a + 0.08, patches) * step(0.001, dry.a);
     veg = mix(veg, soil * (0.82 + 0.3 * noise(p * 0.11)), bare);
-    var out = mix(color, veg, (1.0 - rockiness) * (1.0 - snow) * (1.0 - beach));
+    // The biome's own bare earth (vineyard soil, ploughed fields) stays earth, in the climate's soil at its lightness.
+    let earth = mix(color, soil * clamp(luma(color) / max(luma(soil), 0.02), 0.6, 1.2), 0.7);
+    let green = smoothstep(-0.01, 0.05, color.g - max(color.r, color.b));
+    var out = mix(color, mix(earth, veg, green), (1.0 - rockiness) * (1.0 - snow) * (1.0 - beach));
     let rocky = rock * clamp(luma(color) / luma(ROCK_GREY), 0.35, 1.8);
     out = mix(out, rocky, rockiness * (1.0 - snow));
     out = mix(out, sand * (0.94 + 0.08 * noise(p * 0.07)), beach * (1.0 - snow));

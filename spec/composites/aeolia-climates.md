@@ -55,7 +55,7 @@ The art direction's base stays everywhere: slightly saturated, teal-leaning wate
 
 ### How it's drawn
 
-- **The ground** repaints its grass, dry grass, bare soil, rock, sand and snowline in the climate's colours wherever a climate other than temperate holds, and blends smoothly across borders: no seam on the ground. Temperate ground is drawn with no climate at all, so it doesn't change by a bit. (confirmed by the maintainer, 2027-01-01)
+- **The ground** repaints its grass, dry grass, bare soil, rock, sand and snowline in the climate's colours wherever a climate other than temperate holds, and blends smoothly across borders: no seam on the ground. Temperate ground is drawn with no climate at all, so it doesn't change by a bit. (confirmed by the maintainer, 2027-01-01) The biome's own bare earth (vineyard soil, ploughed fields) stays earth, in the climate's soil colour at its own lightness; green ground takes the climate's grass (observed).
 - **Grass tufts** take the climate's grass in the same blend.
 - **Trees** pick their species from the climate at their foot; across a border each tree rolls which side it belongs to, so woods mix rather than stop at a line. (observed)
 - **The sky, light and weather** follow the climates round the camera: the forecast's weather, shifted by each climate near the camera by its share there, eased over a few seconds so light never jumps; a jump of the camera (a new route, a portal) takes the new place's air at once. (confirmed by the maintainer, 2027-01-01)
