@@ -4,6 +4,7 @@
 
 pub mod avatar;
 pub mod camera;
+mod gate_view;
 pub mod ghost;
 pub mod glide;
 pub mod host;

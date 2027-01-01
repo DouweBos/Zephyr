@@ -7,6 +7,7 @@ use sim::route::{Route, RiderPose, RoutePosition};
 use sim::trainer::RoadFeel;
 
 use super::avatar::{self, look_at, transform, Avatar};
+use super::gate_view;
 use super::glide::Glide;
 use super::lanes;
 use super::camera::{right_of, CameraMode, CameraRig, Ground, Shot, Subject, UP};
@@ -143,6 +144,8 @@ impl Poser {
         you.avatar.pedal(cadence, speed, dt);
         you.posture.update(route.smoothed_grade(distance, 30.0), cadence, power, ftp, dt as f64);
         let mut riders = vec![rider(lanes::drawn_pose(route, distance, you_lane, you_rider.lane_speed, speed), you, shake)];
+        // Where each drawn rider is along which route, to carry those in a gate's near half with a carried camera.
+        let mut along: Vec<Option<(&Route, f64)>> = vec![Some((route, distance))];
         let drawn = s.drawn();
         let mut followed = None;
         for (k, motion) in self.pack.iter_mut().enumerate() {
@@ -151,6 +154,7 @@ impl Poser {
                 motion.lane = Glide::default();
                 let hidden = transform(Mat4::from_translation(HIDDEN));
                 riders.push(zwl::FrameRider { pieces: vec![hidden; avatar::PIECES], standing: 0.0, sprint: 0.0 });
+                along.push(None);
                 continue;
             };
             // On their own route a world rider is drawn on it; the key changes with the route, so it's taken at once.
@@ -161,6 +165,7 @@ impl Poser {
             motion.avatar.pedal(bot.cadence, bot.speed, dt);
             motion.posture.update(road.smoothed_grade(d, 30.0), bot.cadence, Some(bot.power), Some(bot.ftp), dt as f64);
             riders.push(rider(lanes::drawn_pose(road, d, lane, bot.lane_speed, bot.speed), motion, Vec3::ZERO));
+            along.push(Some((road, d)));
             if Some(bot.id) == watching {
                 followed = Some((bot, d, lane, *motion));
             }
@@ -189,7 +194,16 @@ impl Poser {
         };
         self.subject = Some(StillSubject { position: subject.position, forward: subject.forward, right: subject.right });
         self.through_gates(subject.route, subject.distance);
-        let shot = self.rig.shot(&subject, dt, FIELD_OF_VIEW, ground);
+        let mut shot = self.rig.shot(&subject, dt, FIELD_OF_VIEW, ground);
+        if let Some(carry) = gate_view::carried(subject.route, subject.distance, shot.from) {
+            (shot.from, shot.look, shot.up) = (carry.transform_point3(shot.from), carry.transform_point3(shot.look), carry.transform_vector3(shot.up));
+            let gate = gate_view::near_half(subject.route, subject.distance);
+            for (r, a) in riders.iter_mut().zip(&along) {
+                if a.is_some_and(|(road, d)| std::ptr::eq(road, subject.route) && gate_view::near_half(road, d) == gate) {
+                    r.pieces.iter_mut().for_each(|p| *p = gate_view::moved(carry, p));
+                }
+            }
+        }
         self.shot = Some(shot);
         // The rider's eye rides the bike's buzz; the others shake a little more, as a camera on a car would.
         let buzz = if self.rig.mode == CameraMode::FirstPerson { 1.0 } else { 1.4 };

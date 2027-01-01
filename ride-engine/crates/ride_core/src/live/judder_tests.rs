@@ -176,3 +176,27 @@ fn through_a_gate_you_ride_on_without_a_pause() {
         last = Some(p);
     }
 }
+
+#[test]
+fn the_camera_never_stands_past_a_veil_it_wasnt_carried_through() {
+    let route = super::camera_tests::route("market-to-the-alpe");
+    let gate = route.portals_m[0];
+    let near = route.position(gate);
+    let (veil, forward) = (glam::Vec3::new(near.x as f32, near.elevation_m as f32, -near.y as f32), glam::Vec3::new(near.heading.cos() as f32, 0.0, -near.heading.sin() as f32));
+    let mut ride = LiveRide::new(route, RideOptions { start_m: gate - 80.0, day: 9500, ..Default::default() }, &[1.0]);
+    let (mut last, mut jumps) = (None::<glam::Vec3>, 0);
+    while ride.session.distance < gate + 30.0 {
+        ride.manual = Some((350.0, 88.0));
+        ride.tick(1.0 / 60.0);
+        let eye = glam::Vec3::from(ride.frame(1.0 / 60.0, &ground).camera.origin);
+        // On the near island the camera stays short of the veil: past it the window is gone and the plaza's spur shows.
+        if eye.distance(veil) < 100.0 {
+            assert!((eye - veil).dot(forward) < -0.2, "the camera {:.2} m past the veil", (eye - veil).dot(forward));
+        }
+        if let Some(l) = last {
+            jumps += usize::from(eye.distance(l) > 100.0);
+        }
+        last = Some(eye);
+    }
+    assert_eq!(jumps, 1, "carried through once, and on from there without a second step");
+}
