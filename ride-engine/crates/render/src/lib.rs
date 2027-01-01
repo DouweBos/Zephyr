@@ -5,6 +5,7 @@
 
 mod ao;
 mod batch;
+pub mod census;
 mod draw;
 mod frame;
 mod ghost;

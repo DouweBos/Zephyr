@@ -117,8 +117,12 @@ impl Batches {
             // Scenery stands on the tile's ground, up to a lighthouse's height above it.
             max[1] += 60.0;
             for g in &tile.groups {
-                if scene.models.contains_key(&g.model) {
-                    by_model.entry(g.model).or_default().push((&g.instances, g.count, min, max));
+                if let Some(model) = scene.models.get(&g.model) {
+                    // And as far as its placements reach past the ground: a pier, a cable or a house on the edge,
+                    // culled with its tile's ground, would blink out while still in view.
+                    let (lo, hi) = crate::census::reach(&g.spots, crate::census::extent(&model.parts) * 0.5);
+                    let (lo, hi) = (lo.min(min.into()).to_array(), hi.max(max.into()).to_array());
+                    by_model.entry(g.model).or_default().push((&g.instances, g.count, lo, hi));
                 }
             }
         }

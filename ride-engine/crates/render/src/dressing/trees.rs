@@ -172,6 +172,8 @@ pub struct TreeGroup {
     pub cells: Vec<Cell>,
     pub min: Vec3,
     pub max: Vec3,
+    /// Each tree's foot and height, for the census (`census`).
+    pub spots: Vec<[f32; 4]>,
 }
 
 pub struct Cell {
@@ -312,5 +314,7 @@ pub fn group(device: &wgpu::Device, kind: u8, variant: usize, placed: &[Mat4], t
         contents: bytemuck::cast_slice(&instances),
         usage: wgpu::BufferUsages::VERTEX,
     });
-    TreeGroup { kind, variant, instances, cells: out, min: gmin, max: gmax }
+    let scale = placed.iter().map(|m| m.y_axis.length()).fold(f32::MIN_POSITIVE, f32::max);
+    let spots = placed.iter().map(|m| m.w_axis.truncate().extend(tall * m.y_axis.length() / scale).to_array()).collect();
+    TreeGroup { kind, variant, instances, cells: out, min: gmin, max: gmax, spots }
 }

@@ -71,6 +71,8 @@ pub struct PropChunk {
     pub trees: Vec<crate::dressing::TreeGroup>,
     pub min: [f32; 3],
     pub max: [f32; 3],
+    /// Each group's placements' origins and scales, for the census (`census`).
+    pub spots: Vec<Vec<[f32; 4]>>,
 }
 
 use schedule::{chunk_distance, Layer, Schedule};
@@ -307,6 +309,29 @@ impl GroundCover {
         }
     }
 
+    /// The cover's placements the scene pass draws from `at`, for the census.
+    pub(crate) fn census(&self, scene: &crate::Scene, at: Vec2, out: &mut dyn FnMut(crate::census::Seen)) {
+        use crate::census::{Seen, Source};
+        for (&(layer, x, z), chunk) in &self.chunks {
+            if layer == Layer::Big && chunk_distance(at, x, z, layer.size()) > big::BIG_REACH {
+                continue;
+            }
+            let source = if layer == Layer::Big { Source::CoverBig } else { Source::CoverFar };
+            for ((id, _, _), spots) in chunk.groups.iter().zip(&chunk.spots) {
+                let (model, size) = match *id {
+                    props::MeshId::Own(i) => ((255, i as u8), crate::census::extent(self.props.parts(i))),
+                    props::MeshId::App(k, v) => ((k, v), scene.models.get(&(k, v)).map_or(0.0, |m| crate::census::extent(&m.parts))),
+                };
+                for s in spots {
+                    out(Seen { source, model, at: Vec3::new(s[0], s[1], s[2]), size: size * s[3] });
+                }
+            }
+            for t in &chunk.trees {
+                crate::census::trees(Source::CoverTree, t, out);
+            }
+        }
+    }
+
     /// The woods' trees for the dressing to draw; for the sun only those within its shadow reach.
     pub fn trees(&self, eye: Vec3, shadow: bool) -> Vec<&crate::dressing::TreeGroup> {
         let at = Vec2::new(eye.x, eye.z);
@@ -396,6 +421,7 @@ fn prop_chunk(device: &wgpu::Device, origin: Vec2, size: f32, placed: Vec<(props
         model[0][3] = gone;
         by.entry(id).or_default().push(Instance { model });
     }
+    let spots = by.values().map(|list| crate::census::spots(list)).collect();
     let groups = by
         .into_iter()
         .map(|(id, list)| {
@@ -417,5 +443,5 @@ fn prop_chunk(device: &wgpu::Device, origin: Vec2, size: f32, placed: Vec<(props
         })
         .collect();
     let pad = 8.0;
-    PropChunk { groups, trees, min: [origin.x - pad, lo, origin.y - pad], max: [origin.x + size + pad, hi, origin.y + size + pad] }
+    PropChunk { groups, trees, spots, min: [origin.x - pad, lo, origin.y - pad], max: [origin.x + size + pad, hi, origin.y + size + pad] }
 }

@@ -17,6 +17,8 @@ pub struct Group {
     pub model: (u8, u8),
     pub instances: wgpu::Buffer,
     pub count: u32,
+    /// Each placement's origin and scale, for the census (`census`).
+    pub spots: Vec<[f32; 4]>,
 }
 
 pub struct Tile {
@@ -276,7 +278,7 @@ impl Scene {
         }
         let mut groups: Vec<Group> = by_model
             .into_iter()
-            .map(|(model, list)| Group { model, count: list.len() as u32, instances: instance_buffer(device, &list, false) })
+            .map(|(model, list)| Group { model, count: list.len() as u32, instances: instance_buffer(device, &list, false), spots: crate::census::spots(&list) })
             .collect();
         groups.sort_by_key(|g| g.model);
         self.tiles.insert(t.key, Tile { key: t.key, surfaces, groups, trees, life, turning, clips, cover });

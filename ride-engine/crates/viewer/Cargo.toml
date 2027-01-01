@@ -26,3 +26,7 @@ level = { path = "../level" }
 world = { path = "../world" }
 rayon = "1"
 ride_core = { path = "../ride_core" }
+
+[[bin]]
+name = "ride-popin"
+path = "src/popin.rs"
