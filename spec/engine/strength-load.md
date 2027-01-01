@@ -3,7 +3,7 @@
 How a strength session counts toward training load, so it shares one fitness and fatigue model with riding.
 
 **Level:** engine<br>
-**Used by:** [Strength session](../composites/strength-session.md), [Training load](training-load.md)
+**Used by:** [Strength session](../composites/strength-session.md), [Training load](training-load.md), [Library screen](../composites/library-screen.md), [Progress screen](../composites/progress-screen.md)
 
 ## Model
 
@@ -14,6 +14,7 @@ Status: observed
 - Calibrated from the rider's own rides: once 20 rides of 20 minutes or more have both a session RPE and a power-based TSS, TSS per hour = 100 × scale × (RPE/10)^exponent is fitted to them (least squares on the logs; scale 0.5–1.5, exponent 1–3, the exponent held at 2 when the ratings barely vary) and replaces the conventional mapping for strength (convention: Zephyr; session RPE tracks measured load within a person, on their own scale [E1] [E8]). Planned strength sessions keep the conventional estimate.
 - Rated 30 minutes after: a finished strength session gets a reminder 30 minutes later that opens it to rate (or confirm the rating given at Finish), as the session-RPE method takes it [E8]. Rides are rated from their detail too, for the calibration.
 - No extra for heavy weights: session RPE already rises with %1RM at less total work [E2] [E3], so an uplift would count load twice.
+- Progression, double progression from the exercise's last log with the same equipment (convention: double progression; unreviewed): every prescribed set done at the top of the range (prescribed reps + 2) adds the smallest weight step (2.5 kg in a gym, 2 kg at home) and drops back to the prescribed reps; otherwise one more rep at the same weight. Sets missed, or one rated 9.5 or more, repeat last time. Bodyweight moves climb to prescribed + 4 reps, then call for a harder variant; holds and carries add 5 s up to 15 s over. A skipped exercise leaves no last time; a substituted one keeps its own. The backend works out every session's targets (`GET /api/strength`), so the player shows them offline.
 
 ## Parameters
 
@@ -28,6 +29,10 @@ Status: observed
 | Completed-sets share | 0.3–1.2 | convention: Zephyr |
 | RPE-to-TSS calibration | from 20 rides of ≥ 20 min with RPE and power; scale 0.5–1.5, exponent 1–3 | convention: Zephyr; [E1] [E8] support a per-person scale; 20 rides spans a few weeks of easy and hard rides; the bounds keep one odd rating from swinging load |
 | Rating reminder | 30 min after the session | [E8]: session RPE is taken about 30 minutes after |
+| Progression rep range | prescribed reps to + 2 (bodyweight + 4) | unreviewed |
+| Progression weight step | 2.5 kg gym, 2 kg home | unreviewed |
+| Progression for holds and carries | + 5 s, up to + 15 s | unreviewed |
+| Progression hold | a set at RPE 9.5 or more, or sets missed: repeat | unreviewed |
 
 ## Rules
 
@@ -38,6 +43,12 @@ Status: observed
 - [Engine] Given any strength session, when it's planned, then its load is between 5 and 80 TSS. test `LibraryTests.swift#strengthSessionsCoverEveryEquipmentAndHaveLoad`, test `metrics-prediction.test.ts#strengthSessionsCoverEveryEquipmentAndHaveLoad`
 - [Engine] Given a strength session finished, when 30 minutes have passed, then the rider is reminded to rate it, as the studies took the rating [E2] [E3] [E8]. test `RatingReminderTests.swift#aStrengthSessionIsRemindedThirtyMinutesAfter` (confirmed by Douwe, 2026-12-29)
 - [Engine] Given at least 20 of the rider's rides with both a session RPE and power, when RPE becomes TSS, then the mapping is calibrated from those rides ([Training load](training-load.md)). test `RPECalibrationTests.swift#twentyRatedRidesWithPowerCalibrateTheMapping`, test `metrics-prediction.test.ts#twentyRatedRidesWithPowerCalibrateTheMapping` (confirmed by Douwe, 2026-12-29)
+
+- [Engine] Given an exercise's last sets, when the next target is worked out, then a rep is added until every set reaches the top of the range, and then the weight goes up by the equipment's step with the reps back at the prescription. test `strength-progression.test.ts#addsARepUntilTheTopOfTheRangeThenWeight`
+- [Engine] Given sets missed or one rated 9.5 or more last time, when the next target is worked out, then it repeats last time. test `strength-progression.test.ts#repeatsWhenSetsWereMissedOrNearMaximal`
+- [Engine] Given a bodyweight move or a hold, when the next target is worked out, then reps or seconds go up until a harder variant is due. test `strength-progression.test.ts#progressesBodyweightAndHoldsByRepsAndSeconds`
+- [Engine] Given logs with different equipment and a skipped exercise, when the last sets are read, then they're the latest with the rider's equipment and a skipped exercise leaves none. test `strength-progression.test.ts#readsTheLatestLogWithTheSameEquipment`
+- [Engine] Given the rider's strength logs, when `/api/strength` answers, then it has every session's targets, the recent sessions with their sets and volume, and the count in the last 28 days. test `strength-progression.test.ts#servesEverySessionsTargetsAndTheRecentSessions`, test `engine.test.ts#a logged strength session sets the next targets and lists in the recent sessions`
 
 ### Decided
 
@@ -79,6 +90,9 @@ Runs: on the Mac and iPhone in ZephyrKit today; moves to the backend's TypeScrip
 - `Packages/ZephyrKit/Sources/ZephyrKit/Library/StrengthRating.swift`
 - `app/Zephyr/Zephyr/Domain/RatingReminders.swift`
 - `engine/src/library/strength.ts`
+- `engine/src/library/strengthProgression.ts`, `engine/test/strength-progression.test.ts`
+- `backend/src/planning/views.ts` (the strength route)
+- `Packages/ZephyrKit/Sources/ZephyrKit/Sync/ZephyrAPI+Strength.swift`
 - `engine/src/metrics/rpeCalibration.ts`
 - `engine/test/metrics-prediction.test.ts`
 - `engine/test/metrics-prediction.golden.test.ts` (parity with `Packages/ZephyrKit/Tests/ZephyrKitTests/Golden/PredictionGoldenTests.swift`)

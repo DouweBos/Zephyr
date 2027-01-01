@@ -25,6 +25,7 @@ export * from "./library/classify";
 export * from "./library/library";
 export * from "./library/notation";
 export * from "./library/strength";
+export * from "./library/strengthProgression";
 export * from "./library/workout";
 export * from "./metrics/zones";
 export * from "./metrics/criticalPower";

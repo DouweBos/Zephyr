@@ -33,6 +33,8 @@ final class TrainingStore {
     private(set) var eventDays: [String: EventsAnswer] = [:]
     /// XP, level, achievements and badges as the backend last answered.
     private(set) var progression = Progression.empty
+    /// Each exercise's last sets and the next targets, as the backend last answered.
+    private(set) var strengthProgress: StrengthAnswer?
     /// What each ride uploaded this launch earned, as the backend answered its upload.
     private(set) var rideProgress: [String: ProgressMoment] = [:]
     /// When the backend last answered; nil before it ever has.
@@ -86,6 +88,7 @@ final class TrainingStore {
         pending = snapshot.pending
         progress = snapshot.progress
         progression = snapshot.progression ?? .empty
+        strengthProgress = snapshot.strength
         changesCursor = snapshot.changesCursor
         eventDays = snapshot.events ?? [:]
         WorkoutLibrary.register(snapshot.customWorkouts)
@@ -434,6 +437,7 @@ final class TrainingStore {
 
     func take(_ answer: ProgressAnswer) { progress = answer }
     func take(_ answer: Progression) { progression = answer }
+    func take(_ answer: StrengthAnswer) { strengthProgress = answer }
     func take(_ answer: TodayAnswer) { todayAnswer = answer }
 
     /// Keeps the days answered and drops those before today.
@@ -449,7 +453,7 @@ final class TrainingStore {
                                  actions: planActions, activities: activities, customWorkouts: customWorkouts, today: todayAnswer,
                                  refreshedAt: refreshedAt,
                                  pending: pending, progress: progress, progression: progression, changesCursor: changesCursor,
-                                 events: eventDays))
+                                 events: eventDays, strength: strengthProgress))
     }
 
     /// Signed out: nothing of the rider's stays on screen.
@@ -466,6 +470,7 @@ final class TrainingStore {
         pending = []
         progress = nil
         progression = .empty
+        strengthProgress = nil
         changesCursor = nil
         eventDays = [:]
         persist()

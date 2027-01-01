@@ -65,6 +65,7 @@ extension TrainingStore {
         async let workouts = parts.contains(.workouts) ? api.customWorkouts() : nil
         async let progress = parts.contains(.progress) ? api.progress() : nil
         async let achievements = parts.contains(.progress) ? api.achievements() : nil
+        async let strength = parts.contains(.progress) ? api.strength() : nil
         async let today = api.today()
         async let events = fetchEventDays(api)
         if let answer = try await profile, landed(.profile, ticket) { take(answer) }
@@ -73,6 +74,7 @@ extension TrainingStore {
         if let list = try await workouts, landed(.workouts, ticket) { takeCustomWorkouts(list) }
         if let answer = try await progress, landed(.progress, ticket) { take(answer) }
         if let answer = try await achievements { take(answer) }
+        if let answer = try await strength { take(answer) }
         let day = try await today
         if landed(.today, ticket) { take(day) }
         takeEventDays(try await events)

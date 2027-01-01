@@ -39,6 +39,7 @@ import type {
   ServedZone,
   ZoneSeconds,
 } from "@zephyr/engine";
+import type { StrengthProgress } from "@zephyr/engine";
 import type { ProgressRange } from "./index";
 
 export type { Achievement, Activity, Verdict, WorkoutCompliance, FitnessPoint, PlannedSession as EngineSession, Progression, TrainingFocus, WorkoutPreview };
@@ -143,6 +144,9 @@ export interface ProgressView {
 }
 
 /** `GET /api/sample-plans`. */
+/** `GET /api/strength`: each exercise's last sets, the next target in every session, and the recent sessions. */
+export type StrengthView = StrengthProgress;
+
 export interface SamplePlansView {
   hours: number;
   plans: { focus: TrainingFocus; plan: TrainingPlan }[];

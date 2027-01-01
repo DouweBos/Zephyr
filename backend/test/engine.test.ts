@@ -106,6 +106,38 @@ describe("engine routes", () => {
     expect(twice.json.reason).toMatch(/isn't planned any more/);
   });
 
+  it("a logged strength session sets the next targets and lists in the recent sessions", async () => {
+    const svc = makeService();
+    mockFetch({ "GET https://api.open-meteo.com/": jsonReply(openMeteo(10)) });
+    const { token } = await onboarded(svc);
+    const before = await svc.call("GET", "/api/strength", { token });
+    expect(before.status).toBe(200);
+    expect(before.json.next["str-foundation-a"].squat).toEqual({ reps: 6, reason: "start" });
+    const set = (i: number) => ({ id: `s${i}`, reps: 8, weightKg: 60, completed: true });
+    const log = {
+      templateID: "str-foundation-a",
+      performedAt: "2027-01-07T17:00:00.000Z",
+      durationMinutes: 45,
+      exercises: [
+        { exerciseID: "squat", sets: [0, 1, 2, 3].map(set) },
+        { exerciseID: "bench-press", skipped: true, sets: [] },
+        { exerciseID: "pulldown", replaces: "row", sets: [{ id: "r", reps: 8, weightKg: 40, completed: true }] },
+        { exerciseID: "plank", isTimed: true, sets: [{ id: "p", reps: 45, weightKg: 0, completed: true }] },
+      ],
+      notes: "",
+      sessionRPE: 7,
+      equipment: "home",
+    };
+    expect((await svc.call("PUT", "/api/strength/log-1", { token, body: { log } })).status).toBe(200);
+    const after = await svc.call("GET", "/api/strength", { token });
+    expect(after.json.equipment).toBe("home");
+    expect(after.json.next["str-foundation-a"].squat).toEqual({ reps: 6, weightKg: 62, reason: "addWeight" });
+    expect(after.json.last.pulldown.sets).toEqual([{ reps: 8, weightKg: 40 }]);
+    expect(after.json.last["bench-press"]).toBeUndefined();
+    expect(after.json.recent[0]).toMatchObject({ activityId: "strength-log-1", completedSets: 6 });
+    expect(after.json.last28Days).toBe(1);
+  });
+
   it("opted out of strength through the settings op, nothing plans or offers strength; opting back in plans it", async () => {
     const svc = makeService();
     mockFetch({ "GET https://api.open-meteo.com/": jsonReply(openMeteo(90)) });

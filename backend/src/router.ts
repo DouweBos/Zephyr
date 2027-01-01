@@ -42,7 +42,7 @@ import {
   putHealthDays,
   putStrength,
 } from "./planning/routes";
-import { getAchievements, getProgress, getSamplePlans, getToday } from "./planning/views";
+import { getAchievements, getProgress, getSamplePlans, getStrength, getToday } from "./planning/views";
 import { postRideReport } from "./planning/rideReport";
 import { deleteWorkout, getWorkout, importWorkoutFile, listWorkouts, previewDraft, previewSwap, putWorkout } from "./planning/workouts";
 
@@ -100,6 +100,7 @@ export const ROUTES: Route[] = [
   { method: "POST", pattern: /^\/api\/checkins$/, handler: postCheckin, auth: true },
   { method: "GET", pattern: /^\/api\/progress$/, handler: getProgress, auth: true },
   { method: "GET", pattern: /^\/api\/achievements$/, handler: getAchievements, auth: true },
+  { method: "GET", pattern: /^\/api\/strength$/, handler: getStrength, auth: true },
   { method: "GET", pattern: /^\/api\/activities$/, handler: listActivities, auth: true },
   { method: "POST", pattern: /^\/api\/activities\/import$/, handler: importRideFile, auth: true },
   { method: "GET", pattern: /^\/api\/activities\/([^/]+)$/, handler: getActivity, auth: true },

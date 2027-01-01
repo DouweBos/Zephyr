@@ -1,10 +1,11 @@
 // Read routes the engine computes on demand: Today, Progress, achievements and the public sample plans.
-import { ProgressRange, type ProgressView, type SamplePlansView, type TodayView } from "@zephyr/api";
+import { ProgressRange, type ProgressView, type SamplePlansView, type StrengthView, type TodayView } from "@zephyr/api";
 import { loadPurchases } from "../garage";
 import {
   type Activity,
   closestStrength,
   plansStrength,
+  strengthProgress,
   sessionOutlook,
   addedExtraMinutes,
   addedLoad,
@@ -233,6 +234,12 @@ export function progressView(rider: Rider, range: ProgressRange) {
     bests: powerRecords(activities, start),
     records28: powerRecords(activities, since(RECORD_DAYS)),
   } satisfies ProgressView;
+}
+
+/** The rider's strength history and next targets, for the player (cached, so a session starts offline), Library and Progress. */
+export async function getStrength(ctx: Ctx): Promise<Response> {
+  const { ctx: engine, state, activities } = await loadRider(ctx.env, ctx.userId, ctx.now);
+  return json(strengthProgress(engine.lib, activities, state.profile.equipment, engine.now) satisfies StrengthView);
 }
 
 export async function getAchievements(ctx: Ctx): Promise<Response> {

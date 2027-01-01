@@ -24,6 +24,8 @@ struct LocalSnapshot: Codable {
     /// Progress and achievements as the backend last computed them, shown offline with their age.
     var progress: ProgressAnswer?
     var progression: Progression?
+    /// Last sets and next targets by exercise, so a strength session starts offline with them.
+    var strength: StrengthAnswer?
     /// The backend's changes cursor at the last refresh.
     var changesCursor: Int?
     /// Zephyr Ride's calendar by local day (`YYYY-MM-DD`), today's and tomorrow's as the server last answered.
@@ -33,7 +35,8 @@ struct LocalSnapshot: Codable {
          activities: [Activity],
          customWorkouts: [CustomWorkout] = [], today: TodayAnswer? = nil, refreshedAt: Date? = nil, pending: [PendingWrite] = [],
          progress: ProgressAnswer? = nil, progression: Progression? = nil, changesCursor: Int? = nil,
-         events: [String: EventsAnswer]? = nil) {
+         events: [String: EventsAnswer]? = nil, strength: StrengthAnswer? = nil) {
+        self.strength = strength
         self.profile = profile
         self.onboarded = onboarded
         self.plan = plan
