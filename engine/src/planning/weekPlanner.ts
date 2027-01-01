@@ -12,7 +12,7 @@ import type {
   WorkoutCategory,
   WorkoutTemplate,
 } from "../core/models";
-import { isKeyCategory, isOnRamp } from "../core/models";
+import { isKeyCategory } from "../core/models";
 import { int, maxBy, sortedBy } from "../core/swift";
 import { estimatedTSS, strengthMinutes } from "../library/strength";
 import { durationMinutes, intensityFactor, tss } from "../library/workout";
@@ -36,11 +36,11 @@ import {
   type CyclePosition,
   keyCategories,
   keySessionCount,
-  ON_RAMP_CYCLES,
   strengthCount,
   type TrainingStatus,
 } from "./periodization";
 import { newSession, rideKind, strengthKind } from "./plan";
+import { chooseStrength, strengthTemplates, strengthTurn } from "./strengthSelection";
 import { limiterOn } from "./profile";
 
 export const EASING_NOTE = "Easing back in after your break";
@@ -150,17 +150,18 @@ export function planWeek(
   const rest = options.strengthRest;
   const strengthWanted = nudgedStrengthCount(strengthCount(position.phase, profile), bias, position.phase, profile, notes);
   sessions.push(
-    ...placeStrength(
-      ctx,
-      Math.max(0, strengthWanted - (rest?.already ?? 0)),
-      strengthTemplates(ctx, position, profile),
+    ...placeStrength(ctx, {
+      count: Math.max(0, strengthWanted - (rest?.already ?? 0)),
+      already: rest?.already ?? 0,
+      pool: strengthTemplates(ctx, position, profile),
+      profile,
+      position,
       days,
       keyDays,
       longDay,
       minutes,
-      seed,
-      rest?.allows ?? (() => true),
-    ),
+      allows: rest?.allows ?? (() => true),
+    }),
   );
 
   let remaining = targetTSS;
@@ -262,17 +263,22 @@ function finishWeek(
   return week;
 }
 
-function placeStrength(
-  ctx: EngineContext,
-  count: number,
-  pool: StrengthSessionTemplate[],
-  days: Instant[],
-  keyDays: number[],
-  longDay: number | undefined,
-  minutes: number[],
-  seed: number,
-  allows: (day: number) => boolean,
-): PlannedSession[] {
+interface StrengthPlacement {
+  count: number;
+  /** Strength the week already has, so the rotation carries on past it. */
+  already: number;
+  pool: StrengthSessionTemplate[];
+  profile: AthleteProfile;
+  position: CyclePosition;
+  days: Instant[];
+  keyDays: number[];
+  longDay: number | undefined;
+  minutes: number[];
+  allows: (day: number) => boolean;
+}
+
+function placeStrength(ctx: EngineContext, placement: StrengthPlacement): PlannedSession[] {
+  const { count, already, pool, profile, position, days, keyDays, longDay, minutes, allows } = placement;
   const sessions: PlannedSession[] = [];
   const candidates = sortedBy(
     days
@@ -294,9 +300,11 @@ function placeStrength(
       afterRide.add(fallback);
     }
   }
+  const perWeek = count + already;
   [...strengthDays].sort((a, b) => a - b).forEach((day, k) => {
-    if (pool.length === 0) return;
-    const template = pool[(seed + k) % pool.length]!;
+    const turn = strengthTurn(position, perWeek, already + k);
+    const template = chooseStrength(ctx, pool, profile, turn, minutes[day]!, longDay !== undefined && day + 1 === longDay);
+    if (!template) return;
     const length = strengthMinutes(template);
     sessions.push(
       newSession(ctx, {
@@ -325,25 +333,6 @@ export function qualityMinutes(focus: AthleteProfile["focus"]): number {
       return 95;
     default:
       return 80;
-  }
-}
-
-export function strengthTemplates(ctx: EngineContext, position: CyclePosition, profile: AthleteProfile): StrengthSessionTemplate[] {
-  const novice = ctx.lib.noviceSessions;
-  if (isOnRamp(profile.focus) && position.cycle <= ON_RAMP_CYCLES && position.phase !== "recovery" && novice.length > 0) {
-    return novice;
-  }
-  switch (position.phase) {
-    case "base": {
-      const foundation = ctx.lib.strengthSessionsFor("foundation");
-      if (profile.focus === "sprint") return foundation;
-      if (isOnRamp(profile.focus)) return foundation.filter((s) => s.id !== "str-power");
-      return foundation.filter((s) => s.id !== "str-power" || position.cycle % 2 === 0);
-    }
-    case "build":
-      return ctx.lib.strengthSessionsFor("maintenance");
-    case "recovery":
-      return ctx.lib.strengthSessionsFor("mobility");
   }
 }
 

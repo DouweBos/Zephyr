@@ -92,6 +92,7 @@ export * from "./planning/planChoice";
 export * from "./planning/profile";
 export * from "./planning/readinessAdvice";
 export * from "./planning/replanner";
+export * from "./planning/strengthSelection";
 export * from "./planning/suggester";
 export * from "./planning/weekPlanner";
 export * from "./weather/forecast";
