@@ -119,7 +119,7 @@ impl Spot {
         Self { traversal, metres: metres.max(0.0) }
     }
 
-    /// Market Square, heading up Market Lane along the brook towards the Downs: where free rides start by default.
+    /// Market Square, heading up Market Lane along the brook towards Heuvelland: where free rides start by default.
     pub fn market_square(world: &WorldMap) -> Self {
         let road = world.roads.iter().find(|r| r.name == "Market Lane").unwrap_or(&world.roads[0]);
         Self::new(Traversal { road: road.id, forward: road.from == "market" }, 0.0)

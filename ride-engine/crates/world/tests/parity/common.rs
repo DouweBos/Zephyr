@@ -37,7 +37,22 @@ pub fn land() -> Arc<AeoliaLand> {
 
 pub fn map() -> &'static WorldMap {
     static MAP: OnceLock<WorldMap> = OnceLock::new();
-    MAP.get_or_init(|| WorldMap::new(land(), climbs(), vec![]))
+    MAP.get_or_init(|| {
+        let mut map = WorldMap::new(land(), climbs(), vec![]);
+        map.segments = world::segments::place_plans(&frozen_plans(), &map.roads, &map.islands);
+        map
+    })
+}
+
+/// The segment plans as Swift placed them for the goldens: Cobbler's Wall has since moved up the Kalkplateau's scarp.
+pub fn frozen_plans() -> Vec<world::segments::Plan> {
+    world::segments::PLANS
+        .iter()
+        .map(|p| {
+            let (from, to) = if p.id == "cobblers-wall" { (0.33, 0.53) } else { (p.from, p.to) };
+            world::segments::Plan { from, to, ..*p }
+        })
+        .collect()
 }
 
 pub fn f(v: &Value) -> f64 {

@@ -123,17 +123,17 @@ fn land_cover_is_painted_and_reshaped() {
     e.apply(&Edit::PaintRegion { polygon: vec![vec![-2.0, -1.0], vec![-1.0, -1.0], vec![-1.5, 0.0]], settings: heath }).unwrap();
     let painted = list(&e, "regions").last().unwrap().clone();
     assert_eq!((painted.str_at("biome"), painted.str_at("name")), (Some("heath"), Some("Painted heath")));
-    // Unset ground comes from the region under it: the Downs.
+    // Unset ground comes from the region under it: Heuvelland.
     let num = |k: &str| painted.get(k).and_then(|v| v.as_num());
-    assert_eq!((num("base"), num("relief"), num("weight")), (Some(48.0), Some(55.0), Some(4.0)));
+    assert_eq!((num("base"), num("relief"), num("weight")), (Some(48.0), Some(22.0), Some(4.0)));
     let index = list(&e, "regions").len() as i64 - 1;
     e.apply(&Edit::InsertRegionPoint { pick: Pick::Index(index), index: 3, x: -2.2, y: -0.4 }).unwrap();
     e.apply(&Edit::MoveRegionPoint { pick: Pick::Name(s("Painted heath")), index: 0, x: -2.1, y: -1.1 }).unwrap();
     e.apply(&Edit::RemoveRegionPoint { pick: Pick::Index(index), index: 3 }).unwrap();
     assert!(e.apply(&Edit::RemoveRegionPoint { pick: Pick::Index(index), index: 0 }).is_err());
     let forest = RegionSettings { forest: Some(0.4), ..Default::default() };
-    e.apply(&Edit::SetRegion { pick: Pick::Name(s("The Downs")), settings: forest }).unwrap();
-    let downs = list(&e, "regions").iter().find(|r| r.str_at("name") == Some("The Downs")).unwrap();
+    e.apply(&Edit::SetRegion { pick: Pick::Name(s("Heuvelland")), settings: forest }).unwrap();
+    let downs = list(&e, "regions").iter().find(|r| r.str_at("name") == Some("Heuvelland")).unwrap();
     assert_eq!(downs.get("forest").and_then(|v| v.as_num()), Some(0.4));
     e.apply(&Edit::RemoveRegion { pick: Pick::Name(s("Painted heath")) }).unwrap();
     let tundra = RegionSettings { biome: Some(s("tundra")), ..Default::default() };
@@ -156,14 +156,14 @@ fn towns_and_centres_are_placed_at_junctions() {
     let row = |e: &island::editor::Editor| {
         list(e, "towns").iter().find(|t| t.as_array().and_then(|a| a.first()).and_then(|v| v.as_str()) == Some("east-cross")).cloned()
     };
-    e.apply(&Edit::SetTown { junction: s("east-cross"), kind: s("village") }).unwrap();
+    e.apply(&Edit::SetTown { junction: s("east-cross"), kind: s("village"), style: None }).unwrap();
     assert_eq!(row(&e).unwrap().as_array().unwrap().last().unwrap().as_str(), Some("village"));
     e.apply(&Edit::SetCentre { junction: s("east-cross"), paving: s("cobbles"), metres: 120.0 }).unwrap();
     assert_eq!(list(&e, "centres").last().unwrap().as_array().unwrap()[0].as_str(), Some("east-cross"));
     e.apply(&Edit::SetCentre { junction: s("east-cross"), paving: s("cobbles"), metres: 0.0 }).unwrap();
     e.apply(&Edit::RemoveTown { junction: s("east-cross") }).unwrap();
     assert!(row(&e).is_none());
-    assert!(e.apply(&Edit::SetTown { junction: s("east-cross"), kind: s("city") }).is_err());
+    assert!(e.apply(&Edit::SetTown { junction: s("east-cross"), kind: s("city"), style: None }).is_err());
 }
 
 #[test]
@@ -316,7 +316,7 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         Edit::MoveRegionPoint { pick: Pick::Index(1), index: 0, x: 1.0, y: 1.0 },
         Edit::InsertRegionPoint { pick: Pick::Name(s("X")), index: 1, x: 2.0, y: 2.0 },
         Edit::RemoveRegionPoint { pick: Pick::Index(0), index: 1 },
-        Edit::SetTown { junction: a(), kind: s("village") },
+        Edit::SetTown { junction: a(), kind: s("village"), style: None },
         Edit::RemoveTown { junction: a() },
         Edit::SetCentre { junction: a(), paving: s("bricks"), metres: 100.0 },
         Edit::AddLandmark { kind: s("chapel"), name: s("C"), spot: Spot::Road(s("R"), 0.5, -12.0), heading: None },

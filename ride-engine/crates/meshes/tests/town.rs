@@ -111,3 +111,18 @@ fn no_house_stands_on_the_beach() {
     }
     assert!(on_beach.is_empty(), "{} houses on the beach: {}", on_beach.len(), on_beach[..on_beach.len().min(5)].join("; "));
 }
+
+#[test]
+fn a_limburg_village_is_vakwerk_and_marl() {
+    let limburg = 16..19;
+    for (id, style) in [("bergrade", true), ("kalkhoven", true), ("windmill-corner", false)] {
+        let j = world().map.junctions.iter().find(|j| j.id == id).unwrap_or_else(|| panic!("no junction {id}"));
+        let houses: Vec<_> = round(j.x, j.y, 260.0).into_iter().filter(|i| i.kind == K::House).collect();
+        let vakwerk = houses.iter().filter(|i| limburg.contains(&i.variant)).count();
+        if style {
+            assert!(houses.len() >= 8 && vakwerk * 10 >= houses.len() * 8, "{id}: {vakwerk} of {} houses vakwerk or marl", houses.len());
+        } else {
+            assert_eq!(vakwerk, 0, "{id} is a plain village");
+        }
+    }
+}

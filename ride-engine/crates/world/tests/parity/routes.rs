@@ -1,7 +1,9 @@
 use crate::common::*;
 use crate::roads::stretches;
 use serde_json::Value;
-use world::route::Climb;
+use world::road::Traversal;
+use world::route::{Climb, Route, RouteStyle};
+use world::world_map::WorldMap;
 use world::route_library;
 
 const M: f64 = 0.0;
@@ -18,11 +20,38 @@ fn climbs(d: &mut Diffs, what: &str, ours: &[Climb], theirs: &Value, at: &str) {
     }
 }
 
+/// The golden's routes rebuilt from their own roads, as the library's stops have moved on since (Heuvelland's junctions
+/// split Cobbler's Wall and Market Lane), then the classic climbs.
+fn golden_routes(map: &WorldMap) -> Vec<Route> {
+    let g = golden("routes");
+    let climbs = route_library::climbs(map);
+    g["routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| {
+            let id = t["id"].as_str().unwrap();
+            if let Some(c) = climbs.iter().find(|c| c.id == id) {
+                return Some(c.clone());
+            }
+            let traversals: Vec<Traversal> = t["traversals"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| Traversal { road: v[0].as_u64().unwrap() as usize, forward: v[1].as_i64() == Some(1) })
+                .collect();
+            let style = RouteStyle::named(t["style"].as_str().unwrap()).unwrap();
+            let mut r = map.route(id, t["name"].as_str().unwrap(), style, &traversals, t["isLoop"].as_bool().unwrap());
+            r.traversals = traversals;
+            Some(r)
+        })
+        .collect()
+}
+
 #[test]
 fn route_library() {
     let map = map();
-    let mut routes = route_library::aeolia(map);
-    routes.extend(route_library::climbs(map));
+    let routes = golden_routes(map);
     let g = golden("routes");
     let theirs = g["routes"].as_array().unwrap();
     let mut d = Diffs::default();
@@ -72,8 +101,7 @@ fn route_library() {
 #[test]
 fn climb_signs() {
     let map = map();
-    let mut routes = route_library::aeolia(map);
-    routes.extend(route_library::climbs(map));
+    let routes = golden_routes(map);
     let g = golden("signs");
     let mut d = Diffs::default();
     for r in &routes {

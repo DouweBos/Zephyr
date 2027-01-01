@@ -19,11 +19,23 @@
       "stops": ["havenmouth","saltpans","sea-sluice","dyke-gate","north-dyke","north-bay","beacon","mere-end","market","havenmouth"],
       "style": "coast"
     },
-    {"id":"polder-classic","name":"Polder Classic","stops":["polder-cross","hawthorn","market","saltpans","sea-sluice","polder-cross"],"style":"coast"},
+    {"id":"polder-classic","name":"Polder Classic","stops":["polder-cross","kalkhoven","hawthorn","bergrade","market","saltpans","sea-sluice","polder-cross"],"style":"coast"},
     {"id":"tern-isle","name":"Tern Isle","stops":["dyke-gate","north-dyke","north-hook","tern-isle","tern-isle","north-hook","isleby","dyke-gate"],"style":"coast"},
     {"id":"beech-hills","name":"Hedgerow Hills","stops":["hawthorn","windmill-corner","north-bay","beacon","hawthorn"],"style":"hills"},
-    {"id":"ridgeway","name":"Ridgeway","stops":["market","hawthorn","beacon","mere-end","market"],"style":"hills"},
-    {"id":"valley-circuit","name":"Valley Circuit","stops":["havenmouth","market","mere-end","ridge-foot","beacon","hawthorn","market","havenmouth"],"style":"hills"},
+    {"id":"ridgeway","name":"Ridgeway","stops":["market","bergrade","hawthorn","beacon","mere-end","market"],"style":"hills"},
+    {
+      "id": "valley-circuit",
+      "name": "Valley Circuit",
+      "stops": ["havenmouth","market","mere-end","ridge-foot","beacon","hawthorn","bergrade","market","havenmouth"],
+      "style": "hills"
+    },
+    {"id":"bergrade-loop","name":"Bergrade Loop","stops":["bergrade","mergelrode","oversloot","kalkhoven","hawthorn","bergrade"],"style":"hills"},
+    {
+      "id": "heuvelland-classic",
+      "name": "Heuvelland Classic",
+      "stops": ["mergelrode","bergrade","hawthorn","kalkhoven","polder-cross","windmill-corner","heuvelrade","kalkhoven","oversloot","mergelrode","bergrade","hawthorn","kalkhoven","heuvelrade","windmill-corner","polder-cross","kalkhoven","hawthorn","bergrade","mergelrode"],
+      "style": "hills"
+    },
     {"id":"pinewood-gravel","name":"Pinewood Gravel","stops":["mere-end","ridge-foot","east-cross","market","mere-end"],"style":"hills"},
     {"id":"beacon-loop","name":"Beacon Loop","stops":["mere-end","beacon","ridge-foot","mere-end"],"style":"hills"},
     {"id":"chapel-circuit","name":"Chapel Circuit","stops":["market","chapel-hill","vintners-cross","east-cross","market"],"style":"hills"},
@@ -31,7 +43,7 @@
     {
       "id": "three-walls",
       "name": "Three Walls",
-      "stops": ["polder-cross","hawthorn","market","chapel-hill","fort-hill","havenmouth","quay","fort-hill","havenmouth","saltpans","sea-sluice","polder-cross"],
+      "stops": ["polder-cross","kalkhoven","hawthorn","bergrade","market","chapel-hill","fort-hill","havenmouth","quay","fort-hill","havenmouth","saltpans","sea-sluice","polder-cross"],
       "style": "hills"
     },
     {"id":"old-isle","name":"Old Isle","stops":["newland","isleby","north-hook","seal-bay","westholt","westgate","newland"],"style":"hills"},
@@ -54,13 +66,13 @@
     {
       "id": "grand-tour",
       "name": "Grand Tour",
-      "stops": ["havenmouth","saltpans","marsh-gate","south-cross","hook-sluice","west-hook","gull-head","seal-bay","north-hook","north-dyke","north-bay","beacon","hawthorn","market","chapel-hill","fort-hill","havenmouth"],
+      "stops": ["havenmouth","saltpans","marsh-gate","south-cross","hook-sluice","west-hook","gull-head","seal-bay","north-hook","north-dyke","north-bay","beacon","hawthorn","bergrade","market","chapel-hill","fort-hill","havenmouth"],
       "style": "hills"
     },
     {
       "id": "tour-of-aeolia",
       "name": "Tour of Aeolia",
-      "stops": ["havenmouth","saltpans","sea-sluice","dyke-gate","north-dyke","windmill-corner","hawthorn","market","chapel-hill","vintners-cross","east-cross","ridge-foot","col","north-bay","beacon","mere-end","market","havenmouth"],
+      "stops": ["havenmouth","saltpans","sea-sluice","dyke-gate","north-dyke","windmill-corner","hawthorn","bergrade","market","chapel-hill","vintners-cross","east-cross","ridge-foot","col","north-bay","beacon","mere-end","market","havenmouth"],
       "style": "alpine"
     },
     {

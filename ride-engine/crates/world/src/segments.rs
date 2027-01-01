@@ -115,14 +115,19 @@ const fn plan(id: &'static str, name: &'static str, kind: SegmentKind, road: &'s
 }
 
 use SegmentKind::{Climb as C, Sector as X, Sprint as S};
-pub const PLANS: [Plan; 20] = [
+pub const PLANS: [Plan; 25] = [
     plan("havenmouth-sprint", "Havenmouth Sprint", S, "The Promenade", 0.515, 0.76, false),
     plan("mills-sprint", "Mills Sprint", S, "Mill Dyke", 0.657, 0.71, true),
     plan("saltpans-sprint", "Saltpans Sprint", S, "Sluice Road", 0.235, 0.28, false),
     plan("north-bay-sprint", "North Bay Sprint", S, "Dune Road", 0.738, 0.765, false),
     plan("westgate-sprint", "Westgate Sprint", S, "Westgate Road", 0.8, 0.891, true),
     plan("cove-sprint", "Cove Sprint", S, "Cove Road", 0.5, 0.59, false),
-    plan("cobblers-wall", "Cobbler's Wall", C, "Cobbler's Wall", 0.33, 0.53, false),
+    plan("cobblers-wall", "Cobbler's Wall", C, "Cobbler's Wall", 0.44, 0.8, false),
+    plan("kalkberg", "Kalkberg", C, "Kalkberg", 0.02, 0.64, false),
+    plan("dassenberg", "Dassenberg", C, "Dassenberg", 0.29, 0.86, false),
+    plan("bergrade-wall", "Bergrade Wall", C, "Bergrade Wall", 0.02, 0.84, false),
+    plan("keienberg", "Keienberg", C, "Keienberg", 0.01, 0.57, false),
+    plan("mergelweg", "Mergelweg", C, "Mergelweg", 0.71, 0.53, false),
     plan("chapel-wall", "Chapel Wall", C, "Chapel Wall", 0.6, 0.96, false),
     plan("fort-street", "Fort Street", C, "Fort Street", 0.02, 0.4, false),
     plan("beacon-hill", "Beacon Hill", C, "Beacon Road", 0.5, 0.98, false),
@@ -139,8 +144,13 @@ pub const PLANS: [Plan; 20] = [
 ];
 
 pub fn place(roads: &[Road], islands: &[ClimbIsland]) -> Vec<Segment> {
+    place_plans(&PLANS, roads, islands)
+}
+
+/// The segments of `plans` on these roads (a plan whose road is missing is skipped), then the climb islands'.
+pub fn place_plans(plans: &[Plan], roads: &[Road], islands: &[ClimbIsland]) -> Vec<Segment> {
     let mut out = vec![];
-    for plan in &PLANS {
+    for plan in plans {
         let Some(road) = roads.iter().find(|r| r.name == plan.road) else { continue };
         let (a, b) = (plan.from * road.length_m(), plan.to * road.length_m());
         out.push(segment(plan.id, plan.name, plan.kind, road, a, b));

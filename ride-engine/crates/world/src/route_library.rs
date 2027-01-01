@@ -48,7 +48,7 @@ pub const PLANS: &[Plan] = &[
         style: C,
         stops: &["havenmouth", "saltpans", "sea-sluice", "dyke-gate", "north-dyke", "north-bay", "beacon", "mere-end", "market", "havenmouth"],
     },
-    Plan { id: "polder-classic", name: "Polder Classic", style: C, stops: &["polder-cross", "hawthorn", "market", "saltpans", "sea-sluice", "polder-cross"] },
+    Plan { id: "polder-classic", name: "Polder Classic", style: C, stops: &["polder-cross", "kalkhoven", "hawthorn", "bergrade", "market", "saltpans", "sea-sluice", "polder-cross"] },
     // The north-west: the Old Isle's cliff tops, out along North Hook's causeway and once round Tern Isle, home over Isle Hill past Isle Mere.
     Plan {
         id: "tern-isle",
@@ -57,8 +57,20 @@ pub const PLANS: &[Plan] = &[
         stops: &["dyke-gate", "north-dyke", "north-hook", "tern-isle", "tern-isle", "north-hook", "isleby", "dyke-gate"],
     },
     Plan { id: "beech-hills", name: "Hedgerow Hills", style: H, stops: &["hawthorn", "windmill-corner", "north-bay", "beacon", "hawthorn"] },
-    Plan { id: "ridgeway", name: "Ridgeway", style: H, stops: &["market", "hawthorn", "beacon", "mere-end", "market"] },
-    Plan { id: "valley-circuit", name: "Valley Circuit", style: H, stops: &["havenmouth", "market", "mere-end", "ridge-foot", "beacon", "hawthorn", "market", "havenmouth"] },
+    Plan { id: "ridgeway", name: "Ridgeway", style: H, stops: &["market", "bergrade", "hawthorn", "beacon", "mere-end", "market"] },
+    Plan { id: "valley-circuit", name: "Valley Circuit", style: H, stops: &["havenmouth", "market", "mere-end", "ridge-foot", "beacon", "hawthorn", "bergrade", "market", "havenmouth"] },
+    // Heuvelland: out of Bergrade up its wall, down the Keienberg's cobbles, up the Mergelweg's slabs and down the Kalkberg home.
+    Plan { id: "bergrade-loop", name: "Bergrade Loop", style: H, stops: &["bergrade", "mergelrode", "oversloot", "kalkhoven", "hawthorn", "bergrade"] },
+    // Heuvelland's classic: the Kalkberg twice, the Dassenberg, the Keienberg and Cobbler's Wall, finishing up the Bergrade Wall.
+    Plan {
+        id: "heuvelland-classic",
+        name: "Heuvelland Classic",
+        style: H,
+        stops: &[
+            "mergelrode", "bergrade", "hawthorn", "kalkhoven", "polder-cross", "windmill-corner", "heuvelrade", "kalkhoven", "oversloot", "mergelrode",
+            "bergrade", "hawthorn", "kalkhoven", "heuvelrade", "windmill-corner", "polder-cross", "kalkhoven", "hawthorn", "bergrade", "mergelrode",
+        ],
+    },
     Plan { id: "pinewood-gravel", name: "Pinewood Gravel", style: H, stops: &["mere-end", "ridge-foot", "east-cross", "market", "mere-end"] },
     Plan { id: "beacon-loop", name: "Beacon Loop", style: H, stops: &["mere-end", "beacon", "ridge-foot", "mere-end"] },
     Plan { id: "chapel-circuit", name: "Chapel Circuit", style: H, stops: &["market", "chapel-hill", "vintners-cross", "east-cross", "market"] },
@@ -68,7 +80,7 @@ pub const PLANS: &[Plan] = &[
         name: "Three Walls",
         style: H,
         stops: &[
-            "polder-cross", "hawthorn", "market", "chapel-hill", "fort-hill", "havenmouth", "quay", "fort-hill", "havenmouth", "saltpans", "sea-sluice",
+            "polder-cross", "kalkhoven", "hawthorn", "bergrade", "market", "chapel-hill", "fort-hill", "havenmouth", "quay", "fort-hill", "havenmouth", "saltpans", "sea-sluice",
             "polder-cross",
         ],
     },
@@ -101,7 +113,7 @@ pub const PLANS: &[Plan] = &[
         style: H,
         stops: &[
             "havenmouth", "saltpans", "marsh-gate", "south-cross", "hook-sluice", "west-hook", "gull-head", "seal-bay", "north-hook", "north-dyke",
-            "north-bay", "beacon", "hawthorn", "market", "chapel-hill", "fort-hill", "havenmouth",
+            "north-bay", "beacon", "hawthorn", "bergrade", "market", "chapel-hill", "fort-hill", "havenmouth",
         ],
     },
     Plan {
@@ -109,7 +121,7 @@ pub const PLANS: &[Plan] = &[
         name: "Tour of Aeolia",
         style: A,
         stops: &[
-            "havenmouth", "saltpans", "sea-sluice", "dyke-gate", "north-dyke", "windmill-corner", "hawthorn", "market", "chapel-hill", "vintners-cross",
+            "havenmouth", "saltpans", "sea-sluice", "dyke-gate", "north-dyke", "windmill-corner", "hawthorn", "bergrade", "market", "chapel-hill", "vintners-cross",
             "east-cross", "ridge-foot", "col", "north-bay", "beacon", "mere-end", "market", "havenmouth",
         ],
     },

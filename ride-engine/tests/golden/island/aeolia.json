@@ -73,11 +73,11 @@
       ]
     },
     {
-      "name": "The Downs",
+      "name": "Heuvelland",
       "biome": "fields",
       "base": 48,
-      "relief": 55,
-      "scale": 1.1,
+      "relief": 22,
+      "scale": 0.9,
       "forest": 0.16,
       "polygon": [
         [-5.9, 5.3], [-5.0, 7.2], [-2.2, 7.6], [-0.8, 6.6], [-0.6, 3.0], [0.6, 1.4], [0.2, -1.6], [-0.9, -4.6],
@@ -241,6 +241,28 @@
       "forest": 0,
       "weight": 6,
       "polygon": [[-19.75, 7.6], [-19.45, 7.6], [-18.55, 8.85], [-18.85, 9.05]]
+    },
+    {
+      "name": "Kalkplateau",
+      "biome": "fields",
+      "base": 140,
+      "relief": 8,
+      "scale": 0.8,
+      "forest": 0.08,
+      "weight": 15,
+      "polygon": [
+        [-5.3, -2.55], [-4.6, -2.7], [-4.45, -1.5], [-4.5, -0.3], [-4.7, 1], [-4.95, 1.45], [-5.3, 1.35], [-5.35, 0.2]
+      ]
+    },
+    {
+      "name": "Zuidveld",
+      "biome": "fields",
+      "base": 132,
+      "relief": 8,
+      "scale": 0.8,
+      "forest": 0.08,
+      "weight": 15,
+      "polygon": [[-3, -1.5], [-2.4, -2.4], [-2, -2.85], [-2.1, -3], [-3, -3.6], [-3.6, -3.5], [-3.6, -2.2]]
     }
   ],
   "ridges": [
@@ -254,11 +276,6 @@
     },
     {"name": "East Bay spur", "slope": 420, "line": [[7.7, 6.12, 1390], [8.4, 5.0, 880], [9.1, 4.2, 420], [9.25, 2.6, 230]]},
     {"name": "Vent Shoulder", "slope": 200, "line": [[9.15, 2.58, 198], [9.05, 2.98, 236], [8.98, 3.4, 279], [8.92, 3.76, 318], [8.88, 4.0, 336]]},
-    {
-      "name": "Old land edge",
-      "slope": 120,
-      "line": [[-6.0, -1.8, 38], [-5.75, -0.1, 55], [-5.85, 1.6, 48], [-5.6, 3.4, 42]]
-    },
     {
       "name": "Ridgeway", "class": "lane",
       "slope": 110,
@@ -296,6 +313,31 @@
       "name": "Great Dune",
       "slope": 70,
       "line": [[-21.8, 2.6, 28], [-21.9, 4, 42], [-21.4, 5.4, 38], [-20.6, 6.5, 22]]
+    },
+    {
+      "name": "Cobbler's spur",
+      "slope": 200,
+      "line": [[-6.35, -0.36, 4], [-5.95, -0.5, 42], [-5.6, -0.78, 96], [-5.3, -0.45, 133]]
+    },
+    {
+      "name": "Dassenberg spur",
+      "slope": 170,
+      "line": [[-5.95, 2.24, 40], [-5.75, 2, 62], [-5.55, 1.78, 90], [-5.35, 1.55, 116], [-5.15, 1.32, 132]]
+    },
+    {
+      "name": "Bergrade spur",
+      "slope": 170,
+      "line": [[-2.2, -1.38, 36], [-1.98, -1.56, 48], [-1.95, -1.85, 78], [-2.35, -2.15, 116], [-2.6, -2.38, 130]]
+    },
+    {
+      "name": "Kalkberg kop",
+      "slope": 260,
+      "line": [[-4.06, -0.3, 118], [-4.3, -0.21, 134]]
+    },
+    {
+      "name": "Burchtberg",
+      "slope": 220,
+      "line": [[-2.62, -1.42, 92]]
     }
   ],
   "flats": [
@@ -372,7 +414,7 @@
     {"id": "polder-cross", "name": "Polder Cross", "x": -8.3, "y": -0.4},
     {"id": "north-dyke", "name": "North Dyke", "x": -10.0, "y": 5.3, "elevation": 8.5},
     {"id": "windmill-corner", "name": "Windmill Corner", "x": -6.6, "y": 3.0},
-    {"id": "hawthorn", "name": "Hawthorn Green", "x": -3.4, "y": 0.2},
+    {"id": "hawthorn", "name": "Hagendoorn", "x": -3.4, "y": 0.2},
     {"id": "market", "name": "Market Square", "x": 0.0, "y": -2.5},
     {"id": "mere-end", "name": "Mere End", "x": 1.2, "y": 0.55},
     {"id": "beacon", "name": "Beacon Hill", "x": 1.5, "y": 5.1},
@@ -395,7 +437,12 @@
     {"id": "gull-head", "name": "Gull Head", "x": -22.25, "y": -2.4, "elevation": 250},
     {"id": "seal-bay", "name": "Seal Bay", "x": -20.65, "y": 1},
     {"id": "westholt", "name": "Westholt", "x": -18.65, "y": -0.75},
-    {"id": "tern-isle", "name": "Tern Isle", "x": -18.45, "y": 9.2}
+    {"id": "tern-isle", "name": "Tern Isle", "x": -18.45, "y": 9.2},
+    {"id": "kalkhoven", "name": "Kalkhoven", "x": -4.85, "y": -0.02},
+    {"id": "heuvelrade", "name": "Heuvelrade", "x": -5, "y": 1.15},
+    {"id": "bergrade", "name": "Bergrade", "x": -2.34, "y": -0.98},
+    {"id": "mergelrode", "name": "Mergelrode", "x": -2.85, "y": -2.55},
+    {"id": "oversloot", "name": "Oversloot", "x": -3.9, "y": -4.95}
   ],
   "roads": [
     {
@@ -486,28 +533,31 @@
       "follow": {"river": "River Aeol", "offset": 230}
     },
     {
-      "name": "Market Lane", "class": "lane",
-      "from": "hawthorn",
+      "name": "Market Lane",
+      "class": "lane",
+      "from": "bergrade",
       "to": "market",
       "radius": 180,
       "wiggle": 10,
       "follow": {"river": "Hawthorn Brook", "offset": -70}
     },
     {
-      "name": "Cobbler's Wall", "class": "lane",
+      "name": "Cobbler's Wall",
+      "class": "lane",
       "from": "polder-cross",
-      "to": "hawthorn",
-      "path": [[-7.2, -0.4, 30], [-6.3, -0.33], [-5.6, -0.1], [-4.6, 0.12]],
+      "to": "kalkhoven",
+      "path": [[-7.2, -0.4, 30], [-6.3, -0.33], [-5.95, -0.5], [-5.6, -0.78], [-5.3, -0.42]],
       "radius": 120,
-      "maxGrade": 0.11,
+      "maxGrade": 0.2,
       "smoothing": 6,
-      "sectors": [[0.31, 0.55, "cobbles", "Cobbler's Wall"]]
+      "sectors": [[0.56, 0.8, "cobbles", "Cobbler's Wall"]]
     },
     {
-      "name": "Downs Road", "class": "lane",
+      "name": "Downs Road",
+      "class": "lane",
       "from": "windmill-corner",
       "to": "hawthorn",
-      "path": [[-6.0, 2.75], [-5.5, 2.75], [-5.1, 2.3], [-4.75, 1.75], [-4.5, 1.15], [-3.95, 0.85]],
+      "path": [[-6, 2.95], [-5.2, 3], [-4.4, 2.65], [-3.85, 1.9], [-3.62, 1.05]],
       "radius": 120,
       "wiggle": 10,
       "sectors": [[0.35, 0.6, "gravel"]]
@@ -929,23 +979,105 @@
       "to": "tern-isle",
       "path": [[-18.1, 9.2], [-18.12, 9.52], [-18.55, 9.6], [-18.85, 9.38]],
       "radius": 90
+    },
+    {
+      "name": "Kalkberg",
+      "class": "lane",
+      "from": "hawthorn",
+      "to": "kalkhoven",
+      "path": [[-3.62, -0.12], [-3.98, -0.32], [-4.42, -0.16]],
+      "maxGrade": 0.22,
+      "radius": 70,
+      "wiggle": 6,
+      "smoothing": 5,
+      "sunken": [[0.05, 0.4]]
+    },
+    {
+      "name": "Dassenberg",
+      "class": "lane",
+      "from": "windmill-corner",
+      "to": "heuvelrade",
+      "path": [[-6.2, 2.55], [-5.75, 2], [-5.35, 1.55]],
+      "maxGrade": 0.18,
+      "radius": 90,
+      "wiggle": 8,
+      "smoothing": 6,
+      "sunken": [[0.3, 0.84]]
+    },
+    {
+      "name": "Plateauweg",
+      "class": "lane",
+      "from": "heuvelrade",
+      "to": "kalkhoven",
+      "path": [[-4.92, 0.55]],
+      "radius": 150,
+      "wiggle": 6,
+      "sectors": [[0.08, 0.92, "concrete"]]
+    },
+    {
+      "name": "Mergelweg",
+      "class": "lane",
+      "from": "kalkhoven",
+      "to": "oversloot",
+      "path": [[-4.9, -1.2], [-4.75, -2.4], [-4.5, -3.3], [-4.2, -4.1]],
+      "maxGrade": 0.2,
+      "radius": 120,
+      "wiggle": 5,
+      "smoothing": 6,
+      "sectors": [[0.3, 0.95, "concrete", "Mergelweg"]]
+    },
+    {
+      "name": "Keienberg",
+      "class": "lane",
+      "from": "oversloot",
+      "to": "mergelrode",
+      "path": [[-3.6, -4.3], [-3.3, -3.6], [-3, -3.1]],
+      "maxGrade": 0.2,
+      "radius": 90,
+      "wiggle": 6,
+      "smoothing": 6,
+      "sectors": [[0.3, 0.56, "cobbles", "Keienberg"]],
+      "sunken": [[0.08, 0.28]]
+    },
+    {
+      "name": "Bergrade Wall",
+      "class": "lane",
+      "from": "bergrade",
+      "to": "mergelrode",
+      "path": [[-2.3, -1.3], [-1.98, -1.56], [-1.95, -1.85], [-2.35, -2.15]],
+      "maxGrade": 0.2,
+      "radius": 90,
+      "wiggle": 5,
+      "smoothing": 6
+    },
+    {
+      "name": "Beekweg",
+      "class": "lane",
+      "from": "hawthorn",
+      "to": "bergrade",
+      "path": [[-3.27, 0.02], [-3.03, -0.36], [-2.74, -0.69]],
+      "radius": 150,
+      "wiggle": 8
     }
   ],
   "centres": [
     ["market", "cobbles", 260], ["havenmouth", "cobbles", 220], ["windmill-corner", "bricks", 240],
     ["polder-cross", "bricks", 200], ["north-bay", "bricks", 180], ["vintners-cross", "cobbles", 160],
-    ["fort-hill", "cobbles", 180], ["hawthorn", "bricks", 150], ["newland", "bricks", 220], ["isleby", "cobbles", 150],
-    ["westgate", "bricks", 140], ["west-hook", "cobbles", 160]
+    ["fort-hill", "cobbles", 180], ["hawthorn", "cobbles", 150], ["newland", "bricks", 220], ["isleby", "cobbles", 150],
+    ["westgate", "bricks", 140], ["west-hook", "cobbles", 160], ["bergrade", "cobbles", 150],
+    ["kalkhoven", "cobbles", 110]
   ],
   "towns": [
     ["havenmouth", "harbour"], ["quay", "harbour"], ["north-bay", "harbour"], ["market", "market"],
     ["windmill-corner", "village"], ["polder-cross", "village"], ["north-dyke", "village"], ["saltpans", "village"],
-    ["vintners-cross", "village"], ["mere-end", "village"], ["hawthorn", "village"], ["fort-hill", "village"],
-    ["east-cross", "hamlet"], ["ridge-foot", "hamlet"], ["east-bay", "hamlet"], ["chapel-hill", "hamlet"],
-    ["sea-sluice", "hamlet"], ["dyke-gate", "hamlet"], ["newland", "village"], ["westgate", "village"],
-    ["isleby", "village"], ["hook-sluice", "hamlet"], ["south-cross", "hamlet"], ["west-hook", "harbour"],
-    ["north-hook", "hamlet"], ["marsh-gate", "hamlet"], ["seal-bay", "hamlet"], ["westholt", "hamlet"],
-    ["gull-head", "hamlet"], ["tern-isle", "hamlet"]
+    ["vintners-cross", "village"], ["mere-end", "village"], ["hawthorn", "village", "limburg"],
+    ["fort-hill", "village"], ["east-cross", "hamlet"], ["ridge-foot", "hamlet"], ["east-bay", "hamlet"],
+    ["chapel-hill", "hamlet"], ["sea-sluice", "hamlet"], ["dyke-gate", "hamlet"], ["newland", "village"],
+    ["westgate", "village"], ["isleby", "village"], ["hook-sluice", "hamlet"], ["south-cross", "hamlet"],
+    ["west-hook", "harbour"], ["north-hook", "hamlet"], ["marsh-gate", "hamlet"], ["seal-bay", "hamlet"],
+    ["westholt", "hamlet"], ["gull-head", "hamlet"], ["tern-isle", "hamlet"], ["kalkhoven", "village", "limburg"],
+    ["bergrade", "village", "limburg"], ["heuvelrade", "hamlet", "limburg"], ["mergelrode", "hamlet", "limburg"],
+    ["oversloot", "hamlet", "limburg"]
   ],
   "streets": [
     {"road": "The Promenade", "from": 0.0, "to": 1.0, "side": -1, "kind": "harbour"},
@@ -991,7 +1123,35 @@
     {"kind": "fort", "name": "Gull Head battery", "point": [-22.55, -2.95]},
     {"kind": "boat", "name": "West Hook boat", "moored": [-19.5, -7.45], "heading": 0.4},
     {"kind": "boat", "name": "West Hook boat", "moored": [-19.8, -7.5], "heading": 2.2},
-    {"kind": "boat", "name": "West Hook boat", "moored": [-19.25, -7.6], "heading": 1.1}
+    {"kind": "boat", "name": "West Hook boat", "moored": [-19.25, -7.6], "heading": 1.1},
+    {"kind": "castleRuin", "name": "Burcht Bergrade", "point": [-2.62, -1.42], "heading": 0.9},
+    {"kind": "villageChurch", "name": "Sint-Gerlach", "road": "Beekweg", "fraction": 0.9, "side": -28, "heading": -0.85},
+    {
+      "kind": "villageChurch",
+      "name": "Sint-Remigius",
+      "road": "Plateauweg",
+      "fraction": 0.9,
+      "side": 26,
+      "heading": 1.6
+    },
+    {"kind": "marlCave", "name": "Mergelgrot", "road": "Bergrade Wall", "fraction": 0.4, "side": 19},
+    {"kind": "marlCave", "name": "Kalkgrot", "road": "Kalkberg", "fraction": 0.44, "side": -12},
+    {"kind": "waysideCross", "name": "Kruis op de Kalkberg", "road": "Kalkberg", "fraction": 0.68, "side": 6},
+    {"kind": "waysideCross", "name": "Heuvelrader Kruis", "road": "Dassenberg", "fraction": 0.92, "side": -6},
+    {"kind": "waysideCross", "name": "Keienkruis", "road": "Keienberg", "fraction": 0.96, "side": 7},
+    {"kind": "fieldChapel", "name": "Kapel op het Zuidveld", "road": "Bergrade Wall", "fraction": 0.88, "side": 9},
+    {"kind": "fieldChapel", "name": "Mergelkapel", "road": "Mergelweg", "fraction": 0.22, "side": 8},
+    {"kind": "farmCourt", "name": "Kalkhof", "road": "Mergelweg", "fraction": 0.12, "side": 45},
+    {"kind": "farmCourt", "name": "Zuidhoeve", "road": "Keienberg", "fraction": 0.86, "side": -50},
+    {"kind": "farmCourt", "name": "Heuvelhof", "road": "Plateauweg", "fraction": 0.35, "side": -45},
+    {"kind": "farmCourt", "name": "Sloothoeve", "road": "Mergelweg", "fraction": 0.97, "side": -55},
+    {"kind": "orchard", "name": "Bergrade orchards", "point": [-2.6, -0.72], "heading": 0.6},
+    {"kind": "orchard", "name": "Kalkhoven orchards", "point": [-4.6, 0.3], "heading": 0.2},
+    {"kind": "orchard", "name": "Heuvelrade orchards", "point": [-4.72, 1.35], "heading": -0.3},
+    {"kind": "orchard", "name": "Oversloot orchards", "point": [-3.6, -4.75], "heading": 0.5},
+    {"kind": "orchard", "name": "Mergelrode orchards", "point": [-3.08, -2.35], "heading": 0.1},
+    {"kind": "orchard", "name": "Hagendoorn orchards", "point": [-3.72, 0.42], "heading": 1},
+    {"kind": "orchard", "name": "Keienberg orchards", "point": [-3.75, -4.2], "heading": 0.9}
   ],
   "bridges": [
     {"island": "ventoux-bedoin", "bridgehead": "east-bay", "kind": "viaduct", "name": "Vent Viaduct", "foot": [13.6, 7.0], "heading": 20},

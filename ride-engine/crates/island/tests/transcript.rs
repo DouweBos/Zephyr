@@ -56,6 +56,10 @@ fn the_tool_answers_as_swift_did() {
     let design = root.join("aeolia.json");
     let scrub = |s: &str| s.replace(&*root.to_string_lossy(), "<root>");
     let mut failures = vec![];
+    // `ISLAND_REWRITE_TRANSCRIPT=1` records today's replies, pruned of what's newer, for a deliberate change to the
+    // design or the route library the script runs against.
+    let rewrite = std::env::var_os("ISLAND_REWRITE_TRANSCRIPT").is_some();
+    let mut written = transcript.clone();
     for (k, (step, want)) in script["steps"].as_array().unwrap().iter().zip(transcript["steps"].as_array().unwrap()).enumerate() {
         let mut args: Vec<String> =
             step["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().replace("<root>", &root.to_string_lossy())).collect();
@@ -66,6 +70,10 @@ fn the_tool_answers_as_swift_did() {
         let out = if step["args"][0].as_str() == Some("diff") { hunks(&out) } else { out };
         let (out, err) = (scrub(&out), scrub(&err));
         let label = format!("step {k} {:?}", step["args"]);
+        if rewrite {
+            written["steps"][k] = serde_json::json!({"args": want["args"], "status": status, "out": normalized(&out), "err": normalized(&err)});
+            continue;
+        }
         if status != want["status"].as_i64().unwrap() {
             failures.push(format!("{label}: exit {status}, swift {}", want["status"]));
         }
@@ -77,7 +85,10 @@ fn the_tool_answers_as_swift_did() {
         }
     }
     let saved = std::fs::read_to_string(&design).unwrap();
-    if saved != transcript["final"].as_str().unwrap() {
+    if rewrite {
+        written["final"] = Value::String(saved.clone());
+        std::fs::write(golden().join("transcript.json"), serde_json::to_string_pretty(&written).unwrap() + "\n").unwrap();
+    } else if saved != transcript["final"].as_str().unwrap() {
         failures.push("the saved design differs".into());
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -133,7 +144,7 @@ const NEWER: [&str; 42] = [
 ];
 
 /// Arguments and summary keys added since, taken out of ours.
-const NEWER_KEYS: [&str; 6] = ["deck", "sectors", "extent", "river", "labels", "climate"];
+const NEWER_KEYS: [&str; 9] = ["deck", "sectors", "extent", "river", "labels", "climate", "sunken", "style", "contours"];
 
 /// Wording re-decided since: walls went from 14% to 22% (aeolia-world-design.md, 2027-01-01). Ours, then Swift's.
 const REDECIDED: [(&str, &str); 3] = [
@@ -185,6 +196,22 @@ fn prune(v: &mut Value) {
         Value::String(text) => *text = text.replace(", islets or climates", " or islets"),
         _ => {}
     }
+}
+
+/// A reply as the transcript keeps it: re-decided wording as it was, newer commands and arguments taken out.
+fn normalized(ours: &str) -> String {
+    let ours = REDECIDED.iter().fold(ours.to_string(), |s, (now, was)| s.replace(now, was));
+    let whole = serde_json::from_str::<Value>(&ours).ok();
+    if let Some(mut v) = whole {
+        prune(&mut v);
+        return serde_json::to_string(&v).unwrap() + "\n";
+    }
+    let lines: Option<Vec<Value>> = ours.lines().map(str::trim).filter(|l| !l.is_empty()).map(serde_json::from_str).collect::<Result<_, _>>().ok();
+    if let Some(mut vs) = lines.filter(|v| !v.is_empty()) {
+        vs.iter_mut().for_each(prune);
+        return vs.iter().map(|v| serde_json::to_string(v).unwrap() + "\n").collect();
+    }
+    ours.split('\n').filter(|l| !NEWER.iter().any(|n| l.trim_start().starts_with(&format!("{n} ")))).collect::<Vec<_>>().join("\n")
 }
 
 /// The first difference with some context, so long replies stay readable.
