@@ -170,6 +170,10 @@ struct StrengthPlanList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            Text("EXERCISES · \(equipment.title.uppercased())")
+                .font(.sectionLabel)
+                .foregroundStyle(Theme.textSecondary)
+                .padding([.horizontal, .top], Theme.Spacing.md)
             ForEach(template.exercises) { prescription in
                 if let exercise = StrengthLibrary.exercise(id: prescription.exerciseID) {
                     let variant = exercise.variant(for: equipment)
@@ -183,8 +187,11 @@ struct StrengthPlanList: View {
                             Text(variant.cue).font(.caption).foregroundStyle(Theme.textSecondary)
                         }
                         Spacer()
-                        Text("\(prescription.sets)×\(prescription.reps)\(prescription.isTimed ? "s" : "")")
-                            .font(.metricSmall)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("\(prescription.sets)×\(prescription.reps)\(prescription.isTimed ? "s" : "")")
+                                .font(.metricSmall)
+                            Text("\(prescription.restSec) s rest").font(.monoCaption).foregroundStyle(Theme.textSecondary)
+                        }
                     }
                     .padding(Theme.Spacing.md)
                     .accessibilityElement(children: .combine)

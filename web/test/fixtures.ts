@@ -14,8 +14,26 @@ export const CATALOG = {
     { id: "end-60", name: "Endurance 60", category: "endurance", family: "end", summary: "Steady Zone 2.", notation: "wu10 40@65 cd10" },
     { id: "vo2-5x4", name: "VO2max 5×4", category: "vo2max", family: "vo2", summary: "Five hard fours.", notation: "wu15 5x(4@115, 4@50) cd10" },
   ],
-  exercises: [],
-  strengthSessions: [{ id: "str-a", name: "Foundation A", phase: "foundation", summary: "Squats and hinges.", exercises: [] }],
+  exercises: [
+    {
+      id: "squat",
+      pattern: "squat",
+      variants: {
+        gym: { name: "Back Squat", cue: "Brace, sit between the hips.", isLoaded: true },
+        home: { name: "Goblet Squat", cue: "Hold the weight at your chest.", isLoaded: true },
+        none: { name: "Tempo Squat", cue: "Three seconds down.", isLoaded: false },
+      },
+    },
+  ],
+  strengthSessions: [
+    {
+      id: "str-a",
+      name: "Foundation A",
+      phase: "foundation",
+      summary: "Squats and hinges.",
+      exercises: [{ exerciseID: "squat", sets: 4, reps: 6, isTimed: false, rpe: 7.5, restSec: 150 }],
+    },
+  ],
 };
 
 export function useFixtureCatalog() {

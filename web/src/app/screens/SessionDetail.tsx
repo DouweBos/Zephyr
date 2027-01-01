@@ -17,7 +17,7 @@ import { field, useProfile } from "../stores/profile";
 import { toast } from "../stores/toast";
 import { useToday } from "../stores/views";
 import { Menu } from "../ui/Menu";
-import { Segmented } from "../ui/fields";
+import { EQUIPMENT_TITLES, Segmented } from "../ui/fields";
 import { HowItWent } from "../ui/HowItWent";
 import { Metric } from "../ui/TodayCards";
 import { sessionMenu } from "../ui/sessionActions";
@@ -229,7 +229,7 @@ function Exercises({ templateId, equipment }: { templateId: string; equipment: "
   if (!template) return null;
   return (
     <section className="card stack">
-      <h2>Exercises</h2>
+      <h2>Exercises · {EQUIPMENT_TITLES[equipment]}</h2>
       <p className="secondary small">{template.summary}</p>
       <ol className="steps">
         {template.exercises.map((p) => {
@@ -240,9 +240,10 @@ function Exercises({ templateId, equipment }: { templateId: string; equipment: "
                 <strong>{variant?.name ?? p.exerciseID}</strong>
                 {variant?.cue ? <div className="secondary small">{variant.cue}</div> : null}
               </span>
-              <span className="mono">
+              <span className="mono" style={{ textAlign: "right" }}>
                 {p.sets} × {p.reps}
                 {p.isTimed ? " s" : ""}
+                <div className="secondary small">{p.restSec} s rest</div>
               </span>
             </li>
           );

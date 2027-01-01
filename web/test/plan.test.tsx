@@ -162,6 +162,19 @@ describe("Session detail", () => {
     expect(screen.getByRole("link", { name: /View the activity/ }).getAttribute("href")).toBe("/app/activities/z-1");
   });
 
+  it("shows a planned strength session's exercises for the rider's equipment: name, cue, sets, reps and rest", async () => {
+    window.history.replaceState(null, "", "/app/sessions/s2");
+    const strength = { ...plan(4), sessions: [{ id: "s2", date: today(), session: session("s2", "str-a", { kind: { strength: { templateID: "str-a" } } }) }] };
+    mockApi({ "GET /api/plan": strength });
+    useProfile.setState({ profile: { fields: { equipment: { value: "none", updatedAt: 1 } }, profile: {}, onboarded: true } });
+    render(<SessionDetail />);
+    expect(await screen.findByRole("heading", { name: "Exercises · Bodyweight" })).toBeTruthy();
+    expect(screen.getByText("Tempo Squat")).toBeTruthy();
+    expect(screen.getByText("Three seconds down.")).toBeTruthy();
+    expect(screen.getByText(/4 × 6/)).toBeTruthy();
+    expect(screen.getByText("150 s rest")).toBeTruthy();
+  });
+
   it("says Session not found when the plan no longer has it", async () => {
     window.history.replaceState(null, "", "/app/sessions/gone");
     mockApi({ "GET /api/plan": plan(4) });
