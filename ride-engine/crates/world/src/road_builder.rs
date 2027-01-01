@@ -119,8 +119,8 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
             }
         }
         pins.push((line.len() - 1, b.elevation_m));
-        // Tunnels in samples: inside them the road doesn't follow the ground over it, and no river under the hill
-        // lifts it.
+        // Tunnels in samples: inside them the road doesn't follow the ground over it, and no river deep under the
+        // hill lifts it (one at a portal stays, for validation to name).
         let last = (line.len() - 1) as f64;
         let spans: Vec<(usize, usize)> = plan
             .tunnels
@@ -128,11 +128,14 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
             .map(|t| ((t.from.clamp(0.0, 1.0) * last).round() as usize, (t.to.clamp(0.0, 1.0) * last).round() as usize))
             .filter(|(a, b)| b > a)
             .collect();
-        let under = |m: f64| spans.iter().any(|&(a, b)| m >= a as f64 * SPACING && m <= b as f64 * SPACING);
+        let under = |m: f64| {
+            let zone = crate::tunnel::PORTAL_ZONE_M;
+            spans.iter().any(|&(a, b)| m >= a as f64 * SPACING + zone && m <= b as f64 * SPACING - zone)
+        };
         let crossings: Vec<((f64, f64), f64, String)> = if plan.deck.is_some() {
             vec![]
         } else {
-            bridges_named(&line, &land.waters, &plan.bridges).into_iter().filter(|c| !under((c.0 .0 + c.0 .1) / 2.0)).collect()
+            bridges_named(&line, &land.waters, &plan.bridges).into_iter().filter(|c| !(under(c.0 .0) && under(c.0 .1))).collect()
         };
         let mut heights = if plan.deck.is_some() {
             // A deck spans the sea at an even grade between its ends; no corner pins it.
