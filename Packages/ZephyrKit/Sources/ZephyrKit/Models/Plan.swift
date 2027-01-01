@@ -11,10 +11,13 @@ public enum TrainingPhase: String, Codable, CaseIterable, Sendable {
     }
   }
 
-  public var summary: String {
+  public var summary: String { summary(withStrength: true) }
+
+  /// The week in a line; a rider opted out of strength hears nothing of it.
+  public func summary(withStrength strength: Bool) -> String {
     switch self {
-    case .base: "Mostly endurance, one quality session and foundation strength."
-    case .build: "Two quality sessions, strength on maintenance."
+    case .base: strength ? "Mostly endurance, one quality session and foundation strength." : "Mostly endurance and one quality session."
+    case .build: strength ? "Two quality sessions, strength on maintenance." : "Two quality sessions."
     case .recovery: "Lighter week so the work sinks in."
     }
   }

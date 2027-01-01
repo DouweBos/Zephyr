@@ -102,7 +102,7 @@ struct TodayView: View {
                 Text("\(week.phase.title) week \(week.weekInCycle) of 4")
                     .font(.pageTitle)
                     .foregroundStyle(Theme.textPrimary)
-                Text(week.phase.summary)
+                Text(week.phase.summary(withStrength: training.profile.plansStrength))
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
             }

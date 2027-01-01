@@ -11,7 +11,7 @@ The first tab: how ready the rider is, what to ride today, what the forecast mea
 
 Status: observed
 
-1. Date, then the phase and week in the cycle ("Base week 2 of 4") with the phase's one-line summary.
+1. Date, then the phase and week in the cycle ("Base week 2 of 4") with the phase's one-line summary, which leaves strength out for a rider opted out of it (observed; test `SettingsTests.swift#strengthIsOnOffThenHowManyAndWhere`).
 2. A banner listing what the last re-plan changed, when it changed something.
 3. Readiness card, with the morning check-in and Can't train ([Readiness card](../components/readiness-card.md)).
 4. Today's workout: with nudges active, one line first naming them and until when ("More threshold and sweet spot, harder VO2max, until Jan 18"), opening [Shape your training](shape-training.md); each session a card with its start button and, for a planned ride, "Another workout like this"; or a rest-day card.

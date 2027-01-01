@@ -139,5 +139,6 @@ struct SettingsTests {
         #expect(StrengthFields.explanation(for: profile).hasPrefix("On easy days"))
         profile.setStrength(false)
         #expect(StrengthFields.explanation(for: profile).hasPrefix("Off:"))
+        #expect(TrainingPhase.allCases.allSatisfy { !$0.summary(withStrength: false).localizedCaseInsensitiveContains("strength") })
     }
 }

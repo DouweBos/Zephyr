@@ -107,7 +107,8 @@ extension ZephyrTools {
             $0.start >= start.addingTimeInterval(-back * 7 * 86_400) && $0.start <= start.addingTimeInterval(ahead * 7 * 86_400 + 3600)
         }
         return ["today": .string(ISO8601.day(training.now())), "weeks": .array(weeks.map { week in
-            ["start": .string(ISO8601.day(week.start)), "phase": .string(week.phase.title), "phase_summary": .string(week.phase.summary),
+            ["start": .string(ISO8601.day(week.start)), "phase": .string(week.phase.title),
+             "phase_summary": .string(week.phase.summary(withStrength: training.profile.plansStrength)),
              "cycle": .number(Double(week.cycle)), "week_in_cycle": .number(Double(week.weekInCycle)),
              "target_tss": Self.number(week.targetTSS), "planned_tss": Self.number(week.plannedTSS),
              "sessions": .array(week.sessions.map { sessionJSON($0, app) })]
