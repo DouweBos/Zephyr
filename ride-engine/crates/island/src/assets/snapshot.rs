@@ -108,9 +108,29 @@ impl AssetTool {
             row.extend(pieces(a, &levels, variant.filter(|_| a.id == asset.id))?);
         }
         let atmosphere = viewer::light::with_weather(viewer::light::atmosphere(light(&time))?, &weather)?;
-        let still = Still { pieces: row, angle, atmosphere, ground: backdrop == "ground", size: (size[0] as u32, size[1] as u32) };
         let gpu = viewer::gpu::Gpu::new(false)?;
-        let image = viewer::stage::render(&gpu, &assets_dir, &still)?;
+        let (w, h) = (size[0] as u32, size[1] as u32);
+        // A tree's levels go by distance: each drawn from inside its own band, side by side for all.
+        let trees = assets.iter().all(|a| a.category == "trees");
+        let views: Vec<Option<&str>> = match (trees, levels.as_str()) {
+            (false, _) => vec![None],
+            (true, "all") => vec![Some("near"), Some("mid"), Some("far")],
+            (true, l) => vec![Some(l)],
+        };
+        let panel = (w / views.len() as u32).max(64);
+        let mut image = image::RgbaImage::new(panel * views.len() as u32, h);
+        for (k, level) in views.iter().enumerate() {
+            let still = Still {
+                pieces: row.iter().map(Piece::copy).collect(),
+                angle: angle.clone(),
+                atmosphere: atmosphere.clone(),
+                ground: backdrop == "ground",
+                size: (panel, h),
+                level: level.map(String::from),
+            };
+            let one = viewer::stage::render(&gpu, &assets_dir, &still)?;
+            image::imageops::replace(&mut image, &one, (k as u32 * panel) as i64, 0);
+        }
         image.save(&shot).map_err(|e| format!("{shot}: {e}"))?;
         let png = std::fs::read(&shot).map_err(|e| format!("{shot}: {e}"))?;
         Ok(Output {

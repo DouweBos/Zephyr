@@ -16,6 +16,16 @@ pub enum Piece {
     Life { kind: u8, variant: u8 },
 }
 
+impl Piece {
+    pub fn copy(&self) -> Piece {
+        match self {
+            Piece::File { path, kind, variant } => Piece::File { path: path.clone(), kind: *kind, variant: *variant },
+            Piece::Tree { kind, variant } => Piece::Tree { kind: *kind, variant: *variant },
+            Piece::Life { kind, variant } => Piece::Life { kind: *kind, variant: *variant },
+        }
+    }
+}
+
 pub struct Still {
     pub pieces: Vec<Piece>,
     pub angle: String,
@@ -23,6 +33,21 @@ pub struct Still {
     /// A patch of ground under them, or the sky alone.
     pub ground: bool,
     pub size: (u32, u32),
+    /// A tree level to show (near, mid or far): the camera stands inside its distance band (`tree_distance`), its lens
+    /// narrowed to frame the pieces. None frames them at the usual 35°.
+    pub level: Option<String>,
+}
+
+/// Where a tree's level shows alone: the full model with all of the tree inside LOD_NEAR, the mid model inside the
+/// band past the crossover, the impostor past the mid model's margin.
+pub fn tree_distance(level: &str, radius: f32) -> Option<f32> {
+    use render::dressing::trees::{LOD_DISTANCE, LOD_MARGIN, LOD_NEAR};
+    match level {
+        "near" => Some((LOD_NEAR - radius - 0.5).max(radius * 1.05)),
+        "mid" => Some((LOD_NEAR + LOD_MARGIN + LOD_DISTANCE) / 2.0 + 1.0),
+        "far" => Some((LOD_DISTANCE + LOD_MARGIN) * 1.6),
+        _ => None,
+    }
 }
 
 /// A tree file's stem (`oak_1`) as the kind and the variant that pins its model (`trees::PINNED`).
@@ -160,11 +185,21 @@ pub fn render(gpu: &Gpu, assets: &Path, still: &Still) -> Result<image::RgbaImag
     scene.apply(device, queue, zwl::Message::Tile(zwl::Tile { key, terrain, road: empty(), water: empty(), instances }));
     scene.apply(device, queue, zwl::Message::Atmosphere(still.atmosphere.clone()));
 
-    let fov = 35.0f32;
-    let half = (fov / 2.0).to_radians();
     let aspect = still.size.0 as f32 / still.size.1 as f32;
-    let fit = half.min((half.tan() * aspect).atan());
-    let distance = radius / fit.sin();
+    let (fov, distance) = match still.level.as_deref().and_then(|l| tree_distance(l, radius)) {
+        None => {
+            let half = 17.5f32.to_radians();
+            let fit = half.min((half.tan() * aspect).atan());
+            (35.0f32, radius / fit.sin())
+        }
+        Some(d) => {
+            // The narrowest lens that still holds the whole of them, on the frame's shorter side.
+            let d = d.max(radius * 1.02);
+            let fit = (radius / d).asin();
+            let half = if aspect < 1.0 { (fit.tan() / aspect).atan() } else { fit };
+            ((half * 2.0).to_degrees().clamp(2.0, 120.0), d)
+        }
+    };
     let (yaw, pitch) = (yaw.to_radians(), pitch.to_radians());
     let eye = center + Vec3::new(yaw.sin() * pitch.cos(), pitch.sin(), yaw.cos() * pitch.cos()) * distance;
     scene.camera = render::Camera { transform: glam::camera::rh::view::look_at_mat4(eye, center, Vec3::Y).inverse(), field_of_view: fov };
