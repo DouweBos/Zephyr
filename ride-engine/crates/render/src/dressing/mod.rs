@@ -66,7 +66,9 @@ pub struct Textures {
     loaded: HashMap<String, wgpu::TextureView>,
     /// Each build's body parts' coarser levels, and the indices each casts its shadow with, shared by every rider of
     /// that build.
-    pub body_lods: HashMap<(usize, usize), (Vec<crate::lod::Lod>, std::sync::Arc<Vec<u32>>)>,
+    pub body_lods: HashMap<(usize, usize), (std::sync::Arc<Vec<crate::lod::Level>>, std::sync::Arc<Vec<u32>>)>,
+    /// Each build's parts' indices (by the parts a rider wears) in one buffer.
+    pub body_indices: HashMap<(usize, Vec<usize>), std::sync::Arc<rider::BodyIndices>>,
     /// Each build's opaque parts (by the parts a rider wears) merged into one shadow caster.
     pub body_shadows: HashMap<(usize, Vec<usize>), std::sync::Arc<rider::ShadowBody>>,
     queue: wgpu::Queue,
@@ -121,7 +123,7 @@ impl Dressing {
         let trees = trees::load(device, queue, &library, &layouts, &sampler, &white);
         let bodies = rider::Bodies::load(&library);
         let bike = bike::available(&library);
-        let textures = Textures { white, sampler, loaded: HashMap::new(), body_lods: HashMap::new(), body_shadows: HashMap::new(), queue: queue.clone(), device: device.clone() };
+        let textures = Textures { white, sampler, loaded: HashMap::new(), body_lods: HashMap::new(), body_indices: HashMap::new(), body_shadows: HashMap::new(), queue: queue.clone(), device: device.clone() };
         Dressing { library, layouts, textures, trees, bodies, bike, looks: HashMap::new(), bikes: HashMap::new() }
     }
 

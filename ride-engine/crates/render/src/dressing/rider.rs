@@ -166,20 +166,36 @@ impl SkinnedVertex {
     }
 }
 
-pub struct BodyPart {
-    pub vertices: wgpu::Buffer,
-    pub indices: wgpu::Buffer,
+/// A stretch of a build's index buffer: a part whole, or one of its coarser levels, drawn from `from` metres.
+#[derive(Clone, Copy)]
+pub struct Stretch {
+    pub first: u32,
     pub count: u32,
-    pub lods: Vec<crate::lod::Lod>,
+    pub from: f32,
+    pub error: f32,
+}
+
+/// A build's parts' indices, whole then each coarser level, end to end in one buffer (numbered into a rider's one
+/// vertex buffer), so a body binds its buffers once rather than per part.
+pub struct BodyIndices {
+    pub buffer: wgpu::Buffer,
+    /// Each part's whole stretch and its levels.
+    pub parts: Vec<(Stretch, Vec<Stretch>)>,
+}
+
+pub struct BodyPart {
+    pub whole: Stretch,
+    pub lods: Vec<Stretch>,
     pub material: MaterialGpu,
     /// Hair and brows, cut out by their texture, cast alone; the rest cast in the rider's `ShadowBody`.
     pub cutout: bool,
 }
 
 impl BodyPart {
-    /// The indices to draw at `distance` metres (`lod::pick`): a crowd of riders far down the road costs little.
-    pub fn level(&self, distance: f32, texel: f32) -> (&wgpu::Buffer, u32) {
-        crate::lod::pick(&self.lods, (&self.indices, self.count), distance, texel)
+    /// The indices to draw at `distance` metres (as `lod::pick`): a crowd of riders far down the road costs little.
+    pub fn level(&self, distance: f32, texel: f32) -> std::ops::Range<u32> {
+        let s = self.lods.iter().rev().find(|l| distance >= l.from || l.error <= texel * 0.5).unwrap_or(&self.whole);
+        s.first..s.first + s.count
     }
 }
 
@@ -223,6 +239,9 @@ pub struct DressedRider {
     skeleton: Skeleton,
     pose: RiderPose,
     pub parts: Vec<BodyPart>,
+    /// Every part's vertices, and its build's `BodyIndices` buffer.
+    pub vertices: wgpu::Buffer,
+    pub indices: wgpu::Buffer,
     /// The opaque parts' one shadow caster, drawn with the first opaque part's material (which cuts nothing out).
     pub shadow: Option<(std::sync::Arc<ShadowBody>, usize)>,
     joints: wgpu::Buffer,
@@ -411,6 +430,7 @@ pub fn dress(
         }
     };
     let mut parts = Vec::new();
+    let (mut all, mut kept, mut lists) = (Vec::new(), Vec::new(), Vec::new());
     let mut casters: Vec<(usize, Vec<SkinnedVertex>, std::sync::Arc<Vec<u32>>)> = Vec::new();
     for (k, p) in model.merged().into_iter().enumerate() {
         if p.joints.is_empty() || p.indices.is_empty() {
@@ -428,35 +448,59 @@ pub fn dress(
                 weights: p.weights.get(i).copied().unwrap_or([1.0, 0.0, 0.0, 0.0]),
             })
             .collect();
-        let (lods, shadow) = textures
+        let (levels, shadow) = textures
             .body_lods
             .entry((build, k))
             .or_insert_with(|| {
                 let levels = crate::lod::simplify(&p.positions, &p.indices);
                 let shadow = levels.iter().rev().find(|l| l.error <= SHADOW_ERROR).map_or_else(|| p.indices.clone(), |l| l.indices.clone());
-                (crate::lod::upload(device, &levels), std::sync::Arc::new(shadow))
+                (std::sync::Arc::new(levels), std::sync::Arc::new(shadow))
             })
             .clone();
         if !cutout {
             casters.push((k, vertices.clone(), shadow));
         }
-        parts.push(BodyPart {
-            vertices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("body"),
-                contents: bytemuck::cast_slice(&vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            }),
-            indices: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("body"),
-                contents: bytemuck::cast_slice(&p.indices),
-                usage: wgpu::BufferUsages::INDEX,
-            }),
-            count: p.indices.len() as u32,
-            lods,
-            material: material::material(device, layouts, &textures.sampler, params, &t0, &t1),
-            cutout,
-        });
+        kept.push(k);
+        lists.push((all.len() as u32, p.indices, levels));
+        all.extend(vertices);
+        parts.push((material::material(device, layouts, &textures.sampler, params, &t0, &t1), cutout));
     }
+    let indices = textures
+        .body_indices
+        .entry((build, kept))
+        .or_insert_with(|| {
+            let mut buffer: Vec<u32> = Vec::new();
+            let mut stretch = |list: &[u32], base: u32, from: f32, error: f32| {
+                let first = buffer.len() as u32;
+                buffer.extend(list.iter().map(|i| i + base));
+                Stretch { first, count: list.len() as u32, from, error }
+            };
+            let parts = lists
+                .iter()
+                .map(|(base, whole, levels)| {
+                    let whole = stretch(whole, *base, 0.0, 0.0);
+                    (whole, levels.iter().map(|l| stretch(&l.indices, *base, l.from, l.error)).collect())
+                })
+                .collect();
+            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("body"),
+                contents: bytemuck::cast_slice(&buffer),
+                usage: wgpu::BufferUsages::INDEX,
+            });
+            std::sync::Arc::new(BodyIndices { buffer, parts })
+        })
+        .clone();
+    let parts: Vec<BodyPart> = parts
+        .into_iter()
+        .zip(&indices.parts)
+        .map(|((material, cutout), (whole, lods))| BodyPart { whole: *whole, lods: lods.clone(), material, cutout })
+        .collect();
+    let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("body"),
+        contents: bytemuck::cast_slice(&all),
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+    let indices = indices.buffer.clone();
     let worn: Vec<usize> = casters.iter().map(|c| c.0).collect();
     let first_opaque = parts.iter().position(|p| !p.cutout);
     let shadow = match textures.body_shadows.get(&(build, worn.clone())) {
@@ -478,7 +522,7 @@ pub fn dress(
         layout: &layouts.joints,
         entries: &[wgpu::BindGroupEntry { binding: 0, resource: joints.as_entire_binding() }],
     });
-    Some(DressedRider { skeleton, pose, parts, shadow, joints, before: None, joints_group, centre: glam::Vec3::ZERO })
+    Some(DressedRider { skeleton, pose, parts, vertices, indices, shadow, joints, before: None, joints_group, centre: glam::Vec3::ZERO })
 }
 
 impl DressedRider {

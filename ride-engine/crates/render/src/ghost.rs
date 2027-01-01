@@ -161,12 +161,11 @@ impl Ghost {
                 pass.set_pipeline(if depth_only { &self.depth_skinned } else { &self.colour_skinned });
                 pass.set_bind_group(2, &body.joints_group, &[]);
                 let distance = (body.centre - into.eye).length();
+                pass.set_vertex_buffer(0, body.vertices.slice(..));
+                pass.set_index_buffer(body.indices.slice(..), wgpu::IndexFormat::Uint32);
                 for part in &body.parts {
-                    let (indices, count) = part.level(distance, 0.0);
                     pass.set_bind_group(1, &part.material.bind_group, &[]);
-                    pass.set_vertex_buffer(0, part.vertices.slice(..));
-                    pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..count, 0, 0..1);
+                    pass.draw_indexed(part.level(distance, 0.0), 0, 0..1);
                 }
             }
             pass.set_pipeline(if depth_only { &self.depth_flat } else { &self.colour_flat });

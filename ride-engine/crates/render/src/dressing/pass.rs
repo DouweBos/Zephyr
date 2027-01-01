@@ -207,13 +207,17 @@ impl Pass {
                 crate::stats::count(caster.count, 1);
                 pass.draw_indexed(0..caster.count, 0, 0..1);
             }
+            let mut bound = false;
             for part in body.parts.iter().filter(|p| merged.is_none() || p.cutout) {
-                let (indices, count) = part.level(distance, shadow.unwrap_or(0.0));
+                if !bound {
+                    pass.set_vertex_buffer(0, body.vertices.slice(..));
+                    pass.set_index_buffer(body.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    bound = true;
+                }
+                let indices = part.level(distance, shadow.unwrap_or(0.0));
                 pass.set_bind_group(1, &part.material.bind_group, &[]);
-                pass.set_vertex_buffer(0, part.vertices.slice(..));
-                pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
-                crate::stats::count(count, 1);
-                pass.draw_indexed(0..count, 0, 0..1);
+                crate::stats::count(indices.len() as u32, 1);
+                pass.draw_indexed(indices, 0, 0..1);
             }
         }
     }
