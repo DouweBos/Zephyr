@@ -10,15 +10,18 @@ use std::sync::OnceLock;
 /// Aeolia as the app builds it from the repository's design and climbs.
 pub(super) fn aeolia() -> &'static world::WorldMap {
     static MAP: OnceLock<world::WorldMap> = OnceLock::new();
-    MAP.get_or_init(|| {
-        let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        let resources = repo.join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
-        let design = world::AeoliaDesign::parse(&std::fs::read_to_string(resources.join("Aeolia/aeolia.json")).unwrap()).unwrap();
-        let mut names: Vec<_> = std::fs::read_dir(resources.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
-        names.sort();
-        let climbs = names.iter().map(|p| world::climb_data::ClimbData::read(&std::fs::read(p).unwrap()).expect("climb")).collect();
-        world::WorldMap::new(std::sync::Arc::new(world::AeoliaLand::new(design)), climbs, vec![])
-    })
+    MAP.get_or_init(built_aeolia)
+}
+
+/// Aeolia with its climbs, built afresh.
+pub(super) fn built_aeolia() -> world::WorldMap {
+    let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let resources = repo.join("Packages/ZephyrKit/Sources/ZephyrKit/Resources");
+    let design = world::AeoliaDesign::parse(&std::fs::read_to_string(resources.join("Aeolia/aeolia.json")).unwrap()).unwrap();
+    let mut names: Vec<_> = std::fs::read_dir(resources.join("Climbs")).unwrap().map(|e| e.unwrap().path()).collect();
+    names.sort();
+    let climbs = names.iter().map(|p| world::climb_data::ClimbData::read(&std::fs::read(p).unwrap()).expect("climb")).collect();
+    world::WorldMap::new(std::sync::Arc::new(world::AeoliaLand::new(design)), climbs, vec![])
 }
 
 pub(super) fn route(id: &str) -> Route {

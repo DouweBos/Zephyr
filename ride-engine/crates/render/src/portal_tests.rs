@@ -3,7 +3,7 @@ use super::*;
 fn gate() -> Portal {
     // Into a gate heading east on the plaza; out of a foot gate 5 km north, 300 m up, riding on north-west.
     let out_dir = Vec3::new(-1.0, 0.0, -1.0).normalize();
-    Portal { into: (Vec3::new(10.0, 20.0, -30.0), Vec3::X), out: (Vec3::new(400.0, 320.0, -5030.0), out_dir), half_width: 9.0, height: 10.0, ready: true }
+    Portal { into: (Vec3::new(10.0, 20.0, -30.0), Vec3::X), out: (Vec3::new(400.0, 320.0, -5030.0), out_dir), far_gate: Vec3::new(400.0, 320.0, -5030.0) + out_dir * 10.0, half_width: 9.0, height: 10.0, ready: true }
 }
 
 fn projection() -> Mat4 {

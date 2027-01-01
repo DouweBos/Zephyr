@@ -194,9 +194,30 @@ fn the_camera_never_stands_past_a_veil_it_wasnt_carried_through() {
             assert!((eye - veil).dot(forward) < -0.2, "the camera {:.2} m past the veil", (eye - veil).dot(forward));
         }
         if let Some(l) = last {
-            jumps += usize::from(eye.distance(l) > 100.0);
+            let step = eye.distance(l);
+            jumps += usize::from(step > 100.0);
+            // A frame's riding is some 20 cm here: the cut at the gate's middle moves the camera no further.
+            assert!(step > 100.0 || step < 0.4, "the camera stepped {step:.2} m at {:.1} m from the gate", ride.session.distance - gate);
         }
         last = Some(eye);
     }
     assert_eq!(jumps, 1, "carried through once, and on from there without a second step");
+}
+
+#[test]
+fn the_carried_camera_and_the_window_make_the_same_move_through_each_gate() {
+    let world = meshes::World::new(super::camera_tests::built_aeolia());
+    let ways = meshes::place::portals::ways(&world);
+    for id in ["market-to-the-alpe", "alpe-dhuez", "ventoux-bedoin"] {
+        let route = super::camera_tests::route(id);
+        for &gate in &route.portals_m {
+            let p = route.position(gate - 20.0);
+            let way = meshes::place::portals::facing(&ways, p.x, p.y, crate::gates::REACH_M).expect("a gate ahead");
+            let (window, carry) = (crate::gates::portal(&way, true).through(), super::gate_view::through(&route, gate));
+            for spot in [glam::Vec3::new(p.x as f32, p.elevation_m as f32 + 1.5, -p.y as f32), glam::Vec3::new(p.x as f32 + 3.0, p.elevation_m as f32 + 4.0, -p.y as f32 - 2.0)] {
+                let (a, b) = (window.transform_point3(spot), carry.transform_point3(spot));
+                assert!(a.distance(b) < 0.05, "{id} gate at {gate}: the window carries {spot} to {a}, the camera to {b}");
+            }
+        }
+    }
 }

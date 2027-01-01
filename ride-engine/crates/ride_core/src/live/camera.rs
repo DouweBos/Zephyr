@@ -116,6 +116,16 @@ impl CameraRig {
         }
     }
 
+    /// Carries the eased cameras through a gate that turns the road by `turn` (radians about the vertical): they go
+    /// on from where they were relative to the rider, as the camera carried up to the veil already did, while a
+    /// roadside camera picks a new spot on the far side.
+    pub fn turn(&mut self, turn: f32) {
+        let r = glam::Mat3::from_rotation_y(turn);
+        self.offset = self.offset.map(|o| r * o);
+        self.gaze = self.gaze.map(|g| r * g);
+        self.spot = None;
+    }
+
     /// Starts the eased cameras over, so a new camera cuts straight to its place rather than drifting there.
     pub fn cut(&mut self) {
         (self.offset, self.spot, self.drone_lift, self.gaze, self.climb, self.zoom) = (None, None, None, None, None, None);

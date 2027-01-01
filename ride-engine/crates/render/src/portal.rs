@@ -1,5 +1,5 @@
 //! Summit Isle's gates as windows (spec/composites/climb-islands.md): where a gate leads, drawn from the camera carried
-//! through it to the far gate, cut at the far gate's plane and scissored to the opening, for the veil to show. The
+//! through it to the far side, cut where the near veil lands there and scissored to the opening, for the veil to show. The
 //! far island shares the world's space, so this is the scene again from another eye, lighter: no shadows, grass or life.
 
 use glam::{Mat4, Vec3, Vec4, Vec4Swizzles};
@@ -15,8 +15,11 @@ const FADE_STEP: f32 = 1.0 / 30.0;
 pub struct Portal {
     /// The gate's middle on the road, and the way riders ride into it.
     pub into: (Vec3, Vec3),
-    /// The far gate's middle on its road, and the way riders ride on out of it.
+    /// Where the near gate's middle lands on the far road, and the way riders ride on there: behind the far gate by the
+    /// gate's ridden metres, as the route puts them (past the near veil, then behind the far one).
     pub out: (Vec3, Vec3),
+    /// The far gate's middle, its model left out of the window for the near gate's frame to stand in for.
+    pub far_gate: Vec3,
     /// The opening at the gate's scale: half its width, and its height over the road, metres.
     pub half_width: f32,
     pub height: f32,
@@ -32,7 +35,7 @@ impl Portal {
         Mat4::from_cols(x.extend(0.0), Vec3::Y.extend(0.0), z.extend(0.0), at.extend(1.0))
     }
 
-    /// The near side carried through to the far: the gate's frame onto the far gate's.
+    /// The near side carried through to the far: the gate's frame onto where it lands.
     pub fn through(&self) -> Mat4 {
         Self::frame(self.out) * Self::frame(self.into).inverse()
     }
@@ -49,7 +52,7 @@ impl Portal {
         plane(self.into)
     }
 
-    /// The far gate's plane, positive on along the road out: behind it (its spur) is cut away.
+    /// The near veil's plane carried through, positive on along the road out: what's behind it is cut away.
     pub fn far_plane(&self) -> Vec4 {
         plane(self.out)
     }

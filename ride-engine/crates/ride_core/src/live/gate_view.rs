@@ -18,12 +18,20 @@ pub fn near_half(route: &Route, distance: f64) -> Option<f64> {
     route.gate_at(distance).filter(|&g| route.wrap(distance) - g < SPACING / 2.0)
 }
 
-/// The rigid move from gate `gate`'s near veil to its far one, riding on: what's past the near veil maps to the same
-/// spot behind the far one, as the route puts a rider once past the gate's middle.
+/// The rigid move through gate `gate`, riding on: a spot past the near veil lands as far short of the gate's end
+/// behind the far veil, as the route puts a rider once past the gate's middle (the window's own move).
 pub fn through(route: &Route, gate: f64) -> Mat4 {
-    let ((a, fa), (b, fb)) = (frame(route, gate), frame(route, gate + SPACING));
-    let turn = fb.z.atan2(fb.x) - fa.z.atan2(fa.x);
-    Mat4::from_translation(b) * Mat4::from_rotation_y(-turn) * Mat4::from_translation(-a)
+    // Read inside the gate, where the route runs square to each arch.
+    let a = frame(route, gate).0;
+    let (end, on) = frame(route, gate + SPACING - 1e-6);
+    let b = end - on * SPACING as f32;
+    Mat4::from_translation(b) * Mat4::from_rotation_y(turn(route, gate)) * Mat4::from_translation(-a)
+}
+
+/// How far gate `gate` turns the road about the vertical, radians (`Mat4::from_rotation_y`'s sense).
+pub fn turn(route: &Route, gate: f64) -> f32 {
+    let (fa, fb) = (frame(route, gate).1, frame(route, gate + SPACING - 1e-6).1);
+    fa.z.atan2(fa.x) - fb.z.atan2(fb.x)
 }
 
 /// The move to carry a camera at `from` through, when its subject at `distance` is in a gate's near half and the

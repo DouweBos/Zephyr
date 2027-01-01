@@ -220,9 +220,12 @@ impl Poser {
         let half = world::route::SPACING / 2.0;
         if let Some(last) = self.last_distance {
             let (lo, hi) = if distance >= last { (last, distance) } else { (distance, last) };
-            let crossed = route.gate_between(lo - half, hi - half).is_some_and(|g| g + half > lo && g + half <= hi);
-            if crossed || (hi - lo) > 500.0 {
-                self.rig.cut();
+            let crossed = route.gate_between(lo - half, hi - half).filter(|&g| g + half > lo && g + half <= hi);
+            match crossed {
+                // Riding on through, the camera already carried up to the veil goes on; backwards, it starts over.
+                Some(g) if distance >= last && (hi - lo) < 500.0 => self.rig.turn(gate_view::turn(route, g)),
+                _ if crossed.is_some() || (hi - lo) > 500.0 => self.rig.cut(),
+                _ => {}
             }
         }
         self.last_distance = Some(distance);
