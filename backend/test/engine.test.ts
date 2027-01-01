@@ -112,7 +112,7 @@ describe("engine routes", () => {
     const { token } = await onboarded(svc);
     const before = await svc.call("GET", "/api/strength", { token });
     expect(before.status).toBe(200);
-    expect(before.json.next["str-foundation-a"].squat).toEqual({ reps: 6, reason: "start" });
+    expect(before.json.next["str-foundation-a"].squat).toEqual({ reps: 5, reason: "start" });
     const set = (i: number) => ({ id: `s${i}`, reps: 8, weightKg: 60, completed: true });
     const log = {
       templateID: "str-foundation-a",
@@ -131,7 +131,7 @@ describe("engine routes", () => {
     expect((await svc.call("PUT", "/api/strength/log-1", { token, body: { log } })).status).toBe(200);
     const after = await svc.call("GET", "/api/strength", { token });
     expect(after.json.equipment).toBe("home");
-    expect(after.json.next["str-foundation-a"].squat).toEqual({ reps: 6, weightKg: 62.5, reason: "addWeight" });
+    expect(after.json.next["str-foundation-a"].squat).toEqual({ reps: 5, weightKg: 62.5, reason: "addWeight" });
     expect(after.json.last.pulldown.sets).toEqual([{ reps: 8, weightKg: 40 }]);
     expect(after.json.last["bench-press"]).toBeUndefined();
     expect(after.json.recent[0]).toMatchObject({ activityId: "strength-log-1", completedSets: 6 });

@@ -98,8 +98,10 @@ struct ScreensTests {
 
     @Test func anImportedStravaRideIsScoredAgainstItsSession() async throws {
         let app = AppSession.mock()
-        let session = try #require(app.training.currentWeek?.sessions.first { $0.kind.isRide && $0.status == .planned
-            && $0.rideTemplate.map { WorkoutPlayer(template: $0, ftp: 250).intervals.contains { $0.kind == .interval } } == true })
+        // A ride planned this week, made an interval session whatever the plan's loads chose for it.
+        let planned = try #require(app.training.currentWeek?.sessions.first { $0.kind.isRide && $0.status == .planned })
+        await app.training.swap(planned, for: try #require(WorkoutLibrary.template(id: "ss-3x10")))
+        let session = try #require(app.training.session(id: planned.id))
         let template = try #require(session.rideTemplate)
         let ftp = app.training.ftp
         var power = [Double](repeating: 140, count: 600)

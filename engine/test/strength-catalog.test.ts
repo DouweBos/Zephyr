@@ -43,6 +43,18 @@ describe("strength library", () => {
     expect(sessions.some((s) => strengthMinutes(s) <= 20)).toBe(true);
   });
 
+  it("loadsTheMainLowerBodyLiftHeavyOutsideTheNoviceSessions", () => {
+    // The cycling trials' 4–10 RM, progressed heavier: 5 reps at RPE 8 (about 7 RM) with 3 minutes' rest.
+    const loaded = lib.strengthSessions.filter((s) => s.phase === "foundation" && !s.novice && !s.equipment);
+    for (const s of loaded.filter((s) => ["wholeBody", "lowerBody", "posteriorChain"].includes(s.focus))) {
+      const main = s.exercises.find((p) => ["squat", "hinge"].includes(lib.exercise(p.exerciseID)!.pattern));
+      expect(main, s.id).toBeDefined();
+      expect(main!.reps, s.id).toBeLessThanOrEqual(6);
+      expect(main!.rpe, s.id).toBeGreaterThanOrEqual(8);
+      expect(main!.restSec, s.id).toBeGreaterThanOrEqual(180);
+    }
+  });
+
   it("keepsNoviceSessionsAtEightToTwelveRepsWithoutJumps", () => {
     const novice = lib.noviceSessions;
     expect(novice.length).toBe(2);

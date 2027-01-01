@@ -2386,6 +2386,26 @@
           "url": "https://doi.org/10.2165/11588540-000000000-00000",
           "supports": "leg press strength and power correlate with 2000-m ergometer times (r −0.54 to −0.68); strength training's ergometer benefit lacked long controlled trials.",
           "grade": "limited"
+        },
+        "E37": {
+          "authors": "Rønnestad BR, Hansen EA, Raastad T",
+          "year": 2010,
+          "title": "Effect of heavy strength training on thigh muscle cross-sectional area, performance determinants, and performance in well-trained cyclists",
+          "venue": "EJAP",
+          "doi": "10.1007/s00421-009-1307-z",
+          "url": "https://doi.org/10.1007/s00421-009-1307-z",
+          "supports": "four lower-body exercises at 3 × 4–10 RM twice a week for 12 weeks raised thigh muscle, maximal force, Wingate peak power, power at 2 mmol and 40-min power without adding body mass (20 well-trained cyclists).",
+          "grade": "limited"
+        },
+        "E38": {
+          "authors": "Rhea MR, Alvar BA, Burkett LN, Ball SD",
+          "year": 2003,
+          "title": "A meta-analysis to determine the dose response for strength development",
+          "venue": "MSSE",
+          "doi": "10.1249/01.mss.0000053727.63505.d4",
+          "url": "https://doi.org/10.1249/01.mss.0000053727.63505.d4",
+          "supports": "a mean of 60% 1RM gave the most strength in untrained people and 80% in trained people (140 studies).",
+          "grade": "moderate"
         }
       }
     },

@@ -113,7 +113,7 @@ describe("strength progression", () => {
     });
     const progress = strengthProgress(lib, [activity(log("2026-12-20T17:00:00Z", [8, 8, 8, 8]))], "gym", "2027-01-01T00:00:00Z");
     expect(Object.keys(progress.next).length).toBe(lib.strengthSessions.length);
-    expect(progress.next["str-foundation-a"]!["squat"]).toEqual({ reps: 6, weightKg: 62.5, reason: "addWeight" });
+    expect(progress.next["str-foundation-a"]!["squat"]).toEqual({ reps: 5, weightKg: 62.5, reason: "addWeight" });
     expect(progress.next["str-foundation-a"]!["bench-press"]!.reason).toBe("start");
     expect(progress.recent[0]).toMatchObject({ completedSets: 4, volumeKg: 1920, tss: 40 });
     expect(progress.last28Days).toBe(1);

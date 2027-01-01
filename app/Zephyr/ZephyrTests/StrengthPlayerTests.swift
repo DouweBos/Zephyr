@@ -17,7 +17,7 @@ struct StrengthPlayerTests {
         model.completeCurrentSet(now: start)
         #expect(model.exercises[0].sets[0].completed)
         #expect(model.currentSetIndex == 1)
-        #expect(model.rest?.seconds == 150)
+        #expect(model.rest?.seconds == 180)
         model.endRest()
         for _ in 1..<4 { model.completeCurrentSet(now: start) }
         // The last squat set done, the bench press comes up after its rest.
@@ -43,8 +43,8 @@ struct StrengthPlayerTests {
         let swapped = model.exercises[0]
         #expect(swapped.exerciseID == "front-squat")
         #expect(swapped.replaces == "squat")
-        #expect(swapped.sets.count == 4 && swapped.sets.allSatisfy { $0.reps == 6 })
-        #expect(model.prescription(for: swapped)?.restSec == 150)
+        #expect(swapped.sets.count == 4 && swapped.sets.allSatisfy { $0.reps == 5 })
+        #expect(model.prescription(for: swapped)?.restSec == 180)
         // The original comes back as an alternative, and taking it clears the swap.
         #expect(model.alternatives(at: 0).first?.id == "squat")
         model.substitute(0, with: "squat")
