@@ -54,6 +54,8 @@ struct IPadSnapshotTests {
         MinimapBackdrop.prepare()
 
         let shapes: [RideShape] = [
+            RideShape(name: "ride-pad-stand", device: .pad, size: CGSize(width: 1376, height: 1032)),
+            RideShape(name: "ride-pad-stand-11", device: .pad, size: CGSize(width: 1210, height: 834)),
             RideShape(name: "ride-pad-portrait", device: .pad, size: CGSize(width: 1032, height: 1376)),
             RideShape(name: "ride-phone-holder", device: .phone, size: phone),
             RideShape(name: "ride-phone-landscape", device: .phone, size: CGSize(width: phone.height, height: phone.width)),
@@ -66,7 +68,7 @@ struct IPadSnapshotTests {
                             name: shape.name, size: shape.size,
                             regular: shape.device == .pad && shape.size.width >= RideDeviceLayout.padCompactWidth)
         }
-        // The stand's touch bar, over the world, under the Mac's HUD.
+        // The stand's touch bar along the bottom edge of the world.
         try Self.render(RideTouchBar(ride: ride, showsWorkouts: .constant(false), numbersOnly: .constant(false))
             .environment(app).padding().background(Theme.World.sky), name: "ride-touch-bar-stand", size: CGSize(width: 900, height: 110))
         try Self.render(RideTouchBar(ride: ride, showsWorkouts: .constant(false), numbersOnly: .constant(false))
@@ -76,38 +78,5 @@ struct IPadSnapshotTests {
         try Self.render(ScrollView { RideSummaryCard(ride: ride) {}.padding() }.environment(app).background(Theme.World.sky),
                         name: "ride-phone-summary", size: CGSize(width: phone.width, height: 1400), settle: 1)
         ride.discard()
-    }
-}
-
-private struct RideShape {
-    let name: String
-    let device: RideDeviceKind
-    let size: CGSize
-    var showsWorld = true
-}
-
-/// The ride screen's panels where RideScreen puts them, with sky in place of the world the engine draws on a device.
-private struct RideDeviceMock: View {
-    let ride: ZephyrRideSession
-    let layout: RideDeviceLayout
-    let size: CGSize
-    let showsWorld: Bool
-
-    var body: some View {
-        let frames = layout.frames(in: size, showsWorld: showsWorld)
-        ZStack(alignment: .topLeading) {
-            Theme.background
-            if let rect = frames.world {
-                Theme.World.sky.frame(width: rect.width, height: rect.height).offset(x: rect.minX, y: rect.minY)
-            }
-            if let rect = frames.panel {
-                RideDevicePanel(ride: ride, layout: layout, showsWorld: showsWorld, width: rect.width)
-                    .frame(width: rect.width, height: rect.height).offset(x: rect.minX, y: rect.minY)
-            }
-            if let rect = frames.bar {
-                RideTouchBar(ride: ride, showsWorkouts: .constant(false), numbersOnly: .constant(!showsWorld), showsWorld: showsWorld)
-                    .frame(width: rect.width, height: rect.height).offset(x: rect.minX, y: rect.minY)
-            }
-        }
     }
 }

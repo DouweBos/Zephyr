@@ -11,14 +11,11 @@ import ZephyrKit
     app.startZephyrRide(route: EngineRoutes.all[7])
     if let template = WorkoutLibrary.templates(in: .threshold).first { app.startWorkoutInRide(template) }
     app.zephyrRide?.start()
-    return ZStack(alignment: .bottom) {
-        Theme.World.sky
-        RideTouchBar(ride: app.zephyrRide!, showsWorkouts: .constant(false), numbersOnly: .constant(false))
-            .padding(.bottom, Theme.Spacing.lg)
-    }
-    .overlay(alignment: .top) { RideWorkoutSection(ride: app.zephyrRide!).scaleEffect(RideDeviceLayout.stand.hudScale).padding(.top, 60) }
-    .environment(app)
-    .frame(width: 1180, height: 820)
+    let ride = app.zephyrRide!
+    return RideStandHUD(ride: ride) { RideTouchBar(ride: ride, showsWorkouts: .constant(false), numbersOnly: .constant(false)) }
+        .background(Theme.World.sky)
+        .environment(app)
+        .frame(width: 1210, height: 834)
 }
 
 #Preview("Ride on iPad, portrait") {

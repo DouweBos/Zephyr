@@ -14,8 +14,13 @@ Status: confirmed by @DouweBos (Douwe), 2027-01-01: iPad is supported with its o
 1. **Zephyr Ride** is a tab on the iPhone (Today, Plan, Progress, Zephyr Ride, Settings) and a sidebar item on the iPad, with the Mac's lobby: pacers, free ride, workouts and events. Today's Ride in Zephyr Ride starts it as on the Mac, in place of the iPhone's old [indoor ride](indoor-ride.md). (observed)
 2. **The same ride:** the engine builds Aeolia and runs the ride, the group, events, the workout and the trainer protocol as on the Mac; recording, the FIT, uploads with the next sync, the summary and crash checkpoints are the Mac's. (observed)
 3. **Layouts**, picked from the device and the window's shape (observed):
-   - **iPad landscape (on a stand):** the world full screen with the Mac's HUD over it, its numbers a size up to read from a metre away, the minimap, and a **touch bar** of big buttons at the bottom.
-   - **iPad portrait:** the world in the top half, and under it the numbers, the workout and the touch bar on the background.
+   - **iPad landscape (on a stand):** the world full screen with the centre of the road kept clear and the HUD at its edges, every card in a region of its own so none overlaps another at any size:
+     - a **top strip** of the numbers: power at 88 pt with W/kg, heart rate, cadence, speed, and time and distance where they fit, all readable from a metre away;
+     - the **workout column** at the left under the strip, 340 pt wide: the current step and its target, the interval's time left large (64 pt), the blocks, then workout left; the event and segment cards below it when there are any;
+     - the **group list** at the right edge under the strip, shortened to the rows that fit above the minimap and kept centred on you;
+     - the **profile** bottom left, the **minimap** bottom right, and the **touch bar** along the bottom edge between them (turn choices above it); the line, fence and left-event notices sit between the columns at the top.
+     - A window on its side shorter than 720 pt (Stage Manager, an iPad mini) takes the iPhone landscape layout instead; one narrower than 700 pt the iPhone portrait one.
+   - **iPad portrait:** the world on top (at most half the screen, at least 40%), and under it the numbers, the workout, the profile and minimap (600 pt kept for them so they don't scroll on an 11" or 13"), and the touch bar on the background.
    - **iPhone portrait (in a holder):** numbers first: power huge with heart rate, cadence and the interval's time left under it, then the workout's graph, a smaller world view, and the touch bar.
    - **iPhone landscape:** the world on the left, the numbers and workout on the right, the touch bar under them.
    - **Numbers only:** the [flat ride view](flat-ride-view.md)'s numbers with no world, for battery and heat; a button in the touch bar's More and Settings › Zephyr Ride's "Flat ride view" turn it on. It stays chosen for the next ride.
@@ -30,7 +35,8 @@ Status: observed
 
 | State | What shows |
 | ----- | ---------- |
-| iPad, wider than tall | The stand layout: the world full screen, the HUD a size up, the touch bar |
+| iPad, wider than tall | The stand layout: the world full screen, numbers in a top strip, workout left, group right, profile, touch bar and minimap along the bottom |
+| iPad window wider than tall but under 720 pt high | The iPhone landscape layout |
 | iPad, taller than wide | The world on top, the numbers, workout and touch bar below |
 | iPad in Split View or Slide Over | The iPhone's portrait layout, as the window is phone-sized |
 | iPhone portrait | Numbers first, the workout, a small world and the touch bar |
@@ -57,6 +63,8 @@ Status: observed
 - [iPad] [iPhone] Given the battery under 20% and not charging, when the ride shows, then it warns, red under 10%, and not at all while charging. test `RideOnDeviceTests.swift#aLowBatteryWarnsUntilPluggedIn`
 - [iPad] [iPhone] Given the device riding, when a Mac rides nearby, then the companion's banner and cover don't show; with no ride of its own, they do. test `RideOnDeviceTests.swift#theDeviceRidingIsNotTheCompanion`
 - [iPad] [iPhone] Given the touch bar, when it lays out, then every button is at least 64 pt and labelled. test `RideOnDeviceTests.swift#theTouchBarsButtonsAreBigAndLabelled`, preview `Ride touch bar`
+- [iPad] [iPhone] Given a window on an iPad on a stand, when the stand HUD lays out, then its strip, workout column, group, notices, profile, touch bar and minimap regions are on screen and none intersects another, with the touch bar between the profile and the minimap. test `RideHUDOverlapTests.swift#theStandsRegionsNeverOverlap`
+- [iPad] [iPhone] Given a ride in a workout at each iPad size (11", 13", Air and mini, both orientations, Stage Manager windows, Split View) and the iPhone's landscape, when the HUD renders, then no two cards' frames intersect and each is on screen, with a full group too. test `RideHUDOverlapTests.swift#noHUDCardsOverlapAtAnySize`, test `RideHUDOverlapTests.swift#aFullGroupStillLeavesRoomForTheMapAndControls`; it renders to `build/snapshots/ipad/overlap-*.png`
 - [iPad] [iPhone] Given the ride layouts, when they render, then the world, HUD, controls, workout and summary fit each size. test `IPadSnapshotTests.swift#theRideLayoutsRender`; it renders to `build/snapshots/ipad/`
 - [iPad] [iPhone] Given `-ZephyrMock YES` with `-ZephyrRoute`, `-ZephyrRideScript` and `-ZephyrMockSensors`, when the app launches on a simulator, then the ride runs headless with the mock trainer and sensors as on the Mac. no coverage: checked on the iPad and iPhone simulators (observed)
 
@@ -72,7 +80,7 @@ Status: observed
 
 Status: observed
 
-- **iPad:** the stand layout is the Mac's ride screen, larger to read from the bike; portrait stacks it because the world is wider than it is tall.
+- **iPad:** the stand layout holds the Mac's HUD cards, larger to read from the bike, but moves them to the screen's edges so the road ahead stays clear, where the Mac stacks the numbers and workout over the top middle; portrait stacks it because the world is wider than it is tall.
 - **iPhone:** numbers lead, since a handlebar phone is read at a glance and the world is small; Numbers only saves battery and heat on long rides.
 - **Mac:** unchanged; hosting the companion stays the Mac's, so an iPad or iPhone ride has no companion of its own. (see Open questions)
 - **Simulator:** its GPU isn't the device's; frame times measured there say little about a real iPad or iPhone.

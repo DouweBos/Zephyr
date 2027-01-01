@@ -240,7 +240,8 @@ struct RideEventSide: View {
 
 extension View {
     /// The pen's countdown in the middle, its last five seconds in big numerals, and a line's points at the top.
-    func rideEventOverlays(_ ride: ZephyrRideSession, topInset: CGFloat = 90) -> some View {
+    /// `topInset` nil leaves the line's points to the caller, as a stand's HUD puts them in a slot of their own.
+    func rideEventOverlays(_ ride: ZephyrRideSession, topInset: CGFloat? = 90) -> some View {
         overlay {
             // The last five seconds count down big instead, with the gun's "GO" in the HUD's moments.
             if let event = ride.event, let seconds = ride.penSeconds, seconds > RaceCountdown.fromSeconds {
@@ -250,12 +251,20 @@ extension View {
             }
         }
         .overlay(alignment: .top) {
-            VStack(spacing: Theme.Spacing.sm) {
-                if let line = ride.lineBanner { LineBanner(line: line).transition(.opacity) }
-                if let fence = ride.fence { FenceCard(status: fence).transition(.opacity) }
-                if ride.showsLeftCard { LeftEventCard().transition(.opacity) }
-            }
-            .padding(.top, topInset)
+            if let topInset { RideEventNotices(ride: ride).padding(.top, topInset) }
+        }
+    }
+}
+
+/// A line's points, the fence and the left card, one under the other.
+struct RideEventNotices: View {
+    let ride: ZephyrRideSession
+
+    var body: some View {
+        VStack(spacing: Theme.Spacing.sm) {
+            if let line = ride.lineBanner { LineBanner(line: line).transition(.opacity) }
+            if let fence = ride.fence { FenceCard(status: fence).transition(.opacity) }
+            if ride.showsLeftCard { LeftEventCard().transition(.opacity) }
         }
     }
 }

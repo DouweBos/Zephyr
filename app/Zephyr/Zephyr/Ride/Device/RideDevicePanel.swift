@@ -17,17 +17,17 @@ struct RideDevicePanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                RideDeviceNumbers(ride: ride, large: layout == .padPortrait || !showsWorld)
-                RideEventSide(ride: ride)
+                RideDeviceNumbers(ride: ride, large: layout == .padPortrait || !showsWorld).hudCard("panel.numbers")
+                RideEventSide(ride: ride).hudCard("panel.event")
                 // The HUD's workout bar: it reads at a phone's width where the flat view's card doesn't.
-                RideWorkoutSection(ride: ride, compactBar: true).environment(\.floatsOverWorld, true)
+                RideWorkoutSection(ride: ride, barStyle: .panel).environment(\.floatsOverWorld, true).hudCard("panel.workout")
                 if let cards = ride.shownTurnCards {
                     TurnCards(choice: cards) { ride.setTurn($0) }
                 }
                 if !showsWorld || layout == .padPortrait {
                     HStack(alignment: .top, spacing: Theme.Spacing.md) {
-                        RideProfileCard(ride: ride, height: 72).frame(maxWidth: .infinity)
-                        if layout == .padPortrait { RideMinimapCard(ride: ride) }
+                        RideProfileCard(ride: ride, height: 72).frame(maxWidth: .infinity).hudCard("panel.profile")
+                        if layout == .padPortrait { RideMinimapCard(ride: ride).hudCard("panel.minimap") }
                     }
                 }
             }

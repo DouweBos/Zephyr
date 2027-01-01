@@ -14,6 +14,8 @@ struct RideProfileCard: View {
     var height: CGFloat = 84
     /// Over the world: the grade and climb in the header, and the button showing the ride's graph above the card.
     var showsGraph: Binding<Bool>?
+    /// A stand's HUD keeps its graph off, so the card stays the height its slot was sized for.
+    var offersGraph = true
     static let width: CGFloat = 480
 
     var body: some View {
@@ -37,15 +39,17 @@ struct RideProfileCard: View {
                         .accessibilityLabel(String(format: "Grade %.1f percent", ride.grade * 100))
                     Label("\(Int(ride.climbed)) m", systemImage: "arrow.up.right").font(.monoCaption).foregroundStyle(Theme.textSecondary)
                         .accessibilityLabel("Climbed \(Int(ride.climbed)) metres")
-                    Button { showsGraph.wrappedValue.toggle() } label: {
-                        Image(systemName: "chart.xyaxis.line")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(showsGraph.wrappedValue ? Theme.onAccent : Theme.textSecondary)
-                            .frame(width: 24, height: 24)
-                            .background(showsGraph.wrappedValue ? Theme.accent : Theme.subtleFill, in: Circle())
+                    if offersGraph {
+                        Button { showsGraph.wrappedValue.toggle() } label: {
+                            Image(systemName: "chart.xyaxis.line")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(showsGraph.wrappedValue ? Theme.onAccent : Theme.textSecondary)
+                                .frame(width: 24, height: 24)
+                                .background(showsGraph.wrappedValue ? Theme.accent : Theme.subtleFill, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(showsGraph.wrappedValue ? "Hide this ride's graph" : "Show this ride's graph")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(showsGraph.wrappedValue ? "Hide this ride's graph" : "Show this ride's graph")
                 }
             }
             UpcomingProfileView(route: ride.route, position: position, placements: ride.workout?.placements ?? [], height: height)
@@ -105,7 +109,7 @@ struct RideSegmentCards: View {
 /// The workout under way (the bar over the world, the card in the flat view), or a line once it's done.
 struct RideWorkoutSection: View {
     let ride: ZephyrRideSession
-    var compactBar = false
+    var barStyle = RideWorkoutBar.Style.wide
     @Environment(\.floatsOverWorld) private var floats
 
     var body: some View {
@@ -116,7 +120,7 @@ struct RideWorkoutSection: View {
                 .padding(Theme.Spacing.md)
                 .rideSurface(in: Capsule())
         } else if let player = ride.player, floats {
-            RideWorkoutBar(player: player, ftp: ride.ftp, intervalAverage: ride.intervalAverage, compact: compactBar)
+            RideWorkoutBar(player: player, ftp: ride.ftp, intervalAverage: ride.intervalAverage, style: barStyle)
         } else if let player = ride.player, let template = ride.template {
             RideWorkoutCard(player: player, steps: template.steps(for: .indoor), ftp: ride.ftp,
                             intervalAverage: ride.intervalAverage)

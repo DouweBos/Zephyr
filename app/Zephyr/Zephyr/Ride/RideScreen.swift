@@ -148,15 +148,10 @@ struct RideScreen: View {
         showsWorld = false
     }
 
-    /// The HUD over the world; on a stand a size up to read from the bike, with the touch bar for its controls.
+    /// The HUD over the world; on a stand round the world's edges, with the touch bar for its controls.
     @ViewBuilder private func overlay(_ layout: RideDeviceLayout) -> some View {
         if layout == .stand {
-            GeometryReader { proxy in
-                let scale = layout.hudScale
-                RideWorldHUD(ride: ride, layout: hudLayout) { touchBar }
-                    .frame(width: proxy.size.width / scale, height: proxy.size.height / scale)
-                    .scaleEffect(scale, anchor: .topLeading)
-            }
+            RideStandHUD(ride: ride) { touchBar }
         } else {
             RideWorldHUD(ride: ride, layout: hudLayout) { controls }
         }

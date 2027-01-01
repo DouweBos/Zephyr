@@ -21,7 +21,7 @@ enum RideDeviceKind: Equatable {
 enum RideDeviceLayout: Equatable {
     /// The Mac's ride screen: the world fills the window, the HUD floats over it.
     case mac
-    /// An iPad wider than tall, on a stand: the Mac's screen a size up, with the touch bar.
+    /// An iPad wider than tall, on a stand: the world full screen, the HUD round its edges (RideStandHUD).
     case stand
     /// An iPad taller than wide: the world on top, the numbers and workout below.
     case padPortrait
@@ -32,12 +32,15 @@ enum RideDeviceLayout: Equatable {
 
     /// A window narrower than this on an iPad (Slide Over, a third of Split View) rides as a phone does.
     static let padCompactWidth: CGFloat = 700
+    /// A wide iPad window shorter than this (Stage Manager) has no room for the stand's columns: it rides as a phone on its side.
+    static let standMinHeight: CGFloat = 720
 
     static func resolve(device: RideDeviceKind, size: CGSize) -> RideDeviceLayout {
         switch device {
         case .mac: .mac
         case .pad where size.width < padCompactWidth: .holder
-        case .pad: size.width > size.height ? .stand : .padPortrait
+        case .pad where size.width <= size.height: .padPortrait
+        case .pad: size.height >= standMinHeight ? .stand : .holderLandscape
         case .phone: size.width > size.height ? .holderLandscape : .holder
         }
     }
@@ -45,11 +48,10 @@ enum RideDeviceLayout: Equatable {
     /// The world over the whole screen with the HUD floating on it, as on the Mac.
     var floatsHUD: Bool { self == .mac || self == .stand }
 
-    /// How much larger the HUD draws, to read from a metre away on a stand.
-    var hudScale: CGFloat { self == .stand ? 1.2 : 1 }
-
     /// Where the world and the panels go in `size`: the world (nil for Numbers only, or none over the whole screen),
     /// the numbers and workout above the touch bar, and the touch bar.
+    static let portraitPanel: CGFloat = 600
+
     func frames(in size: CGSize, showsWorld: Bool) -> RideFrames {
         let full = CGRect(origin: .zero, size: size)
         if floatsHUD, showsWorld { return RideFrames(world: full, panel: nil, bar: nil) }
@@ -67,7 +69,8 @@ enum RideDeviceLayout: Equatable {
         }
         switch self {
         case .padPortrait:
-            let world = (size.height * 0.5).rounded()
+            // The panel keeps room for the numbers, workout, profile and minimap without scrolling; the world the rest.
+            let world = min(size.height * 0.5, max(size.height * 0.4, size.height - bar - Self.portraitPanel)).rounded()
             return RideFrames(world: CGRect(x: 0, y: 0, width: size.width, height: world),
                               panel: CGRect(x: 0, y: world, width: size.width, height: size.height - world - bar), bar: barRect)
         default:

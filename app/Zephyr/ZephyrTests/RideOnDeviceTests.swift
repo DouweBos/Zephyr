@@ -20,7 +20,9 @@ struct RideOnDeviceTests {
         #expect(RideDeviceLayout.resolve(device: .phone, size: phone) == .holder)
         #expect(RideDeviceLayout.resolve(device: .phone, size: CGSize(width: phone.height, height: phone.width)) == .holderLandscape)
 
-        #expect(RideDeviceLayout.stand.floatsHUD && RideDeviceLayout.stand.hudScale > 1)
+        #expect(RideDeviceLayout.stand.floatsHUD)
+        // A wide Stage Manager window too short for the stand's columns rides as a phone on its side.
+        #expect(RideDeviceLayout.resolve(device: .pad, size: CGSize(width: 1000, height: 700)) == .holderLandscape)
         #expect(!RideDeviceLayout.holder.floatsHUD)
         let stand = RideDeviceLayout.stand.frames(in: pad, showsWorld: true)
         #expect(stand.world == CGRect(origin: .zero, size: pad) && stand.panel == nil)

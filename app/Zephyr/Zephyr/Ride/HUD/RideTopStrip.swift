@@ -65,16 +65,23 @@ extension RideStripNumbers {
 
 struct RideTopStrip: View {
     let numbers: RideStripNumbers
+    /// A stand's size, read from a metre away.
+    var large = false
+    /// Time and distance; a narrow window leaves them out first.
+    var showsTotals = true
+    var tight = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.xl) {
+        HStack(alignment: .center, spacing: tight ? Theme.Spacing.md : Theme.Spacing.xl) {
             power
             divider
             ForEach(numbers.live) { item($0) }
-            divider
-            ForEach(numbers.totals) { item($0) }
+            if showsTotals {
+                divider
+                ForEach(numbers.totals) { item($0) }
+            }
         }
-        .padding(.horizontal, Theme.Spacing.xl)
+        .padding(.horizontal, tight ? Theme.Spacing.lg : Theme.Spacing.xl)
         .padding(.vertical, Theme.Spacing.md)
         .hudPanel(in: RoundedRectangle(cornerRadius: Theme.Radius.glass, style: .continuous))
         .fixedSize()
@@ -84,7 +91,7 @@ struct RideTopStrip: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
                 Text(numbers.power.map(String.init) ?? "–")
-                    .font(.metricDisplay)
+                    .font(large ? .metricStand : .metricDisplay)
                     .foregroundStyle(Theme.textPrimary)
                     .contentTransition(.numericText())
                 Text("W").font(.cardTitle).foregroundStyle(Theme.textSecondary)
@@ -101,7 +108,7 @@ struct RideTopStrip: View {
                 }
             }
         }
-        .frame(minWidth: 168, alignment: .leading)
+        .frame(minWidth: large ? 200 : 168, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Power")
         .accessibilityValue(numbers.power.map { "\($0) watts" } ?? "No reading")
@@ -114,12 +121,12 @@ struct RideTopStrip: View {
     private func item(_ item: RideStripNumbers.Item) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Label(item.label.uppercased(), systemImage: item.symbol)
-                .font(.sectionLabel)
+                .font(large ? .subheadline.weight(.semibold) : .sectionLabel)
                 .foregroundStyle(item.symbol == "heart.fill" ? Theme.danger : Theme.textSecondary)
                 .labelStyle(.titleAndIcon)
                 .lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(item.value).font(.metricLarge).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                Text(item.value).font(large ? .metricStandLarge : .metricLarge).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 Text(item.unit).font(.caption.weight(.medium)).foregroundStyle(Theme.textSecondary)
             }
             if let average = item.average {

@@ -52,8 +52,19 @@ struct RideWorkoutBar: View {
     let player: WorkoutPlayer
     let ftp: Double
     let intervalAverage: Double?
-    /// In a device's panel: its width, without the countdown the panel's numbers already show.
-    var compact = false
+    var style = Style.wide
+
+    enum Style {
+        /// Over the Mac's world: one wide bar under the strip.
+        case wide
+        /// In a device's panel: its width, without the countdown the panel's numbers already show.
+        case panel
+        /// A column at the side of a stand's world, so the road stays clear.
+        case column
+    }
+
+    static let columnWidth: CGFloat = 340
+    private var compact: Bool { style == .panel }
 
     static let width: CGFloat = 660
     private var compliance: WorkoutBarCompliance? {
@@ -62,6 +73,40 @@ struct RideWorkoutBar: View {
     }
 
     var body: some View {
+        if style == .column { column } else { bar }
+    }
+
+    private var column: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            current
+            countdown
+            blocks.frame(height: 32)
+            HStack {
+                Text("WORKOUT LEFT").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
+                Spacer()
+                Text(Format.clock(player.timeLeft)).font(.metric).foregroundStyle(Theme.textPrimary)
+            }
+            .accessibilityElement(children: .combine)
+            notes
+        }
+        .padding(Theme.Spacing.md)
+        .frame(width: Self.columnWidth, alignment: .leading)
+        .hudPanel(in: RoundedRectangle(cornerRadius: Theme.Radius.glass, style: .continuous))
+    }
+
+    private var blocks: some View {
+        WorkoutBlocksView(blocks: WorkoutBarBlocks.window(player.intervals, position: player.position), position: player.position,
+                          ftp: ftp, fill: compliance?.color ?? Theme.textPrimary)
+    }
+
+    @ViewBuilder private var notes: some View {
+        if let cue = player.cue {
+            Label(cue, systemImage: "text.bubble").font(.callout.weight(.medium)).foregroundStyle(Theme.textPrimary)
+        }
+        if let note = RideWorkoutCard.note(player.ergStatus) { Text(note).font(.caption).foregroundStyle(Theme.warning) }
+    }
+
+    private var bar: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.lg) {
                 current
@@ -76,13 +121,8 @@ struct RideWorkoutBar: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            WorkoutBlocksView(blocks: WorkoutBarBlocks.window(player.intervals, position: player.position), position: player.position,
-                              ftp: ftp, fill: compliance?.color ?? Theme.textPrimary)
-                .frame(height: 44)
-            if let cue = player.cue {
-                Label(cue, systemImage: "text.bubble").font(.callout.weight(.medium)).foregroundStyle(Theme.textPrimary)
-            }
-            if let note = RideWorkoutCard.note(player.ergStatus) { Text(note).font(.caption).foregroundStyle(Theme.warning) }
+            blocks.frame(height: 44)
+            notes
         }
         .padding(Theme.Spacing.md)
         .frame(width: compact ? nil : Self.width)
@@ -141,7 +181,7 @@ struct RideWorkoutBar: View {
     private var countdown: some View {
         VStack(spacing: 0) {
             Text(Format.clock(player.timeLeftInInterval))
-                .font(.metricHero)
+                .font(style == .column ? .metricStandCountdown : .metricHero)
                 .foregroundStyle(Theme.textPrimary)
                 .contentTransition(.numericText(countsDown: true))
             if let next = player.next {

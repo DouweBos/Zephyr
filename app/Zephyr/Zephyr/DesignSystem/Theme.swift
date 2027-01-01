@@ -86,6 +86,10 @@ extension Font {
     static let metricHero = Font.system(size: 56, weight: .semibold, design: .rounded).monospacedDigit()
     /// The ride's power over the world: the one number read from across the room.
     static let metricDisplay = Font.system(size: 72, weight: .bold, design: .rounded).monospacedDigit()
+    /// An iPad on a stand, read from the saddle a metre away: power, then the rest of the strip and the countdown.
+    static let metricStand = Font.system(size: 88, weight: .bold, design: .rounded).monospacedDigit()
+    static let metricStandLarge = Font.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit()
+    static let metricStandCountdown = Font.system(size: 64, weight: .semibold, design: .rounded).monospacedDigit()
     static let metricLarge = Font.system(.largeTitle, design: .rounded, weight: .semibold).monospacedDigit()
     static let metric = Font.system(.title2, design: .rounded, weight: .semibold).monospacedDigit()
     static let metricSmall = Font.system(.body, design: .rounded, weight: .semibold).monospacedDigit()
