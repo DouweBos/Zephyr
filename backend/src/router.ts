@@ -24,7 +24,7 @@ import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
 import { deleteRoute, getRoute, listRoutes, putRoute } from "./importedRoutes";
 import { getSegments } from "./segments";
-import { getEvents, getLobby, getWorldEvents, getWorldRoutes, postEventSignup, postKudos } from "./world";
+import { getEvents, getLobby, getWorldClimbs, getWorldEvents, getWorldRoutes, postEventSignup, postKudos } from "./world";
 import {
   deleteActivity,
   getActivity,
@@ -71,6 +71,7 @@ export const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/api\/me$/, handler: me, auth: true },
   // Zephyr Ride's world as its server answers it: routes and the day's events for everyone, sign-ups per rider.
   { method: "GET", pattern: /^\/api\/world\/routes$/, handler: getWorldRoutes, auth: false, ipLimit: PUBLIC },
+  { method: "GET", pattern: /^\/api\/world\/climbs$/, handler: getWorldClimbs, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/world\/events$/, handler: getWorldEvents, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/events$/, handler: getEvents, auth: true },
   { method: "POST", pattern: /^\/api\/events\/([^/]+)\/signup$/, handler: postEventSignup, auth: true },

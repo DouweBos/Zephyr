@@ -1,4 +1,4 @@
-import { CalendarEvent, EventDayAnswer, EventSignupAnswer, KudosAnswer, Lobby, WorldEvents, WorldRoutes } from "@zephyr/api";
+import { CalendarEvent, EventDayAnswer, EventSignupAnswer, KudosAnswer, Lobby, WorldClimbs, WorldEvents, WorldRoutes } from "@zephyr/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeService } from "./helpers";
 
@@ -24,6 +24,19 @@ describe("zephyr ride's world", () => {
     expect(alpe.summitM).toBeGreaterThan(10_000);
     const tag = res.headers.get("etag")!;
     expect((await svc.call("GET", "/api/world/routes", { headers: { "if-none-match": tag } })).status).toBe(304);
+  });
+
+  it("lists Summit Isle's climbs to anyone in the gates' order, each with its classic route", async () => {
+    const svc = makeService();
+    const res = await svc.call("GET", "/api/world/climbs");
+    expect(res.status).toBe(200);
+    const { climbs } = WorldClimbs.parse(res.json);
+    expect(climbs.map((c) => c.segmentID)).toEqual(["ventoux-bedoin", "alpe-dhuez", "stelvio-prato", "koppenberg"]);
+    const routes = WorldRoutes.parse((await svc.call("GET", "/api/world/routes")).json).routes;
+    expect(climbs.every((c) => routes.some((r) => r.id === c.routeID && r.isClassicClimb))).toBe(true);
+    expect(climbs[1]).toMatchObject({ name: "Alpe d'Huez", country: "France" });
+    const tag = res.headers.get("etag")!;
+    expect((await svc.call("GET", "/api/world/climbs", { headers: { "if-none-match": tag } })).status).toBe(304);
   });
 
   it("lays out the day's events for anyone, the same in every call", async () => {

@@ -525,6 +525,22 @@ export type WorldRoute = z.infer<typeof WorldRoute>;
 /** `GET /api/world/routes`: public, cached by content. */
 export const WorldRoutes = z.object({ routes: z.array(WorldRoute) });
 export type WorldRoutes = z.infer<typeof WorldRoutes>;
+/** A classic climb behind one of Summit Isle's gates, its published figures and its classic route. */
+export const WorldClimb = z.object({
+  segmentID: z.string(),
+  routeID: z.string(),
+  name: z.string(),
+  side: z.string(),
+  country: z.string(),
+  lengthKm: z.number(),
+  gainM: z.number(),
+  averagePct: z.number(),
+  maxPct: z.number(),
+});
+export type WorldClimb = z.infer<typeof WorldClimb>;
+/** `GET /api/world/climbs`: Summit Isle's gates in their order round the plaza, public and the same for everyone. */
+export const WorldClimbs = z.object({ climbs: z.array(WorldClimb) });
+export type WorldClimbs = z.infer<typeof WorldClimbs>;
 
 /** `?day=YYYY-MM-DD&tz=<IANA zone>`: the calendar of that local day; today in the rider's zone by default. */
 export const EventsQuery = z.object({ day: Day.optional(), tz: z.string().min(1).max(64).optional() });

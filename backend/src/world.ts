@@ -20,20 +20,26 @@ import type { Ctx } from "./context";
 import { HttpError, json, readJson } from "./http";
 import { derive, engineContext, loadRider, validZone } from "./planning/state";
 
-const routesBody = JSON.stringify({ routes: world.routes });
-let routesTag: Promise<string> | undefined;
+/** A fixed body served with a content tag, so a client asking again gets a 304. */
+function tagged(body: string): (ctx: Ctx) => Promise<Response> {
+  let tag: Promise<string> | undefined;
+  return async (ctx) => {
+    tag ??= crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)).then((hash) => {
+      const hex = Array.from(new Uint8Array(hash).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
+      return `"${hex}"`;
+    });
+    const etag = await tag;
+    const headers = { etag, "cache-control": "public, max-age=300" };
+    if (ctx.request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
+    return new Response(body, { headers: { ...headers, "content-type": "application/json" } });
+  };
+}
 
 /** `GET /api/world/routes`: public, cached by content like the catalog. */
-export async function getWorldRoutes(ctx: Ctx): Promise<Response> {
-  routesTag ??= crypto.subtle.digest("SHA-256", new TextEncoder().encode(routesBody)).then((hash) => {
-    const hex = Array.from(new Uint8Array(hash).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
-    return `"${hex}"`;
-  });
-  const tag = await routesTag;
-  const headers = { etag: tag, "cache-control": "public, max-age=300" };
-  if (ctx.request.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers });
-  return new Response(routesBody, { headers: { ...headers, "content-type": "application/json" } });
-}
+export const getWorldRoutes = tagged(JSON.stringify({ routes: world.routes }));
+
+/** `GET /api/world/climbs`: Summit Isle's gates in order, public, cached by content; a new climb ships as data. */
+export const getWorldClimbs = tagged(JSON.stringify({ climbs: world.climbs }));
 
 function query(ctx: Ctx) {
   const parsed = EventsQuery.safeParse({ day: ctx.url.searchParams.get("day") ?? undefined, tz: ctx.url.searchParams.get("tz") ?? undefined });
