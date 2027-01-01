@@ -1,6 +1,7 @@
-//! The middle layer, in 32 m chunks out to 260 m (ground_cover.gd's `_big`, `_hedges`, `_hedge_row` and
+//! The middle layer, in 64 m chunks out to 500 m (ground_cover.gd's `_big`, `_hedges`, `_hedge_row` and
 //! polder_edges.gd's `rows`): shrubs in clumps along field edges and banks, the odd mossy stone, hedgerows framing
-//! the road, and along the polder's ditches pollard willows or post-and-wire fences.
+//! the road, and along the polder's ditches pollard willows or post-and-wire fences; and the vineyards' rows in a near
+//! layer of their own, 32 m chunks out to 225 m.
 
 use glam::{Mat4, Vec2, Vec3};
 
@@ -11,14 +12,19 @@ use super::terrain::Ground;
 use super::Cover;
 use crate::dressing::trees::Habitat;
 
-pub const BIG_CHUNK: f32 = 32.0;
-pub const BIG_RADIUS: f32 = 260.0;
-/// By this a shrub, stone, hedge or willow has shrunk into the field's own texture, grown in over the last fifth.
-pub const BIG_GONE: f32 = 225.0;
+pub const BIG_CHUNK: f32 = 64.0;
+/// By this a shrub, stone, hedge or willow has shrunk into the field's own texture, grown in over the last fifth: whole
+/// from 400 m in.
+pub const BIG_GONE: f32 = 500.0;
 /// Chunks whose middle is this near draw: any of their placements may still be showing.
 pub const BIG_REACH: f32 = BIG_GONE + BIG_CHUNK * 0.71;
-/// Hedgerows are built into chunks this near, before they come within BIG_REACH.
-pub const HEDGE_RADIUS: f32 = 250.0;
+/// Chunks are built this near, before they come within BIG_REACH.
+pub const BIG_RADIUS: f32 = BIG_REACH + 16.0;
+/// The vine rows' chunks, and where the rows have shrunk into the vineyard's paint: hundreds of them to a chunk.
+pub const VINE_CHUNK: f32 = 32.0;
+pub const VINE_GONE: f32 = 225.0;
+pub const VINE_REACH: f32 = VINE_GONE + VINE_CHUNK * 0.71;
+pub const VINE_RADIUS: f32 = VINE_REACH + 12.0;
 /// The roadside band hedgerows and scrub run in, metres from the centre line (just past the kept verge).
 const HEDGE_BAND: (f32, f32) = (8.0, 10.8);
 const HEDGE_LINE: f32 = 9.7;
@@ -52,7 +58,9 @@ impl Cover {
         let mut out = Vec::new();
         let shrub = |rng: &mut Rng| MeshId::Own(props::SHRUBS + rng.below(4) as u16);
         let stone = |rng: &mut Rng| models.rock.get(rng.below(models.rock.len())).map(|&(k, v)| MeshId::App(k, v));
-        for _ in 0..40 {
+        // Forty candidates in each 32 m square.
+        for k in 0..(40.0 * (BIG_CHUNK / 32.0).powi(2)) as u32 {
+            let rng = &mut rng.fork(k);
             let x = origin.x + rng.f() * BIG_CHUNK;
             let z = origin.y + rng.f() * BIG_CHUNK;
             let Some(s) = self.spot(g, x, z, rng, false, None) else { continue };
@@ -93,18 +101,19 @@ impl Cover {
             self.hedges(g, &mut out, origin, rng, models);
             self.rows(g, &mut out, origin, rng);
         }
-        self.vines(g, &mut out, origin);
         out
     }
 
     /// Vine rows over the vineyards, on the terrain's own rows (2.5 m apart on the 1.25 m offset, across the fall
     /// line as its paint lays them): canopy segments on their stocks, a post every 5 m standing over the leaves and a
     /// wire along the top, kept off the road and its verge.
-    fn vines(&self, g: &Ground, out: &mut Placed, origin: Vec2) {
+    pub fn vines(&self, g: &Ground, origin: Vec2) -> Placed {
+        let mut out = Vec::new();
+        let out = &mut out;
         let step = props::VINE_STEP;
         let first = (origin / step).floor().as_ivec2();
-        let last = ((origin + Vec2::splat(BIG_CHUNK)) / step).floor().as_ivec2();
-        let inside = |p: Vec2| p.x >= origin.x && p.y >= origin.y && p.x < origin.x + BIG_CHUNK && p.y < origin.y + BIG_CHUNK;
+        let last = ((origin + Vec2::splat(VINE_CHUNK)) / step).floor().as_ivec2();
+        let inside = |p: Vec2| p.x >= origin.x && p.y >= origin.y && p.x < origin.x + VINE_CHUNK && p.y < origin.y + VINE_CHUNK;
         for across in [false, true] {
             for kz in first.y..=last.y {
                 for kx in first.x..=last.x {
@@ -140,6 +149,7 @@ impl Cover {
                 }
             }
         }
+        std::mem::take(out)
     }
 
     /// Hedgerows along the road in runs, found from a 4 m grid of the ground's road distance so only the band is
@@ -153,6 +163,7 @@ impl Cover {
                 if ((c.uv.x % 100.0) - (HEDGE_BAND.0 + HEDGE_BAND.1) * 0.5).abs() > 4.5 {
                     continue;
                 }
+                let rng = &mut rng.fork(3000 + (gj * (BIG_CHUNK / 4.0) as i32 + gi) as u32);
                 let run = self.runs.get(cx, cz);
                 let g0 = self.spot(g, cx, cz, rng, true, None);
                 if g0.is_some_and(|s| self.framing(g, cx, cz, &s) >= 0.9) && self.detail.get(cx * 0.04, cz * 0.04) > -0.3 {

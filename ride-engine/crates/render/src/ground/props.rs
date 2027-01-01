@@ -14,7 +14,8 @@ use wgpu::util::DeviceExt;
 
 use crate::mesh::{GpuMesh, Material, Vertex};
 
-pub const FARM_RADIUS: f32 = 420.0;
+/// The farms' props have grown in whole by 400 m (`common.wgsl`'s `placed`: over the last fifth).
+pub const FARM_RADIUS: f32 = 500.0;
 const PARCEL: Vec2 = Vec2::new(70.0, 210.0);
 /// A fence stands this far from the ditch's centre line, on the parcel's bank.
 const BANK: f32 = 2.9;

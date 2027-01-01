@@ -45,6 +45,12 @@ impl Rng {
     pub fn below(&mut self, n: usize) -> usize {
         self.next() as usize % n.max(1)
     }
+
+    /// The `i`th candidate's own stream off this one, which it leaves where it is: a candidate the ground rejects
+    /// then draws no numbers from its neighbours', so a chunk rebuilt on finer ground keeps every other placement.
+    pub fn fork(&self, i: u32) -> Rng {
+        Rng::new(Rng::seed(&[self.0 as i64, i as i64]))
+    }
 }
 
 /// FastNoiseLite's fractal (FBm) noise: octaves of 2D simplex at doubling frequency and halving weight, scaled back

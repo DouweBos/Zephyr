@@ -11,7 +11,8 @@ use super::Cover;
 
 pub const FAR_CHUNK: f32 = 64.0;
 pub const FAR_RADIUS: f32 = 720.0;
-pub const TREE_LINE_RADIUS: f32 = 360.0;
+/// Tree lines and bank trees come into chunks this near: their nearest trees 400 m off or more.
+pub const TREE_LINE_RADIUS: f32 = 450.0;
 const TREE_LINE_BAND: (f32, f32) = (10.5, 13.5);
 /// Metres from the centre line the bank trees stand between: on the bank's upper slope and crest.
 const BANK_TREES: (f32, f32) = (13.0, 24.0);
@@ -29,7 +30,8 @@ impl Cover {
         if models.broadleaf.is_empty() {
             return out;
         }
-        for _ in 0..90 {
+        for k in 0..90 {
+            let rng = &mut rng.fork(k);
             let x = origin.x + rng.f() * FAR_CHUNK;
             let z = origin.y + rng.f() * FAR_CHUNK;
             let Some(s) = self.spot(g, x, z, rng, false, None) else { continue };
@@ -77,6 +79,7 @@ impl Cover {
         let n = (FAR_CHUNK / 6.0) as i32;
         for gj in 0..n {
             for gi in 0..n {
+                let rng = &mut rng.fork(1000 + (gj * n + gi) as u32);
                 let x = origin.x + (gi as f32 + rng.f()) * 6.0;
                 let z = origin.y + (gj as f32 + rng.f()) * 6.0;
                 if self.runs.get(x, z) < 0.12 || rng.f() < 0.35 {
@@ -103,6 +106,7 @@ impl Cover {
         let n = (FAR_CHUNK / 7.0) as i32;
         for gj in 0..n {
             for gi in 0..n {
+                let rng = &mut rng.fork(2000 + (gj * n + gi) as u32);
                 let x = origin.x + (gi as f32 + rng.f()) * 7.0;
                 let z = origin.y + (gj as f32 + rng.f()) * 7.0;
                 if self.runs.get(x * 1.7, z * 1.7) < -0.2 || rng.f() < 0.3 {

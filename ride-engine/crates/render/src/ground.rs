@@ -1,7 +1,7 @@
 //! Ground cover round the camera, a port of Zephyr World's ground_cover.gd: streamed in chunks seeded by their
 //! coordinates, so the same every ride. Grass tufts of opaque blades out to 72 m in 16 m chunks, thinning with distance
-//! into the ground's paint; shrubs, stones, hedges and the polder's willows and fences out to 260 m; the farms' fences,
-//! bales and troughs out to 420 m; woods and lone trees out to 720 m.
+//! into the ground's paint; vine rows out to 225 m; shrubs, stones, hedges and the polder's willows and fences, and the
+//! farms' fences, bales and troughs, out to 500 m, whole from 400 m in; woods and lone trees out to 720 m.
 
 mod big;
 mod blades;
@@ -177,7 +177,8 @@ impl GroundCover {
         // own frame has the dropped tiles' work to do.
         let cut = !first && self.eye.is_some_and(|e| e.distance(at) > CUT_M);
         self.eye = Some(at);
-        for id in self.schedule.update(at, beyond, ground.revision) {
+        let grade = |(l, x, z): (Layer, i32, i32)| ground.grade(Vec2::new(x as f32, z as f32) * l.size(), l.size());
+        for id in self.schedule.update(at, beyond, ground.revision, grade) {
             self.drop_chunk(id);
         }
         self.retired.tidy();
@@ -191,7 +192,9 @@ impl GroundCover {
                 break;
             }
             let Some(id) = self.schedule.next() else { break };
+            crate::stats::lap(["c.cards", "c.big", "c.vines", "c.far", "c.farm"][id.0 as usize]);
             self.build(device, ground, models, id);
+            crate::stats::lap("cover");
         }
     }
 
@@ -206,7 +209,7 @@ impl GroundCover {
         let origin = Vec2::new(x as f32 * size, z as f32 * size);
         let mut rng = noise::Rng::new(noise::Rng::seed(&[layer as i64, x as i64, z as i64]));
         let detailed = self.schedule.detailed(id);
-        self.schedule.built(id, !ground.fine(origin, size), detailed);
+        self.schedule.built(id, ground.grade(origin, size), detailed);
         let placed = match layer {
             Layer::Cards => {
                 let tufts = self.cover.cards(ground, origin, &mut rng);
@@ -214,11 +217,13 @@ impl GroundCover {
                 return;
             }
             Layer::Big => self.cover.big(ground, origin, &mut rng, detailed, models),
+            Layer::Vines => self.cover.vines(ground, origin),
             Layer::Far => self.cover.far(ground, origin, &mut rng, detailed, models),
             Layer::Farm => props::farm(&self.cover, ground, origin, far::FAR_CHUNK, models),
         };
         let gone = match layer {
             Layer::Big => big::BIG_GONE,
+            Layer::Vines => big::VINE_GONE,
             Layer::Farm => props::FARM_RADIUS,
             _ => far::FAR_RADIUS,
         };
@@ -283,7 +288,8 @@ impl GroundCover {
             let d = chunk_distance(at, x, z, layer.size());
             let reach = match (layer, shadow) {
                 (Layer::Big, false) => big::BIG_REACH,
-                (Layer::Big, true) => BIG_SHADOW_RADIUS,
+                (Layer::Vines, false) => big::VINE_REACH,
+                (Layer::Big | Layer::Vines, true) => BIG_SHADOW_RADIUS,
                 (_, true) => TREE_SHADOW_RADIUS,
                 _ => f32::MAX,
             };
@@ -313,10 +319,15 @@ impl GroundCover {
     pub(crate) fn census(&self, scene: &crate::Scene, at: Vec2, out: &mut dyn FnMut(crate::census::Seen)) {
         use crate::census::{Seen, Source};
         for (&(layer, x, z), chunk) in &self.chunks {
-            if layer == Layer::Big && chunk_distance(at, x, z, layer.size()) > big::BIG_REACH {
+            let reach = match layer {
+                Layer::Big => big::BIG_REACH,
+                Layer::Vines => big::VINE_REACH,
+                _ => f32::MAX,
+            };
+            if chunk_distance(at, x, z, layer.size()) > reach {
                 continue;
             }
-            let source = if layer == Layer::Big { Source::CoverBig } else { Source::CoverFar };
+            let source = if matches!(layer, Layer::Big | Layer::Vines) { Source::CoverBig } else { Source::CoverFar };
             for ((id, _, _), spots) in chunk.groups.iter().zip(&chunk.spots) {
                 let (model, size) = match *id {
                     props::MeshId::Own(i) => ((255, i as u8), crate::census::extent(self.props.parts(i))),

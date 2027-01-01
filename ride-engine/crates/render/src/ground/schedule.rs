@@ -11,17 +11,19 @@ use super::{big, far, props, CARD_RADIUS, CHUNK};
 pub(super) enum Layer {
     Cards,
     Big,
+    Vines,
     Far,
     Farm,
 }
 
 impl Layer {
-    pub const ALL: [Layer; 4] = [Layer::Cards, Layer::Big, Layer::Far, Layer::Farm];
+    pub const ALL: [Layer; 5] = [Layer::Cards, Layer::Big, Layer::Vines, Layer::Far, Layer::Farm];
 
     pub fn size(self) -> f32 {
         match self {
             Layer::Cards => CHUNK,
             Layer::Big => big::BIG_CHUNK,
+            Layer::Vines => big::VINE_CHUNK,
             Layer::Far | Layer::Farm => far::FAR_CHUNK,
         }
     }
@@ -30,6 +32,7 @@ impl Layer {
         match self {
             Layer::Cards => CARD_RADIUS,
             Layer::Big => big::BIG_RADIUS,
+            Layer::Vines => big::VINE_RADIUS,
             Layer::Far => far::FAR_RADIUS,
             Layer::Farm => props::FARM_RADIUS,
         }
@@ -38,9 +41,8 @@ impl Layer {
     /// Within this a chunk carries its near-only detail (hedges, tree lines).
     pub fn detail_radius(self) -> f32 {
         match self {
-            Layer::Big => big::HEDGE_RADIUS,
             Layer::Far => far::TREE_LINE_RADIUS,
-            Layer::Cards | Layer::Farm => f32::INFINITY,
+            Layer::Cards | Layer::Big | Layer::Vines | Layer::Farm => f32::INFINITY,
         }
     }
 }
@@ -53,8 +55,8 @@ pub(super) fn chunk_distance(at: Vec2, x: i32, z: i32, size: f32) -> f32 {
 
 #[derive(Clone, Copy, Debug)]
 struct Built {
-    /// Built before all its level 0 ground was in.
-    coarse: bool,
+    /// The ground it was built on (`Ground::grade`): 0 on level 0's all over.
+    grade: u8,
     /// Built with its near-only detail.
     detailed: bool,
     /// Finer ground has come in since: due a rebuild.
@@ -82,9 +84,10 @@ impl Schedule {
         self.built.is_empty()
     }
 
-    /// Follows the camera at `at`, and `also` a gate's far side, over ground at `revision`; returns the chunks out
-    /// of reach of both, to drop.
-    pub fn update(&mut self, at: Vec2, also: Option<Vec2>, revision: u64) -> Vec<ChunkId> {
+    /// Follows the camera at `at`, and `also` a gate's far side, over ground at `revision` whose `grade` a chunk's
+    /// ground is at; returns the chunks out of reach of both, to drop. A chunk is built again only once finer ground
+    /// than it was built on is in under it.
+    pub fn update(&mut self, at: Vec2, also: Option<Vec2>, revision: u64, grade: impl Fn(ChunkId) -> u8) -> Vec<ChunkId> {
         let moved = |a: Option<Vec2>, b: Option<Vec2>| match (a, b) {
             (Some(a), Some(b)) => a.distance(b) >= CHUNK,
             (a, b) => a.is_some() != b.is_some(),
@@ -92,8 +95,8 @@ impl Schedule {
         let mut follow = at.distance(self.centre) >= CHUNK || moved(also, self.also);
         if revision != self.revision {
             self.revision = revision;
-            for b in self.built.values_mut().filter(|b| b.coarse) {
-                b.stale = true;
+            for (&id, b) in self.built.iter_mut().filter(|(_, b)| b.grade > 0) {
+                b.stale |= grade(id) < b.grade;
             }
             follow = true;
         }
@@ -151,9 +154,9 @@ impl Schedule {
         (!self.queue.is_empty()).then(|| self.queue.remove(0))
     }
 
-    /// `id` was built, on coarse ground or not, with its detail or not.
-    pub fn built(&mut self, id: ChunkId, coarse: bool, detailed: bool) {
-        self.built.insert(id, Built { coarse, detailed, stale: false });
+    /// `id` was built, on ground of `grade`, with its detail or not.
+    pub fn built(&mut self, id: ChunkId, grade: u8, detailed: bool) {
+        self.built.insert(id, Built { grade, detailed, stale: false });
     }
 }
 
@@ -161,63 +164,70 @@ impl Schedule {
 mod tests {
     use super::*;
 
-    fn build_all(s: &mut Schedule, coarse: impl Fn(ChunkId) -> bool) -> Vec<ChunkId> {
+    fn build_all(s: &mut Schedule, grade: impl Fn(ChunkId) -> u8) -> Vec<ChunkId> {
         let mut out = vec![];
         while let Some(id) = s.next() {
             let detailed = s.detailed(id);
-            s.built(id, coarse(id), detailed);
+            s.built(id, grade(id), detailed);
             out.push(id);
         }
         out
     }
 
+    const FINE: fn(ChunkId) -> u8 = |_| 0;
+
     #[test]
     fn finer_ground_rebuilds_coarse_chunks_without_dropping_them() {
         let mut s = Schedule::default();
-        assert!(s.update(Vec2::ZERO, None, 1).is_empty());
-        let first = build_all(&mut s, |(_, x, _)| x > 2);
+        let before = |(_, x, _): ChunkId| if x > 2 { 1 } else { 0 };
+        assert!(s.update(Vec2::ZERO, None, 1, before).is_empty());
+        let first = build_all(&mut s, before);
         assert!(first.iter().any(|&(_, x, _)| x > 2));
-        // A level 0 tile comes in: nothing goes, the coarse chunks are queued again, and only they.
-        assert!(s.update(Vec2::ZERO, None, 2).is_empty(), "nothing is dropped for finer ground");
-        let again = build_all(&mut s, |_| false);
-        assert!(!again.is_empty() && again.iter().all(|&(_, x, _)| x > 2), "{again:?}");
-        assert!(s.update(Vec2::ZERO, None, 3).is_empty());
-        assert!(s.next().is_none(), "fine chunks aren't built again");
+        // A tile comes in that refines nothing under them: nothing is built again.
+        assert!(s.update(Vec2::ZERO, None, 2, before).is_empty());
+        assert!(s.next().is_none(), "coarse chunks wait for finer ground under them");
+        // A level 0 tile comes in under some: nothing goes, those are queued again, and only they.
+        let after = |(_, x, _): ChunkId| if x > 4 { 1 } else { 0 };
+        assert!(s.update(Vec2::ZERO, None, 3, after).is_empty(), "nothing is dropped for finer ground");
+        let again = build_all(&mut s, after);
+        assert!(!again.is_empty() && again.iter().all(|&(_, x, _)| x > 2 && x <= 4), "{again:?}");
+        assert!(s.update(Vec2::ZERO, None, 4, after).is_empty());
+        assert!(s.next().is_none(), "chunks on the finest ground there is aren't built again");
     }
 
     #[test]
     fn a_gates_far_side_is_built_before_the_cut_so_the_cut_builds_nothing() {
         let mut s = Schedule::default();
         let far = Vec2::new(30_000.0, -12_000.0);
-        s.update(Vec2::ZERO, Some(far), 1);
-        let built = build_all(&mut s, |_| false);
+        s.update(Vec2::ZERO, Some(far), 1, FINE);
+        let built = build_all(&mut s, FINE);
         let first_far = built.iter().position(|&(l, x, z)| chunk_distance(far, x, z, l.size()) < 1000.0).expect("far chunks");
         assert!(built[..first_far].iter().all(|&(l, x, z)| chunk_distance(Vec2::ZERO, x, z, l.size()) < 5000.0), "the camera's own first");
         // Through the gate: the camera's old chunks go, and nothing is left to build.
-        let gone = s.update(far, Some(far), 1);
+        let gone = s.update(far, Some(far), 1, FINE);
         assert!(!gone.is_empty());
         assert!(s.next().is_none(), "the far side was built already");
     }
 
     #[test]
-    fn hedges_and_tree_lines_come_in_before_the_chunk_is_near() {
+    fn tree_lines_come_in_before_the_chunk_is_near() {
         let mut s = Schedule::default();
-        s.update(Vec2::ZERO, None, 1);
-        build_all(&mut s, |_| false);
-        let ahead = (Layer::Big, 8, 0);
-        let edge = chunk_distance(Vec2::ZERO, ahead.1, ahead.2, Layer::Big.size());
-        assert!(edge > big::HEDGE_RADIUS && edge <= big::BIG_RADIUS + Layer::Big.size(), "{edge}");
-        // Riding towards it, 16 m at a time: it's rebuilt with its hedges once inside their radius.
+        s.update(Vec2::ZERO, None, 1, FINE);
+        build_all(&mut s, FINE);
+        let ahead = (Layer::Far, 9, 0);
+        let edge = chunk_distance(Vec2::ZERO, ahead.1, ahead.2, Layer::Far.size());
+        assert!(edge > far::TREE_LINE_RADIUS + CHUNK && edge <= far::FAR_RADIUS + Layer::Far.size(), "{edge}");
+        // Riding towards it, 16 m at a time: it's rebuilt with its tree lines once inside their radius.
         let mut rebuilt_at = None;
-        for k in 1..20 {
+        for k in 1..40 {
             let at = Vec2::new(k as f32 * CHUNK, 0.0);
-            s.update(at, None, 1);
-            if build_all(&mut s, |_| false).contains(&ahead) && rebuilt_at.is_none() {
-                rebuilt_at = Some(chunk_distance(at, ahead.1, ahead.2, Layer::Big.size()));
+            s.update(at, None, 1, FINE);
+            if build_all(&mut s, FINE).contains(&ahead) && rebuilt_at.is_none() {
+                rebuilt_at = Some(chunk_distance(at, ahead.1, ahead.2, Layer::Far.size()));
             }
         }
-        let d = rebuilt_at.expect("rebuilt with its hedges");
-        // Big chunks are drawn from BIG_REACH in: never without their hedges.
-        assert!(d >= big::HEDGE_RADIUS && d > big::BIG_REACH, "rebuilt at {d} m");
+        let d = rebuilt_at.expect("rebuilt with its tree lines");
+        // Its nearest tree is 400 m off or more when they come in.
+        assert!(d >= far::TREE_LINE_RADIUS && d - Layer::Far.size() * 0.71 >= 400.0, "rebuilt at {d} m");
     }
 }

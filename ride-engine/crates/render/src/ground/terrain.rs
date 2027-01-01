@@ -165,6 +165,21 @@ impl Ground {
     }
 
     /// Whether every level 0 tile under a square is in, so its road is known.
+    /// The coarsest of the finest levels holding the square's corners: 0 once level 0 covers it all, 4 where none does.
+    pub fn grade(&self, origin: Vec2, size: f32) -> u8 {
+        const SIZES: [f32; 4] = [256.0, 256.0, 1024.0, 4096.0];
+        let e = size - 0.01;
+        let finest = |c: Vec2| {
+            (0..LEVELS as u8)
+                .find(|&l| {
+                    let s = SIZES[l as usize];
+                    self.grids.contains_key(&zwl::TileKey { level: l, x: (c.x / s).floor() as i32, y: (-c.y / s).floor() as i32 })
+                })
+                .unwrap_or(LEVELS as u8)
+        };
+        [origin, origin + Vec2::new(e, 0.0), origin + Vec2::new(0.0, e), origin + Vec2::splat(e)].into_iter().map(finest).max().unwrap_or(0)
+    }
+
     pub fn fine(&self, origin: Vec2, size: f32) -> bool {
         let e = size - 0.01;
         [origin, origin + Vec2::new(e, 0.0), origin + Vec2::new(0.0, e), origin + Vec2::splat(e)].iter().all(|c| {
