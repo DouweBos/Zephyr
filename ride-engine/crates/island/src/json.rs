@@ -106,6 +106,15 @@ impl Json {
     pub fn put(&mut self, key: &str, value: Json) {
         self.set(key, Some(value));
     }
+    /// Sets a member, adding it first when it's new, so the file opens with it.
+    pub fn put_first(&mut self, key: &str, value: Json) {
+        if self.get(key).is_some() {
+            return self.put(key, value);
+        }
+        let Value::Object(members) = &mut self.value else { return };
+        members.insert(0, (key.to_string(), value));
+        self.raw = None;
+    }
 
     // Parsing
 

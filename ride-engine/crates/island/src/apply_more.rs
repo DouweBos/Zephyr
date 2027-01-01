@@ -15,7 +15,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
                 return Err("a region needs at least three corners".into());
             }
             for p in polygon {
-                if p.len() > 1 { check_point(p[0], p[1])? } else { check_point(f64::NAN, f64::NAN)? }
+                if p.len() > 1 { check_point(doc, p[0], p[1])? } else { check_point(doc, f64::NAN, f64::NAN)? }
             }
             let base = region_under(polygon, doc);
             let fallback = format!("Painted {}", settings.biome.as_deref().unwrap_or("region"));
@@ -33,7 +33,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             remove(i, "regions", doc)?;
         }
         MoveRegionPoint { pick, index, x, y } => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             let i = region(pick, doc)?;
             polygon_point(*index, i, doc, false)?;
             doc.modify(&[key("regions"), Step::Index(i), key("polygon"), Step::Index(*index as usize)], |p| {
@@ -42,7 +42,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             })?;
         }
         InsertRegionPoint { pick, index, x, y } => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             let i = region(pick, doc)?;
             polygon_point(*index, i, doc, true)?;
             doc.modify(&[key("regions"), Step::Index(i), key("polygon")], |p| {
@@ -66,7 +66,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             })?;
         }
         MoveCoastPoint { index, x, y } => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             coast_point(*index, doc, false)?;
             doc.modify(&[key("coast"), Step::Index(*index as usize)], |p| {
                 let mut v = p.as_array().cloned().unwrap_or_default();
@@ -80,7 +80,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             })?;
         }
         InsertCoastPoint { index, x, y, kind, height } => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             coast_point(*index, doc, true)?;
             let point = coast_row(*x, *y, kind, *height)?;
             doc.modify(&[key("coast")], |c| {
@@ -118,7 +118,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             if name.is_empty() {
                 return Err("a flat needs a name".into());
             }
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             if !(*inner >= 0.0 && outer > inner && level.is_finite()) {
                 return Err("a flat's outer reach is past its inner, km, and its level a height".into());
             }
@@ -144,7 +144,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
                 return Err("a lake needs at least three corners".into());
             }
             for p in polygon {
-                check_point(p[0], p[1])?;
+                check_point(doc, p[0], p[1])?;
             }
             if !level.is_finite() {
                 return Err("a lake's level is its water's height, metres".into());
@@ -167,7 +167,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
                 return Err("an islet's coast needs at least three points".into());
             }
             for c in coast {
-                check_point(c.x, c.y)?;
+                check_point(doc, c.x, c.y)?;
             }
             let rows = coast.iter().map(|c| coast_row(c.x, c.y, &c.kind, c.height)).collect::<R<Vec<Json>>>()?;
             append(Json::object(vec![("name", Json::str(name)), ("coast", Json::array(rows))]), "islets", doc)?;
@@ -188,7 +188,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
                 return Err("a ridge's line is [[x, y, crest m], …]".into());
             }
             for p in line {
-                check_point(p[0], p[1])?;
+                check_point(doc, p[0], p[1])?;
             }
             if !(slope.is_finite() && *slope > 0.0) {
                 return Err("slope is metres of fall a km, more than 0".into());
@@ -199,6 +199,16 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
         RemoveRidge { pick } => {
             let i = ridge(pick, doc)?;
             remove(i, "ridges", doc)?;
+        }
+        SetExtent { min_x, min_y, max_x, max_y } => {
+            if !(min_x < max_x && min_y < max_y) {
+                return Err("an extent's min x and y are under its max x and y".into());
+            }
+            let e = world::land::Extent { min_x: min_x * 1000.0, min_y: min_y * 1000.0, max_x: max_x * 1000.0, max_y: max_y * 1000.0 };
+            if let Some(out) = outside_extent(doc, e).first() {
+                return Err(format!("{out}: keep everything 1 km inside the extent"));
+            }
+            doc.put_first("extent", Json::numbers(&[*min_x, *min_y, *max_x, *max_y]));
         }
         _ => crate::apply::rest(edit, doc)?,
     }

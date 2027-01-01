@@ -7,7 +7,7 @@ use crate::json::Json;
 use crate::preview::{Preview, make};
 use rayon::prelude::*;
 use world::design::Biome;
-use world::land::{EXTENT, SEA_LEVEL};
+use world::land::{Extent, SEA_LEVEL};
 use world::road::RoadClass;
 use world::route::SPACING;
 
@@ -32,9 +32,8 @@ impl View {
     }
 }
 
-fn view(args: &Json) -> View {
+fn view(args: &Json, e: Extent) -> View {
     let width = 4000i64.min(64i64.max(args.get("size").and_then(|s| s.as_num()).unwrap_or(800.0) as i64)) as usize;
-    let e = EXTENT;
     let Some(center) = args.get("center").and_then(|c| c.numbers_of()).filter(|c| c.len() == 2) else {
         return View { min_x: e.min_x, max_x: e.max_x, min_y: e.min_y, max_y: e.max_y, width };
     };
@@ -51,7 +50,7 @@ fn view(args: &Json) -> View {
 
 pub fn render(editor: &Editor, args: &Json) -> R<(Vec<u8>, Json)> {
     let preview = make(&editor.document)?;
-    let view = view(args);
+    let view = view(args, crate::lookup::extent(&editor.document));
     let (w, h) = (view.width, view.height());
     let mut canvas = Canvas::new(w, h);
     ground(&preview, &view, &mut canvas);

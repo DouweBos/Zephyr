@@ -78,6 +78,10 @@ fn summary(editor: &Editor) -> R<Json> {
         ("junctions", n(d.junctions.len())),
         ("roads", n(d.roads.len())),
         ("roadKm", km(p.roads.iter().fold(0.0, |s, r| s + r.length_m()))),
+        ("extent", {
+            let e = crate::lookup::extent(&editor.document);
+            Json::numbers(&[e.min_x / 1000.0, e.min_y / 1000.0, e.max_x / 1000.0, e.max_y / 1000.0])
+        }),
         ("regions", n(d.regions.len())),
         ("towns", n(d.towns.len())),
         ("landmarks", n(d.landmarks.len())),

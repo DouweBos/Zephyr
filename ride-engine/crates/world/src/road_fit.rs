@@ -1,7 +1,7 @@
 //! Aeolia's ground fitted to its roads: every road sample spreads its height over the ground round it, falling off
 //! with its road's reach. Stored as weighted sums on a 20 m grid (ZephyrKit `RoadFit`).
 
-use crate::land::EXTENT;
+use crate::land::Extent;
 use crate::road::Road;
 use crate::route::SPACING;
 use crate::shapes::Field;
@@ -14,8 +14,7 @@ pub struct RoadFit {
 }
 
 impl RoadFit {
-    pub fn new(roads: &[Road]) -> Self {
-        let e = EXTENT;
+    pub fn new(roads: &[Road], e: Extent) -> Self {
         let nx = ((e.max_x - e.min_x) / STEP).ceil() as i64 + 1;
         let ny = ((e.max_y - e.min_y) / STEP).ceil() as i64 + 1;
         let mut values = vec![0f32; (nx * ny * 2) as usize];

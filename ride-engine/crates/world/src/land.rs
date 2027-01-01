@@ -24,7 +24,25 @@ pub struct Extent {
     pub max_y: f64,
 }
 
-pub const EXTENT: Extent = Extent { min_x: -25_000.0, min_y: -12_500.0, max_x: 13_500.0, max_y: 12_500.0 };
+/// The map's extent when the design sets none: Aeolia as it was before its extent became part of the design.
+pub const DEFAULT_EXTENT: Extent = Extent { min_x: -25_000.0, min_y: -12_500.0, max_x: 13_500.0, max_y: 12_500.0 };
+
+impl Extent {
+    /// The design's extent (`extent`, km), metres.
+    pub fn of(design: &AeoliaDesign) -> Self {
+        match design.extent {
+            Some([min_x, min_y, max_x, max_y]) => Self { min_x: min_x * 1000.0, min_y: min_y * 1000.0, max_x: max_x * 1000.0, max_y: max_y * 1000.0 },
+            None => DEFAULT_EXTENT,
+        }
+    }
+    /// From min x, min y, max x, max y in metres, as a level's manifest writes an island's bounds.
+    pub fn from_bounds(b: [f64; 4]) -> Self {
+        Self { min_x: b[0], min_y: b[1], max_x: b[2], max_y: b[3] }
+    }
+    pub fn contains(&self, x: f64, y: f64) -> bool {
+        (self.min_x..=self.max_x).contains(&x) && (self.min_y..=self.max_y).contains(&y)
+    }
+}
 pub const STEP: f64 = 40.0;
 pub const SEABED: f64 = -30.0;
 pub const SEED: u64 = 0xAE0_11B;
@@ -166,6 +184,8 @@ pub struct AeoliaLand {
     pub clearings: Vec<(f64, f64, f64)>,
     /// The harbour towns' centres, metres: their fronts are quays.
     pub harbours: Vec<P>,
+    /// The map the ground is shaped over: the design's extent.
+    pub extent: Extent,
     pub grid: Field,
 }
 
@@ -193,6 +213,7 @@ impl AeoliaLand {
         let clearings = design.clearings.iter().map(|c| (c[0] * 1000.0, c[1] * 1000.0, c[2] * 1000.0)).collect();
         let harbour_ids: Vec<&String> = design.towns.iter().filter(|t| t.len() > 1 && t[1] == "harbour").map(|t| &t[0]).collect();
         let harbours = design.junctions.iter().filter(|j| harbour_ids.contains(&&j.id)).map(|j| p(j.x * 1000.0, j.y * 1000.0)).collect();
+        let extent = Extent::of(&design);
         let mut land = Self {
             design,
             coast,
@@ -203,13 +224,14 @@ impl AeoliaLand {
             lakes,
             clearings,
             harbours,
+            extent,
             grid: Field { min_x: 0.0, min_y: 0.0, step: 1.0, nx: 0, ny: 0, channels: 0, values: vec![] },
         };
         land.grid = match cached {
             Some(g) => g,
             None => {
                 let shaper = Shaper::new(&land);
-                let e = EXTENT;
+                let e = land.extent;
                 Field::fill(e.min_x, e.min_y, e.max_x, e.max_y, STEP, channel::COUNT, |x, y, out| shaper.cell(x, y, out))
             }
         };

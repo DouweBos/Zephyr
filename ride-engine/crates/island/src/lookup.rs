@@ -3,7 +3,7 @@ use crate::edit::{Pick, R, RegionSettings, RoadSettings, Spot};
 use crate::json::{Json, Step};
 use crate::validation::WALL_LIMIT;
 use world::design::Biome;
-use world::land::EXTENT;
+use world::land::{Extent, DEFAULT_EXTENT};
 use world::road::RoadClass;
 use world::swift::describe;
 
@@ -56,9 +56,52 @@ fn find(pick: &Pick, list: &[Json], what: &str) -> R<usize> {
     }
 }
 
+/// The design's extent, metres: `extent` in km, or the default when it's unset or unreadable.
+pub fn extent(doc: &Json) -> Extent {
+    match doc.get("extent").and_then(|e| e.numbers_of()).as_deref() {
+        Some(&[a, b, c, d]) if a < c && b < d => Extent { min_x: a * 1000.0, min_y: b * 1000.0, max_x: c * 1000.0, max_y: d * 1000.0 },
+        _ => DEFAULT_EXTENT,
+    }
+}
+
+/// Keeps land and roads this far inside the extent: the sea ring round the coast.
+pub const EXTENT_MARGIN_KM: f64 = 1.0;
+
+/// What lies within 1 km of the extent's edge or past it, first of each: the coast, a junction, a road; and an islet
+/// past it (the shipped Gannets and Summit Isle lie nearer the edge than 1 km).
+pub fn outside_extent(doc: &Json, e: Extent) -> Vec<String> {
+    let within = |p: &[f64], m: f64| {
+        p.len() >= 2 && p[0] * 1000.0 >= e.min_x + m && p[0] * 1000.0 <= e.max_x - m && p[1] * 1000.0 >= e.min_y + m && p[1] * 1000.0 <= e.max_y - m
+    };
+    let inside = |p: &[f64]| within(p, EXTENT_MARGIN_KM * 1000.0);
+    let rows = |v: &Json| -> Vec<Vec<f64>> { v.as_array().map(|a| a.iter().filter_map(|p| p.as_array().map(|r| r.iter().filter_map(Json::as_num).collect())).collect()).unwrap_or_default() };
+    let at = |p: &[f64]| format!("({}, {}) km", describe(p[0]), describe(p[1]));
+    let mut out = vec![];
+    if let Some(p) = doc.get("coast").map(rows).unwrap_or_default().iter().find(|p| !inside(p)) {
+        out.push(format!("the coast at {}", at(p)));
+    }
+    for islet in list(doc, "islets") {
+        if let Some(p) = islet.get("coast").map(rows).unwrap_or_default().iter().find(|p| !within(p, 0.0)) {
+            out.push(format!("the islet {} at {}", islet.str_at("name").unwrap_or("?"), at(p)));
+        }
+    }
+    for j in list(doc, "junctions") {
+        let p = [j.get("x").and_then(Json::as_num).unwrap_or(f64::NAN), j.get("y").and_then(Json::as_num).unwrap_or(f64::NAN)];
+        if !inside(&p) {
+            out.push(format!("the junction {} at {}", j.str_at("id").unwrap_or("?"), at(&p)));
+        }
+    }
+    for r in list(doc, "roads") {
+        if let Some(p) = r.get("path").map(rows).unwrap_or_default().iter().find(|p| !inside(p)) {
+            out.push(format!("the road {} at {}", r.str_at("name").unwrap_or("?"), at(p)));
+        }
+    }
+    out
+}
+
 /// Aeolia's own things stay on its map.
-pub fn check_point(x: f64, y: f64) -> R<()> {
-    let e = EXTENT;
+pub fn check_point(doc: &Json, x: f64, y: f64) -> R<()> {
+    let e = extent(doc);
     let inside = |v: f64, lo: f64, hi: f64| v >= lo / 1000.0 && v <= hi / 1000.0;
     if !(x.is_finite() && y.is_finite() && inside(x, e.min_x, e.max_x) && inside(y, e.min_y, e.max_y)) {
         return Err(format!(
@@ -74,11 +117,11 @@ pub fn check_point(x: f64, y: f64) -> R<()> {
     Ok(())
 }
 
-pub fn check_path_point(p: &[f64]) -> R<()> {
+pub fn check_path_point(doc: &Json, p: &[f64]) -> R<()> {
     if !(2..=4).contains(&p.len()) {
         return Err("a road point is [x, y], [x, y, radius] or [x, y, radius, pinned height]".into());
     }
-    check_point(p[0], p[1])
+    check_point(doc, p[0], p[1])
 }
 
 fn road_name(doc: &Json, i: usize) -> String {
@@ -312,11 +355,11 @@ pub fn write_spot(spot: &Spot, heading: Option<f64>, mark: &mut Json, doc: &Json
     }
     match spot {
         Spot::Point(x, y) => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             mark.put("point", Json::numbers(&[*x, *y]));
         }
         Spot::Moored(x, y) => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             mark.put("moored", Json::numbers(&[*x, *y]));
         }
         Spot::Road(name, fraction, side) => {

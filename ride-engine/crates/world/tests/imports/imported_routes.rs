@@ -4,7 +4,6 @@ use crate::fixtures::{aeolia, build, world_with};
 use std::sync::OnceLock;
 use world::climb_data::ClimbData;
 use world::climb_island::MOORING_FLOOR_M;
-use world::land::EXTENT;
 use world::landmarks::{self, LandmarkKind};
 use world::route::RouteStyle;
 use world::route_library;
@@ -29,7 +28,7 @@ fn imported_islands_are_moored_clear_of_everything_else() {
     assert_eq!(world.islands.len(), aeolia().islands.len() + 2);
     for island in ours {
         // Out in the sea beyond Aeolia and the classic climbs, north still up, no bridge.
-        assert!(island.max_y < EXTENT.min_y);
+        assert!(island.max_y < world.extent.min_y);
         for other in world.islands.iter().filter(|o| o.id != island.id) {
             let apart = island.max_x < other.min_x || other.max_x < island.min_x || island.max_y < other.min_y || other.max_y < island.min_y;
             assert!(apart, "{} overlaps {}", island.id, other.id);

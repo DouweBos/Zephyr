@@ -69,9 +69,15 @@ const WARP_M: f64 = 30.0;
 /// Each post's cover is the mean of a 3×3 of cells this far apart, so edges fade over about a cell.
 const BLUR_M: f64 = 35.0;
 
-/// Aeolia's extent grown to every island in the world, with sea round them.
+/// Sea kept round the design's extent on the map, as the design keeps its land 1 km inside it.
+const EXTENT_MARGIN_M: f64 = 1000.0;
+
+/// Aeolia's extent grown to the design's own and to every island in the world, with sea round them.
 pub fn extent(w: &World) -> [f64; 4] {
-    let mut e = AEOLIA_EXTENT;
+    let d = w.map.extent;
+    let m = EXTENT_MARGIN_M;
+    let a = AEOLIA_EXTENT;
+    let mut e = [a[0].min(d.min_x - m), a[1].max(d.max_x + m), a[2].min(d.min_y - m), a[3].max(d.max_y + m)];
     for i in &w.map.islands {
         e = [e[0].min(i.min_x - SEA_MARGIN_M), e[1].max(i.max_x + SEA_MARGIN_M), e[2].min(i.min_y - SEA_MARGIN_M), e[3].max(i.max_y + SEA_MARGIN_M)];
     }

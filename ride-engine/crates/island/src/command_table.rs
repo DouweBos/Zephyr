@@ -206,6 +206,14 @@ fn edits() -> Vec<Command> {
             req("slope", Number, "How steeply its flanks fall, metres a km (Beacon Hill's knoll 150, the Vent ridge 500)."),
         ]),
         command("remove-ridge", E, "Remove a ridge or knoll.", vec![req("ridge", Pick, "Its index or unique name.")]),
+        command("set-extent", E,
+                "Set the map the island is shaped on (ground grid, tiles, minimap); the climb islands moor 5 km north of it. Refused if the coast, a road or a junction would come within 1 km of its edge, or an islet past it.",
+                vec![
+            req("minX", Number, "West edge, km east of the island's centre."),
+            req("minY", Number, "South edge, km north."),
+            req("maxX", Number, "East edge, km east."),
+            req("maxY", Number, "North edge, km north."),
+        ]),
     ]
 }
 

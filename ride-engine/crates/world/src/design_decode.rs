@@ -199,7 +199,15 @@ impl AeoliaDesign {
                 foot_elevation: opt_num(b, "footElevation", at)?,
             })
         };
+        let extent = match opt(v, "extent").filter(|e| !e.is_null()) {
+            Some(e) => match numbers(e, "extent")?.as_slice() {
+                &[a, b, c, d] if a < c && b < d => Some([a, b, c, d]),
+                _ => return Err("extent: [minX, minY, maxX, maxY] km, each min under its max".into()),
+            },
+            None => None,
+        };
         Ok(Self {
+            extent,
             coast,
             islets,
             default: region(get(v, "default", "design")?, "default")?,

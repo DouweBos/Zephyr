@@ -117,7 +117,7 @@ Each island is the climb's real road and ground from OpenStreetMap and the Coper
 
 Imported GPX routes become islands of their own, built on the device from OpenFreeMap and terrain tiles, moored in the sea 5 km south of Aeolia, west to east, real north up and with no bridge: a ride starts on the route ([Imported routes](imported-routes.md), [Route import](../engine/route-import.md)). (observed) The route builder (tap points on a map, following the roads) and Strava's starred segments on real roads are the next phases.
 
-The island ground, the sea between, the minimap and the route picker must all reach beyond Aeolia's coast. The streamed tiles and the snapshot map's extent grow to take in the islands.
+The island ground, the sea between, the minimap and the route picker must all reach beyond Aeolia's coast, within the design's extent. The streamed tiles and the snapshot map's extent grow to take in the islands. The extent is the design's own (`extent: [minX, minY, maxX, maxY]` km, −25…13.5 × ±12.5 km when unset), and the classic climbs' islands moor from 5 km north of its top edge, so a bigger island pushes them out rather than sitting on them (observed).
 
 ### Routes
 
@@ -250,6 +250,9 @@ Status: observed
 - [Mac] [iPhone] Given the island, when it's generated, then it's the same ground, roads and routes every time. test `WorldTests.swift#theIslandIsTheSameEveryTime`
 - [Mac] [iPhone] Given the island, when it's sampled, then it has polders, hills, a massif past 700 m and the sea round it. test `WorldTests.swift#theIslandHasPoldersHillsMountainsAndSea`
 - [Mac] [iPhone] Given every road, when it's measured, then it stays rideable and never runs out to sea. test `WorldTests.swift#roadsStayRideable`
+- [Mac] [iPhone] Given the shipped design, which sets no extent, when the world is built, then its extent is −25…13.5 × ±12.5 km, the land grid and far tiles are as before, and the classic climbs moor from y 17.5 km (observed). test `extent.rs#extent_defaults_to_todays`
+- [Mac] [iPhone] Given a design with a wider extent, when the world is built, then its ground grid, far tiles, minimap and the climb islands' moorings follow it (confirmed by Douwe, 2027-01-01). test `extent.rs#extent_from_design`
+- [Mac] [iPhone] Given the shipped design, or one whose land reaches farther north with its extent grown to hold it, when the climb islands moor, then none lies within 5 km of land (confirmed by Douwe, 2027-01-01). test `extent.rs#moorings_clear_land`
 - [Mac] [iPhone] Given the route portfolio, when styles are compared, then flats climb least and alpine most. test `WorldTests.swift#stylesClimbAsTheirNamesSay`
 - [Mac] [iPhone] Given the island's roads, when the ground beside them is built, then grassy banks rise past the level shoulder along a share of the roadside (more than a tenth, less than three quarters), never higher than about 5.3 m. test `RoadBanksTests.swift#banksRiseBesideStretchesOfOpenRoad`
 - [Mac] [iPhone] Given a road with banks beside it, when its own ground is read, then the road and its verge stay where they were. test `RoadBanksTests.swift#theRoadAndItsShoulderStayWhereTheyAre`
@@ -291,6 +294,7 @@ Status: observed
 - The island may grow past 22 by 19 km of land; the bridges to the climb islands are re-anchored and lengthened to suit. (confirmed by Douwe, 2026-12-29; the bridges gave way to Summit Isle on 2026-12-31)
 - The classic climbs hang off one hub island off the coast from downtown, reached by one bridge, with a portal gate per climb on its plaza; each climb is its own island loaded on demand; a return portal past each summit arch leads back to the hub; the server owns the hub's climb list. (confirmed by Douwe, 2026-12-31)
 - Walls stay at 14% at most. (confirmed by Douwe, 2026-12-29)
+- The island's extent is part of its design, and the climb islands moor 5 km beyond it. (confirmed by Douwe, 2027-01-01)
 - The design is edited in an island editor that agents can drive too, every edit a CLI command and an MCP tool ([Island editor](island-editor.md)). (confirmed by Douwe, 2026-12-29)
 
 ## Interactions

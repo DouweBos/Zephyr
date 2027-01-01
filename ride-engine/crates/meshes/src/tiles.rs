@@ -240,7 +240,7 @@ pub fn far_tiles(w: &World) -> std::sync::Arc<Vec<TileKey>> {
         }
         let map = &w.map;
         let f = |v: f64| (v / 4096.0).floor() as i64;
-        let e = world::land::EXTENT;
+        let e = map.extent;
         let mut spans = vec![(f(e.min_x), f(e.min_y), f(e.max_x), f(e.max_y))];
         for island in &map.islands {
             spans.push((f(island.min_x), f(island.min_y), f(island.max_x), f(island.max_y)));

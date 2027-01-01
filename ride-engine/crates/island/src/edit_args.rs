@@ -46,6 +46,7 @@ impl Edit {
             RemoveLake { .. } => "remove-lake",
             AddIslet { .. } => "add-islet",
             RemoveIslet { .. } => "remove-islet",
+            SetExtent { .. } => "set-extent",
         }
     }
 
@@ -268,6 +269,12 @@ impl Edit {
                 put("coast", Some(Json::array(rows.collect())));
             }
             RemoveIslet { pick: p } => put("islet", pick(p)),
+            SetExtent { min_x, min_y, max_x, max_y } => {
+                put("minX", n(*min_x));
+                put("minY", n(*min_y));
+                put("maxX", n(*max_x));
+                put("maxY", n(*max_y));
+            }
         }
         o
     }

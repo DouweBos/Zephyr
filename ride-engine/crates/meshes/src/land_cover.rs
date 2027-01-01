@@ -3,7 +3,7 @@
 
 use crate::World;
 use world::design::Biome;
-use world::land::{EXTENT, STEP};
+use world::land::STEP;
 
 /// The biomes in the picture's red, green, blue and alpha.
 pub const CHANNELS: [Biome; 4] = [Biome::Dunes, Biome::Marsh, Biome::Heath, Biome::Vineyard];
@@ -56,7 +56,7 @@ pub fn aeolia(w: &World) -> std::sync::Arc<Picture> {
 /// The picture as the generator paints it from the design.
 pub fn paint(w: &World) -> Picture {
     let land = w.map.land();
-    let (e, step) = (EXTENT, STEP);
+    let (e, step) = (land.extent, STEP);
     let width = ((e.max_x - e.min_x) / step) as usize + 1;
     let height = ((e.max_y - e.min_y) / step) as usize + 1;
     let mut texels = vec![0u8; width * height * 4];

@@ -268,6 +268,8 @@ pub struct Islet {
 
 #[derive(Clone, Debug)]
 pub struct AeoliaDesign {
+    /// The map the island is shaped on, km: min x, min y, max x, max y; `land::DEFAULT_EXTENT` when unset.
+    pub extent: Option<[f64; 4]>,
     pub coast: Vec<CoastPoint>,
     pub islets: Vec<Islet>,
     pub default: Region,

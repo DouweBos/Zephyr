@@ -117,6 +117,8 @@ pub enum Edit {
     /// A crest line `[[x, y, crest m], …]` the ground rises to, falling `slope` metres a km on its flanks; one point is a knoll.
     AddRidge { name: String, line: Vec<Vec<f64>>, slope: f64 },
     RemoveRidge { pick: Pick },
+    /// The map the island is shaped on, km; everything on it must stay 1 km inside.
+    SetExtent { min_x: f64, min_y: f64, max_x: f64, max_y: f64 },
 }
 
 /// Reads arguments, naming what's missing or the wrong shape.
@@ -407,6 +409,7 @@ impl Edit {
             "remove-islet" => RemoveIslet { pick: a.pick("islet")? },
             "add-ridge" => AddRidge { name: a.string("name")?, line: a.points("line", true)?, slope: a.number("slope")? },
             "remove-ridge" => RemoveRidge { pick: a.pick("ridge")? },
+            "set-extent" => SetExtent { min_x: a.number("minX")?, min_y: a.number("minY")?, max_x: a.number("maxX")?, max_y: a.number("maxY")? },
             _ => return Err(format!("no edit called {command}")),
         })
     }

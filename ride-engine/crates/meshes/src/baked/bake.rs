@@ -331,7 +331,7 @@ pub fn bake(w: &World, dir: &LevelDir, name: &str, only: Option<&[(i64, i64)]>) 
         }
     }
     manifest.far = tiles::far_tiles(w).iter().map(|k| [k.x, k.y]).collect();
-    let e = world::land::EXTENT;
+    let e = w.map.extent;
     manifest.islands.push(level::IslandEntry { id: name.into(), source: "level".into(), bounds: [e.min_x, e.min_y, e.max_x, e.max_y] });
     for i in w.map.islands.iter() {
         manifest.islands.push(level::IslandEntry { id: i.id.clone(), source: "level".into(), bounds: [i.min_x, i.min_y, i.max_x, i.max_y] });

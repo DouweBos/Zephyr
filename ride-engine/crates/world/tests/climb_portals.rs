@@ -3,7 +3,6 @@
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use world::climb_data::ClimbData;
-use world::land::EXTENT;
 use world::{route_library, AeoliaDesign, AeoliaLand, WorldMap};
 
 const RESOURCES: &str = "../../../Packages/ZephyrKit/Sources/ZephyrKit/Resources";
@@ -28,7 +27,7 @@ fn each_climb_is_an_island_of_its_own() {
     let ids: Vec<&str> = m.islands.iter().map(|i| i.id.as_str()).collect();
     assert_eq!(ids, HUB, "moored in the hub's order");
     for (k, a) in m.islands.iter().enumerate() {
-        assert!(a.min_y > EXTENT.max_y, "{} lies north of Aeolia's sea", a.id);
+        assert!(a.min_y > m.extent.max_y, "{} lies north of Aeolia's sea", a.id);
         for b in &m.islands[k + 1..] {
             assert!(a.max_x < b.min_x, "{} and {} each have their own sea", a.id, b.id);
         }

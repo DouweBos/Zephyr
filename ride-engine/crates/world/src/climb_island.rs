@@ -4,7 +4,7 @@
 
 use crate::climb_data::{ClimbCover, ClimbData};
 use crate::design::{AeoliaDesign, BridgeKind};
-use crate::land::EXTENT;
+use crate::land::Extent;
 use crate::noise;
 use crate::road::{sample, Junction, Road, RoadClass, RoadSample};
 use crate::road_builder::{resample, spline, steady_between};
@@ -323,12 +323,12 @@ pub fn roads(islands: &[ClimbIsland], junctions: &[Junction], first_id: usize) -
     (roads, decks)
 }
 
-/// The classic climbs' islands in the hub's order, each in its own patch of sea north of Aeolia, laid west to east,
-/// real north up and at real heights. No bridge reaches them: riders come through their gates (`hub`), so the ground
-/// behind each foot still falls away to a shore.
-pub fn moored_climbs(climbs: Vec<ClimbData>) -> Vec<ClimbIsland> {
-    let bottom = EXTENT.max_y + MOORING_GAP_M;
-    let mut west = EXTENT.min_x;
+/// The classic climbs' islands in the hub's order, each in its own patch of sea from 5 km north of Aeolia's extent,
+/// laid west to east, real north up and at real heights. No bridge reaches them: riders come through their gates
+/// (`hub`), so the ground behind each foot still falls away to a shore.
+pub fn moored_climbs(climbs: Vec<ClimbData>, extent: Extent) -> Vec<ClimbIsland> {
+    let bottom = extent.max_y + MOORING_GAP_M;
+    let mut west = extent.min_x;
     let mut out = vec![];
     for climb in climbs {
         let (bx0, by0, bx1, _) = climb.bounds();
@@ -354,9 +354,9 @@ pub fn moored_climbs(climbs: Vec<ClimbData>) -> Vec<ClimbIsland> {
 }
 
 /// Imported routes' islands, each moored in its own patch of sea south of everything, laid west to east.
-pub fn moored(climbs: Vec<ClimbData>, clear_of: &[ClimbIsland]) -> Vec<ClimbIsland> {
-    let top = smin(clear_of.iter().map(|i| i.min_y).reduce(smin).unwrap_or(0.0), EXTENT.min_y) - MOORING_GAP_M;
-    let mut west = EXTENT.min_x;
+pub fn moored(climbs: Vec<ClimbData>, clear_of: &[ClimbIsland], extent: Extent) -> Vec<ClimbIsland> {
+    let top = smin(clear_of.iter().map(|i| i.min_y).reduce(smin).unwrap_or(0.0), extent.min_y) - MOORING_GAP_M;
+    let mut west = extent.min_x;
     let mut out = vec![];
     for climb in climbs {
         let (bx0, _, bx1, by1) = climb.bounds();

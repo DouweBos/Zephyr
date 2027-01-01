@@ -2,7 +2,7 @@
 use crate::json::Json;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use world::land::{EXTENT, STEP, channel};
+use world::land::{Extent, STEP, channel};
 use world::shapes::Field;
 use world::{AeoliaDesign, AeoliaLand};
 
@@ -17,7 +17,7 @@ pub fn cache_in(folder: PathBuf, salt: String) {
 /// The parts of a design its ground is shaped from: everything but roads, landmarks, streets and bridges, and only
 /// the harbour towns' junctions.
 pub fn land_key(doc: &Json) -> String {
-    let keys = ["coast", "islets", "default", "regions", "ridges", "flats", "rivers", "lakes", "clearings", "towns"];
+    let keys = ["extent", "coast", "islets", "default", "regions", "ridges", "flats", "rivers", "lakes", "clearings", "towns"];
     let towns = doc.get("towns").and_then(|t| t.as_array()).cloned().unwrap_or_default();
     let harbours: Vec<String> = towns
         .iter()
@@ -47,7 +47,7 @@ pub fn land(doc: &Json, design: &AeoliaDesign) -> Arc<AeoliaLand> {
         return l.clone();
     }
     let file = DISK.lock().unwrap().as_ref().map(|(folder, salt)| folder.join(format!("{}.grid", fnv(&(key.clone() + salt)))));
-    let land = Arc::new(AeoliaLand::with_grid(design.clone(), file.as_ref().and_then(read_grid)));
+    let land = Arc::new(AeoliaLand::with_grid(design.clone(), file.as_ref().and_then(|f| read_grid(f, Extent::of(design)))));
     if let Some(file) = &file {
         if !file.exists() {
             write_grid(&land.grid, file);
@@ -62,7 +62,7 @@ pub fn land(doc: &Json, design: &AeoliaDesign) -> Arc<AeoliaLand> {
 }
 
 /// The grid as the extent lays it out: three Int32s (nx, ny, channels), then the floats, native byte order.
-fn read_grid(path: &PathBuf) -> Option<Field> {
+fn read_grid(path: &PathBuf, e: Extent) -> Option<Field> {
     let data = std::fs::read(path).ok()?;
     if data.len() <= 12 {
         return None;
@@ -73,7 +73,7 @@ fn read_grid(path: &PathBuf) -> Option<Field> {
         return None;
     }
     let values = data[12..].chunks_exact(4).map(|c| f32::from_ne_bytes(c.try_into().unwrap())).collect();
-    Some(Field { min_x: EXTENT.min_x, min_y: EXTENT.min_y, step: STEP, nx, ny, channels, values })
+    Some(Field { min_x: e.min_x, min_y: e.min_y, step: STEP, nx, ny, channels, values })
 }
 
 fn write_grid(grid: &Field, path: &PathBuf) {

@@ -86,7 +86,15 @@ impl World {
                 Some(ClimbIsland::new(p, pool.remove(k)))
             })
             .collect();
-        let moored = climb_island::moored(read(imported, "imported island")?, &islands);
+        // The level's own island entry is the design's extent it was baked from.
+        let extent = level
+            .manifest
+            .islands
+            .iter()
+            .find(|i| i.id == level.manifest.name)
+            .map(|i| world::land::Extent::from_bounds(i.bounds))
+            .unwrap_or(world::land::DEFAULT_EXTENT);
+        let moored = climb_island::moored(read(imported, "imported island")?, &islands, extent);
         for island in &moored {
             junctions.extend(island.junctions());
         }
@@ -96,7 +104,7 @@ impl World {
         islands.extend(moored);
         let towns = baked::features::towns(places)?;
         let portals = file.portals.iter().map(|p| world::hub::Portal { id: 0, name: p.name.clone(), from: p.from.clone(), to: p.to.clone() }).collect();
-        let map = WorldMap::from_parts(junctions, roads, islands, decks, portals, towns);
+        let map = WorldMap::from_parts(extent, junctions, roads, islands, decks, portals, towns);
         Ok(Self::new(map).with_level(level))
     }
 

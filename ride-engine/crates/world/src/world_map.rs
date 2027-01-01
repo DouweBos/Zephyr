@@ -7,7 +7,7 @@ use crate::climb_data::ClimbData;
 use crate::climb_island::{self, ClimbIsland};
 use crate::design::BridgeKind;
 use crate::hub::{self, Portal};
-use crate::land::{AeoliaLand, BASIN_DEPTH};
+use crate::land::{AeoliaLand, Extent, BASIN_DEPTH};
 use crate::road::{Junction, Road, RoadSample, Traversal, ROAD_HALF_WIDTH};
 use crate::road_builder;
 use crate::road_fit::RoadFit;
@@ -68,6 +68,8 @@ impl RoadHit {
 pub struct WorldMap {
     /// The design's ground, None for a world built from a baked level alone (spec/composites/island-level.md).
     land: Option<Arc<AeoliaLand>>,
+    /// Aeolia's map: the design's extent, or the one a baked level recorded.
+    pub extent: Extent,
     pub junctions: Vec<Junction>,
     pub roads: Vec<Road>,
     pub islands: Vec<ClimbIsland>,
@@ -101,15 +103,16 @@ impl WorldMap {
             .flat_map(|h| h.climbs.iter())
             .filter_map(|id| pool.iter().position(|c| &c.id == id).map(|k| pool.remove(k)))
             .collect();
-        islands.extend(climb_island::moored_climbs(gated));
-        let moored = climb_island::moored(imported, &islands);
+        let extent = land.extent;
+        islands.extend(climb_island::moored_climbs(gated, extent));
+        let moored = climb_island::moored(imported, &islands, extent);
         islands.extend(moored);
         let mut junctions = aeolia.clone();
         for island in &islands {
             junctions.extend(island.junctions());
         }
         let local = road_builder::roads(&aeolia, design, &land, &village_centres(&design.centres));
-        let fit = RoadFit::new(&local);
+        let fit = RoadFit::new(&local, extent);
         let (links, mut decks) = climb_island::roads(&islands, &junctions, local.len());
         for (k, plan) in design.roads.iter().enumerate() {
             if let (Some(kind), true) = (plan.deck.filter(|d| d.is_deck()), local.iter().any(|r| r.id == k)) {
@@ -127,12 +130,14 @@ impl WorldMap {
             portals = built.portals;
         }
         let towns = Town::all(design);
-        Self::with_index(Some(land), junctions, roads, islands, decks, portals, towns, fit)
+        Self::with_index(Some(land), extent, junctions, roads, islands, decks, portals, towns, fit)
     }
 
     /// A world from roads, junctions, climb islands and towns as a baked level holds them, with no design: its ground
     /// comes from the level's files, and asking for the design's (`land`, `height`, `terrain`) is a bug.
+    #[allow(clippy::too_many_arguments)]
     pub fn from_parts(
+        extent: Extent,
         junctions: Vec<Junction>,
         roads: Vec<Road>,
         islands: Vec<ClimbIsland>,
@@ -140,11 +145,13 @@ impl WorldMap {
         portals: Vec<Portal>,
         towns: Vec<Town>,
     ) -> Self {
-        Self::with_index(None, junctions, roads, islands, decks, portals, towns, RoadFit::new(&[]))
+        Self::with_index(None, extent, junctions, roads, islands, decks, portals, towns, RoadFit::new(&[], extent))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn with_index(
         land: Option<Arc<AeoliaLand>>,
+        extent: Extent,
         junctions: Vec<Junction>,
         roads: Vec<Road>,
         islands: Vec<ClimbIsland>,
@@ -169,7 +176,7 @@ impl WorldMap {
                 }
             }
         }
-        Self { land, junctions, roads, islands, decks, portals, segments, towns, fit, banks, index }
+        Self { land, extent, junctions, roads, islands, decks, portals, segments, towns, fit, banks, index }
     }
 
     /// The portal a traversal's id stands for, when it isn't a road.

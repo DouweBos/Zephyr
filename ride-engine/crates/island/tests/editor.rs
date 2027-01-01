@@ -338,6 +338,7 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         Edit::RemoveFlat { pick: Pick::Name(s("F")) },
         Edit::AddLake { name: s("L"), level: 30.0, polygon: vec![vec![0.0, 0.0], vec![1.0, 0.0], vec![0.0, 1.0]] },
         Edit::RemoveLake { pick: Pick::Index(1) },
+        Edit::SetExtent { min_x: -30.0, min_y: -14.0, max_x: 20.0, max_y: 26.0 },
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();
     let table: BTreeSet<&str> = commands::all().iter().filter(|c| c.kind == Kind::Edit).map(|c| c.name.as_str()).collect();

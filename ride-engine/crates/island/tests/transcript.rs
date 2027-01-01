@@ -85,8 +85,15 @@ fn the_tool_answers_as_swift_did() {
     assert!(failures.is_empty(), "{} of {} steps differ:\n{}", failures.len(), script["steps"].as_array().unwrap().len(), failures.join("\n"));
 }
 
-/// Commands added since Swift's tool (Summit Isle's hub, and road decks), left out of listings before comparing.
-const NEWER: [&str; 4] = ["remove-bridge", "set-hub", "remove_bridge", "set_hub"];
+/// Commands added since Swift's tool (Summit Isle's hub, road decks, the extent and surfaces), left out of listings
+/// before comparing.
+const NEWER: [&str; 10] = [
+    "remove-bridge", "set-hub", "remove_bridge", "set_hub", "set-extent", "set_extent", "add-sector", "add_sector", "remove-sector",
+    "remove_sector",
+];
+
+/// Arguments and summary keys added since, taken out of ours.
+const NEWER_KEYS: [&str; 3] = ["deck", "sectors", "extent"];
 
 /// Equal once the commands and arguments added since the transcript are taken out of ours.
 fn same_but_newer(ours: &str, swift: &str) -> bool {
@@ -118,7 +125,12 @@ fn prune(v: &mut Value) {
         }
         Value::Object(map) => {
             if let Some(Value::Object(props)) = map.get_mut("properties") {
-                props.remove("deck");
+                NEWER_KEYS.iter().for_each(|k| {
+                    props.remove(*k);
+                });
+            }
+            if map.contains_key("roadKm") {
+                map.remove("extent");
             }
             map.values_mut().for_each(prune);
         }

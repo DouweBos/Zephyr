@@ -24,7 +24,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
     use Edit::*;
     match edit {
         AddJunction { id, name, x, y, elevation } => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             if id.is_empty() || !id.chars().all(|c| c.is_lowercase() || c.is_numeric() || c == '-') {
                 return Err(format!("a junction id is lowercase letters, digits and dashes: {id}"));
             }
@@ -38,7 +38,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             append(Json::object(pairs), "junctions", doc)?;
         }
         MoveJunction { id, x, y } => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             let i = junction(id, doc)?;
             doc.modify(&[key("junctions"), Step::Index(i)], |j| {
                 j.put("x", Json::num(*x));
@@ -84,7 +84,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             junction(from, doc)?;
             junction(to, doc)?;
             for p in path {
-                check_path_point(p)?;
+                check_path_point(doc, p)?;
             }
             if from == to && path.len() < 2 {
                 return Err(format!("a loop back to {from} needs at least two points"));
@@ -122,7 +122,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             doc.modify(&[key("roads"), Step::Index(i)], |r| write_road(settings, r, true))?;
         }
         MoveRoadPoint { road: name, index, x, y } => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             let i = road(name, doc)?;
             path_point(*index, i, doc)?;
             doc.modify(&[key("roads"), Step::Index(i), key("path"), Step::Index(*index as usize)], |p| {
@@ -137,7 +137,7 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
             })?;
         }
         InsertRoadPoint { road: name, index, x, y, radius } => {
-            check_point(*x, *y)?;
+            check_point(doc, *x, *y)?;
             let i = road(name, doc)?;
             followed(i, doc)?;
             let count = list(&list(doc, "roads")[i], "path").len() as i64;
