@@ -90,7 +90,8 @@ const FOLLOW_SHORTEST: f64 = 0.02;
 /// straight run, never rising downstream: the water follows the land, cutting through its knolls.
 fn follow_ground(points: &[Vec<f64>], surface: &dyn Fn(f64, f64) -> f64) -> Vec<Vec<f64>> {
     fn split(a: &[f64], b: &[f64], surface: &dyn Fn(f64, f64) -> f64, out: &mut Vec<Vec<f64>>) {
-        let (mx, my) = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0);
+        // Rounded as the line is written, so the level is the ground's where the point lands.
+        let (mx, my) = (((a[0] + b[0]) * 500.0).round() / 1000.0, ((a[1] + b[1]) * 500.0).round() / 1000.0);
         let mid = surface(mx, my);
         let short = (b[0] - a[0]).hypot(b[1] - a[1]) < FOLLOW_SHORTEST * 2.0;
         if short || (mid - (a[2] + b[2]) / 2.0).abs() <= FOLLOW_TOLERANCE {
@@ -111,7 +112,8 @@ fn follow_ground(points: &[Vec<f64>], surface: &dyn Fn(f64, f64) -> f64) -> Vec<
     let mut low = f64::MAX;
     for p in &mut out {
         low = low.min(p[2]);
-        *p = vec![round(p[0], 1000.0), round(p[1], 1000.0), round(low, 10.0), round(p[3], 10.0)];
+        // Rounded down, so the water stays under the ground it was sampled from.
+        *p = vec![p[0], p[1], (low * 10.0).floor() / 10.0, round(p[3], 10.0)];
     }
     out
 }
