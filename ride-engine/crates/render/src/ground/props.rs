@@ -308,65 +308,99 @@ fn crown_shade(depth: f32, own: f32, inside: f32) -> f32 {
     (0.86 + 0.28 * own) * (inside + (1.0 - inside) * depth)
 }
 
-fn hedge(rng: &mut Rng) -> (Builder, Builder) {
+/// A clipped hedge's segment: leaf masses over a darker core, its crest uneven with sprigs standing out of it, the
+/// masses deeper in darker and the outer tips lit, and its foot thinning to bare stems a hand above the ground.
+fn hedge(rng: &mut Rng) -> (Builder, Builder, Builder) {
     let mut b = Builder::default();
     let half = HEDGE * 0.5;
     let reach = half.x + 0.2;
     let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
-    // Leaf masses packed close over both faces and the top, so the core shows only as shade between them.
+    // The crest's height along the segment: two waves at their own phases, a metre or so apart, so no run is level.
+    let (p1, p2, rise) = (rng.range(0.0, 6.3), rng.range(0.0, 6.3), rng.range(-0.08, 0.08));
+    let crest = move |x: f32| HEDGE.y + rise + 0.11 * (x * 2.1 + p1).sin() + 0.07 * (x * 4.7 + p2).sin();
+    const FOOT: f32 = 0.32;
+    // Leaf masses over both faces: the deeper ones darker, the outermost lit, so the faces have depth.
     for side in [-1.0f32, 1.0] {
         for i in 0..8 {
             for j in 0..4 {
                 let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 8.0);
-                let y = lerp(0.05, HEDGE.y - 0.4, (j as f32 + rng.range(0.3, 0.7)) / 4.0);
-                let depth = rng.range(0.85, 1.05);
-                let facing = Vec3::new(rng.range(-0.3, 0.3), rng.range(0.0, 0.3), side).normalize();
-                let size = rng.range(0.55, 0.75);
+                let y = lerp(FOOT, crest(x) - 0.28, (j as f32 + rng.range(0.3, 0.7)) / 4.0);
+                let depth = rng.range(0.7, 1.08);
+                let facing = Vec3::new(rng.range(-0.35, 0.35), rng.range(-0.05, 0.3), side).normalize();
+                let size = rng.range(0.5, 0.75);
                 let (h, own) = (rng.below(2) as u32, rng.f());
-                b.card(Vec3::new(x, y - size * 0.3, side * half.z * depth), facing, Vec3::Y, (size, size), h, crown_shade(depth.min(1.0), own, 0.8));
+                b.card(Vec3::new(x, y - size * 0.3, side * half.z * depth), facing, Vec3::Y, (size, size), h, crown_shade(((depth - 0.7) / 0.35).clamp(0.0, 1.0), own, 0.45));
             }
         }
         for i in 0..7 {
             let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 7.0);
             let facing = Vec3::new(rng.range(-0.2, 0.2), 0.75, side * 0.65).normalize();
-            let size = rng.range(0.55, 0.7);
+            let size = rng.range(0.5, 0.7);
             let (h, own) = (rng.below(2) as u32, rng.f());
-            b.card(Vec3::new(x, HEDGE.y - size * 0.7, side * half.z * 0.85), facing, Vec3::Y, (size, size), h, crown_shade(1.0, own, 0.8));
+            b.card(Vec3::new(x, crest(x) - size * 0.7, side * half.z * 0.85), facing, Vec3::Y, (size, size), h, crown_shade(0.8, own, 0.45));
         }
     }
     // Its ends leafed too, where a run stops at a gate or a junction.
     for end in [-1.0f32, 1.0] {
         for j in 0..3 {
             for z in [-0.25f32, 0.25] {
-                let y = lerp(0.05, HEDGE.y - 0.45, (j as f32 + rng.range(0.3, 0.7)) / 3.0);
+                let y = lerp(FOOT, crest(end * reach) - 0.45, (j as f32 + rng.range(0.3, 0.7)) / 3.0);
                 let facing = Vec3::new(end, rng.range(0.0, 0.3), z).normalize();
                 let (h, own) = (rng.below(2) as u32, rng.f());
-                b.card(Vec3::new(end * reach, y, z), facing, Vec3::Y, (0.6, 0.6), h, crown_shade(1.0, own, 0.8));
+                b.card(Vec3::new(end * reach, y, z), facing, Vec3::Y, (0.6, 0.6), h, crown_shade(0.7, own, 0.45));
             }
         }
     }
-    for i in 0..7 {
-        let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 7.0);
-        for z in [-0.22f32, 0.22] {
+    // The crest's masses tilted every way and at their own heights, so the top is a lumpy mound, not a shelf.
+    for i in 0..12 {
+        let x = lerp(-reach, reach, (i as f32 + rng.range(0.2, 0.8)) / 12.0);
+        for z in [-0.3f32, 0.0, 0.3] {
+            let facing = Vec3::new(rng.range(-0.6, 0.6), 1.0, z * 2.5 + rng.range(-0.5, 0.5)).normalize();
+            let up = Vec3::new(rng.range(-1.0, 1.0), 0.0, rng.range(-1.0, 1.0)).normalize();
+            let size = rng.range(0.55, 0.75);
             let (h, own) = (rng.below(2) as u32, rng.f());
-            b.card(Vec3::new(x, HEDGE.y - 0.06, z), Vec3::Y, Vec3::Z, (0.65, 0.65), h, crown_shade(1.0, own, 0.8));
+            let y = crest(x) + rng.range(-0.14, 0.04);
+            b.card(Vec3::new(x, y, z) - up * size * 0.5, facing, up, (size, size), h, crown_shade(rng.range(0.55, 1.0), own, 0.45));
         }
     }
-    // A rounded box's normals, across and up only, so segments end to end light as one run with a flat top; its
-    // faces lean skyward a little, as a clipped hedge's leaves do, so a sunlit face doesn't glare.
+    // Sprigs grown out since the last trim, standing up out of the crest and lit.
+    for _ in 0..5 {
+        let x = rng.range(-half.x, half.x);
+        let z = rng.range(-0.3, 0.3);
+        let facing = Vec3::new(rng.range(-0.5, 0.5), rng.range(0.1, 0.4), if z < 0.0 { -1.0 } else { 1.0 }).normalize();
+        let size = rng.range(0.4, 0.6);
+        let (h, own) = (rng.below(2) as u32, rng.f());
+        b.card(Vec3::new(x, crest(x) - 0.15, z), facing, Vec3::Y, (size * 0.8, size), h, crown_shade(1.0, own, 0.45));
+    }
+    // A rounded box's normals, across and up only, so segments end to end light as one run; its faces lean skyward a
+    // little, as a clipped hedge's leaves do, though less than its crest.
     let box_normal = move |p: Vec3| {
         let q = (p - Vec3::Y * half.y) / half;
-        Vec3::new(0.0, 0.35 + q.y * q.y * q.y / half.y, q.z * q.z * q.z / half.z).normalize()
+        Vec3::new(0.0, 0.18 + q.y * q.y * q.y / half.y, q.z * q.z * q.z / half.z).normalize()
     };
     b.bend(0.85, box_normal);
-    // The dense middle, a box just inside the cards, so no light shows through a run.
+    // The dense middle, a box just inside the cards from the foot to under the lowest crest, so no light shows
+    // through a run.
     let mut core = Builder::default();
-    core.cuboid(Vec3::new(HEDGE.x + 0.2, HEDGE.y * 0.93, half.z * 1.56));
+    let top = HEDGE.y + rise - 0.38;
+    core.cuboid(Vec3::new(HEDGE.x + 0.2, top - FOOT, half.z * 1.5));
     for p in &mut core.0.positions {
-        p[1] += HEDGE.y * 0.93 * 0.5;
+        p[1] += FOOT + (top - FOOT) * 0.5;
     }
     core.bend(0.6, box_normal);
-    (b, core)
+    // Bare stems under the foot, leaning a little, where the clipped face stops short of the grass.
+    let mut stems = Builder::default();
+    for k in 0..7 {
+        let start = stems.0.positions.len();
+        stems.cylinder(0.018, 0.03, FOOT + 0.35, 4, false);
+        let x = lerp(-half.x, half.x, (k as f32 + rng.range(0.2, 0.8)) / 7.0);
+        let (z, lean) = (rng.range(-0.28, 0.28), Vec2::new(rng.range(-0.25, 0.25), rng.range(-0.2, 0.2)));
+        for p in &mut stems.0.positions[start..] {
+            let y = p[1] + (FOOT + 0.35) * 0.5;
+            *p = [p[0] + x + lean.x * y, y - 0.1, p[2] + z + lean.y * y];
+        }
+    }
+    (b, core, stems)
 }
 
 /// A vine row's canopy segment, VINE_STEP long along x: a trained hedge of leaf masses from the cordon up to about
@@ -509,9 +543,9 @@ fn models() -> Vec<Vec<Part>> {
     let tints = [Vec3::new(0.75, 0.86, 0.6), Vec3::new(0.64, 0.78, 0.54), Vec3::new(0.8, 0.88, 0.6)];
     let mut rng = Rng::new(23);
     for k in 0..6 {
-        let (cards, core) = hedge(&mut rng);
+        let (cards, core, stems) = hedge(&mut rng);
         let tint = tints[k % 3];
-        meshes.push(vec![leaves(cards, tint), (core, leaf_srgb(tint) * 0.62, Material::Plain)]);
+        meshes.push(vec![leaves(cards, tint), (core, leaf_srgb(tint) * 0.42, Material::Plain), (stems, Vec3::new(0.34, 0.29, 0.22), Material::Plain)]);
     }
     let mut rng = Rng::new(37);
     for _ in 0..3 {

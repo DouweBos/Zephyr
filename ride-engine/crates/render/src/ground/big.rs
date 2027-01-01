@@ -9,6 +9,7 @@ use super::noise::{hash, lerp, Rng};
 use super::props::{self, place, wire, MeshId, TreeModels};
 use super::terrain::Ground;
 use super::Cover;
+use crate::dressing::trees::Habitat;
 
 pub const BIG_CHUNK: f32 = 32.0;
 pub const BIG_RADIUS: f32 = 260.0;
@@ -19,6 +20,9 @@ pub const HEDGE_RADIUS: f32 = 200.0;
 const HEDGE_BAND: (f32, f32) = (8.0, 10.8);
 const HEDGE_LINE: f32 = 9.7;
 const GATE_CHANCE: f32 = 0.06;
+/// One hedge segment in this many-ish has a tree growing out of it; its crown's reach at size 1 (the widest oak's).
+const HEDGE_TREE_CHANCE: f32 = 0.05;
+const HEDGE_TREE_CROWN: f32 = 6.5;
 const WILLOW_LINE: f32 = 14.9;
 const WILLOW_STEP: f32 = 6.5;
 const FENCE_LINE: (f32, f32) = (14.3, 10.4);
@@ -83,7 +87,7 @@ impl Cover {
             }
         }
         if detailed {
-            self.hedges(g, &mut out, origin, rng);
+            self.hedges(g, &mut out, origin, rng, models);
             self.rows(g, &mut out, origin, rng);
         }
         self.vines(g, &mut out, origin);
@@ -137,7 +141,7 @@ impl Cover {
 
     /// Hedgerows along the road in runs, found from a 4 m grid of the ground's road distance so only the band is
     /// searched: clipped hedges where the region is hedged, wild scrub of packed shrubs elsewhere.
-    fn hedges(&self, g: &Ground, out: &mut Placed, origin: Vec2, rng: &mut Rng) {
+    fn hedges(&self, g: &Ground, out: &mut Placed, origin: Vec2, rng: &mut Rng, models: &TreeModels) {
         for gj in 0..(BIG_CHUNK / 4.0) as i32 {
             for gi in 0..(BIG_CHUNK / 4.0) as i32 {
                 let cx = origin.x + (gi as f32 + 0.5) * 4.0;
@@ -149,7 +153,7 @@ impl Cover {
                 let run = self.runs.get(cx, cz);
                 let g0 = self.spot(g, cx, cz, rng, true, None);
                 if g0.is_some_and(|s| self.framing(g, cx, cz, &s) >= 0.9) && self.detail.get(cx * 0.04, cz * 0.04) > -0.3 {
-                    self.hedge_row(g, out, cx, cz, rng);
+                    self.hedge_row(g, out, cx, cz, rng, models);
                     continue;
                 }
                 for _ in 0..4 {
@@ -180,7 +184,7 @@ impl Cover {
     /// The clipped hedge segments whose middles fall in the 4 m cell round cx, cz: set along the road at HEDGE_LINE,
     /// at whole multiples of a segment's length along it, so neighbouring cells continue one unbroken run. Each is
     /// laid onto the line and turned along the road at its own middle, sunk to the ground and pitched with its grade.
-    fn hedge_row(&self, g: &Ground, out: &mut Placed, cx: f32, cz: f32, rng: &mut Rng) {
+    fn hedge_row(&self, g: &Ground, out: &mut Placed, cx: f32, cz: f32, rng: &mut Rng, models: &TreeModels) {
         let r0 = self.roadside(g, cx, cz);
         // Where two roads' distances meet (a junction, a fork) the field has no clean direction: no hedge.
         let Some(n) = self.along_road(g, cx, cz) else { return };
@@ -215,7 +219,7 @@ impl Cover {
             let half = props::HEDGE * 0.5;
             let (ahead, behind) = (ground(p + t * half.x), ground(p - t * half.x));
             let across = (ground(p + n * half.z) - ground(p - n * half.z)).abs();
-            let tall = 1.0 + 0.18 * self.detail.get(p.x * 0.05, p.y * 0.05);
+            let tall = 1.0 + 0.18 * self.detail.get(p.x * 0.05, p.y * 0.05) + 0.12 * (hash(Vec2::new(k as f32, lane + 0.3)) - 0.5);
             // One species along a run of about 17 m, its two shapes alternating segment by segment.
             let species = (hash(Vec2::new((k as f32 / 7.0).floor(), lane + 0.5)) * 3.0) as u16 % 3;
             let id = props::HEDGES + species + 3 * k.rem_euclid(2) as u16;
@@ -224,6 +228,19 @@ impl Cover {
             let mut m = place((-t.y).atan2(t.x), Vec3::new(1.0, tall, 1.0), at);
             m.x_axis.y = (ahead - behind) / props::HEDGE.x;
             out.push((MeshId::Own(id), m));
+            // Now and then a hedgerow tree grows up out of the line, rooted at its field side and small enough that
+            // its whole crown stays clear of the road and its shoulder.
+            if hash(Vec2::new(k as f32 + 0.5, lane + 0.25)) < HEDGE_TREE_CHANCE {
+                let size = rng.range(0.5, 0.7);
+                let root = p + n * 1.4;
+                if let Some((tree, scale)) = models.tree(0, Habitat::at(g, root.x, root.y), rng) {
+                    if clear_of_road(g, root.x, root.y, HEDGE_TREE_CROWN * size * scale) {
+                        let yaw = rng.f() * std::f32::consts::TAU;
+                        let foot = g.sample(root.x, root.y).map_or(s.height, |c| c.height);
+                        out.push((tree, place(yaw, Vec3::splat(size * scale), Vec3::new(root.x, foot - 0.3, root.y))));
+                    }
+                }
+            }
         }
     }
 

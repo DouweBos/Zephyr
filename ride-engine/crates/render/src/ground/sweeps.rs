@@ -96,8 +96,8 @@ fn towns_grow_only_a_short_lawn_clear_of_their_streets() {
 
 /// The middle layer, swept along whole routes through woods, hills, polder and vines chunk by chunk as a ride builds
 /// it: no shrub, hedge, pollard, post, wire, bale, trough or vine row reaches within a shoulder's width of the road's
-/// hard surface (as drawn) at its full footprint below head height, nor a tree's trunk or a stone; and no grass card
-/// roots on it (spec `zephyr-world.md`, roads kept clear).
+/// hard surface (as drawn) at its full footprint below head height, nor a tree's trunk or a stone, nor a hedgerow
+/// tree's crown; and no grass card roots on it (spec `zephyr-world.md`, roads kept clear).
 #[test]
 fn the_ground_cover_keeps_off_the_road_along_whole_routes() {
     let w = world();
@@ -112,9 +112,11 @@ fn the_ground_cover_keeps_off_the_road_along_whole_routes() {
         }
     }
     let g = ground(&w, points.into_iter());
-    let (cover, models) = (Cover::default(), TreeModels::default());
+    let models = TreeModels { broadleaf: vec![(0, 0)], ..TreeModels::default() };
+    let cover = Cover::default();
     let footprints = props::footprints(2.6);
     let (mut checked, mut hedges, mut tufts, mut bad) = (0, 0, 0, Vec::new());
+    let mut hedge_trees = 0;
     for &(cx, cz) in &chunks {
         let origin = Vec2::new(cx as f32 * BIG_CHUNK, cz as f32 * BIG_CHUNK);
         let mut rng = Rng::new(Rng::seed(&[0, cx as i64, cz as i64]));
@@ -132,6 +134,14 @@ fn the_ground_cover_keeps_off_the_road_along_whole_routes() {
             }).find(|q| g.on_tarmac(q.x, q.z, 0.9));
             if let Some(q) = on {
                 bad.push(format!("{what} at ({:.0}, {:.0}) within 0.9 m of hard ground at ({:.1}, {:.1})", m.w_axis.x, -m.w_axis.z, q.x, -q.z));
+            }
+            // A hedgerow tree's whole crown, the widest oak's reach at its size.
+            if id == MeshId::App(0, 0) {
+                hedge_trees += 1;
+                let reach = 6.5 * m.x_axis.length();
+                if g.on_tarmac(m.w_axis.x, m.w_axis.z, reach) {
+                    bad.push(format!("a hedgerow tree at ({:.0}, {:.0}) whose {reach:.1} m crown reaches the road", m.w_axis.x, -m.w_axis.z));
+                }
             }
         }
     }
@@ -152,5 +162,5 @@ fn the_ground_cover_keeps_off_the_road_along_whole_routes() {
         }
     }
     assert!(bad.is_empty(), "{} of {checked} models and {tufts} tufts on or by a road: {:?}", bad.len(), &bad[..bad.len().min(12)]);
-    assert!(checked > 3000 && hedges > 300, "{checked} models, {hedges} hedge segments swept");
+    assert!(checked > 3000 && hedges > 300 && hedge_trees > 3, "{checked} models, {hedges} hedge segments, {hedge_trees} hedgerow trees swept");
 }
