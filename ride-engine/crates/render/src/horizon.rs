@@ -97,7 +97,7 @@ impl Horizon {
                 if !wooded && rng.f() > if packed[1] < 0.0 { 0.04 } else { 0.004 } {
                     continue;
                 }
-                let conifer = rng.f() < ((height - 35.0) / 90.0).clamp(0.0, 0.92);
+                let conifer = rng.f() < crate::ground::far::conifer_share(height);
                 let (kind, models) = if conifer { (2, variants[1]) } else { (0, variants[0]) };
                 let variant = rng.below(models);
                 // A climate's own species stand in its woods, or none.

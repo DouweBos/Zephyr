@@ -19,9 +19,13 @@ const BANK_TREES: (f32, f32) = (13.0, 24.0);
 
 type Placed = Vec<(MeshId, Mat4)>;
 
-/// Conifers take over with height.
+/// Conifers take over with height, above lowland hills like Heuvelland's, whose woods are beech and oak.
+pub(crate) fn conifer_share(height: f32) -> f32 {
+    ((height - 180.0) / 150.0).clamp(0.0, 0.92)
+}
+
 fn kind_at(height: f32, rng: &mut Rng) -> usize {
-    if rng.f() < ((height - 35.0) / 90.0).clamp(0.0, 0.92) { 1 } else { 0 }
+    if rng.f() < conifer_share(height) { 1 } else { 0 }
 }
 
 impl Cover {

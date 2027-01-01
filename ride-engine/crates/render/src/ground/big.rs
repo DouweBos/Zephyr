@@ -320,6 +320,10 @@ fn row(g: &Ground, out: &mut Placed, cx: f32, cz: f32, r0: f32, n: Vec2, line: f
             let lean = Mat4::from_axis_angle(Vec3::new(t.x, 0.0, t.y), (kf * 1.7).sin() * 0.04);
             out.push((MeshId::Own(props::POST), Mat4::from_translation(Vec3::new(p.x, s.height + 0.5, p.y)) * lean));
             let back = p - t * step;
+            // At a junction the row turns off the road: no wire back across it.
+            if g.on_road(back.x, back.y, 1.0, false) {
+                continue;
+            }
             let Some(b) = g.sample(back.x, back.y) else { continue };
             for w in props::WIRES {
                 out.push((MeshId::Own(props::WIRE), wire(Vec3::new(back.x, b.height + w, back.y), Vec3::new(p.x, s.height + w, p.y))));

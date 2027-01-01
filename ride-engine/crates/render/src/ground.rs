@@ -6,7 +6,7 @@
 mod big;
 mod blades;
 mod cards;
-mod far;
+pub(crate) mod far;
 mod leaves;
 pub(crate) mod noise;
 mod place;
