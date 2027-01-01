@@ -193,9 +193,10 @@ impl<'a> Shaper<'a> {
         let n = coast.kinds.len();
         let next = (edge + 1) % n;
         let dyke = coast.kinds[edge] == CoastKind::Dyke && coast.kinds[next] == CoastKind::Dyke;
-        // Narrow water keeps its drawn shore: the coast's wander would close it.
+        // Narrow water is never filled in: the coast's wander may widen it, never push land out into it.
         let narrow = self.narrowness(x, y, raw);
-        let d = raw + if dyke { 0.0 } else { noise::fbm(x / 900.0, y / 900.0, 3, SEED.wrapping_add(5)) * 60.0 * (1.0 - narrow) };
+        let wander = noise::fbm(x / 900.0, y / 900.0, 3, SEED.wrapping_add(5)) * 60.0;
+        let d = raw + if dyke { 0.0 } else if wander > 0.0 { wander * (1.0 - narrow) } else { wander };
         let cliff = coast.heights[edge] + (coast.heights[next] - coast.heights[edge]) * t;
         let land = |kind: CoastKind| -> f64 {
             match kind {

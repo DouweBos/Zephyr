@@ -15,6 +15,11 @@ pub struct RoadFit {
 
 impl RoadFit {
     pub fn new(roads: &[Road], e: Extent) -> Self {
+        Self::new_skipping(roads, e, |_, _| false)
+    }
+
+    /// As `new`, leaving out the samples `skip` names: a road riding a dyke's crest, whose height is the dyke's own.
+    pub fn new_skipping(roads: &[Road], e: Extent, skip: impl Fn(f64, f64) -> bool) -> Self {
         let nx = ((e.max_x - e.min_x) / STEP).ceil() as i64 + 1;
         let ny = ((e.max_y - e.min_y) / STEP).ceil() as i64 + 1;
         let mut values = vec![0f32; (nx * ny * 2) as usize];
@@ -23,7 +28,7 @@ impl RoadFit {
             let reach = sigma * 2.5;
             let cells = (reach / STEP).ceil() as i64;
             for (k, s) in road.samples.iter().enumerate() {
-                if road.is_bridge(k as f64 * SPACING) {
+                if road.is_bridge(k as f64 * SPACING) || skip(s.x, s.y) {
                     continue;
                 }
                 let ci = ((s.x - e.min_x) / STEP).round() as i64;

@@ -376,13 +376,17 @@ impl AeoliaLand {
     }
 }
 
+/// The most narrow water is held under the sea, metres: shallower than boats take for open water (`meshes::place::sea`).
+pub const NARROW_DEPTH: f64 = 2.0;
+
 /// In water narrower than the grid holds, the sea wins below the coast line: the ground the grid smooths across it is
-/// held under the water there, with walls as steep as the land's right down to it.
+/// held under the water there, with walls as steep as the land's right down to it. Held no deeper than
+/// `NARROW_DEPTH`: it stays water without becoming a way for boats that it wasn't.
 pub fn narrow_sea(h: f64, inland: f64, narrow: f64) -> f64 {
     if inland > 10.0 {
         return h;
     }
-    let cap = -0.6 + inland * 0.04 + smoothstep(0.0, 10.0, inland) * 40.0;
+    let cap = (-0.6 + inland * 0.04).max(-NARROW_DEPTH) + smoothstep(0.0, 10.0, inland) * 40.0;
     h + (smin(h, cap) - h) * narrow
 }
 

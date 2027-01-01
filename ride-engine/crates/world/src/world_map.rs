@@ -112,7 +112,7 @@ impl WorldMap {
             junctions.extend(island.junctions());
         }
         let local = road_builder::roads(&aeolia, design, &land, &village_centres(&design.centres));
-        let fit = RoadFit::new(&local, extent);
+        let fit = RoadFit::new_skipping(&local, extent, |x, y| land.crest_at(x, y).is_some());
         let (links, mut decks) = climb_island::roads(&islands, &junctions, local.len());
         for (k, plan) in design.roads.iter().enumerate() {
             if let (Some(kind), true) = (plan.deck.filter(|d| d.is_deck()), local.iter().any(|r| r.id == k)) {
@@ -244,11 +244,21 @@ impl WorldMap {
             return raw;
         }
         let class = self.roads[road.road].road_class;
-        let (rise, cut_share) = self.banks.bank(self.land(), x, y, &road, class, raw, self.on_climb(x, y));
+        // On a dyke's crest the dyke is the road's bank: the road shapes only the crest, and digs no ditch.
+        let on_crest = {
+            let r = &self.roads[road.road];
+            let s = &r.samples[((road.along_m / crate::route::SPACING).round() as usize).min(r.samples.len() - 1)];
+            self.land().crest_at(s.x, s.y).is_some()
+        };
+        let (rise, cut_share) =
+            if on_crest { (0.0, 0.0) } else { self.banks.bank(self.land(), x, y, &road, class, raw, self.on_climb(x, y)) };
         let dz = (raw - road.elevation_m).abs();
         let (easy, steep) = (12.0 + dz * 1.6, 4.0 + dz * 1.8);
         let cut = if raw > road.elevation_m { cut_share } else { 0.0 };
-        let bank = SHOULDER_M + smin(REACH_M - SHOULDER_M, easy + (steep - easy) * cut);
+        if on_crest && self.land().crest_at(x, y).is_none() {
+            return raw;
+        }
+        let bank = if on_crest { SHOULDER_M + 1.0 } else { SHOULDER_M + smin(REACH_M - SHOULDER_M, easy + (steep - easy) * cut) };
         let w = smoothstep(bank, SHOULDER_M, road.roadside_m());
         let sink = if road.surface == RoadSurface::Boardwalk { 0.85 } else { 0.12 };
         let h = self.harbour_basin(x, y, raw + (road.elevation_m - sink - raw) * w + rise);
