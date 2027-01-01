@@ -203,7 +203,8 @@ pub fn choose(x: f64, y: f64, roll: f64, pick: f64, w: &World) -> Option<Choice>
     }
     let h = w.map.terrain(x, y);
     let land = w.map.land();
-    if !(h > 3.5) || !(roll < 0.004 || land.lake_distance(x, y, 200.0) >= crate::land_cover::SHORE_M) {
+    // A raised river's bed can stand above the polder, so height alone doesn't keep trees out of its water.
+    if !(h > 3.5) || w.under_sectioned_water(x, y) || !(roll < 0.004 || land.lake_distance(x, y, 200.0) >= crate::land_cover::SHORE_M) {
         return None;
     }
     // A region grows its own pattern (`region`), and the woods, copses and lane-side trees among it.

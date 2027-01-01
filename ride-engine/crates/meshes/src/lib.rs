@@ -199,6 +199,16 @@ impl World {
         self.map.nearest_road(x, y).is_some_and(|r| r.roadside_m() < crate::tiles::FINE_REACH_M) || self.on_banks(x, y)
     }
 
+    /// Under a raised or flowing river's water, inside its waterline: its bed may stand above the land round it.
+    pub fn under_sectioned_water(&self, x: f64, y: f64) -> bool {
+        self.waters().0.iter().filter(|w| w.sectioned()).any(|w| {
+            !w.line.is_far(x, y, w.widths.iter().fold(0.0, |m: f64, v| m.max(*v))) && {
+                let a = w.across(x, y);
+                a.d < a.section.half
+            }
+        })
+    }
+
     /// Within a banked river's banks, out to where its land-side slope meets the land.
     pub fn on_banks(&self, x: f64, y: f64) -> bool {
         self.waters().0.iter().filter(|w| w.extras.banks.is_some()).any(|w| {

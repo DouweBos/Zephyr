@@ -80,7 +80,7 @@ fn banks(key: TileKey, w: &World, water: &Water, out: &mut TileScenery) {
                     let u = section.half + 0.4 + unit(seed + 1) * 1.2;
                     let (rx, ry) = at(t0 + (t1 - t0) * unit(seed + 2), u);
                     let h = section.level + (u - section.half) / section.inner() - 0.1;
-                    out.place(SceneryKind::Tussock, 0, place(rx, ry, h, (unit(seed + 3) * 6.283) as f32, (0.8 + unit(seed + 4) * 0.5) as f32));
+                    out.place(SceneryKind::Tussock, 0, place(rx, ry, h, (unit(seed + 3) * std::f64::consts::TAU) as f32, (0.8 + unit(seed + 4) * 0.5) as f32));
                 }
             }
         }

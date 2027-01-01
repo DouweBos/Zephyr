@@ -145,7 +145,8 @@ impl<'a> Classifier<'a> {
         if let Some(level) = land.water_level(x, y) {
             return if h <= level { Class::Water } else { Class::Sand };
         }
-        if h <= world::land::SEA_LEVEL {
+        // A raised river's bed stands above the polder, so only its section says it's under water.
+        if h <= world::land::SEA_LEVEL || self.w.under_sectioned_water(x, y) {
             return Class::Water;
         }
         let cover = |b| land.biome(b, x, y);

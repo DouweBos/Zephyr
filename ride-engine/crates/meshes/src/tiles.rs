@@ -466,7 +466,8 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
                 roadside = world::swift::smin(roadside, 13.5);
             }
             // A town's built-up ground is mown like a verge (under 7.35 m): the renderer grows only its short lawn there.
-            if built_up {
+            // So is a raised river's bed, which stands too high for the renderer's low-ground test to keep it bare.
+            if built_up || (key.level < 2 && w.under_sectioned_water(x, y)) {
                 roadside = world::swift::smin(roadside, 7.0);
             }
             roadsides[k] = roadside;

@@ -203,3 +203,26 @@ fn the_level_carries_banks_flow_structures_and_outflows() {
     let text = serde_json::to_string(&meshes::baked::features::water_file(&shipped)).unwrap();
     assert!(!text.contains("banks") && !text.contains("flow") && !text.contains("structures") && !text.contains("outflow"));
 }
+
+#[test]
+fn nothing_grows_in_raised_water() {
+    let w = canal();
+    let land = w.map.land();
+    let mut wet = Vec::new();
+    for (level, x) in [(0, -9240.0), (0, -9700.0), (1, -9240.0), (1, -9700.0)] {
+        let k = key(level, x, CANAL_Y);
+        for i in tiles::scenery(k, w).instances.iter().filter(|i| !matches!(i.kind, SceneryKind::Deck | SceneryKind::Tussock | SceneryKind::Pier)) {
+            let o = i.transform.origin();
+            let (x, y) = (o.x as f64, -o.z as f64);
+            // Reeds stand in the margin and piers in the channel; anything else must be on dry ground.
+            if land.water_floor(x, y).is_some() {
+                wet.push((level, i.kind, x.round(), y.round()));
+            }
+        }
+    }
+    assert!(wet.is_empty(), "in the water: {wet:?}");
+    // The renderer grows its own cover from the terrain's uv: under the water it reads as mown (roadside under 7.35 m).
+    let mesh = tiles::terrain(key(0, -9240.0, CANAL_Y), w);
+    let under: Vec<_> = vertices(&mesh).filter(|&(_, x, y, _)| land.water_floor(x, y).is_some()).map(|(i, ..)| mesh.uvs[i].x % 100.0).collect();
+    assert!(!under.is_empty() && under.iter().all(|&r| r < 7.35), "the bed's roadside: {under:?}");
+}
