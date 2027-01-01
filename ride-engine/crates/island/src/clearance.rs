@@ -245,6 +245,8 @@ fn depth(packing: f32, u: f32) -> Depth {
     let across = x.abs();
     let class = ((surface + 0.5) / 8.0).floor() as i32;
     let kind = (surface.rem_euclid(8.0) + 0.5) as i32;
+    // Concrete slabs pack as asphalt in the classes past the last.
+    let class = if class >= meshes::road_profile::CONCRETE_CLASS as i32 { class - meshes::road_profile::CONCRETE_CLASS as i32 } else { class };
     if kind >= 6 {
         return Depth { paving: 1.0, carriage: None };
     }

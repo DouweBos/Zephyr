@@ -213,12 +213,24 @@ pub fn apply(edit: &Edit, doc: &mut Json) -> R<()> {
 pub(crate) fn rest(edit: &Edit, doc: &mut Json) -> R<()> {
     use Edit::*;
     match edit {
-        SetTown { junction: id, kind } => {
+        SetTown { junction: id, kind, style } => {
             junction(id, doc)?;
             if TownKind::named(kind).is_none() {
                 return Err(format!("a town is {}", TownKind::NAMES.join(", ")));
             }
-            set_row("towns", id, Json::array(vec![Json::str(id), Json::str(kind)]), doc)?;
+            let style = match style {
+                Some(s) if world::design::TownStyle::named(s).is_none() => {
+                    return Err(format!("a town's style is {}", world::design::TownStyle::NAMES.join(", ")))
+                }
+                Some(s) => Some(s.clone()),
+                // Changing its kind keeps the style it had.
+                None => find_row("towns", id, doc).and_then(|i| doc.get("towns")?.as_array()?[i].as_array()?.get(2)?.as_str().map(String::from)),
+            };
+            let mut row = vec![Json::str(id), Json::str(kind)];
+            if let Some(s) = style.filter(|s| s != "plain") {
+                row.push(Json::str(&s));
+            }
+            set_row("towns", id, Json::array(row), doc)?;
         }
         RemoveTown { junction: id } => {
             if find_row("towns", id, doc).is_none() {

@@ -11,13 +11,14 @@ use crate::mesh::{part_paint, GpuMesh, Material};
 use crate::scene::Model;
 
 /// The app's `SceneryKind` by raw value (the meshes crate's `SceneryKind` order).
-const KINDS: [&str; 64] = [
+const KINDS: [&str; 69] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
     "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit",
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
     "kerbStone", "gatewayPost", "bollard", "nameSign", "portal", "portalVeil", "lockWall", "lockGate", "lockHouse",
+    "farmCourt", "villageChurch", "waysideCross", "castleRuin", "marlCave",
 ];
 /// The parked cars, camper and bikes the renderer sets behind the crowds (`setpieces`): no level places them, so their
 /// raw value stays clear of the app's kinds.
@@ -145,6 +146,10 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "brick" => part_paint(kind, variant, "roof"),
         "timber" => part_paint(kind, variant, "trunk"),
         "thatch" => ([199, 184, 158, 255], Material::Bark),
+        // Heuvelland's cream marl (never limewashed), tarred vakwerk oak and dark slate-grey tiles (clay's Alps palette).
+        "marl" => plaster([1.0, 0.97, 0.86]),
+        "oak" => ([40, 35, 31, 255], Material::Plain),
+        "anthracite" => ([255, 255, 255, 128], Material::Clay),
         // A lit lantern or lamp globe: alpha 255 tells the glass to glow.
         "lantern" | "lamp" => ([230, 225, 210, 255], Material::Glass),
         "door" => plaster([0.5, 0.15, 0.12]),
@@ -224,6 +229,18 @@ pub fn load(device: &wgpu::Device, library: &assets::Library) -> (HashMap<(u8, u
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heuvellands_marl_oak_and_slate_keep_their_own_paint_on_a_house() {
+        let house = kind("house").unwrap();
+        let (marl, m) = paint(house, 16, "marl");
+        assert_eq!((m, marl[3]), (Material::Plaster, 255), "marl is never limewashed");
+        assert!(marl[0] > marl[2], "marl is a warm cream");
+        let (oak, m) = paint(house, 16, "oak");
+        assert!(m == Material::Plain && oak[0] < 60, "vakwerk oak is near black");
+        let (_, m) = paint(house, 16, "anthracite");
+        assert_eq!(m, Material::Clay);
+    }
 
     #[test]
     fn a_ferris_wheels_gondolas_ride_its_rim_upright_as_it_turns() {

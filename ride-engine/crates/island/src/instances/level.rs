@@ -82,6 +82,7 @@ fn far_model(kind: u8) -> Option<&'static str> {
         K::House => K::FarHouse,
         K::ClimbHouse => K::FarClimbHouse,
         K::Windmill | K::Lighthouse | K::Belfry | K::Chapel | K::Beacon | K::Fort | K::Refuge | K::MarketHall | K::SummitTower => k,
+        K::FarmCourt | K::VillageChurch | K::CastleRuin => k,
         K::SprintBanner | K::ClimbBanner | K::Boat | K::SegmentBoard | K::StartLine | K::FinishLine | K::KmMarker => k,
         _ => return None,
     };

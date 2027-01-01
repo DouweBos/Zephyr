@@ -77,7 +77,10 @@ pub unsafe extern "C" fn ride_session_create(setup_json: *const c_char) -> *mut 
 fn scenery() -> Vec<ride_core::live::host::gallery::Scenic> {
     use ride_core::world::landmarks::LandmarkKind as K;
     let Ok(w) = crate::routes::world() else { return vec![] };
-    let kinds = [K::Windmill, K::Lighthouse, K::Belfry, K::Chapel, K::Beacon, K::Fort, K::Refuge, K::MarketHall, K::Boat];
+    let kinds = [
+        K::Windmill, K::Lighthouse, K::Belfry, K::Chapel, K::Beacon, K::Fort, K::Refuge, K::MarketHall, K::Boat, K::FarmCourt, K::VillageChurch,
+        K::CastleRuin, K::MarlCave,
+    ];
     w.landmarks()
         .iter()
         .filter(|m| kinds.contains(&m.kind))

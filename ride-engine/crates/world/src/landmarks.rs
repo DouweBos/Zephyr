@@ -24,14 +24,24 @@ pub enum LandmarkKind {
     StartLine,
     FinishLine,
     KilometreBoard,
+    /// Heuvelland's: a carrée farmstead, a marl village church, a wayside cross, a field chapel, a castle ruin, a marl
+    /// cave's mouth and a hoogstam orchard (a block of fruit trees, not a model).
+    FarmCourt,
+    VillageChurch,
+    WaysideCross,
+    FieldChapel,
+    CastleRuin,
+    MarlCave,
+    Orchard,
 }
 
 impl LandmarkKind {
-    pub const NAMES: [&'static str; 15] = [
+    pub const NAMES: [&'static str; 22] = [
         "windmill", "lighthouse", "belfry", "chapel", "beacon", "fort", "refuge", "marketHall", "sprintBanner", "climbBanner", "boat",
-        "segmentBoard", "startLine", "finishLine", "kilometreBoard",
+        "segmentBoard", "startLine", "finishLine", "kilometreBoard", "farmCourt", "villageChurch", "waysideCross", "fieldChapel",
+        "castleRuin", "marlCave", "orchard",
     ];
-    const ALL: [LandmarkKind; 15] = [
+    const ALL: [LandmarkKind; 22] = [
         Self::Windmill,
         Self::Lighthouse,
         Self::Belfry,
@@ -47,6 +57,13 @@ impl LandmarkKind {
         Self::StartLine,
         Self::FinishLine,
         Self::KilometreBoard,
+        Self::FarmCourt,
+        Self::VillageChurch,
+        Self::WaysideCross,
+        Self::FieldChapel,
+        Self::CastleRuin,
+        Self::MarlCave,
+        Self::Orchard,
     ];
 
     pub fn named(s: &str) -> Option<Self> {
@@ -65,6 +82,13 @@ impl LandmarkKind {
             Self::Fort => 30.0,
             Self::Refuge => 7.0,
             Self::MarketHall => 11.0,
+            Self::FarmCourt => 19.0,
+            Self::VillageChurch => 14.0,
+            Self::WaysideCross => 1.5,
+            Self::FieldChapel => 3.0,
+            Self::CastleRuin => 22.0,
+            Self::MarlCave => 12.0,
+            Self::Orchard => ORCHARD_M,
             _ => 0.0,
         }
     }
@@ -72,6 +96,9 @@ impl LandmarkKind {
         matches!(self, Self::SprintBanner | Self::ClimbBanner | Self::StartLine | Self::FinishLine)
     }
 }
+
+/// Half an orchard's block, metres: its fruit trees stand in rows over about 90 by 60 m round its point.
+pub const ORCHARD_M: f64 = 30.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Landmark {

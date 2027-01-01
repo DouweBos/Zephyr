@@ -189,6 +189,8 @@ pub struct RoadPlan {
     /// Shares of the road from `from` that run through a town: a boulevard draws its red cycle lanes, kerbs and
     /// footpaths only there, and is a main road with grey edge lines and a shoulder elsewhere.
     pub town: Vec<(f64, f64)>,
+    /// Shares of the road from `from` sunk between steep banks whose trees meet overhead: a holle weg.
+    pub sunken: Vec<(f64, f64)>,
     pub patched: bool,
     pub follow: Option<Follow>,
     /// Carried on its bridge across the sea the whole way, at an even grade between its ends (the Summit Bridge).
@@ -248,6 +250,25 @@ impl TownKind {
     }
     pub fn name(self) -> &'static str {
         Self::NAMES[self as usize]
+    }
+}
+
+/// How a town builds: its houses' style. Limburg builds in vakwerk (black timber, white infill) and marl.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TownStyle {
+    #[default]
+    Plain,
+    Limburg,
+}
+
+impl TownStyle {
+    pub const NAMES: [&'static str; 2] = ["plain", "limburg"];
+    pub fn named(s: &str) -> Option<Self> {
+        match s {
+            "plain" => Some(Self::Plain),
+            "limburg" => Some(Self::Limburg),
+            _ => None,
+        }
     }
 }
 

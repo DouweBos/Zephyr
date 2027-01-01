@@ -148,6 +148,7 @@ extension RoadSurface {
     case "worn": .worn
     case "boardwalk": .boardwalk
     case "asphalt": .asphalt
+    case "concrete": .concrete
     default: nil
     }
   }

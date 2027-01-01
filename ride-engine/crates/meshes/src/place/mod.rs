@@ -10,6 +10,7 @@ pub mod climb_villages;
 pub mod common;
 pub mod course;
 pub mod harbours;
+pub mod heuvelland;
 pub mod life;
 pub mod portals;
 pub mod quays;

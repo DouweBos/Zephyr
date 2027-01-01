@@ -17,10 +17,12 @@ pub enum RoadSurface {
     Gravel,
     Bricks,
     Boardwalk,
+    /// Concrete slab lanes (betonplaten): Heuvelland's farm roads, joints every few metres.
+    Concrete,
 }
 
 impl RoadSurface {
-    pub const ALL: [RoadSurface; 6] = [Self::Asphalt, Self::Worn, Self::Cobbles, Self::Gravel, Self::Bricks, Self::Boardwalk];
+    pub const ALL: [RoadSurface; 7] = [Self::Asphalt, Self::Worn, Self::Cobbles, Self::Gravel, Self::Bricks, Self::Boardwalk, Self::Concrete];
 
     pub fn from_raw(raw: u8) -> Option<Self> {
         Self::ALL.get(raw as usize).copied()
@@ -42,12 +44,13 @@ impl RoadSurface {
             "worn" => Self::Worn,
             "boardwalk" => Self::Boardwalk,
             "asphalt" => Self::Asphalt,
+            "concrete" => Self::Concrete,
             _ => return None,
         })
     }
 
     pub fn name(self) -> &'static str {
-        ["asphalt", "worn", "cobbles", "gravel", "bricks", "boardwalk"][self as usize]
+        ["asphalt", "worn", "cobbles", "gravel", "bricks", "boardwalk", "concrete"][self as usize]
     }
 
     /// Gravel tracks and the boardwalk are narrower than any road they're laid on: half their width, metres.
@@ -66,7 +69,7 @@ impl RoadSurface {
         match self {
             Self::Gravel => 2.6,
             Self::Boardwalk => 6.0,
-            Self::Asphalt | Self::Worn => {
+            Self::Asphalt | Self::Worn | Self::Concrete => {
                 if main { half_width + 2.7 } else { half_width + 0.3 }
             }
             Self::Cobbles | Self::Bricks => {
@@ -85,7 +88,7 @@ impl RoadSurface {
     pub fn crr(self) -> f64 {
         match self {
             Self::Asphalt => 0.004,
-            Self::Boardwalk => 0.005,
+            Self::Boardwalk | Self::Concrete => 0.005,
             Self::Worn | Self::Bricks => 0.006,
             Self::Cobbles => 0.011,
             Self::Gravel => 0.012,
@@ -109,6 +112,9 @@ pub struct SurfaceStretch {
     /// The paving through a portal gate (`hub::pave_gate`), drawn the same at both ends of the way through.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gate: bool,
+    /// Sunk between steep banks under a canopy (a holle weg): the ground and the roadside trees are built for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sunken: bool,
 }
 
 fn main_half_width() -> f64 {
@@ -117,7 +123,7 @@ fn main_half_width() -> f64 {
 
 impl SurfaceStretch {
     pub fn new(start_m: f64, end_m: f64, surface: RoadSurface, name: Option<String>, half_width: f64) -> Self {
-        Self { start_m, end_m, surface, name, half_width, town: false, gate: false }
+        Self { start_m, end_m, surface, name, half_width, town: false, gate: false, sunken: false }
     }
     pub fn length_m(&self) -> f64 {
         self.end_m - self.start_m
@@ -145,7 +151,27 @@ pub fn stretches(road: &Road, plan: &RoadPlan, centres: &Centres) -> Vec<Surface
         .collect();
     let length = road.length_m();
     let town: Vec<(f64, f64)> = plan.town.iter().map(|&(a, b)| (a * length, b * length)).collect();
-    in_towns(covered, &town)
+    let sunken: Vec<(f64, f64)> = plan.sunken.iter().map(|&(a, b)| (a * length, b * length)).collect();
+    sunk(in_towns(covered, &town), &sunken)
+}
+
+/// The stretches cut where a sunken lane begins and ends, those inside flagged `sunken`.
+pub fn sunk(stretches: Vec<SurfaceStretch>, sunken: &[(f64, f64)]) -> Vec<SurfaceStretch> {
+    if sunken.is_empty() {
+        return stretches;
+    }
+    let inside = |m: f64| sunken.iter().any(|&(a, b)| a <= m && m < b);
+    let mut out = vec![];
+    for s in stretches {
+        let mut cuts: Vec<f64> = sunken.iter().flat_map(|&(a, b)| [a, b]).filter(|&c| c > s.start_m + 0.01 && c < s.end_m - 0.01).collect();
+        cuts.sort_by(|a, b| a.total_cmp(b));
+        let mut from = s.start_m;
+        for to in cuts.into_iter().chain([s.end_m]) {
+            out.push(SurfaceStretch { start_m: from, end_m: to, sunken: inside((from + to) / 2.0), ..s.clone() });
+            from = to;
+        }
+    }
+    out
 }
 
 /// The stretches cut where a town begins and ends, those inside flagged `town`; an edge within `SNAP_M` of where the

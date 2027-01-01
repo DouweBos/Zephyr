@@ -142,7 +142,7 @@ nonisolated public enum Soundscape {
   public static func tyreLoudness(_ surface: RoadSurface) -> Double {
     switch surface {
     case .asphalt: 0.35
-    case .worn: 0.5
+    case .worn, .concrete: 0.5
     case .bricks: 0.6
     case .boardwalk: 0.7
     case .gravel: 0.8

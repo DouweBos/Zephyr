@@ -9,7 +9,7 @@ use crate::place::scenery::slope_at;
 use crate::place::town::{Settlement, HOUSE_STYLES};
 use crate::scenery::SceneryKind as K;
 use crate::World;
-use world::design::TownKind;
+use world::design::{TownKind, TownStyle};
 use world::landmarks::LandmarkKind;
 use world::road::Road;
 
@@ -102,12 +102,12 @@ pub(super) fn farmsteads(w: &World, plan: &mut Plan) {
                 continue;
             }
             let side = if unit(hash, 2) < 0.5 { 1.0 } else { -1.0 };
-            farmstead(road, at, side, hash, w, plan);
+            farmstead(road, at, side, hash, town.style == TownStyle::Limburg, w, plan);
         }
     }
 }
 
-fn farmstead(road: &Road, at: f64, side: f64, hash: u64, w: &World, plan: &mut Plan) {
+fn farmstead(road: &Road, at: f64, side: f64, hash: u64, limburg: bool, w: &World, plan: &mut Plan) {
     let map = &w.map;
     let f = frame(road, at);
     let hw = road.half_width_at(at);
@@ -128,9 +128,11 @@ fn farmstead(road: &Road, at: f64, side: f64, hash: u64, w: &World, plan: &mut P
     }
     plan.claim(house);
     plan.claim(barn);
-    plan.lot(K::House, 0, hx, hy, map.height(hx, hy) - 0.3, f.turn(side), 1.0);
+    // A Limburg farm builds its house in vakwerk and its barn as the long cottage's barn end.
+    let (house_v, barn_model) = if limburg { (16, 17) } else { (0, barn_v) };
+    plan.lot(K::House, house_v, hx, hy, map.height(hx, hy) - 0.3, f.turn(side), 1.0);
     let barn_turn = front.1.atan2(front.0) as f32;
-    plan.lot(K::House, barn_v, bx, by, map.height(bx, by) - 0.3, barn_turn, 1.2);
+    plan.lot(K::House, barn_model, bx, by, map.height(bx, by) - 0.3, barn_turn, 1.2);
     // The yard's wall on the road side, a gap for the gate.
     for k in 0..4 {
         if k == 1 {

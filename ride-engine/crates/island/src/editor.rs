@@ -5,8 +5,10 @@ use crate::json::Json;
 use world::AeoliaDesign;
 
 /// Landmarks the design places itself; banners, boards and lines follow the segments.
-pub const PLACEABLE_LANDMARKS: [&str; 9] =
-    ["windmill", "lighthouse", "belfry", "chapel", "beacon", "fort", "refuge", "marketHall", "boat"];
+pub const PLACEABLE_LANDMARKS: [&str; 16] = [
+    "windmill", "lighthouse", "belfry", "chapel", "beacon", "fort", "refuge", "marketHall", "boat", "farmCourt", "villageChurch",
+    "waysideCross", "fieldChapel", "castleRuin", "marlCave", "orchard",
+];
 
 #[derive(Clone)]
 pub struct Editor {

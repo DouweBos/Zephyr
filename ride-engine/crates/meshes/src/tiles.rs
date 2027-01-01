@@ -305,6 +305,7 @@ pub fn is_landmark(kind: SceneryKind, variant: u8) -> bool {
     use SceneryKind::*;
     match kind {
         Windmill | Lighthouse | SummitTower | Belfry | Chapel | Beacon | Fort | Refuge | MarketHall => true,
+        VillageChurch | CastleRuin | FarmCourt => true,
         ClimbFeature => variant == crate::place::climb_villages::ClimbFeature::Chapel as u8,
         HarbourProp => variant as usize == crate::place::seafront::FERRIS_WHEEL,
         _ => false,

@@ -172,7 +172,7 @@ pub fn rank(road: &Road, along: f64) -> f64 {
         RoadClass::Lane => 2.0,
     };
     let surface = match road.surface_at(along) {
-        RoadSurface::Asphalt | RoadSurface::Worn => 0.5,
+        RoadSurface::Asphalt | RoadSurface::Worn | RoadSurface::Concrete => 0.5,
         RoadSurface::Bricks | RoadSurface::Cobbles => 0.3,
         _ => 0.0,
     };

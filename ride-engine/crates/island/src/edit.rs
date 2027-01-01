@@ -35,6 +35,7 @@ pub struct RoadSettings {
     pub smoothing: Option<f64>,
     pub patched: Option<bool>,
     pub town: Option<Vec<(f64, f64)>>,
+    pub sunken: Option<Vec<(f64, f64)>>,
     /// The road's surfaces in full, replacing what it had; empty for none.
     pub sectors: Option<Vec<SectorRow>>,
     /// A bridge kind to carry it across the sea on, or "none" to lay it on the ground again.
@@ -102,7 +103,7 @@ pub enum Edit {
     MoveRegionPoint { pick: Pick, index: i64, x: f64, y: f64 },
     InsertRegionPoint { pick: Pick, index: i64, x: f64, y: f64 },
     RemoveRegionPoint { pick: Pick, index: i64 },
-    SetTown { junction: String, kind: String },
+    SetTown { junction: String, kind: String, style: Option<String> },
     RemoveTown { junction: String },
     SetCentre { junction: String, paving: String, metres: f64 },
     AddLandmark { kind: String, name: String, spot: Spot, heading: Option<f64> },
@@ -274,6 +275,7 @@ impl Args<'_> {
             smoothing: self.opt_number("smoothing")?,
             patched: self.opt_bool("patched")?,
             town: self.spans("town")?,
+            sunken: self.spans("sunken")?,
             sectors: self.sectors("sectors")?,
             deck: self.opt_string("deck")?,
             ..Default::default()
@@ -399,7 +401,7 @@ impl Edit {
                 InsertRegionPoint { pick: a.pick("region")?, index: a.integer("index")?, x: a.number("x")?, y: a.number("y")? }
             }
             "remove-region-point" => RemoveRegionPoint { pick: a.pick("region")?, index: a.integer("index")? },
-            "set-town" => SetTown { junction: a.string("junction")?, kind: a.string("kind")? },
+            "set-town" => SetTown { junction: a.string("junction")?, kind: a.string("kind")?, style: a.opt_string("style")? },
             "remove-town" => RemoveTown { junction: a.string("junction")? },
             "set-centre" => {
                 SetCentre { junction: a.string("junction")?, paving: a.string("paving")?, metres: a.number("metres")? }

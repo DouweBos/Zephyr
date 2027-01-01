@@ -19,8 +19,9 @@ fn road_settings() -> Vec<Param> {
         p("smoothing", Integer, "Samples (10 m) the ground under it is averaged over each way (20 if unset)."),
         p("patched", Boolean, "Rough patches, for quiet roads."),
         p("deck", one_of(&["viaduct", "cableStayed", "girder", "causeway", "none"]), "Carry it across the sea on a bridge of this build, at an even grade between its ends (the Summit Bridge); none lays it on the ground."),
-        p("sectors", Sectors, "Its surfaces, [[from, to, surface, name?], …]: shares of it from its start (0 to 1), in order and apart; surface asphalt, worn, cobbles, gravel, bricks or boardwalk; a name makes it a timed sector; replaces what it had, [] for none."),
+        p("sectors", Sectors, "Its surfaces, [[from, to, surface, name?], …]: shares of it from its start (0 to 1), in order and apart; surface asphalt, worn, cobbles, gravel, bricks, boardwalk or concrete; a name makes it a timed sector; replaces what it had, [] for none."),
         p("town", Spans, "Shares of it from its start that run through a town, [[from, to], …] (0 to 1): a boulevard draws red cycle lanes, kerbs and footpaths there and is a main road with grey edge lines elsewhere; [] for none."),
+        p("sunken", Spans, "Shares of it from its start sunk between steep banks with trees meeting overhead, [[from, to], …] (0 to 1): a holle weg, for lanes; [] for none."),
     ]
 }
 
@@ -96,7 +97,7 @@ fn edits() -> Vec<Command> {
             req("road", String, "The road's name."),
             req("from", Number, "Where it starts, a share of the road from its from end, 0 to 1."),
             req("to", Number, "Where it ends, a share, past from."),
-            req("surface", one_of(&["asphalt", "worn", "cobbles", "gravel", "bricks", "boardwalk"]), "What it's laid with."),
+            req("surface", one_of(&["asphalt", "worn", "cobbles", "gravel", "bricks", "boardwalk", "concrete"]), "What it's laid with."),
             p("name", String, "Its name, as a sector the ride times (Cobbler's Wall)."),
         ]),
         command("remove-sector", E, "Take a surface off a road, by its index in the road's sectors (show-road lists them).", vec![
@@ -144,6 +145,7 @@ fn edits() -> Vec<Command> {
         command("set-town", E, "Place a town at a junction, or change its kind; move it with move-junction.", vec![
             req("junction", String, "The junction's id."),
             req("kind", one_of(&TownKind::NAMES), "harbour, market, village or hamlet."),
+            p("style", one_of(&world::design::TownStyle::NAMES), "How it builds: plain, or limburg (vakwerk and marl houses, Limburg farmsteads); kept when unset."),
         ]),
         command("remove-town", E, "Remove the town at a junction.", vec![req("junction", String, "The junction's id.")]),
         command("set-centre", E, "Pave a town's centre round its junction; metres 0 removes it.", vec![
@@ -265,6 +267,7 @@ fn queries() -> Vec<Command> {
             p("span", Number, "Width of the view, km."),
             p("size", Integer, "Width in pixels (800 if unset)."),
             p("highlight", String, "A road or route id to draw over the rest."),
+            p("contours", Number, "Draw a contour line every this many metres of height (none if unset)."),
             p("labels", one_of(&["levels"]), "levels: write each river point's water level beside it."),
         ]),
         command("show-river", Q, "A river's length, fall, levels, width range, banks, flow, structures and the roads crossing it; every river in brief if unset.", vec![

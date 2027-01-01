@@ -2,7 +2,7 @@ import Foundation
 
 /// What a stretch of road is made of: how much it holds the tyres back and how hard it shakes the bike.
 nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Identifiable {
-  case asphalt = 0, worn, cobbles, gravel, bricks, boardwalk
+  case asphalt = 0, worn, cobbles, gravel, bricks, boardwalk, concrete
 
   public var id: UInt8 { rawValue }
 
@@ -14,6 +14,7 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
     case .gravel: "Gravel"
     case .bricks: "Bricks"
     case .boardwalk: "Boardwalk"
+    case .concrete: "Concrete slabs"
     }
   }
 
@@ -25,6 +26,7 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
     case .gravel: "circle.dotted"
     case .bricks: "square.grid.3x2.fill"
     case .boardwalk: "rectangle.split.3x1"
+    case .concrete: "square.split.2x2"
     }
   }
 
@@ -44,7 +46,7 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
     switch self {
     case .gravel: return 2.6
     case .boardwalk: return 6.0
-    case .asphalt, .worn: return main ? halfWidth + 2.7 : halfWidth + 0.3
+    case .asphalt, .worn, .concrete: return main ? halfWidth + 2.7 : halfWidth + 0.3
     case .cobbles, .bricks: return main ? halfWidth + 2.7 : kerbed ? halfWidth + 1.8 : halfWidth + 0.3
     }
   }
@@ -54,7 +56,7 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
   public var crr: Double {
     switch self {
     case .asphalt: 0.004
-    case .boardwalk: 0.005
+    case .boardwalk, .concrete: 0.005
     case .worn: 0.006
     case .bricks: 0.006
     case .cobbles: 0.011
@@ -67,7 +69,7 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
   public var vibrationCrr: Double {
     switch self {
     case .asphalt, .boardwalk: 0
-    case .worn, .bricks, .cobbles, .gravel: crr - RoadSurface.asphalt.crr
+    case .worn, .bricks, .cobbles, .gravel, .concrete: crr - RoadSurface.asphalt.crr
     }
   }
 }

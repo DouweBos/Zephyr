@@ -131,6 +131,9 @@ fn references(d: &AeoliaDesign) -> Vec<Issue> {
                 format!("{} allows {}; past 16% only lanes may go", road.name, percent(road.max_grade)),
             ));
         }
+        if !road.sunken.is_empty() && !matches!(road.road_class, RoadClass::Lane | RoadClass::Country) {
+            out.push(warning("sunken-off-lane", &road.name, format!("{} is sunk between banks, which only lanes and country roads are", road.name)));
+        }
     }
     for row in &d.towns {
         if !known.contains(row[0].as_str()) {
@@ -140,6 +143,9 @@ fn references(d: &AeoliaDesign) -> Vec<Issue> {
     for row in &d.towns {
         if row.len() < 2 || TownKind::named(&row[1]).is_none() {
             out.push(error("town-kind", &row[0], format!("{}'s town kind isn't one of harbour, market, village, hamlet", row[0])));
+        }
+        if row.get(2).is_some_and(|s| world::design::TownStyle::named(s).is_none()) {
+            out.push(error("town-style", &row[0], format!("{}'s town style isn't plain or limburg", row[0])));
         }
     }
     for c in &d.centres {

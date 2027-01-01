@@ -298,6 +298,13 @@ pub fn write_road(s: &RoadSettings, road: &mut Json, renaming: bool) -> R<()> {
             road.put("town", Json::array(t.iter().map(|&(a, b)| Json::numbers(&[a, b])).collect()));
         }
     }
+    if let Some(t) = &s.sunken {
+        if t.is_empty() {
+            road.set("sunken", None);
+        } else {
+            road.put("sunken", Json::array(t.iter().map(|&(a, b)| Json::numbers(&[a, b])).collect()));
+        }
+    }
     Ok(())
 }
 

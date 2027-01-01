@@ -46,7 +46,7 @@ pub fn left(surface: RoadSurface, class: RoadClass) -> &'static [Column; 8] {
     match surface {
         Gravel => &GRAVEL,
         Boardwalk => &BOARDWALK,
-        Asphalt | Worn => tarmac(class),
+        Asphalt | Worn | Concrete => tarmac(class),
         Bricks => match class {
             RoadClass::Boulevard | RoadClass::Main => &PAVED,
             RoadClass::Country | RoadClass::Polder => &LANE_KERBED,
@@ -102,8 +102,17 @@ pub fn blended(road: &Road, along: f64) -> Vec<Column> {
         .collect()
 }
 
+/// The first of the class slots concrete slabs are packed in, as road.wgsl reads them.
+pub const CONCRETE_CLASS: i64 = 9;
+
 /// uv.x for a vertex: the offset across (clamped to the road's width) plus 20 per surface and 160 per class.
 pub fn packed_u(offset: f64, surface: RoadSurface, class: RoadClass) -> f32 {
     use world::swift::{smax, smin};
-    (smax(-9.5, smin(9.5, offset)) + 20.0 * (surface as u8 as i64 + 8 * class.index() as i64) as f64) as f32
+    // Concrete has no surface slot of its own (6 and 7 are the junction patch and its paint): it's packed as asphalt
+    // in the classes past the last, CONCRETE_CLASS on.
+    let (slot, class) = match surface {
+        RoadSurface::Concrete => (0, CONCRETE_CLASS + class.index() as i64),
+        _ => (surface as u8 as i64, class.index() as i64),
+    };
+    (smax(-9.5, smin(9.5, offset)) + 20.0 * (slot + 8 * class) as f64) as f32
 }

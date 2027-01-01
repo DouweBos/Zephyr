@@ -27,6 +27,8 @@ impl RoadFeel {
         match surface {
             RoadSurface::Asphalt => 0.0,
             RoadSurface::Worn => 15.0,
+            // The slabs' joints knock every few metres, gentler than rough tar.
+            RoadSurface::Concrete => 10.0,
             RoadSurface::Bricks => 20.0,
             RoadSurface::Boardwalk | RoadSurface::Gravel => 25.0,
             RoadSurface::Cobbles => 55.0,
@@ -62,6 +64,7 @@ pub mod tacx_neo {
             RoadSurface::Gravel => 7,
             RoadSurface::Bricks => 5,
             RoadSurface::Boardwalk => 9,
+            RoadSurface::Concrete => 5,
         }
     }
 

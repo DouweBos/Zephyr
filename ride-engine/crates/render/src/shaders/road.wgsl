@@ -2,7 +2,8 @@
 // bricks and planks drawn, joints fading before they could shimmer. UV.x metres across (signed) + 20 per surface (0
 // asphalt, 1 rough, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) + 160 per class (0 boulevard, 1 country, 2 lane, 3 pass,
 // 4 coast, 5 dyke, 6 polder, 7 main: a boulevard out of town, 8 gate: a main road through a portal gate, its centre line
-// solid so it runs on unbroken into the far side); UV.y metres along.
+// solid so it runs on unbroken into the far side); UV.y metres along. Concrete slabs are asphalt's slot in classes 9 on
+// (meshes `road_profile::CONCRETE_CLASS`), and a junction patch's paving 6.
 
 const ASPHALT = vec3<f32>(0.0540, 0.0590, 0.0720);
 const ASPHALT_PATCH = vec3<f32>(0.0440, 0.0462, 0.0530);
@@ -113,6 +114,15 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         kind = cls;
         cls = 1;
     }
+    var concrete = false;
+    if (junction_patch && kind == 6) {
+        kind = 0;
+        concrete = true;
+    }
+    if (!junction_patch && !painted && cls >= 9) {
+        cls -= 9;
+        concrete = true;
+    }
     if (junction_patch || painted) {
         x = in.world.x;
         along = -in.world.z;
@@ -161,7 +171,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     var rough = 0.82 - 0.12 * tracks;
     let wear = noise(rp * 0.6);
     let paved = (kind == 0 || kind == 1 || kind == 4) && !junction_patch;
-    if (kind <= 1 && across < hw) {
+    if (kind <= 1 && across < hw && !concrete) {
         // Repairs: patches of newer, darker tar with wandering, feathered edges.
         let half_lane = lane_w * 0.5;
         let pcell = floor(vec2<f32>(along / 7.0, (x + 10.0) / half_lane));
@@ -211,7 +221,27 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         rough = 0.9;
     }
 
-    if (kind == 4 && across < hw - 0.06) {
+    if (concrete && across < hw + 0.05) {
+        // Concrete slabs (betonplaten): pale weathered slabs 4.5 m long, split down the middle, tar in the joints,
+        // each slab its own shade with lichen and tyre grime, chipped at the edges and grass in the outer joints.
+        let cell = vec2<f32>(floor(along / 4.5), select(sign(x), floor(x / 3.0), junction_patch));
+        let fa = fract(along / 4.5) * 4.5;
+        let joint_d = min(min(fa, 4.5 - fa), select(abs(x), abs(fract(x / 3.0) - 0.5) * 3.0 + 9.0, junction_patch));
+        let k = fade(px, 0.5);
+        let joint = (1.0 - smoothstep(0.012, 0.03 + px, joint_d)) * k;
+        let shade = mix(0.86, 1.08, hash(cell + 41.0));
+        var slab = CONCRETE * 0.72 * shade * mix(0.92, 1.05, noise(rp * 0.35));
+        let lichen = smoothstep(0.62, 0.8, noise(rp * 0.9 + hash(cell) * 9.0)) * 0.35;
+        slab = mix(slab, slab * vec3<f32>(0.86, 0.9, 0.74), lichen);
+        slab *= 1.0 - 0.12 * tracks;
+        let chip = smoothstep(0.25, 0.0, hw - across) * smoothstep(0.55, 0.75, noise(vec2<f32>(along * 1.3, x * 2.0)));
+        slab = mix(slab, VERGE_GREEN * 1.2, chip * 0.7);
+        let grassy = smoothstep(0.55, 0.8, noise(vec2<f32>(along * 0.2, x * 0.5))) * smoothstep(1.2, 2.2, across);
+        albedo = mix(slab, mix(ASPHALT * 0.7, VERGE_GREEN, grassy), joint);
+        albedo = paint_strokes(albedo, rp, px * 4.0);
+        nmap = mix(flat_n, normalize(vec3<f32>(0.0, (fa - 2.25) * 0.01, 1.0)) * 0.5 + 0.5, close);
+        rough = mix(0.88, 0.95, joint) - 0.06 * tracks;
+    } else if (kind == 4 && across < hw - 0.06) {
         // Bricks: klinkers in one warm colour, each a shade off its neighbours, the joints only a hint.
         let b = units(vec2<f32>(along, x), vec2<f32>(0.21, 0.1), 0.012, 0.0, px);
         let near_bricks = 1.0 - smoothstep(6.0, 18.0, dist);

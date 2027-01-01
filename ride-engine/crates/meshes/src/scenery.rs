@@ -26,29 +26,34 @@ pub enum SceneryKind {
     Portal, PortalVeil,
     /// A lock's chamber wall modules (plain, bollard, ladder), its gate leaves and its keeper's house (`place::river_works`).
     LockWall, LockGate, LockHouse,
+    /// Heuvelland's landmarks (`place::heuvelland`): a carrée farm, a marl church, a wayside cross (0) or field chapel
+    /// (1), a castle ruin and a marl cave's mouth.
+    FarmCourt, VillageChurch, WaysideCross, CastleRuin, MarlCave,
 }
 
 /// The kinds by WorldLink byte as the asset files' sidecars name them (`"replaces": "climbHouse-2"`).
-pub const KIND_NAMES: [&str; 64] = [
+pub const KIND_NAMES: [&str; 69] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
     "snowPole", "vineBlock", "tussock", "pool", "fan", "cow", "sheep", "sailboat", "flag", "bunting", "sails", "horse", "digit",
     "climbHouse", "farClimbHouse", "climbFeature", "snowBank", "serac", "harbourProp", "harbourLight", "seaLane", "birds",
     "kerbStone", "gatewayPost", "bollard", "nameSign", "portal", "portalVeil", "lockWall", "lockGate", "lockHouse",
+    "farmCourt", "villageChurch", "waysideCross", "castleRuin", "marlCave",
 ];
 
 impl SceneryKind {
     /// The kind for its WorldLink byte.
     pub fn from_raw(raw: u8) -> Option<SceneryKind> {
         use SceneryKind::*;
-        const ALL: [SceneryKind; 64] = [
+        const ALL: [SceneryKind; 69] = [
             Broadleaf, Shrub, Conifer, Poplar, Rock, House, Windmill, Lighthouse, LampPost, StoneWall, Railing, KmMarker,
             HairpinSign, SummitTower, Pier, Deck, Pylon, Cable, Belfry, Chapel, Beacon, Fort, Refuge, MarketHall, SprintBanner,
             ClimbBanner, Boat, FarHouse, SegmentBoard, StartLine, FinishLine, Quay, Parapet, SnowPole, VineBlock, Tussock, Pool,
             Fan, Cow, Sheep, Sailboat, Flag, Bunting, Sails, Horse, Digit, ClimbHouse, FarClimbHouse, ClimbFeature, SnowBank,
             Serac, HarbourProp, HarbourLight, SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign, Portal, PortalVeil,
             LockWall, LockGate, LockHouse,
+            FarmCourt, VillageChurch, WaysideCross, CastleRuin, MarlCave,
         ];
         ALL.get(raw as usize).copied()
     }

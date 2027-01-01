@@ -353,8 +353,12 @@ pub fn edge(packing: f32, u: f32) -> f32 {
     let surface = ((packing + 10.0) / 20.0).floor();
     let x = u - 20.0 * surface;
     let across = x.abs();
-    let class = ((surface + 0.5) / 8.0).floor() as i32;
+    let mut class = ((surface + 0.5) / 8.0).floor() as i32;
     let kind = (surface.rem_euclid(8.0) + 0.5) as i32;
+    // Concrete slabs are packed as asphalt past the last class (meshes `road_profile::CONCRETE_CLASS`).
+    if class >= 9 && kind < 6 {
+        class -= 9;
+    }
     let hw = [4.6, 3.0, 2.1, 2.9, 3.3, 2.9, 3.0, 4.6][class.clamp(0, 7) as usize];
     // Junction patches (6) and their paint (7) are hard all across.
     if class == 0 || kind >= 5 || ((class == 1 || class == 6 || class == 7) && (kind == 2 || kind == 4)) {

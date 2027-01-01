@@ -440,13 +440,24 @@ fn landmark_model(kind: L) -> (K, usize) {
         L::StartLine => (K::StartLine, LINE_SPANS.len()),
         L::FinishLine => (K::FinishLine, LINE_SPANS.len()),
         L::KilometreBoard => (K::KmMarker, 1),
+        L::FarmCourt => (K::FarmCourt, 1),
+        L::VillageChurch => (K::VillageChurch, 1),
+        L::WaysideCross => (K::WaysideCross, 1),
+        L::FieldChapel => (K::WaysideCross, 2),
+        L::CastleRuin => (K::CastleRuin, 1),
+        L::MarlCave => (K::MarlCave, 1),
+        // An orchard is trees, planted by `heuvelland::orchard`, not a model of its own.
+        L::Orchard => (K::Broadleaf, 0),
     }
 }
 
 /// The landmarks ZephyrKit places, with the kilometre stones' numbers and the lighthouse's rocks.
 pub fn landmarks(key: TileKey, w: &World, out: &mut TileScenery) {
     let marks = w.landmarks();
-    for mark in marks.iter().filter(|m| in_tile(key, m.x, m.y)) {
+    for mark in marks.iter().filter(|m| m.kind == L::Orchard) {
+        crate::place::heuvelland::orchard(key, mark, w, out);
+    }
+    for mark in marks.iter().filter(|m| in_tile(key, m.x, m.y) && m.kind != L::Orchard) {
         let (kind, variants) = landmark_model(mark.kind);
         let variant = (variants - 1).min(landmark_variant(mark));
         let h = if mark.kind == L::Boat {
@@ -495,6 +506,7 @@ pub const LANE_ARCH_M: f64 = 3.5;
 pub fn landmark_variant(mark: &Landmark) -> usize {
     match mark.kind {
         L::SegmentBoard => BOARD_METRES.iter().position(|&m| m == mark.metres_to_go).unwrap_or(0),
+        L::FieldChapel => 1,
         L::StartLine | L::FinishLine => {
             let span = mark.span_m as f32;
             let mut best = 0;

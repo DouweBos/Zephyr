@@ -55,6 +55,9 @@ pub fn render(editor: &Editor, args: &Json) -> R<(Vec<u8>, Json)> {
     let mut canvas = Canvas::new(w, h);
     ground(&preview, &view, &mut canvas);
     rivers(&preview, &view, args.str_at("labels") == Some("levels"), &mut canvas);
+    if let Some(step) = args.get("contours").and_then(|v| v.as_num()).filter(|s| *s > 0.0) {
+        contours(&preview, &view, step, &mut canvas);
+    }
     overlay(&preview, &view, args.str_at("highlight"), &mut canvas);
     let mut image = image::RgbaImage::new(w as u32, h as u32);
     for (k, px) in image.pixels_mut().enumerate() {
@@ -134,6 +137,30 @@ fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
                 }
             };
             *out = c;
+        }
+    });
+}
+
+/// A dark line wherever the ground crosses a multiple of `step` metres, every fifth darker.
+fn contours(p: &Preview, view: &View, step: f64, canvas: &mut Canvas) {
+    let (w, mpp) = (view.width, view.mpp());
+    canvas.pixels.par_chunks_mut(w).enumerate().for_each(|(row, line)| {
+        let y = view.max_y - (row as f64 + 0.5) * mpp;
+        for (column, out) in line.iter_mut().enumerate() {
+            let x = view.min_x + (column as f64 + 0.5) * mpp;
+            let g = p.ground(x, y);
+            if g < SEA_LEVEL {
+                continue;
+            }
+            let band = (g / step).floor();
+            let crosses = [(mpp, 0.0), (0.0, mpp)].iter().find_map(|&(dx, dy)| {
+                let n = (p.ground(x + dx, y + dy) / step).floor();
+                (n != band).then_some(n.max(band))
+            });
+            if let Some(n) = crosses {
+                let k = if (n as i64).rem_euclid(5) == 0 { 0.35 } else { 0.65 };
+                *out = [out[0] * k, out[1] * k, out[2] * k];
+            }
         }
     });
 }

@@ -93,6 +93,7 @@ impl Edit {
             put("patched", st.patched.map(Json::bool));
             put("deck", str(&st.deck));
             put("town", st.town.as_ref().map(|t| Json::array(t.iter().map(|&(a, b)| Json::numbers(&[a, b])).collect())));
+            put("sunken", st.sunken.as_ref().map(|t| Json::array(t.iter().map(|&(a, b)| Json::numbers(&[a, b])).collect())));
             put("sectors", st.sectors.as_ref().map(|s| crate::sectors::to_json(s)));
         };
         let region = |put: &mut dyn FnMut(&str, Option<Json>), st: &RegionSettings| {
@@ -194,9 +195,12 @@ impl Edit {
                 put("region", pick(p));
                 put("index", i(*index));
             }
-            SetTown { junction, kind } => {
+            SetTown { junction, kind, style } => {
                 put("junction", s(junction));
                 put("kind", s(kind));
+                if let Some(style) = style {
+                    put("style", s(style));
+                }
             }
             RemoveTown { junction } => put("junction", s(junction)),
             SetCentre { junction, paving, metres } => {

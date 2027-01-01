@@ -30,6 +30,9 @@ pub const TAIL: (f64, f64) = (24.0, 40.0);
 pub const STEEP_CREST: (f64, f64) = (ASPHALT_VERGE + 1.2, ASPHALT_VERGE + 5.2);
 /// `RoadSurface::Asphalt.verge_m(ROAD_HALF_WIDTH)`: a main road's verge.
 const ASPHALT_VERGE: f64 = crate::road::ROAD_HALF_WIDTH + 2.7;
+/// A sunken lane's (holle weg's) banks: steep loess faces from just past the verge, about this high, on both sides.
+pub const SUNKEN_FACE: (f64, f64) = (ASPHALT_VERGE + 0.3, ASPHALT_VERGE + 3.4);
+pub const SUNKEN_M: f64 = 4.6;
 pub const POLDER_M: f64 = 1.3;
 pub const HILL_M: f64 = 4.4;
 pub const DITCH_TOP: (f64, f64) = (SHOULDER_M + 0.8, SHOULDER_M + 4.4);
@@ -131,6 +134,9 @@ impl RoadBanks {
     /// wall applies there (0 to 1).
     pub fn bank(&self, land: &AeoliaLand, x: f64, y: f64, road: &RoadHit, class: RoadClass, raw: f64, on_climb: bool) -> (f64, f64) {
         let side = road.roadside_m();
+        if road.sunken && !road.bridge {
+            return self.sunken_bank(x, y, side);
+        }
         if !(side > STEEP_CREST.0 && side < TAIL.1 && !road.bridge && road.surface != RoadSurface::Boardwalk) {
             return (0.0, 0.0);
         }
@@ -157,6 +163,18 @@ impl RoadBanks {
         let across = smoothstep(from, to, side) * smoothstep(TAIL.1, TAIL.0, side);
         let w = amount * (1.0 - bare) * (1.0 - polder * (1.0 - Self::ditch_clear(x, y)));
         (height * across * w * berm * uphill - dip, w * (1.0 - polder))
+    }
+
+    /// A holle weg's bank: a steep face either side rising to about 5 m, its top held out past the trees on it, easing
+    /// off at junctions and towns as every bank does.
+    fn sunken_bank(&self, x: f64, y: f64, side: f64) -> (f64, f64) {
+        if !(side > SUNKEN_FACE.0 && side < TAIL.1) {
+            return (0.0, 0.0);
+        }
+        let height = SUNKEN_M * (0.85 + 0.3 * noise::value(x / 38.0, y / 38.0, 0x401E));
+        let across = smoothstep(SUNKEN_FACE.0, SUNKEN_FACE.1, side) * smoothstep(TAIL.1, TAIL.0, side);
+        let open = self.open(x, y);
+        (height * across * open, open)
     }
 
     /// The ditches' grid in the polder (every 70 m east and 210 m north): a bank stops where one passes under the road.

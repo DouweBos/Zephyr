@@ -10,7 +10,7 @@ use crate::simd::PI;
 use crate::tiles::TileKey;
 use crate::World;
 use std::sync::Arc;
-use world::design::TownKind;
+use world::design::{TownKind, TownStyle};
 
 /// Where houses stand: Aeolia's towns, and the climb islands' villages round their feet.
 #[derive(Clone, Copy, Debug)]
@@ -20,11 +20,25 @@ pub struct Settlement {
     pub kind: TownKind,
     pub core_m: f64,
     pub spread_m: f64,
+    pub style: TownStyle,
 }
 
 /// The detached houses' footprints, (width, length) (`Scenery.houseStyles`).
 pub const HOUSE_STYLES: [(f32, f32); 6] = [(7.0, 10.0), (8.0, 7.0), (6.5, 12.0), (7.5, 9.0), (6.0, 9.0), (12.0, 16.0)];
 const COTTAGES: [usize; 2] = [2, 4];
+/// Limburg's houses (`town_style`), each with its (width, length): a vakwerk house, a long vakwerk cottage with its
+/// barn end, and a marl cottage, built on the lots of the village house, the long cottage and the cottage.
+pub const LIMBURG_HOUSES: [(usize, (f32, f32)); 3] = [(16, (7.0, 10.0)), (17, (6.5, 12.0)), (18, (6.0, 9.0))];
+
+/// The Limburg house standing in for a plain one on the same lot.
+pub fn limburg_house(variant: usize, pick: u64) -> usize {
+    match variant {
+        0 | 3 => 16,
+        2 | 5 => 17,
+        1 | 4 => 18,
+        _ => LIMBURG_HOUSES[(pick % 3) as usize].0,
+    }
+}
 pub const WAREHOUSE: usize = 5;
 /// The terraced town houses' (frontage, café tables), all 10 m deep (`Scenery.townHouseStyles`).
 pub const TOWN_HOUSE_STYLES: [(f32, bool); 10] = [
@@ -44,10 +58,10 @@ pub fn settlements(w: &World) -> Arc<Vec<Settlement>> {
             .filter(|j| !tops.contains(&j.id))
             .filter_map(|j| {
                 if let Some(town) = map.towns.iter().find(|t| t.junction == j.id) {
-                    return Some(Settlement { x: j.x, y: j.y, kind: town.kind, core_m: town.core_m(), spread_m: town.spread_m() });
+                    return Some(Settlement { x: j.x, y: j.y, kind: town.kind, core_m: town.core_m(), spread_m: town.spread_m(), style: town.style });
                 }
                 // The col, the beacon and the lighthouse stand alone; the islands' feet keep a village.
-                feet.contains(&j.id).then_some(Settlement { x: j.x, y: j.y, kind: TownKind::Village, core_m: 0.0, spread_m: 420.0 })
+                feet.contains(&j.id).then_some(Settlement { x: j.x, y: j.y, kind: TownKind::Village, core_m: 0.0, spread_m: 420.0, style: TownStyle::Plain })
             })
             .collect()
     })
@@ -114,6 +128,7 @@ pub fn villages(key: TileKey, w: &World, rng: &mut SeededRandom, out: &mut TileS
                 continue;
             }
             let variant = scattered_house(town.kind, pick);
+            let variant = if town.style == TownStyle::Limburg { limburg_house(variant, pick as u64) } else { variant };
             let transform = place(x, y, w.map.height(x, y) - 0.3, road.heading as f32 + PI / 2.0, 1.0);
             out.place(K::House, variant, transform);
         }

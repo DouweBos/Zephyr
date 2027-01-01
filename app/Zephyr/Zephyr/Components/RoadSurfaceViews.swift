@@ -17,6 +17,7 @@ extension RoadSurface {
         case .gravel: Theme.World.paint(.sand)
         case .bricks: Theme.World.paint(.brick)
         case .boardwalk: Theme.World.paint(.dirt)
+        case .concrete: Theme.World.paint(.roadLine)
         }
     }
 }

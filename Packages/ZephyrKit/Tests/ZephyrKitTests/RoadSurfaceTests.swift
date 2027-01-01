@@ -20,7 +20,8 @@ struct RoadSurfaceTests {
 
   @Test func theIslandHasEverySurface() {
     let laid = Set(world.roads.flatMap { $0.surfaces.map(\.surface) })
-    #expect(laid == Set(RoadSurface.allCases))
+    // The frozen design predates Heuvelland's concrete slabs (`heuvelland.rs#the_plateau_lanes_are_concrete_slabs`).
+    #expect(laid.union([.concrete]) == Set(RoadSurface.allCases))
     let canal = world.roads.first { $0.name == "Cobbler's Wall" }
     let wall = canal?.surfaces.first { $0.name == "Cobbler's Wall" }
     #expect(wall?.surface == .cobbles)

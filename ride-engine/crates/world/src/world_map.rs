@@ -56,6 +56,8 @@ pub struct RoadHit {
     pub along_m: f64,
     /// How much further out the verge begins here for a fietspad beside the road (a polder road's right side).
     pub path_verge_m: f64,
+    /// In a sunken lane (a holle weg) between steep banks.
+    pub sunken: bool,
 }
 
 impl RoadHit {
@@ -226,6 +228,7 @@ impl WorldMap {
                     bridge: road.is_bridge(along),
                     along_m: along,
                     path_verge_m: road.path_verge_m(along, side),
+                    sunken: road.stretch(along).is_some_and(|s| s.sunken),
                 });
             }
         }

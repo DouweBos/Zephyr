@@ -20,7 +20,7 @@ pub fn look(road: &Road, along: f64) -> Look {
 pub fn kerbed(look: Look) -> bool {
     let (surface, class) = look;
     match surface {
-        RoadSurface::Gravel | RoadSurface::Boardwalk => false,
+        RoadSurface::Gravel | RoadSurface::Boardwalk | RoadSurface::Concrete => false,
         RoadSurface::Asphalt | RoadSurface::Worn => class == RoadClass::Boulevard,
         RoadSurface::Bricks | RoadSurface::Cobbles => matches!(class, RoadClass::Boulevard | RoadClass::Main | RoadClass::Country | RoadClass::Polder),
     }
@@ -28,7 +28,7 @@ pub fn kerbed(look: Look) -> bool {
 
 /// The piece type for a change from `a` to `b` (either way round).
 pub fn classify(a: Look, b: Look) -> ChangeKind {
-    let tar = |l: Look| matches!(l.0, RoadSurface::Asphalt | RoadSurface::Worn);
+    let tar = |l: Look| matches!(l.0, RoadSurface::Asphalt | RoadSurface::Worn | RoadSurface::Concrete);
     if a.0 == RoadSurface::Boardwalk || b.0 == RoadSurface::Boardwalk {
         ChangeKind::BridgeApproach
     } else if a.0 == RoadSurface::Gravel || b.0 == RoadSurface::Gravel {

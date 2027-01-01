@@ -1,11 +1,12 @@
 //! Places where roads meet and people live (ZephyrKit `Town`).
 
-use crate::design::{AeoliaDesign, TownKind};
+use crate::design::{AeoliaDesign, TownKind, TownStyle};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Town {
     pub junction: String,
     pub kind: TownKind,
+    pub style: TownStyle,
 }
 
 impl Town {
@@ -26,6 +27,6 @@ impl Town {
 
     /// The design's towns; the col, the beacon and the lighthouse stand alone.
     pub fn all(design: &AeoliaDesign) -> Vec<Town> {
-        design.town_list().into_iter().map(|(junction, kind)| Town { junction, kind }).collect()
+        design.town_list().into_iter().map(|(junction, kind)| Town { style: design.town_style(&junction), junction, kind }).collect()
     }
 }

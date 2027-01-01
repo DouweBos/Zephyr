@@ -52,7 +52,7 @@ pub fn places_file(w: &World) -> PlacesFile {
 pub fn towns(p: &PlacesFile) -> Result<Vec<towns::Town>, String> {
     p.towns
         .iter()
-        .map(|t| Ok(towns::Town { junction: t.junction.clone(), kind: TownKind::named(&t.kind).ok_or(format!("no town kind {}", t.kind))? }))
+        .map(|t| Ok(towns::Town { junction: t.junction.clone(), kind: TownKind::named(&t.kind).ok_or(format!("no town kind {}", t.kind))?, style: Default::default() }))
         .collect()
 }
 

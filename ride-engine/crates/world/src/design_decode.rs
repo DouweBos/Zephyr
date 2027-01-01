@@ -100,6 +100,16 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
             town.push((num(&row[0], at)?, num(&row[1], at)?));
         }
     }
+    let mut sunken = vec![];
+    if let Some(rows) = opt(v, "sunken").and_then(Value::as_array) {
+        for row in rows {
+            let row = array(row, at)?;
+            if row.len() != 2 {
+                return Err(format!("{at}: a sunken stretch is [from, to]"));
+            }
+            sunken.push((num(&row[0], at)?, num(&row[1], at)?));
+        }
+    }
     let follow = match opt(v, "follow") {
         Some(f) => {
             object(f, at)?;
@@ -126,6 +136,7 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
         reach: opt_num(v, "reach", at)?,
         sectors,
         town,
+        sunken,
         patched: opt(v, "patched").map(|b| b.as_bool().ok_or(format!("{at}: patched is true or false"))).transpose()?.unwrap_or(false),
         follow,
         deck: match opt_str(v, "deck", at)? {
@@ -300,5 +311,10 @@ impl AeoliaDesign {
     /// The towns the design names, by junction; rows with an unknown kind are left out, as the world leaves them.
     pub fn town_list(&self) -> Vec<(String, TownKind)> {
         self.towns.iter().filter(|r| r.len() > 1).filter_map(|r| TownKind::named(&r[1]).map(|k| (r[0].clone(), k))).collect()
+    }
+
+    /// A town's style, its row's third entry (plain when unset).
+    pub fn town_style(&self, junction: &str) -> crate::design::TownStyle {
+        self.towns.iter().find(|r| r.first().is_some_and(|j| j == junction)).and_then(|r| r.get(2)).and_then(|s| crate::design::TownStyle::named(s)).unwrap_or_default()
     }
 }

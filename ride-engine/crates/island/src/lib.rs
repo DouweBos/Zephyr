@@ -23,7 +23,7 @@ pub mod preview;
 pub mod queries;
 pub mod rebake;
 pub mod sectors;
-mod render;
+pub mod render;
 mod river_apply;
 mod river_checks;
 pub mod river_edit;

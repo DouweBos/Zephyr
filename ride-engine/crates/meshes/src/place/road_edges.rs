@@ -20,6 +20,9 @@ pub const BEND_CLEAR_TURN: f64 = 1.0 / 55.0;
 
 /// Edges along every road in the tile, by its class.
 pub fn road_edges(key: TileKey, w: &World, out: &mut TileScenery) {
+    for road in w.map.roads.iter().filter(|r| r.surfaces.iter().any(|s| s.sunken)) {
+        crate::place::heuvelland::sunken_canopy(road, key, w, out);
+    }
     for road in w.map.roads.iter().filter(|r| r.road_class != RoadClass::Boulevard && r.road_class != RoadClass::Country) {
         let island = w.map.islands.iter().find(|i| road.from == i.foot_junction() || road.to == i.top_junction());
         match road.road_class {

@@ -8,7 +8,7 @@
 use crate::place::common::drawn_point;
 use crate::place::region::{cell_hash, unit};
 use crate::place::scenery::{in_tile, on_the_shore, slope_at, BROADLEAF};
-use crate::place::town::{settlements, Settlement, FIRST_TOWN_HOUSE, HOUSE_STYLES, TOWN_HOUSE_DEPTH, TOWN_HOUSE_STYLES, WAREHOUSE};
+use crate::place::town::{settlements, Settlement, FIRST_TOWN_HOUSE, HOUSE_STYLES, LIMBURG_HOUSES, TOWN_HOUSE_DEPTH, TOWN_HOUSE_STYLES, WAREHOUSE};
 use crate::scenery::{SceneryKind as K, TileScenery};
 use crate::simd::PI;
 use crate::tiles::TileKey;
@@ -16,7 +16,7 @@ use crate::World;
 use super::town_yards;
 use std::collections::HashMap;
 use std::sync::Arc;
-use world::design::TownKind;
+use world::design::{TownKind, TownStyle};
 use world::road::Road;
 use world::route::SPACING;
 
@@ -298,8 +298,14 @@ fn terrace(s: &mut Side, w: &World, plan: &mut Plan) {
             frontage = HOUSE_STYLES[variant].1 as f64;
             depth = HOUSE_STYLES[variant].0 as f64;
         }
+        // A Limburg village's street is lined with its own houses, vakwerk and marl, a couple of metres apart.
+        if s.town.is_some_and(|t| t.style == TownStyle::Limburg) {
+            let (v, (width, length)) = LIMBURG_HOUSES[(hash / 11 % LIMBURG_HOUSES.len() as u64) as usize];
+            (variant, frontage, depth) = (v, length as f64, width as f64);
+            gap = 1.0 + unit(hash, 2) * 3.0;
+        }
         // A hamlet's houses stand apart behind front gardens.
-        if kind == TownKind::Hamlet {
+        if kind == TownKind::Hamlet && variant < 16 {
             variant = BACK_HOUSES[(hash / 7 % BACK_HOUSES.len() as u64) as usize];
             frontage = HOUSE_STYLES[variant].1 as f64;
             depth = HOUSE_STYLES[variant].0 as f64;
@@ -314,7 +320,7 @@ fn terrace(s: &mut Side, w: &World, plan: &mut Plan) {
         let hw = road.half_width_at(at);
         let lane = hw < 4.0;
         // Café tables stand out on the pavement of the main streets only.
-        if lane && variant >= FIRST_TOWN_HOUSE && TOWN_HOUSE_STYLES[variant - FIRST_TOWN_HOUSE].1 {
+        if lane && TOWN_HOUSE_STYLES.get(variant.wrapping_sub(FIRST_TOWN_HOUSE)).is_some_and(|s| s.1) {
             variant = FIRST_TOWN_HOUSE;
         }
         // Fronts stand back from the paving's edge, a paved shoulder's included.
@@ -402,7 +408,11 @@ fn back_row(s: &mut Side, row: usize, w: &World, plan: &mut Plan) {
     while metres < end {
         k += 1;
         let hash = cell_hash(road.id as i64 * 1009 + row as i64 * 17 + if side > 0.0 { 0 } else { 5 }, k);
-        let (variant, frontage, depth, gap) = if terraced {
+        let limburg = town.style == TownStyle::Limburg;
+        let (variant, frontage, depth, gap) = if limburg {
+            let (v, (width, length)) = LIMBURG_HOUSES[(hash % LIMBURG_HOUSES.len() as u64) as usize];
+            (v, length as f64, width as f64, 2.0 + unit(hash, 2) * 4.0)
+        } else if terraced {
             let pick = (hash % TOWN_HOUSE_STYLES.len() as u64) as usize;
             let (front, _) = TOWN_HOUSE_STYLES[pick];
             (FIRST_TOWN_HOUSE + pick, front as f64, TOWN_HOUSE_DEPTH as f64, 0.04)
