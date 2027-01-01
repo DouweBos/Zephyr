@@ -1,7 +1,7 @@
 // Ride/RideSound.swift
 // Zephyr
 //
-// The ride's sound: ZephyrKit's synth (freewheel, drivetrain, tyres by surface, wind, the country, crowds, chimes)
+// The ride's sound: ZephyrKit's synth (freewheel, drivetrain, tyres by surface, wind, the country, crowds, chimes, a tunnel's echo)
 // with the CC0 recordings in Ride/Sounds layered in, played through an AVAudioEngine, its levels read from the ride
 // ten times a second. Plays on the device riding; the iPhone remote stays silent.
 
@@ -13,6 +13,8 @@ import ZephyrKit
 @MainActor
 final class RideSound: @unchecked Sendable {
     private let engine = AVAudioEngine()
+    /// A tunnel's echo over the whole mix, dry outside (`SoundLevels.reverb`).
+    private let reverb = AVAudioUnitReverb()
     private let synth: SoundSynth
     private var ambience = Ambience.fields
     private var ambienceAt = Date.distantPast
@@ -40,7 +42,11 @@ final class RideSound: @unchecked Sendable {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: synth.sampleRate, channels: 2) else { return }
         let node = Self.sourceNode(synth, format: format)
         engine.attach(node)
-        engine.connect(node, to: engine.mainMixerNode, format: format)
+        engine.attach(reverb)
+        reverb.loadFactoryPreset(.largeChamber)
+        reverb.wetDryMix = 0
+        engine.connect(node, to: reverb, format: format)
+        engine.connect(reverb, to: engine.mainMixerNode, format: format)
         try? engine.start()
         // Decoded off the main actor; each layer stays synthesized until its recording is in.
         Task.detached(priority: .utility) { [synth] in Self.loadRecordings(into: synth) }
@@ -82,11 +88,19 @@ final class RideSound: @unchecked Sendable {
         let input = Soundscape.Input(speed: ride.speed, cadence: riding ? ride.metrics.cadence ?? 0 : 0,
                                      power: riding ? ride.metrics.power ?? 0 : 0, surface: ride.surface, ambience: ambience,
                                      atmosphere: ride.atmosphere, crowd: Soundscape.crowd(on: ride.route, at: ride.distance),
-                                     townSquare: WorldLife.townSquare(x: here.x, y: here.y), paused: !riding)
-        synth.set(Soundscape.levels(input))
+                                     townSquare: WorldLife.townSquare(x: here.x, y: here.y),
+                                     tunnel: Soundscape.tunnel(on: ride.route, at: ride.distance), paused: !riding)
+        let levels = Soundscape.levels(input)
+        synth.set(levels)
+        reverb.wetDryMix = Float(levels.reverb * Self.tunnelWetPercent)
         synth.setVolume(ride.conditions.volume, mode: ride.conditions.sound)
         for cue in ride.takeCues() { synth.cue(cue) }
     }
+}
+
+extension RideSound {
+    /// The reverb's wet share deep in a tunnel, percent: the bore's echo under the bike, not a cathedral.
+    nonisolated static let tunnelWetPercent = 35.0
 }
 
 extension View {

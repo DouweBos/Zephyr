@@ -2,7 +2,7 @@
 // Zephyr
 //
 // The minimap's ground and lines from the ride engine (ride_engine_minimap_*): land and sea painted from the world the
-// ride draws, each climb's island where the engine moors it, and its roads, junctions and towns.
+// ride draws, each climb's island where the engine moors it, and its roads, junctions, towns and tunnels.
 
 import CoreGraphics
 import Foundation
@@ -17,6 +17,8 @@ nonisolated enum EngineMinimap {
         var roads: [[CGPoint]] = []
         var junctions: [CGPoint] = []
         var towns: [Town] = []
+        /// Each tunnel's stretch of its road, portal to portal, for the map to dash.
+        var tunnels: [[CGPoint]] = []
     }
 
     /// Which world the engine draws: it changes when imported islands are moored and the world is built again.
@@ -56,9 +58,12 @@ nonisolated enum EngineMinimap {
     static func features() -> Features {
         guard EngineRoutes.loadDesign(), let text = ride_engine_minimap_features(),
               let json = try? JSONSerialization.jsonObject(with: Data(String(cString: text).utf8)) as? [String: Any] else { return Features() }
-        let roads = (json["roads"] as? [[NSNumber]] ?? []).map { flat in
-            stride(from: 0, to: flat.count - 1, by: 2).map { CGPoint(x: flat[$0].doubleValue, y: flat[$0 + 1].doubleValue) }
+        let lines = { (key: String) in
+            (json[key] as? [[NSNumber]] ?? []).map { flat in
+                stride(from: 0, to: flat.count - 1, by: 2).map { CGPoint(x: flat[$0].doubleValue, y: flat[$0 + 1].doubleValue) }
+            }
         }
+        let roads = lines("roads")
         let junctions = (json["junctions"] as? [[NSNumber]] ?? []).compactMap { p in
             p.count == 2 ? CGPoint(x: p[0].doubleValue, y: p[1].doubleValue) : nil
         }
@@ -66,6 +71,6 @@ nonisolated enum EngineMinimap {
             guard let name = t["name"] as? String, let x = t["x"] as? Double, let y = t["y"] as? Double else { return nil }
             return Features.Town(name: name, x: x, y: y, radiusM: t["radiusM"] as? Double ?? 120)
         }
-        return Features(roads: roads, junctions: junctions, towns: towns)
+        return Features(roads: roads, junctions: junctions, towns: towns, tunnels: lines("tunnels"))
     }
 }

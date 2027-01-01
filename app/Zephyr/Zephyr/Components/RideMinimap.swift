@@ -231,6 +231,9 @@ struct RideMinimap: View {
         }
         context.stroke(MinimapPaths.route(route).applying(transform), with: .color(Theme.accent),
                        style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
+        // Under a hill the road and route break into dashes.
+        context.stroke(MinimapPaths.tunnels.applying(transform), with: .color(outline),
+                       style: StrokeStyle(lineWidth: line + 1, lineCap: .butt, dash: [3, 3]))
         // Hard intervals over the route where they'll fall, in their zone's colour.
         if style.marksAhead {
             for segment in route.segments {

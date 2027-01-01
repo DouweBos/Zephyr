@@ -47,6 +47,11 @@ struct UpcomingProfileView: View {
                     let band = CGRect(x: point(k).x, y: 0, width: point(k + 1).x - point(k).x + 0.75, height: plot)
                     layer.fill(Path(band), with: .color(colour.opacity(behind ? 0.3 : 0.85)))
                 }
+                // A tunnel's stretch shaded over its gradient, the hill standing over the road.
+                for span in Self.tunnelSpans(route: route, window: window) {
+                    layer.fill(Path(CGRect(x: x(span.lowerBound), y: 0, width: x(span.upperBound) - x(span.lowerBound), height: plot)),
+                               with: .color(Theme.textPrimary.opacity(0.45)))
+                }
             }
             for placement in placements where placement.isHard {
                 let rect = CGRect(x: x(placement.startM), y: plot - 5, width: max(2, x(placement.endM) - x(placement.startM)), height: 5)
@@ -79,7 +84,22 @@ struct UpcomingProfileView: View {
         let climb = zip(ahead, ahead.dropFirst()).reduce(0) { $0 + max(0, $1.1 - $1.0) }
         let steepest = (0..<max(1, ahead.count - 1)).map { Self.grade(ahead, at: $0) }.max() ?? 0
         let km = Int(Self.aheadM / 1000), percent = Int((steepest * 100).rounded())
-        return "Profile ahead: \(Int(climb)) metres of climbing in the next \(km) km, steepest \(percent)%"
+        let text = "Profile ahead: \(Int(climb)) metres of climbing in the next \(km) km, steepest \(percent)%"
+        guard let next = Self.tunnelSpans(route: route, window: position...(position + Self.aheadM)).first else { return text }
+        return text + (next.lowerBound <= position ? ", in a tunnel" : ", a tunnel in \(Format.km(next.lowerBound - position))")
+    }
+
+    /// The tunnels inside `window`, clipped to it, in the window's metres (on a loop, the next lap's too).
+    static func tunnelSpans(route: Route, window: ClosedRange<Double>) -> [ClosedRange<Double>] {
+        let length = route.lengthM
+        guard length > 0, !route.tunnels.isEmpty else { return [] }
+        let laps = route.isLoop ? Int((window.lowerBound / length).rounded(.down)) - 1...Int((window.upperBound / length).rounded(.down)) + 1 : 0...0
+        return laps.flatMap { lap in
+            route.tunnels.compactMap { t -> ClosedRange<Double>? in
+                let a = max(window.lowerBound, t.startM + Double(lap) * length), b = min(window.upperBound, t.endM + Double(lap) * length)
+                return a < b ? a...b : nil
+            }
+        }.sorted { $0.lowerBound < $1.lowerBound }
     }
 
     /// Route elevation, past the end of a loop onto its next lap.
@@ -139,4 +159,25 @@ struct UpcomingProfileView: View {
     }
     .padding()
     .background(Theme.background)
+}
+
+#Preview("Profile through a tunnel") {
+    // A climb with a tunnel put on it ahead of the rider, as a design with one hands over.
+    VStack(alignment: .leading) {
+        if let route = EngineRoutes.route(id: "alpe-dhuez").map(previewTunnel) {
+            Text(route.name).font(.rowTitle)
+            UpcomingProfileView(route: route, position: route.lengthM * 0.4)
+        }
+    }
+    .frame(width: 520)
+    .card()
+    .padding()
+    .background(Theme.background)
+}
+
+private func previewTunnel(_ route: Route) -> Route {
+    var route = route
+    let position = route.lengthM * 0.4
+    route.tunnels = [TunnelStretch(startM: position + 600, endM: position + 1700, name: "Ridgeway Tunnel")]
+    return route
 }

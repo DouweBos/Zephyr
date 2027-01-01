@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension Route {
-  /// The route as the ride engine reads it (ride_core's `route_json`): points, surfaces, segments, junctions,
+  /// The route as the ride engine reads it (ride_core's `route_json`): points, surfaces, tunnels, segments, junctions,
   /// traversals, turnarounds, and the drawn line with the room either side of it.
   public var engineJSON: [String: Any] {
     [
@@ -17,6 +17,11 @@ nonisolated extension Route {
         return ["startM": s.startM, "endM": s.endM,
                 "segment": ["id": g.id, "name": g.name, "kind": g.kind.rawValue, "road": g.road, "startM": g.startM, "endM": g.endM,
                             "gainM": g.gainM, "averageGrade": g.averageGrade, "surface": String(describing: g.surface)] as [String: Any]]
+      },
+      "tunnels": tunnels.map { t -> [String: Any] in
+        var o: [String: Any] = ["startM": t.startM, "endM": t.endM, "style": t.style]
+        if let name = t.name { o["name"] = name }
+        return o
       },
       "junctionsM": junctionsM,
       "portalsM": portalsM,
@@ -54,6 +59,10 @@ nonisolated extension Route {
                             startM: g["startM"] as? Double ?? 0, endM: g["endM"] as? Double ?? 0, gainM: g["gainM"] as? Double ?? 0,
                             averageGrade: g["averageGrade"] as? Double ?? 0, surface: surface(g["surface"]))
       return RouteSegment(segment: segment, startM: s["startM"] as? Double ?? 0, endM: s["endM"] as? Double ?? 0)
+    }
+    tunnels = (o["tunnels"] as? [[String: Any]] ?? []).map {
+      TunnelStretch(startM: $0["startM"] as? Double ?? 0, endM: $0["endM"] as? Double ?? 0,
+                    style: $0["style"] as? String ?? "rock", name: $0["name"] as? String)
     }
     junctionsM = numbers("junctionsM")
     portalsM = numbers("portalsM")

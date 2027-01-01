@@ -208,4 +208,25 @@ struct SoundscapeTests {
       try (wav + pcm).write(to: folder.appendingPathComponent("\(name).wav"))
     }
   }
+
+  /// spec/composites/tunnels.md: inside, the reverb rises and the country and weather fall away, easing at the portals.
+  @Test func aTunnelAddsReverbAndQuietsTheCountry() throws {
+    let points = (0...100).map { "[\($0 * 10), \($0 * 10), 0, 50, 0, 0]" }.joined(separator: ",")
+    let json = #"{"id": "t", "isLoop": false, "points": [\#(points)], "tunnels": [{"startM": 300, "endM": 700}]}"#
+    let route = try #require(Route(engineJSON: Data(json.utf8)))
+    #expect(Soundscape.tunnel(on: route, at: 200) == 0)
+    #expect(Soundscape.tunnel(on: route, at: 290) > 0 && Soundscape.tunnel(on: route, at: 310) < 1)
+    #expect(Soundscape.tunnel(on: route, at: 500) == 1)
+    #expect(Soundscape.tunnel(on: route, at: 690) < 1)
+    var rainy = Atmosphere.afternoon
+    rainy.weather.rain = 0.8
+    var outside = input(atmosphere: rainy)
+    var inside = outside
+    inside.tunnel = Soundscape.tunnel(on: route, at: 500)
+    outside.tunnel = Soundscape.tunnel(on: route, at: 100)
+    let (open, under) = (Soundscape.levels(outside), Soundscape.levels(inside))
+    #expect(open.reverb == 0 && under.reverb == 1)
+    #expect(under.ambienceLevel < open.ambienceLevel * 0.2 && under.rain == 0)
+    #expect(under.wind == open.wind && under.tyres == open.tyres)
+  }
 }

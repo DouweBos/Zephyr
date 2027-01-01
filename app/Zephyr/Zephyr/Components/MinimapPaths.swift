@@ -13,6 +13,7 @@ enum MinimapPaths {
     /// Empty until the backdrop is painted, which fetches them off the main actor with it.
     private(set) static var roads = Path()
     private(set) static var junctions: [CGPoint] = []
+    private(set) static var tunnels = Path()
 
     /// The engine's lines for the world the backdrop was painted for.
     static func install(_ features: EngineMinimap.Features) {
@@ -20,6 +21,9 @@ enum MinimapPaths {
         for road in features.roads { path.addLines(road) }
         roads = path
         junctions = features.junctions
+        var under = Path()
+        for tunnel in features.tunnels { under.addLines(tunnel) }
+        tunnels = under
         towns = features.towns.map { Town(name: $0.name, x: $0.x, y: $0.y, radiusM: $0.radiusM) }
     }
 

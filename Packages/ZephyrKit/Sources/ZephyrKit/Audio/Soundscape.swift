@@ -70,6 +70,8 @@ nonisolated public struct SoundLevels: Hashable, Sendable {
   public var crowd = 0.0
   /// People talking in a town square as the rider passes through it.
   public var murmur = 0.0
+  /// How much of a tunnel's echo the mix gets (0–1), rising through its portals.
+  public var reverb = 0.0
 
   public init() {}
 }
@@ -88,10 +90,12 @@ nonisolated public enum Soundscape {
     public var crowd: Double
     /// 0–1: how close the rider is to a town square with people in it (`WorldLife.townSquare`).
     public var townSquare: Double
+    /// 0–1: how far into a tunnel the rider is (`tunnel(on:at:)`).
+    public var tunnel: Double
     public var paused: Bool
 
     public init(speed: Double, cadence: Double, power: Double, surface: RoadSurface, ambience: Ambience,
-                atmosphere: Atmosphere, crowd: Double, townSquare: Double = 0, paused: Bool) {
+                atmosphere: Atmosphere, crowd: Double, townSquare: Double = 0, tunnel: Double = 0, paused: Bool) {
       self.speed = speed
       self.cadence = cadence
       self.power = power
@@ -100,6 +104,7 @@ nonisolated public enum Soundscape {
       self.atmosphere = atmosphere
       self.crowd = crowd
       self.townSquare = townSquare
+      self.tunnel = tunnel
       self.paused = paused
     }
   }
@@ -121,6 +126,12 @@ nonisolated public enum Soundscape {
     out.gusts = min(1, input.atmosphere.weather.windSpeed / 12)
     // The square's chatter sits a little under the country's bed, and goes on while the rider stops.
     out.murmur = input.townSquare * 0.35
+    // Under the hill the country and weather fall away and the bore echoes; the rider's own air stays.
+    let under = min(1, max(0, input.tunnel))
+    out.reverb = under
+    out.ambienceLevel *= 1 - 0.85 * under
+    out.rain *= 1 - under
+    out.gusts *= 1 - under
     guard !input.paused else { return out }
     let speed = max(0, input.speed)
     let rolling = min(1, speed / 2)
@@ -148,6 +159,18 @@ nonisolated public enum Soundscape {
     case .gravel: 0.8
     case .cobbles: 1
     }
+  }
+
+  /// A tunnel's sound eases in from `portalOutsideM` before a portal to full `portalInsideM` inside it.
+  public static let portalOutsideM = 20.0
+  public static let portalInsideM = 30.0
+
+  public static func tunnel(on route: Route, at distanceM: Double) -> Double {
+    let d = route.wrap(distanceM)
+    return route.tunnels.map { t in
+      let inside = min(d - t.startM, t.endM - d)
+      return min(1, max(0, (inside + portalOutsideM) / (portalOutsideM + portalInsideM)))
+    }.max() ?? 0
   }
 
   /// Crowds line the last `leadM` metres to every climb and sprint segment's line and a little past it, and gather at
