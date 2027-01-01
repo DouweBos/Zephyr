@@ -59,9 +59,9 @@ struct RustWorldSurface: NSViewRepresentable {
 import UIKit
 
 final class RustWorldLayerView: UIView {
-    override static var layerClass: AnyClass { CAMetalLayer.self }
-    // swiftlint:disable:next force_cast
-    var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
+    /// A sublayer rather than the view's own: the engine configures it off the main thread as it opens, which UIKit
+    /// forbids for a view's backing layer.
+    let metalLayer = CAMetalLayer()
     /// The drawable's new size in pixels.
     var resized: ((UInt32, UInt32) -> Void)?
 
@@ -70,6 +70,7 @@ final class RustWorldLayerView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         Self.configure(metalLayer)
+        layer.addSublayer(metalLayer)
         isUserInteractionEnabled = false
     }
 
@@ -85,6 +86,10 @@ final class RustWorldLayerView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        metalLayer.frame = bounds
+        CATransaction.commit()
         report()
     }
 }
