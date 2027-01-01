@@ -27,6 +27,8 @@ struct ZephyrWorldView: View {
     var quality = RideQuality.full
     /// The fixed rate an iPad or iPhone draws and steps the ride at; nil on the Mac, which follows its display.
     var frameRate: Int?
+    /// Each refresh once the world is in: the gap since the last, the last frame's own work and the time, in seconds.
+    var onFrame: ((TimeInterval, TimeInterval, TimeInterval) -> Void)?
     /// How far the world has got, as it changes.
     var onLoad: (WorldLoad) -> Void = { _ in }
     /// The engine couldn't start or build the world: the ride screen shows the flat ride view instead.
@@ -67,6 +69,7 @@ struct ZephyrWorldView: View {
         guard driver == nil else { return }
         let driver = WorldDriver(ride: ride, look: look)
         driver.onLoad = onLoad
+        driver.onFrame = onFrame
         driver.world.onSnapped = { [weak gallery = ride.gallery] id, ok in gallery?.written(id, ok: ok) }
         driver.setQuality(quality)
         driver.setFrameRate(frameRate)
@@ -82,6 +85,7 @@ final class WorldDriver: NSObject {
     @ObservationIgnored let world = RustWorld()
     private(set) var phase = RustWorld.Phase.starting
     @ObservationIgnored var onLoad: (WorldLoad) -> Void = { _ in }
+    @ObservationIgnored var onFrame: ((TimeInterval, TimeInterval, TimeInterval) -> Void)?
     @ObservationIgnored private let ride: ZephyrRideSession
     @ObservationIgnored private let look: RiderLook?
     @ObservationIgnored private var link: CADisplayLink?
@@ -128,7 +132,10 @@ final class WorldDriver: NSObject {
     /// An iPad or iPhone locks the display link to one rate, ProMotion too, so pacing never wanders between 60 and 30.
     func setFrameRate(_ rate: Int?) {
         guard rate != frameRate else { return }
+        if let rate { Self.log.debug("frame rate locked to \(rate, privacy: .public) Hz (was \(self.frameRate ?? 0, privacy: .public))") }
         frameRate = rate
+        gaps.removeAll(keepingCapacity: true)
+        works.removeAll(keepingCapacity: true)
         last = nil
         link?.preferredFrameRateRange = frameRates
     }
@@ -173,6 +180,7 @@ final class WorldDriver: NSObject {
         let dt = Float(frameRate.map { RideFrameRate.step(gap: gap, rate: $0) } ?? min(0.1, gap))
         last = link.timestamp
         logPacing(gap)
+        if world.load == .ready { onFrame?(gap, took, link.timestamp) }
         // A refresh missed with our own frame short means the main thread was held elsewhere: say how long ours took.
         if gap > (frameRate.map { 1.5 / Double($0) } ?? 0.04), world.load == .ready {
             Self.log.debug("\(Int(gap * 1000), privacy: .public) ms between frames; the last took \(Int(self.took * 1000), privacy: .public) ms")

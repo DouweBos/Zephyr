@@ -19,6 +19,12 @@ final class RideDeviceMonitor {
     private(set) var charging = false
     /// The tier once the heat has held for 30 s, so the frame rate steps cleanly rather than flipping.
     private(set) var held = RideTierHold()
+    /// Auto held at 30 because the device can't hold 60, and the once-a-ride note saying so.
+    private(set) var holdsThirty = false
+    private(set) var showsPacingNote = false
+    @ObservationIgnored private var budget = RideFrameBudget()
+    @ObservationIgnored private var notedPacing = false
+    @ObservationIgnored private var budgetRate: Int?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var recheck: Task<Void, Never>?
 
@@ -33,7 +39,7 @@ final class RideDeviceMonitor {
     /// The frame rate the ride is locked to on an iPad or iPhone, from the rider's setting; nil on the Mac.
     func frameRate(_ setting: RideFrameRate) -> Int? {
         #if os(iOS)
-        setting.rate(quality: quality, thermal: thermal)
+        setting.rate(quality: quality, thermal: thermal, holdsThirty: holdsThirty)
         #else
         nil
         #endif
@@ -47,6 +53,24 @@ final class RideDeviceMonitor {
         #else
         false
         #endif
+    }
+
+    /// A refresh of the world at Auto: how long since the last and how long its own work took, at `now` seconds.
+    func recordFrame(gap: TimeInterval, work: TimeInterval, now: TimeInterval, setting: RideFrameRate) {
+        guard setting == .auto, let rate = frameRate(setting) else { return }
+        // Measured only at 60, or at 30 while held there for pacing; a tier's own 30 isn't the budget's to lift.
+        let measured = rate == 60 || holdsThirty
+        if budgetRate != rate || !measured { budget.restart() }
+        budgetRate = rate
+        guard measured, budget.record(gap: gap, work: work, rate: rate, now: now, thermal: thermal) else { return }
+        holdsThirty = budget.holdsThirty
+        guard holdsThirty, !notedPacing else { return }
+        notedPacing = true
+        showsPacingNote = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            self?.showsPacingNote = false
+        }
     }
 
     func start() {

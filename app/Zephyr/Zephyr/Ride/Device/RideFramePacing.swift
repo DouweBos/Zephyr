@@ -20,11 +20,12 @@ enum RideFrameRate: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The rate the display link is locked to: the setting's, Auto the tier's; at critical heat always 30.
-    func rate(quality: RideQuality, thermal: ProcessInfo.ThermalState) -> Int {
+    /// The rate the display link is locked to: the setting's, Auto the tier's, or 30 while the device can't hold 60
+    /// (`holdsThirty`, from `RideFrameBudget`); at critical heat always 30.
+    func rate(quality: RideQuality, thermal: ProcessInfo.ThermalState, holdsThirty: Bool = false) -> Int {
         if thermal == .critical { return 30 }
         return switch self {
-        case .auto: quality.frameRate
+        case .auto: holdsThirty ? 30 : quality.frameRate
         case .sixty: 60
         case .thirty: 30
         }

@@ -140,6 +140,7 @@ struct RideScreen: View {
     private func world(fills: Bool) -> some View {
         ZephyrWorldView(ride: ride, look: app.training.profile.riderLook, islands: app.importedRoutes.islandFiles,
                         title: ride.title, quality: monitor.quality, frameRate: monitor.frameRate(frameRateSetting),
+                        onFrame: { monitor.recordFrame(gap: $0, work: $1, now: $2, setting: frameRateSetting) },
                         onLoad: { ride.worldLoading($0) }, onGone: worldWent)
             .ignoresSafeArea(edges: fills ? .all : [])
     }

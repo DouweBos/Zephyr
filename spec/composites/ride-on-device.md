@@ -32,6 +32,7 @@ Status: confirmed by @DouweBos (Douwe), 2027-01-01: iPad is supported with its o
 8. **Fixed frame rate** (confirmed by Douwe, 2027-01-01: rides on iPad and iPhone run at a fixed frame rate): the display link is locked to one rate (its minimum, maximum and preferred all the same, on a ProMotion iPad too): 60 Hz at Full and Balanced, 30 Hz at Saver, never floating between them (observed):
    - Each frame steps the ride's simulation and animation by exactly one frame of that rate, or whole frames after a missed refresh (at most six), so motion stays even. (observed)
    - The tier changes only once the thermal state (or Low Power Mode) has held its new reading for 30 s, so the rate doesn't flip; a ride opens at the device's tier straight away, and critical heat applies at once. The switch is one clean step to the new rate. (observed)
+   - **When the device can't hold 60** (confirmed by Douwe, 2027-01-01: Auto drops to 30 fps when the device can't hold 60 for 30 s): at Auto and 60 Hz, when more than 10% of the refreshes over a rolling 30 s window miss their 16.7 ms deadline (a device that holds 60 misses well under 2%; at 10% it judders about six times a second), the ride locks to 30 Hz, and a small note says "Running at 30 fps for smoother riding" for a few seconds, once a ride. A gap over a quarter of a second (the app in the background) counts as a pause, not misses. It tries 60 again only after a steady spell at 30 of 5 minutes, with 95% of frames on time and their work under 10 ms, and the thermal state no worse than when it dropped; each further drop in the ride doubles that spell (up to 40 minutes), so it never flip-flops. A 60 fps setting is never lowered for pacing, only at critical heat. (observed)
    - **Settings › Zephyr Ride › Frame rate:** Auto (the tiers above), 60 fps or 30 fps (battery saver). At critical heat every choice drops to 30. Not on the Mac, which follows its display. (observed)
 
 ## States
@@ -52,6 +53,7 @@ Status: observed
 | Thermal state serious, or Low Power Mode | Saver |
 | Thermal state changed for under 30 s | The tier and frame rate stay as they were |
 | Frame rate 60 fps or 30 fps | That rate whatever the tier, 30 at critical heat |
+| Auto, missing more than 10% of 60 Hz refreshes over 30 s | Locked to 30 Hz, with "Running at 30 fps for smoother riding" once a ride |
 | Thermal state critical | Saver, and a banner: "Your device is hot. Numbers only keeps riding with the world off." with a Numbers only button |
 | Battery under 20%, not charging | A quiet banner: "Battery 18%: plug in to finish the ride" |
 | Battery under 10%, not charging | The banner in red |
@@ -71,6 +73,10 @@ Status: observed
 - [iPad] [iPhone] Given the tier and the Frame rate setting, when the ride draws, then the display link is locked to 60 or 30 Hz as above, 30 at critical heat, and never anything between. test `RideFramePacingTests.swift#theRateFollowsTheTierOrTheRidersSetting`
 - [iPad] [iPhone] Given a fixed rate, when a refresh comes, then the ride steps by whole frames of it, jitter and all. test `RideFramePacingTests.swift#theRideStepsByWholeFramesOfTheRate`
 - [iPad] [iPhone] Given the thermal state changing, when it hasn't held for 30 s, then the tier stays; held, it changes in one step; critical applies at once. test `RideFramePacingTests.swift#aTierChangesOnlyOnceTheHeatHasHeldThirtySeconds`
+- [iPad] [iPhone] Given Auto at 60 Hz, when more than 10% of the refreshes over a full 30 s window miss, then it locks to 30; a shorter burst, a lower miss rate or a pause doesn't. test `RideFrameBudgetTests.swift#aDeviceMissingATenthOfItsRefreshesForThirtySecondsDropsTo30`, test `RideFrameBudgetTests.swift#underTheThresholdItHolds60`, test `RideFrameBudgetTests.swift#theWindowRollsSoOnlyTheLastThirtySecondsCount`
+- [iPad] [iPhone] Given Auto held at 30 for pacing, when 5 minutes pass with 95% of frames on time and under 10 ms of work and the heat no worse, then it tries 60 again; each further drop doubles the spell. test `RideFrameBudgetTests.swift#itTries60AgainOnlyAfterALongSteadySpellAndNeverFlipFlops`, test `RideFrameBudgetTests.swift#frameWorkWithoutHeadroomOrWorseHeatKeepsIt30`
+- [iPad] [iPhone] Given the 60 fps setting, when frames miss, then it stays at 60 (only critical heat lowers it). test `RideFrameBudgetTests.swift#onlyAutoDropsAndCriticalHeatStillWins`
+- [iPad] [iPhone] Given a ride on the simulator at Auto, when it can't hold 60, then the pacing log shows it locking to 30 after about 30 s. no coverage: checked with the debug pacing log on the iPhone simulator (observed)
 - [iPad] [iPhone] Given a ride at a fixed rate, when it runs, then its display refreshes come at even intervals, with no alternating 16 and 33 ms. no coverage: checked with the ride's debug pacing log (category WorldFrames) on the iPhone simulator: at 30 Hz every gap 33 ms (p10, p50 and p90), 0–5 of 120 frames off; at 60 Hz the simulator can't draw the ride inside 16.7 ms (20–29 ms of frame work), so 60 needs a device to check. A screen recording of the simulator doesn't show the app's own pacing (observed)
 - [iPad] [iPhone] Given the battery under 20% and not charging, when the ride shows, then it warns, red under 10%, and not at all while charging. test `RideOnDeviceTests.swift#aLowBatteryWarnsUntilPluggedIn`
 - [iPad] [iPhone] Given the device riding, when a Mac rides nearby, then the companion's banner and cover don't show; with no ride of its own, they do. test `RideOnDeviceTests.swift#theDeviceRidingIsNotTheCompanion`
@@ -110,7 +116,7 @@ Status: observed
 
 ## Open questions
 
-- Auto locked at 60 on a device that can't draw the ride inside 16.7 ms paces unevenly: should Auto also drop to 30 once frames have missed 60 for a while (held 30 s like the heat)? Owner: Douwe.
+None.
 
 ## Implementations
 

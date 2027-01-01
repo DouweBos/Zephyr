@@ -98,6 +98,10 @@ struct RideDeviceBanners: View {
 
     var body: some View {
         VStack(spacing: Theme.Spacing.sm) {
+            if monitor.showsPacingNote {
+                GlassToast(symbol: "gauge.with.dots.needle.33percent", message: "Running at 30 fps for smoother riding", frosted: true)
+                    .transition(.opacity)
+            }
             if monitor.suggestsNumbersOnly {
                 GlassToast(symbol: "thermometer.high", message: "Your device is hot. Numbers only keeps riding with the world off.",
                            tone: .caution, action: .init(symbol: "number", label: "Numbers only", perform: numbersOnly), frosted: true)
