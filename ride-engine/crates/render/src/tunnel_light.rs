@@ -165,7 +165,7 @@ pub fn exposure(exposure: f32, adapted: f32) -> f32 {
 }
 
 /// What the camera inside a bore sees of the world outside: the clip matrix cut to the portals' openings on screen, or
-/// to a speck round the eye when neither is in view (`sealed`: only what holds the eye passes).
+/// to a speck off the screen when neither is in view (`sealed`: only what holds the eye passes).
 pub struct Outside {
     pub clip: Mat4,
     pub sealed: bool,
@@ -184,18 +184,15 @@ pub fn outside_view(bores: &[Bore], eye: Vec3, clip_from_world: Mat4) -> Option<
         let ahead = bore.at(if m == 0.0 { 3.0 } else { bore.length_m - 3.0 });
         let dir = (p - ahead).normalize_or_zero();
         let right = Vec3::new(-dir.z, 0.0, dir.x) * (bore.clear_half_m + 0.5);
-        let corners = [p - right, p + right, p - right + Vec3::Y * (CROWN_M + 0.5), p + right + Vec3::Y * (CROWN_M + 0.5)];
-        let clip: Vec<Vec4> = corners.iter().map(|c| clip_from_world * c.extend(1.0)).collect();
-        if clip.iter().all(|c| c.w <= 0.05) {
+        let up = Vec3::Y * (CROWN_M + 0.5);
+        // The opening's outline, clipped to what lies in front of the eye before it's projected.
+        let quad: Vec<Vec4> = [p - right, p + right, p + right + up, p - right + up].iter().map(|c| clip_from_world * c.extend(1.0)).collect();
+        let front = clip_near(&quad, 0.05);
+        if front.is_empty() {
             continue;
         }
-        // A corner behind the eye opens the rect to the screen's edge on its side.
         let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
-        for c in &clip {
-            if c.w <= 0.05 {
-                (x0, x1, y0, y1) = (-1.0, 1.0, -1.0, 1.0);
-                break;
-            }
+        for c in &front {
             let (x, y) = (c.x / c.w, c.y / c.w);
             (x0, x1, y0, y1) = (x0.min(x), x1.max(x), y0.min(y), y1.max(y));
         }
@@ -206,8 +203,24 @@ pub fn outside_view(bores: &[Bore], eye: Vec3, clip_from_world: Mat4) -> Option<
         rect = Some(rect.map_or((x0, x1, y0, y1), |r| (r.0.min(x0), r.1.max(x1), r.2.min(y0), r.3.max(y1))));
     }
     let sealed = rect.is_none();
-    let (x0, x1, y0, y1) = rect.unwrap_or((-0.001, 0.001, -0.001, 0.001));
+    // Sealed: a speck off the screen, so only what holds the eye passes, and nothing that passes shows.
+    let (x0, x1, y0, y1) = rect.unwrap_or((4.0, 4.001, 4.0, 4.001));
     Some(Outside { clip: squeezed(clip_from_world, x0, x1, y0, y1), sealed })
+}
+
+/// A polygon in clip space cut to w >= `near` (Sutherland–Hodgman).
+fn clip_near(poly: &[Vec4], near: f32) -> Vec<Vec4> {
+    let mut out = vec![];
+    for (k, &a) in poly.iter().enumerate() {
+        let b = poly[(k + 1) % poly.len()];
+        if a.w >= near {
+            out.push(a);
+        }
+        if (a.w >= near) != (b.w >= near) {
+            out.push(a.lerp(b, (near - a.w) / (b.w - a.w)));
+        }
+    }
+    out
 }
 
 /// `clip_from_world` with the screen rect x0..x1, y0..y1 stretched onto the whole clip square.
@@ -222,5 +235,83 @@ fn squeezed(clip_from_world: Mat4, x0: f32, x1: f32, y0: f32, y1: f32) -> Mat4 {
             Vec4::new(-(x0 + x1) / (x1 - x0), -(y0 + y1) / (y1 - y0), 0.0, 1.0),
         );
         squeeze * clip_from_world
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A straight 400 m bore east along x at 100 m, 5 m clear half width.
+    fn bore() -> Bore {
+        let line = (0..=200).map(|k| (Vec3::new(k as f32 * 2.0, 100.0, 0.0), k as f32 * 2.0)).collect();
+        Bore { line, length_m: 400.0, clear_half_m: 5.0, style: 0 }
+    }
+
+    #[test]
+    fn daylight_falls_off_into_the_bore_and_the_lamps_take_over() {
+        let b = bore();
+        let g = gather(std::slice::from_ref(&b), Vec3::new(200.0, 102.0, 0.0));
+        let count = g.header[0] as usize;
+        assert!(count > 0 && count <= SEGMENTS && g.header[1] > 0.0);
+        // The nearest segment first, a single lamp span under the camera.
+        let (a, c, m) = (g.segments[0], g.segments[1], g.segments[2]);
+        assert!(a[0] <= 200.0 && c[0] >= 200.0 && m[2] == 1.0, "{a:?} {c:?} {m:?}");
+        assert!((a[3] - a[0]).abs() < 1.0 || (a[3] - (400.0 - a[0])).abs() < 1.0, "depth {a:?}");
+        assert_eq!(daylight(0.0), 1.0);
+        assert!(daylight(10.0) < 0.5 && daylight(10.0) > 0.3);
+        assert_eq!(daylight(SKY_FALLOFF_M), 0.0);
+        let lamps = b.lamps();
+        assert!((lamps[1] - lamps[0] - 6.0).abs() < 1e-4);
+        assert!(lamps.windows(2).any(|w| (w[1] - w[0] - 12.0).abs() < 1e-4));
+        // Nothing for a camera far from any bore.
+        assert_eq!(gather(std::slice::from_ref(&b), Vec3::new(5000.0, 100.0, 0.0)).header[0], 0.0);
+    }
+
+    #[test]
+    fn exposure_eases_in_slowly_and_out_quickly_without_pumping() {
+        let b = [bore()];
+        let dt = 1.0 / 60.0;
+        let ride = |from: f32, to: f32| {
+            let (mut adapted, mut trace) = (darkness(&b, Vec3::new(from, 101.5, 0.0)), vec![]);
+            for f in 0..240 {
+                let x = from + (to - from) * (f as f32 / 60.0).min(1.0);
+                adapted = adapt(adapted, darkness(&b, Vec3::new(x, 101.5, 0.0)), dt, false);
+                trace.push(adapted);
+            }
+            trace
+        };
+        let going_in = ride(-20.0, 60.0);
+        let coming_out = ride(60.0, -20.0);
+        // Monotonic both ways: no frame reverses the change, nothing overshoots.
+        assert!(going_in.windows(2).all(|w| w[1] >= w[0] - 1e-6) && going_in.iter().all(|a| *a <= 1.0 + 1e-6));
+        assert!(coming_out.windows(2).all(|w| w[1] <= w[0] + 1e-6) && coming_out.iter().all(|a| *a >= -1e-6));
+        let settle = |t: &[f32], target: f32| t.iter().position(|a| (a - target).abs() < 0.05).unwrap();
+        let (open, close) = (settle(&going_in, 1.0), settle(&coming_out, 0.0));
+        assert!(open > close, "opens in {open} frames, closes in {close}");
+        assert!(exposure(1.0, 1.0) > exposure(1.0, 0.0));
+        assert_eq!(adapt(0.0, 1.0, dt, true), 1.0);
+    }
+
+    #[test]
+    fn the_world_outside_is_culled_to_the_portals_in_view() {
+        let b = [bore()];
+        let projection = glam::camera::rh::proj::directx::perspective_infinite_reverse(60f32.to_radians(), 16.0 / 9.0, 0.15);
+        let look = |eye: Vec3, at: Vec3| projection * glam::camera::rh::view::look_at_mat4(eye, at, Vec3::Y);
+        // In the open, nothing is cut.
+        assert!(outside_view(&b, Vec3::new(-30.0, 102.0, 0.0), look(Vec3::new(-30.0, 102.0, 0.0), Vec3::new(0.0, 102.0, 0.0))).is_none());
+        // Deep in, looking down the bore at the far portal: the world outside cut to it.
+        let eye = Vec3::new(200.0, 102.0, 0.0);
+        let toward = outside_view(&b, eye, look(eye, Vec3::new(400.0, 102.0, 0.0))).unwrap();
+        assert!(!toward.sealed);
+        let cut = crate::draw::Frustum::new(toward.clip);
+        assert!(cut.sees([420.0, 100.0, -2.0], [424.0, 104.0, 2.0]), "the road out of the portal");
+        assert!(!cut.sees([380.0, 130.0, 60.0], [420.0, 160.0, 100.0]), "the hillside beside it");
+        // Looking at the wall: sealed, only what holds the eye passes.
+        let side = outside_view(&b, eye, look(eye, Vec3::new(200.0, 102.0, 10.0))).unwrap();
+        assert!(side.sealed);
+        let cut = crate::draw::Frustum::new(side.clip);
+        assert!(cut.sees([190.0, 95.0, -10.0], [210.0, 110.0, 10.0]));
+        assert!(!cut.sees([180.0, 100.0, 40.0], [220.0, 140.0, 80.0]));
     }
 }
