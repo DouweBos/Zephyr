@@ -19,7 +19,7 @@ struct EffortRatingCard: View {
             Picker("Session effort", selection: Binding(get: { rating }, set: { $0.map(onRate) })) {
                 if rating == nil { Text("Not rated").tag(Int?.none) }
                 ForEach(1...10, id: \.self) { rpe in
-                    Text("\(rpe) · \(StrengthSessionView.effortName(rpe))").tag(Int?.some(rpe))
+                    Text("\(rpe) · \(FinishStrengthSheet.effortName(rpe))").tag(Int?.some(rpe))
                 }
             }
             .labelsHidden()

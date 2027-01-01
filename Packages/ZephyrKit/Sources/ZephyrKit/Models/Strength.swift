@@ -283,9 +283,13 @@ public struct StrengthLog: Codable, Hashable, Sendable, Identifiable {
     self.updatedAt = updatedAt
   }
 
-  public var completedSets: Int { exercises.reduce(0) { $0 + $1.sets.filter(\.completed).count } }
+  public var completedSets: Int {
+    exercises.filter { $0.skipped != true }.reduce(0) { $0 + $1.sets.filter(\.completed).count }
+  }
+  /// Holds and carries count seconds, not reps, so they add no volume.
   public var totalVolumeKg: Double {
-    exercises.reduce(0) { $0 + $1.sets.filter(\.completed).reduce(0) { $0 + $1.volumeKg } }
+    exercises.filter { $0.skipped != true && $0.isTimed != true }
+      .reduce(0) { $0 + $1.sets.filter(\.completed).reduce(0) { $0 + $1.volumeKg } }
   }
 }
 
