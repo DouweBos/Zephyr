@@ -145,6 +145,11 @@ impl Route {
     pub fn through_gates(id: &str, name: &str, style: RouteStyle, pieces: &[Vec<RoadSample>], is_loop: bool, wraps_through_gate: bool) -> Self {
         let split = (SPACING / TRACK_STEP) as usize;
         let (mut line, mut dense, mut gates): (Vec<RoadSample>, Vec<RoadSample>, Vec<usize>) = (vec![], vec![], vec![]);
+        // Each piece's heading where it meets a gate, as the gate stands (`meshes::place::portals`): its road's tangent
+        // over the first or last two samples, not the chord to the next point, so a window through the gate and the
+        // riders carried through it agree with the arches.
+        let (mut tangent, mut ends): (Vec<(usize, f64)>, Vec<(usize, f64)>) = (vec![], vec![]);
+        let along = |p: RoadSample, q: RoadSample| (q.y - p.y).atan2(q.x - p.x);
         let hold = |dense: &mut Vec<RoadSample>, a: RoadSample, b: RoadSample| {
             for j in 1..split {
                 dense.push(if j < split / 2 { a } else { b });
@@ -156,13 +161,18 @@ impl Route {
             if let (Some(&a), false) = (dense.last(), line.is_empty()) {
                 gates.push(line.len() - 1);
                 hold(&mut dense, a, track[0]);
+                tangent.push((line.len(), along(piece[0], piece[2.min(piece.len() - 1)])));
             }
             line.extend(points);
             dense.extend(track);
+            ends.push((line.len() - 1, along(piece[piece.len().saturating_sub(3)], piece[piece.len() - 1])));
         }
         if is_loop && line.len() > 1 {
             if wraps_through_gate {
                 gates.push(line.len() - 1);
+                if let Some(first) = pieces.iter().find(|p| p.len() > 1) {
+                    tangent.push((0, along(first[0], first[2.min(first.len() - 1)])));
+                }
                 let last = dense[dense.len() - 1];
                 hold(&mut dense, last, line[0]);
             } else {
@@ -176,8 +186,10 @@ impl Route {
                 let a = line[i];
                 let gate = gates.contains(&i);
                 let next = if is_loop { Some(line[(i + 1) % n]) } else { line.get(i + 1).copied() };
-                let heading = match next {
-                    Some(b) if !gate => (b.y - a.y).atan2(b.x - a.x),
+                let arch = |list: &[(usize, f64)]| list.iter().find(|&&(k, _)| k == i).map(|&(_, h)| h);
+                let heading = match (next, arch(&tangent), arch(&ends).filter(|_| gate)) {
+                    (_, Some(h), _) | (_, _, Some(h)) => h,
+                    (Some(b), _, _) if !gate => (b.y - a.y).atan2(b.x - a.x),
                     _ => {
                         let q = line[if i == 0 { 0 } else { i - 1 }];
                         (a.y - q.y).atan2(a.x - q.x)

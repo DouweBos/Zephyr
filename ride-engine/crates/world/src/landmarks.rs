@@ -143,7 +143,12 @@ pub fn marks(segment: &Segment, map: &WorldMap) -> Vec<Landmark> {
     ] {
         if let Some(arch) = arch {
             // Off the junction a segment may start or end in, so its legs stand beside the road, not on the junction.
-            let at = if road.length_m() > 4.0 * ARCH_END_M { metres.clamp(ARCH_END_M, road.length_m() - ARCH_END_M) } else { metres };
+            let mut at = if road.length_m() > 4.0 * ARCH_END_M { metres.clamp(ARCH_END_M, road.length_m() - ARCH_END_M) } else { metres };
+            // Past a gate's wider paving too, where the road as drawn is back to its own width for the legs.
+            let inward = if at < road.length_m() / 2.0 { SPACING } else { -SPACING };
+            while road.widest_near(at, true) > road.half_width_at(at) + road.shoulder_at(at) + 0.01 && (at - road.length_m() / 2.0).abs() > SPACING {
+                at += inward;
+            }
             out.push(mark(arch, &name, road, at, fwd, 0.0));
         }
         let mut paint = mark(line, &format!("{name} line"), road, metres, fwd, 0.0);

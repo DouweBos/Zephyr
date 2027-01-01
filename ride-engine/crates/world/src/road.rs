@@ -159,6 +159,14 @@ impl Road {
         self.stretch(metres).map(|s| s.half_width).unwrap_or(self.half_width)
     }
 
+    /// The widest half width within 20 m of `metres`, with its paved shoulder when `shoulder`: the paving as drawn
+    /// there, its cross-sections averaged over that reach (`meshes::road_profile::blended`), is never wider, so what
+    /// stands this far out stays off it.
+    pub fn widest_near(&self, metres: f64, shoulder: bool) -> f64 {
+        let edge = |m: f64| self.half_width_at(m) + if shoulder { self.shoulder_at(m) } else { 0.0 };
+        [-20.0, -10.0, 0.0, 10.0, 20.0].iter().map(|d| edge(metres + d)).fold(0.0, f64::max)
+    }
+
     pub fn surface_at(&self, metres: f64) -> crate::surface::RoadSurface {
         self.stretch(metres).map(|s| s.surface).unwrap_or(crate::surface::RoadSurface::Asphalt)
     }

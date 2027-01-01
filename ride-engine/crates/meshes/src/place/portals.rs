@@ -52,7 +52,8 @@ impl Gate {
 
 /// A gate at a road's end (`at_end`) or start, its heading on into its spur.
 fn gate_on(road: &Road, at_end: bool, variant: usize) -> Gate {
-    let s = &road.samples;
+    // Square to the road as it's drawn: the tangent of its curve at the end, as the route through the gate takes it.
+    let s = world::road_curve::dense(&road.samples, world::road_curve::ROUTE_STEPS);
     let (p, q) = if at_end { (s[s.len().saturating_sub(3)], s[s.len() - 1]) } else { (s[0], s[2.min(s.len() - 1)]) };
     let (x, y, h) = if at_end { (q.x, q.y, q.elevation_m) } else { (p.x, p.y, p.elevation_m) };
     // A foot's climb runs away from its spur.

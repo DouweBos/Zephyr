@@ -167,7 +167,7 @@ fn chevrons(road: &Road, island: &ClimbIsland, in_tile: &dyn Fn(&RoadSample) -> 
             continue;
         }
         let outside = turn.signum();
-        let face = facing_riders(s, i, outside * (hw + 1.2));
+        let face = facing_riders(s, i, outside * (hw.max(road.widest_near(i as f64 * SPACING, false)) + 1.2));
         out.place(SceneryKind::HairpinSign, if turn > 0.0 { 2 } else { 1 }, face);
     }
 }
