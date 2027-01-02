@@ -352,3 +352,37 @@ fn a_fjords_arms_find_room_clear_of_roads_and_landmarks_or_say_what_is_in_the_wa
     assert!(err.contains("arms=0") && err.contains("Fjord Shore") && err.contains("North Shore"), "{err}");
     e.apply(&edit("fjord", &FJORD.replace("\"seed\": 3", "\"seed\": 3, \"arms\": 0"))).unwrap();
 }
+
+/// The square with a road `path` between two junctions at its ends.
+fn with_road(path: &[(f64, f64)]) -> Value {
+    let mut d = square();
+    let (a, b) = (path[0], path[path.len() - 1]);
+    d["junctions"] = json!([{"id": "a", "name": "A", "x": a.0, "y": a.1}, {"id": "b", "name": "B", "x": b.0, "y": b.1}]);
+    d["roads"] = json!([{"name": "Head Road", "from": "a", "to": "b", "class": "country", "path": path[1..path.len() - 1].iter().map(|p| json!([p.0, p.1])).collect::<Vec<_>>()}]);
+    d
+}
+
+#[test]
+fn a_fjords_shores_taper_near_roads_and_landmarks_and_a_road_it_would_break_is_named() {
+    // A road along the open coast 400 m in, north of the mouth: the coast by it keeps its line, further off it's
+    // roughened as before, and the fjord is carved.
+    let road = [(11.6, 1.8), (11.6, 3.0), (11.6, 4.0)];
+    let mut d = with_road(&road);
+    d["landmarks"] = json!([{"kind": "lighthouse", "name": "Head Light", "point": [11.7, -3.0], "heading": 0}]);
+    let mut e = Editor::new(&serde_json::to_string_pretty(&d).unwrap(), None).unwrap();
+    e.apply(&edit("fjord", FJORD)).unwrap();
+    let coast = points(&e.document.to_serde()["coast"]);
+    let by_road: Vec<&(f64, f64)> = coast.iter().filter(|p| p.0 > 10.0 && (2.2..3.6).contains(&p.1)).collect();
+    assert!(!by_road.is_empty() && by_road.iter().all(|p| (p.0 - 12.0).abs() < 0.02), "{by_road:?}");
+    // So does the coast by a lighthouse south of it; past both it's roughened as before.
+    let by_light: Vec<&(f64, f64)> = coast.iter().filter(|p| p.0 > 10.0 && (-3.3..-2.7).contains(&p.1)).collect();
+    assert!(!by_light.is_empty() && by_light.iter().all(|p| (p.0 - 12.0).abs() < 0.02), "{by_light:?}");
+    let off: Vec<&(f64, f64)> = coast.iter().filter(|p| p.0 > 10.0 && ((5.0..6.0).contains(&p.1) || (-6.0..-4.6).contains(&p.1))).collect();
+    assert!(off.iter().map(|p| (p.0 - 12.0).abs()).fold(0.0, f64::max) > 0.1, "{off:?}");
+    // A road the fjord would cut across: refused, named with its grade, and nothing changed.
+    let steep = with_road(&[(6.0, -4.0), (6.0, 0.0), (6.0, 4.0)]);
+    let mut e = Editor::new(&serde_json::to_string_pretty(&steep).unwrap(), None).unwrap();
+    let err = e.apply(&edit("fjord", FJORD)).unwrap_err();
+    assert!(err.contains("Head Road (into the sea)"), "{err}");
+    assert!(e.document.to_serde()["basins"].as_array().is_none_or(|b| b.is_empty()));
+}

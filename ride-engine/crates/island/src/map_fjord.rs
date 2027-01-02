@@ -196,6 +196,7 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     if taken(doc, "basins", &name) {
         return Err(format!("{c}: a basin called {name} already exists"));
     }
+    let original = doc.clone();
     let cpath = coast_path(a, doc)?;
     let rows = coast_rows(doc, &cpath).to_vec();
     let (from, to) = ends(a, c, rows.len())?;
@@ -357,28 +358,9 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let reach = num(a, "shores").unwrap_or(6.0);
     if reach > 0.0 {
         let character = if kind == "cliff" || kind == "rocky" { "rocky" } else { "mixed" };
-        for (end, back) in [(m0, true), (m1, false)] {
-            let rows = coast_rows(doc, &cpath).to_vec();
-            let n = rows.len();
-            let pt = |i: usize| rows[i].numbers_of().map(|v| (v[0], v[1])).unwrap_or_default();
-            let Some(i) = (0..n).find(|&i| len(sub(pt(i), end)) < 1e-3) else { continue };
-            let (mut j, mut run) = (i, 0.0);
-            for _ in 0..n / 3 {
-                let k = if back { (j + n - 1) % n } else { (j + 1) % n };
-                run += len(sub(pt(k), pt(j)));
-                j = k;
-                if run >= reach {
-                    break;
-                }
-            }
-            let (from, to) = if back { (j, i) } else { (i, j) };
-            let mut args = vec![("from", Json::num(from as f64)), ("to", Json::num(to as f64)), ("seed", Json::num(seed as f64)), ("character", Json::str(character)), ("amplitude", Json::num(450.0))];
-            if let Some(islet) = a.str_at("islet") {
-                args.push(("islet", Json::str(islet)));
-            }
-            // A stretch that can't be roughened without crossing itself is left as it was.
-            let _ = crate::map_roughen::apply(&Json::object(args), doc); 
-        }
+        crate::map_fjord_shores::roughen(doc, &cpath, a.str_at("islet"), [(m0, true), (m1, false)], reach, seed, character);
     }
+    let area = crate::map_fjord_shores::area(doc, &name, REACH + reach.max(1.0));
+    crate::map_fjord_shores::check_grades(&original, doc, area).inspect_err(|_| *doc = original.clone())?;
     Ok(())
 }
