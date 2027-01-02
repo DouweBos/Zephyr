@@ -3,7 +3,9 @@
 // asphalt, 1 rough, 2 cobbles, 3 gravel, 4 bricks, 5 boardwalk) + 160 per class (0 boulevard, 1 country, 2 lane, 3 pass,
 // 4 coast, 5 dyke, 6 polder, 7 main: a boulevard out of town, 8 gate: a main road through a portal gate, its centre line
 // solid so it runs on unbroken into the far side); UV.y metres along. Concrete slabs are asphalt's slot in classes 9 on
-// (meshes `road_profile::CONCRETE_CLASS`), and a junction patch's paving 6.
+// (meshes `road_profile::CONCRETE_CLASS`), and a junction patch's paving 6. Gravel's grades and tracks are gravel's slot
+// in classes 20 on (`road_profile::GRAVEL_CLASS`): 3 x grade (0 fine, 1 hardpack, 2 chunky, 3 sand, 4 forest) + track
+// (0 none, 1 doubletrack, 2 narrow).
 
 const ASPHALT = vec3<f32>(0.0540, 0.0590, 0.0720);
 const ASPHALT_PATCH = vec3<f32>(0.0440, 0.0462, 0.0530);
@@ -113,6 +115,13 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     if (junction_patch) {
         kind = cls;
         cls = 1;
+    }
+    var grade = 0;
+    var track = 0;
+    if (!junction_patch && !painted && kind == 3 && cls >= 20) {
+        grade = (cls - 20) / 3;
+        track = (cls - 20) % 3;
+        cls = 2;
     }
     var concrete = false;
     if (junction_patch && kind == 6) {
@@ -349,22 +358,7 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     }
 
     if (kind == 3) {
-        // Gravel: pale packed track, two darker wheel tracks, loose stones in drifts, fraying into grass.
-        albedo = paint_strokes(GRAVEL * mix(0.86, 1.02, noise(rp * 0.35)), rp * 1.5, px) * (1.0 + 0.1 * (noise(rp * 4.0) - 0.5) * fade(px, 4.0));
-        let wobble = (noise(vec2<f32>(along * 0.15, 2.0)) - 0.5) * 0.25;
-        let ruts = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8)) * select(1.0, 0.0, junction_patch);
-        albedo = mix(albedo, albedo * 0.72, ruts * 0.9);
-        nmap = flat_n;
-        rough = 0.92 - 0.1 * ruts;
-        let e = across + (noise(vec2<f32>(along * 0.3, x)) - 0.5) * 0.6;
-        let drifted = smoothstep(0.35, 0.7, noise(vec2<f32>(x * 1.5, along * 0.35)));
-        let loose = max(smoothstep(0.4, 0.15, across) * 0.7, smoothstep(1.35, 1.9, e)) * (1.0 - ruts) * mix(0.55, 1.0, drifted);
-        albedo = mix(albedo, GRAVEL * 1.08, loose * 0.6);
-        let tufts = smoothstep(0.45, 0.75, noise(rp * 0.8));
-        let verge = mix(GRAVEL * 0.82, VERGE_GREEN, 0.4 + tufts * 0.5);
-        let shoulder = smoothstep(2.15, 2.7, e) * select(1.0, 0.0, junction_patch);
-        albedo = mix(albedo, verge, shoulder);
-        rough = mix(rough, 0.97, shoulder);
+        gravel_track(grade, track, x, across, along, rp, px, junction_patch, &albedo, &rough, &nmap);
     }
 
     if (kind == 5) {
@@ -437,4 +431,139 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let b = p2 * duv1.y + p1 * duv2.y;
     let n = normal_mapped(n0, normalize(t + vec3<f32>(1e-6, 0.0, 0.0)), normalize(b + vec3<f32>(0.0, 0.0, 1e-6)), nmap);
     return shade_mirror(in, front, albedo, n, rough, 0.4);
+}
+
+// A gravel track by its grade and class (aeolia-world-design.md, Gravel grades): hardpack compact and pale with tyre
+// lines, fine grit loose over a crowned middle, chunky stones in ruts and washboard, sand soft and pale in drifts,
+// forest dirt dark under litter with roots across; a doubletrack's two ruts round a grass crown, a narrow track's one
+// worn line, today's wide track its two darker wheel tracks.
+fn gravel_track(grade: i32, track: i32, x: f32, across: f32, along: f32, rp: vec2<f32>, px: f32, on_patch: bool,
+                albedo: ptr<function, vec3<f32>>, rough: ptr<function, f32>, nmap: ptr<function, vec3<f32>>) {
+    let flat_n = vec3<f32>(0.5, 0.5, 1.0);
+    var base = GRAVEL;
+    if (grade == 1) { base = vec3<f32>(0.34, 0.30, 0.235); }
+    if (grade == 2) { base = vec3<f32>(0.17, 0.155, 0.13); }
+    if (grade == 3) { base = vec3<f32>(0.40, 0.34, 0.24); }
+    if (grade == 4) { base = vec3<f32>(0.062, 0.046, 0.030); }
+    var a = paint_strokes(base * mix(0.86, 1.02, noise(rp * 0.35)), rp * 1.5, px) * (1.0 + 0.1 * (noise(rp * 4.0) - 0.5) * fade(px, 4.0));
+    var r = 0.92;
+    var n = flat_n;
+    let hw = select(select(2.1, 1.8, track == 1), 1.0, track == 2);
+    let wobble = (noise(vec2<f32>(along * 0.15, 2.0)) - 0.5) * 0.25;
+    let e = across + (noise(vec2<f32>(along * 0.3, x)) - 0.5) * select(0.6, 0.35, track == 2);
+    // Where the wheels run: two ruts, or one line down a narrow track.
+    var ridden = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8));
+    if (track == 1) { ridden = smoothstep(0.26, 0.1, abs(abs(x + wobble) - 0.8)); }
+    if (track == 2) { ridden = smoothstep(0.5, 0.2, abs(x + wobble * 1.4)); }
+    ridden *= select(1.0, 0.0, on_patch);
+    let drifted = smoothstep(0.35, 0.7, noise(vec2<f32>(x * 1.5, along * 0.35)));
+    if (grade == 0) {
+        // Fine grit heaped on the crown and drifting to the edges, the ruts swept darker.
+        a = mix(a, a * 0.74, ridden * 0.9);
+        let crown = smoothstep(0.45, 0.1, across) * select(0.8, 0.0, track == 2);
+        let loose = max(crown, smoothstep(hw * 0.65, hw * 0.92, e)) * (1.0 - ridden) * mix(0.55, 1.0, drifted);
+        a = mix(a, base * 1.12, loose * 0.65);
+        let grit = (fine_noise(rp * 18.0) - 0.5) * (1.0 - smoothstep(0.01, 0.04, px));
+        a *= 1.0 + grit * 0.35;
+        r = 0.93 - 0.08 * ridden;
+    } else if (grade == 1) {
+        // Hardpack: pressed smooth and pale in the wheel lines, thin tyre prints along them.
+        a = mix(a, a * 0.9, ridden * 0.5);
+        let lane = x * 7.0 + (noise(vec2<f32>(along * 0.04, floor(x * 7.0))) - 0.5) * 2.0;
+        let prints = smoothstep(0.08, 0.0, abs(fract(lane) - 0.5) - 0.38) * smoothstep(0.5, 0.75, noise(vec2<f32>(floor(lane), along * 0.08)));
+        a *= 1.0 - 0.13 * prints * fade(px, 7.0) * (0.35 + 0.65 * ridden);
+        r = 0.86 - 0.1 * ridden;
+    } else if (grade == 2) {
+        // Chunky: stones of a hand's size and smaller scattered through the dirt, a few big ones, washboard across the
+        // ruts, the ruts scoured deeper.
+        // Two sizes of rounded stone, each sitting in a dark ring of scoured dirt; grey-brown, lit by its dome.
+        let big = pebbles(rp * 3.2 + 11.0, 0.32);
+        let small = pebbles(rp * 7.5 + 3.0, 0.45);
+        let fb = fade(px, 3.2);
+        let fs = fade(px, 7.5);
+        let ring = max(big.y * fb, small.y * fs);
+        a *= 1.0 - 0.35 * ring;
+        let sb = big.x * fb;
+        let ss = small.x * fs * (1.0 - sb);
+        let rock = vec3<f32>(0.22, 0.21, 0.195);
+        a = mix(a, rock * big.w, sb);
+        a = mix(a, rock * small.w, ss);
+        let tilt = big.z * sb + small.z * ss;
+        let board = 0.5 + 0.5 * sin(along * 6.2831 / 0.7 + noise(vec2<f32>(along * 0.05, x)) * 2.0);
+        a *= 1.0 - 0.12 * board * ridden * fade(px, 1.4);
+        a = mix(a, a * 0.68, ridden * 0.7);
+        let dome = vec2<f32>(fine_noise(rp * 3.2 + 1.3), fine_noise(rp * 7.5 + 9.1)) - 0.5;
+        n = normalize(vec3<f32>(dome * 0.9 * tilt, 1.0)) * 0.5 + 0.5;
+        r = 0.95;
+    } else if (grade == 3) {
+        // Sand: soft ruts and low drifts blown across the track, paler on their crests.
+        let drift = noise(vec2<f32>(x * 0.6 + along * 0.22, along * 0.09));
+        a = mix(a, base * 1.18, smoothstep(0.55, 0.8, drift) * 0.7);
+        a = mix(a, a * 0.82, smoothstep(0.4, 0.55, drift) * smoothstep(0.7, 0.55, drift) * 0.5);
+        a = mix(a, a * 0.86, ridden * 0.6);
+        let ripples = 0.5 + 0.5 * sin((along * 0.8 + x * 0.35) * 6.2831 / 0.18);
+        a *= 1.0 - 0.06 * ripples * fade(px, 5.5) * (1.0 - ridden);
+        r = 0.97;
+    } else {
+        // Forest dirt: dark earth packed in the lines, needles and leaf litter between, roots crossing.
+        a = mix(a, a * 0.78, ridden * 0.7);
+        let litter = smoothstep(0.45, 0.7, noise(rp * 1.1)) * (1.0 - ridden * 0.8);
+        let leaf = smoothstep(0.55, 0.72, fine_noise(rp * 9.0)) * fade(px, 9.0);
+        a = mix(a, vec3<f32>(0.16, 0.085, 0.035) * mix(0.8, 1.2, fine_noise(rp * 4.0)), max(litter * 0.55, leaf * 0.6));
+        let cell = floor(along / 4.0);
+        let root_at = (fract(sin(cell * 91.7) * 4375.5) * 0.6 + 0.2) * 4.0;
+        let root_line = along - cell * 4.0 - root_at - sin(x * 2.3 + cell) * 0.35;
+        let root = smoothstep(0.07, 0.03, abs(root_line)) * step(0.35, fract(sin(cell * 17.3) * 9123.1)) * fade(px, 8.0);
+        a = mix(a, vec3<f32>(0.11, 0.075, 0.045), root * 0.9);
+        n = normalize(vec3<f32>(0.0, -sign(root_line) * root * 0.6, 1.0)) * 0.5 + 0.5;
+        r = 0.9 + 0.06 * litter;
+    }
+    // A doubletrack's grass crown between its ruts; a narrow track's grass creeping in either side of its line.
+    let tufts = smoothstep(0.45, 0.75, noise(rp * 0.8));
+    if (track == 1) {
+        // Ragged and patchy: tufts on the crown, bare where wheels strayed, never a painted stripe.
+        let edge = 0.3 + (noise(vec2<f32>(along * 0.9, 3.0)) - 0.5) * 0.18 + (fine_noise(rp * vec2<f32>(6.0, 2.0)) - 0.5) * 0.12;
+        let patchy = smoothstep(0.25, 0.55, noise(vec2<f32>(along * 0.35, 7.0)) * 0.6 + fine_noise(rp * 4.0) * 0.4);
+        let crown = smoothstep(edge, edge - 0.12, across) * patchy;
+        let sward = mix(VERGE_GREEN * mix(0.7, 1.05, fine_noise(rp * 7.0)), base * 0.75, 0.3 * (1.0 - patchy));
+        a = mix(a, sward, crown * 0.9 * select(1.0, 0.0, on_patch));
+        r = mix(r, 0.97, crown);
+    }
+    if (track != 0) {
+        let creep = smoothstep(hw * 0.55, hw * 0.95, e) * tufts * (1.0 - ridden);
+        a = mix(a, mix(base * 0.8, VERGE_GREEN, 0.6), creep * 0.6 * select(1.0, 0.0, on_patch));
+    }
+    let verge = mix(base * 0.82, VERGE_GREEN, 0.4 + tufts * 0.5);
+    let shoulder = smoothstep(hw + 0.05, hw + 0.6, e) * select(1.0, 0.0, on_patch);
+    *albedo = mix(a, verge, shoulder);
+    *rough = mix(r, 0.97, shoulder);
+    *nmap = mix(n, flat_n, shoulder);
+}
+
+/// Scattered rounded stones in cells of `p`: x inside the stone (soft edged), y the dark ring round it, z how far from
+/// its centre (for its dome), w its shade. About `share` of the cells hold one.
+fn pebbles(p: vec2<f32>, share: f32) -> vec4<f32> {
+    let cell = floor(p);
+    var best = vec4<f32>(0.0, 0.0, 0.0, 0.5);
+    for (var j = -1; j <= 1; j++) {
+        for (var i = -1; i <= 1; i++) {
+            let c = cell + vec2<f32>(f32(i), f32(j));
+            if (ihash(c + 17.0) > share) { continue; }
+            let centre = c + 0.25 + 0.5 * vec2<f32>(ihash(c), ihash(c + 5.3));
+            let radius = 0.22 + 0.2 * ihash(c + 9.1);
+            let aspect = vec2<f32>(1.0, 0.6 + 0.5 * ihash(c + 2.7));
+            let q = (p - centre) / aspect;
+            // Lumpy, faceted outlines rather than discs.
+            let angle = atan2(q.y, q.x);
+            let lumps = 1.0 + 0.16 * sin(angle * 3.0 + ihash(c + 4.1) * 6.28) + 0.09 * sin(angle * 5.0 + ihash(c + 6.2) * 6.28);
+            let d = length(q) / (radius * lumps);
+            let inside = smoothstep(1.0, 0.86, d);
+            let ring = smoothstep(1.3, 1.0, d) * (1.0 - inside);
+            // Lit from up-road and left, shadowed on the far side; the tone varies stone to stone.
+            let lit = 0.78 + 0.32 * dot(normalize(q + 1e-4), vec2<f32>(-0.6, 0.8)) * smoothstep(0.2, 0.95, d);
+            if (inside > best.x) { best = vec4<f32>(inside, best.y, min(d, 1.0), (0.55 + 0.6 * ihash(c + 3.3)) * lit); }
+            best.y = max(best.y, ring);
+        }
+    }
+    return best;
 }

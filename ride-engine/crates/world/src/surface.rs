@@ -19,27 +19,84 @@ pub enum RoadSurface {
     Boardwalk,
     /// Concrete slab lanes (betonplaten): Heuvelland's farm roads, joints every few metres.
     Concrete,
+    /// Compact pale gravel (strade bianche). `Gravel` is fine loose gravel; these are the other grades.
+    Hardpack,
+    /// Embedded stones, ruts and washboard.
+    Chunky,
+    Sand,
+    /// Dark earth, needles and roots.
+    Forest,
+}
+
+/// The tyres a bike rolls on: the road bike's 25–28 mm or the gravel bike's 40 mm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Tyres {
+    #[default]
+    Road,
+    Gravel,
+}
+
+/// A stretch's track class, as `SurfaceStretch::track` carries it: none, a doubletrack (fire road) or a narrow track.
+pub const TRACK_NONE: u8 = 0;
+pub const TRACK_DOUBLE: u8 = 1;
+pub const TRACK_NARROW: u8 = 2;
+
+/// A track class's code and half-width: a 3.6 m doubletrack, a 2 m narrow track.
+pub fn track_code(track: crate::design::Track) -> (u8, f64) {
+    match track {
+        crate::design::Track::Doubletrack => (TRACK_DOUBLE, 1.8),
+        crate::design::Track::Narrow => (TRACK_NARROW, 1.0),
+    }
 }
 
 impl RoadSurface {
-    pub const ALL: [RoadSurface; 7] = [Self::Asphalt, Self::Worn, Self::Cobbles, Self::Gravel, Self::Bricks, Self::Boardwalk, Self::Concrete];
+    pub const ALL: [RoadSurface; 11] = [
+        Self::Asphalt,
+        Self::Worn,
+        Self::Cobbles,
+        Self::Gravel,
+        Self::Bricks,
+        Self::Boardwalk,
+        Self::Concrete,
+        Self::Hardpack,
+        Self::Chunky,
+        Self::Sand,
+        Self::Forest,
+    ];
+    /// Gravel's grades from smoothest to roughest ride, `Gravel` being fine loose gravel.
+    pub const GRAVEL: [RoadSurface; 5] = [Self::Hardpack, Self::Gravel, Self::Forest, Self::Chunky, Self::Sand];
+
+    pub fn is_gravel(self) -> bool {
+        Self::GRAVEL.contains(&self)
+    }
 
     pub fn from_raw(raw: u8) -> Option<Self> {
         Self::ALL.get(raw as usize).copied()
     }
 
-    /// The share of `crr` lost to vibration: everything a rough surface adds over asphalt.
+    /// The share of `crr` lost to vibration: everything a rough surface adds over asphalt, bar sand's sinking in.
     pub fn vibration_crr(self) -> f64 {
+        self.vibration_crr_on(Tyres::Road)
+    }
+
+    pub fn vibration_crr_on(self, tyres: Tyres) -> f64 {
+        let excess = self.crr_on(tyres) - Self::Asphalt.crr_on(tyres);
         match self {
             Self::Asphalt | Self::Boardwalk => 0.0,
-            _ => self.crr() - Self::Asphalt.crr(),
+            Self::Sand => excess * 0.2,
+            _ => excess,
         }
     }
 
     pub fn named(s: &str) -> Option<Self> {
         Some(match s {
             "cobbles" => Self::Cobbles,
-            "gravel" => Self::Gravel,
+            "gravel" | "fine" => Self::Gravel,
+            "hardpack" => Self::Hardpack,
+            "chunky" => Self::Chunky,
+            "sand" => Self::Sand,
+            "forest" => Self::Forest,
             "bricks" => Self::Bricks,
             "worn" => Self::Worn,
             "boardwalk" => Self::Boardwalk,
@@ -50,14 +107,14 @@ impl RoadSurface {
     }
 
     pub fn name(self) -> &'static str {
-        ["asphalt", "worn", "cobbles", "gravel", "bricks", "boardwalk", "concrete"][self as usize]
+        ["asphalt", "worn", "cobbles", "gravel", "bricks", "boardwalk", "concrete", "hardpack", "chunky", "sand", "forest"][self as usize]
     }
 
     /// Gravel tracks and the boardwalk are narrower than any road they're laid on: half their width, metres.
     pub fn narrow_half_width(self) -> Option<f64> {
         match self {
-            Self::Gravel => Some(2.1),
             Self::Boardwalk => Some(2.2),
+            s if s.is_gravel() => Some(2.1),
             _ => None,
         }
     }
@@ -67,7 +124,7 @@ impl RoadSurface {
         let main = half_width > ROAD_HALF_WIDTH - 0.5;
         let kerbed = half_width > 2.95;
         match self {
-            Self::Gravel => 2.6,
+            Self::Gravel | Self::Hardpack | Self::Chunky | Self::Sand | Self::Forest => half_width + 0.5,
             Self::Boardwalk => 6.0,
             Self::Asphalt | Self::Worn | Self::Concrete => {
                 if main { half_width + 2.7 } else { half_width + 0.3 }
@@ -90,8 +147,25 @@ impl RoadSurface {
             Self::Asphalt => 0.004,
             Self::Boardwalk | Self::Concrete => 0.005,
             Self::Worn | Self::Bricks => 0.006,
+            Self::Hardpack => 0.008,
             Self::Cobbles => 0.011,
             Self::Gravel => 0.012,
+            Self::Forest => 0.013,
+            Self::Chunky => 0.020,
+            Self::Sand => 0.060,
+        }
+    }
+
+    /// Rolling resistance on these tyres: the gravel bike's wide ones roll easier on gravel and harder on paving.
+    pub fn crr_on(self, tyres: Tyres) -> f64 {
+        match (tyres, self) {
+            (Tyres::Road, _) => self.crr(),
+            (Tyres::Gravel, Self::Hardpack) => 0.006,
+            (Tyres::Gravel, Self::Gravel) => 0.009,
+            (Tyres::Gravel, Self::Forest) => 0.010,
+            (Tyres::Gravel, Self::Chunky) => 0.014,
+            (Tyres::Gravel, Self::Sand) => 0.042,
+            (Tyres::Gravel, _) => self.crr() * 1.25,
         }
     }
 }
@@ -115,6 +189,13 @@ pub struct SurfaceStretch {
     /// Sunk between steep banks under a canopy (a holle weg): the ground and the roadside trees are built for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sunken: bool,
+    /// A gravel track's class (`TRACK_DOUBLE` with ruts and a grass centre, `TRACK_NARROW`), 0 on any other road.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub track: u8,
+}
+
+fn is_zero(v: &u8) -> bool {
+    *v == 0
 }
 
 fn main_half_width() -> f64 {
@@ -123,7 +204,7 @@ fn main_half_width() -> f64 {
 
 impl SurfaceStretch {
     pub fn new(start_m: f64, end_m: f64, surface: RoadSurface, name: Option<String>, half_width: f64) -> Self {
-        Self { start_m, end_m, surface, name, half_width, town: false, gate: false, sunken: false }
+        Self { start_m, end_m, surface, name, half_width, town: false, gate: false, sunken: false, track: 0 }
     }
     pub fn length_m(&self) -> f64 {
         self.end_m - self.start_m
@@ -146,7 +227,11 @@ pub fn stretches(road: &Road, plan: &RoadPlan, centres: &Centres) -> Vec<Surface
         .into_iter()
         .map(|s| {
             let hw = crate::swift::smin(s.half_width, s.surface.narrow_half_width().unwrap_or(f64::INFINITY));
-            SurfaceStretch { half_width: hw, ..s }
+            match plan.track.map(track_code) {
+                // A track's class sets its gravel's width; its paved village ends keep theirs.
+                Some((track, half)) if s.surface.is_gravel() => SurfaceStretch { half_width: half, track, ..s },
+                _ => SurfaceStretch { half_width: hw, ..s },
+            }
         })
         .collect();
     let length = road.length_m();
@@ -211,6 +296,10 @@ pub fn laid(road: &Road, plan: &RoadPlan, centres: &Centres) -> Vec<SurfaceStret
             at += span + rng.closed(800.0, 2200.0);
         }
     }
+    // A track's grade end to end, under its sectors and paved village ends.
+    if let Some(grade) = plan.gravel.as_deref().and_then(RoadSurface::named) {
+        laid.push(SurfaceStretch::new(0.0, length, grade, None, road.half_width));
+    }
     for sector in &plan.sectors {
         let Some(surface) = RoadSurface::named(&sector.surface) else { continue };
         laid.push(SurfaceStretch::new(sector.from * length, sector.to * length, surface, sector.name.clone(), road.half_width));
@@ -242,13 +331,14 @@ pub fn cover(laid: &[SurfaceStretch], length: f64, half_width: f64) -> Vec<Surfa
         let surface = top.map(|t| t.surface).unwrap_or(RoadSurface::Asphalt);
         let name = top.and_then(|t| t.name.clone());
         let width = top.map(|t| t.half_width).unwrap_or(half_width);
+        let track = top.map_or(TRACK_NONE, |t| t.track);
         if let Some(last) = out.last_mut() {
-            if last.surface == surface && last.name == name && last.half_width == width {
+            if last.surface == surface && last.name == name && last.half_width == width && last.track == track {
                 last.end_m = b;
                 continue;
             }
         }
-        out.push(SurfaceStretch::new(a, b, surface, name, width));
+        out.push(SurfaceStretch { track, ..SurfaceStretch::new(a, b, surface, name, width) });
     }
     out
 }

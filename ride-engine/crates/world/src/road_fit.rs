@@ -8,6 +8,8 @@ use crate::shapes::Field;
 
 pub const GROUND_WEIGHT: f64 = 2.0;
 pub const STEP: f64 = 20.0;
+/// How far either side of a ford its dip is left out of the fit, metres.
+pub const FORD_APPROACH_M: f64 = 60.0;
 
 pub struct RoadFit {
     pub sums: Field,
@@ -28,8 +30,11 @@ impl RoadFit {
             let reach = sigma * 2.5;
             let cells = (reach / STEP).ceil() as i64;
             for (k, s) in road.samples.iter().enumerate() {
-                // Over water the bridge, under the hill the tunnel: neither pulls the ground to the road.
-                if road.is_bridge(k as f64 * SPACING) || road.is_tunnel(k as f64 * SPACING) || skip(s.x, s.y) {
+                // Over water the bridge, under the hill the tunnel, down through a ford its dip: none pulls the ground
+                // to the road, so the brook's valley stays the brook's.
+                let m = k as f64 * SPACING;
+                let fording = road.fords.iter().any(|&(a, b)| m > a - FORD_APPROACH_M && m < b + FORD_APPROACH_M);
+                if road.is_bridge(m) || road.is_tunnel(m) || fording || skip(s.x, s.y) {
                     continue;
                 }
                 let ci = ((s.x - e.min_x) / STEP).round() as i64;

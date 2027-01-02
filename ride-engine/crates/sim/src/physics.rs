@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 use crate::route::Route;
-use crate::surface::RoadSurface;
+use crate::surface::{RoadSurface, Tyres};
 
 /// A Garage bike as the server hands it: drag area against the standard bike (m²) and its mass (spec/engine/equipment.md).
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -12,6 +12,9 @@ use crate::surface::RoadSurface;
 pub struct Bike {
     pub cda_delta: f64,
     pub kg: f64,
+    /// Its tyres: the gravel frame's wide ones roll by their own Crr (absent: road tyres).
+    #[serde(default)]
+    pub tyres: Tyres,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -24,6 +27,7 @@ pub struct RidePhysics {
     pub vibration: f64,
     pub drivetrain_efficiency: f64,
     pub air_density: f64,
+    pub tyres: Tyres,
 }
 
 impl RidePhysics {
@@ -39,6 +43,7 @@ impl RidePhysics {
             vibration: 0.0,
             drivetrain_efficiency: 0.975,
             air_density: 1.225,
+            tyres: Tyres::Road,
         }
     }
 
@@ -53,6 +58,7 @@ impl RidePhysics {
         if bike.kg.is_finite() && (4.0..=15.0).contains(&bike.kg) {
             self.bike_kg = bike.kg;
         }
+        self.tyres = bike.tyres;
         self
     }
 
@@ -62,8 +68,8 @@ impl RidePhysics {
 
     /// Rolling on `surface`: the tyre's Crr, and the vibration the roughness adds on top.
     pub fn roll(&mut self, surface: RoadSurface) {
-        self.crr = surface.crr() - surface.vibration_crr();
-        self.vibration = surface.vibration_crr();
+        self.crr = surface.crr_on(self.tyres) - surface.vibration_crr_on(self.tyres);
+        self.vibration = surface.vibration_crr_on(self.tyres);
     }
 
     /// Resisting force (N) at a speed on a grade; `draft` is the share of air drag a slipstream takes away.

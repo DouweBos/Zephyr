@@ -143,7 +143,7 @@ impl Poser {
         let lane = across(position, &here);
         // Rough roads buzz the bike and the camera a few millimetres, harder the rougher and the faster.
         self.shake_clock += dt;
-        let shake = shake(route.surface(distance), speed, self.shake_clock);
+        let shake = shake(route.surface(distance), speed, self.shake_clock, distance);
         let ftp = Some(s.ftp);
         let you = &mut self.you;
         you.lean.update(speed, curvature(route, distance, 6.0), dt as f64);
@@ -302,14 +302,48 @@ pub(crate) fn rider(pose: RiderPose, motion: &Motion, shake: Vec3) -> zwl::Frame
 }
 
 /// A vertical jitter: up to 6 mm on cobbles at 30 km/h, scaled like its road feel, from sines that never line up.
-fn shake(surface: sim::surface::RoadSurface, speed: f64, time: f32) -> Vec3 {
+/// Gravel buzzes at its bumps' spacing passing under the wheel at `travelled` metres, forest dirt knocking at roots.
+fn shake(surface: sim::surface::RoadSurface, speed: f64, time: f32, travelled: f64) -> Vec3 {
     let strength = RoadFeel::on(surface, speed, 1.0).intensity as f32 / 55.0;
     if strength <= 0.0 {
         return Vec3::ZERO;
     }
     let tau = 2.0 * std::f32::consts::PI;
-    let buzz = (time * tau * 17.0).sin() * 0.5 + (time * tau * 23.7 + 1.3).sin() * 0.3 + (time * tau * 31.1 + 2.1).sin() * 0.2;
+    let Some(spacing) = bump_spacing(surface) else {
+        let buzz = (time * tau * 17.0).sin() * 0.5 + (time * tau * 23.7 + 1.3).sin() * 0.3 + (time * tau * 31.1 + 2.1).sin() * 0.2;
+        return UP * (buzz * 0.006 * strength);
+    };
+    let p = (travelled / spacing).rem_euclid(1000.0) as f32 * tau;
+    let mut buzz = p.sin() * 0.55 + (p * 1.63 + 1.3).sin() * 0.3 + (p * 2.71 + 2.1).sin() * 0.15;
+    if surface == sim::surface::RoadSurface::Forest {
+        buzz = buzz * 0.6 + root_knock(travelled) * 1.6;
+    }
     UP * (buzz * 0.006 * strength)
+}
+
+/// Metres between a gravel grade's bumps (spec/engine/ride-simulation.md, Buzz pitch).
+fn bump_spacing(surface: sim::surface::RoadSurface) -> Option<f64> {
+    use sim::surface::RoadSurface::*;
+    Some(match surface {
+        Hardpack => 0.30,
+        Gravel => 0.35,
+        Forest => 0.45,
+        Chunky => 0.7,
+        Sand => 1.4,
+        _ => return None,
+    })
+}
+
+/// A root crossing forest dirt every 3–7 m: a sharp knock dying away over half a metre.
+fn root_knock(travelled: f64) -> f32 {
+    let k = (travelled / 5.0).floor();
+    // Each 5 m cell has its root 1.5–3.5 m in, so roots fall 3–7 m apart.
+    let at = k * 5.0 + 1.5 + ((k * 91.7).sin() * 4375.5).fract().abs() * 2.0;
+    let d = (travelled - at) as f32;
+    if !(0.0..0.5).contains(&d) {
+        return 0.0;
+    }
+    (-d * 10.0).exp() * (d * 60.0).sin()
 }
 
 #[cfg(test)]
@@ -320,11 +354,33 @@ mod tests {
     #[test]
     fn rough_roads_shake_the_camera_and_bike() {
         let times: Vec<f32> = (0..60).map(|k| k as f32 / 60.0).collect();
-        let peak = |s: RoadSurface, speed: f64| times.iter().map(|&t| shake(s, speed, t).y.abs()).fold(0.0f32, f32::max);
+        let peak = |s: RoadSurface, speed: f64| times.iter().map(|&t| shake(s, speed, t, t as f64 * speed).y.abs()).fold(0.0f32, f32::max);
         assert_eq!(peak(RoadSurface::Asphalt, 10.0), 0.0);
         let cobbles = peak(RoadSurface::Cobbles, 10.0);
         assert!(cobbles > 0.003 && cobbles <= 0.0061, "{cobbles}");
         assert!(peak(RoadSurface::Gravel, 10.0) < cobbles);
         assert_eq!(peak(RoadSurface::Cobbles, 0.0), 0.0);
+    }
+
+    #[test]
+    fn each_gravel_grade_buzzes_at_its_own_strength_and_pitch() {
+        let speed = 8.0;
+        // A second at 8 m/s sampled finely: the peak, and how often the buzz crosses zero (its pitch).
+        let trace = |s: RoadSurface| -> Vec<f32> { (0..4800).map(|k| k as f32 / 4800.0).map(|t| shake(s, speed, t, t as f64 * speed).y).collect() };
+        let peak = |s: RoadSurface| trace(s).iter().fold(0.0f32, |m, y| m.max(y.abs()));
+        let crossings = |s: RoadSurface| trace(s).windows(2).filter(|w| (w[0] > 0.0) != (w[1] > 0.0)).count();
+        let grades = [RoadSurface::Hardpack, RoadSurface::Gravel, RoadSurface::Chunky, RoadSurface::Sand];
+        for g in grades {
+            assert!(peak(g) > 0.0, "{g:?} doesn't buzz");
+            if g != RoadSurface::Chunky {
+                assert!(peak(RoadSurface::Chunky) > peak(g), "chunky isn't the strongest: {g:?}");
+                assert!(crossings(RoadSurface::Chunky) < crossings(g) || g == RoadSurface::Sand, "chunky isn't slower than {g:?}");
+            }
+        }
+        assert!(crossings(RoadSurface::Hardpack) > crossings(RoadSurface::Chunky) * 2);
+        assert!(crossings(RoadSurface::Sand) < crossings(RoadSurface::Chunky));
+        // Forest dirt knocks at its roots: over 30 m its peak beats fine gravel's of the same road feel.
+        let over = |s: RoadSurface| (0..6000).map(|k| k as f64 * 0.005).map(|d| shake(s, speed, d as f32 / 8.0, d).y.abs()).fold(0.0f32, f32::max);
+        assert!(over(RoadSurface::Forest) > over(RoadSurface::Gravel) * 1.2, "{} {}", over(RoadSurface::Forest), over(RoadSurface::Gravel));
     }
 }

@@ -242,3 +242,16 @@ fn tacx_road_feel_encodes_page_fc() {
     assert_eq!(tacx_neo::SERVICE, "6E40FEC1-B5A3-F393-E0A9-E50E24DCCA9E");
     assert_eq!(tacx_neo::WRITE_CHARACTERISTIC, "6E40FEC3-B5A3-F393-E0A9-E50E24DCCA9E");
 }
+
+#[test]
+fn each_gravel_grade_feels_its_own_way() {
+    use RoadSurface::*;
+    let grades = [Hardpack, Gravel, Forest, Chunky, Sand];
+    let feel = |s| (RoadFeel::on(s, 12.0, 1.0).intensity, tacx_neo::surface(s));
+    // Hardpack hums as gravel, chunky shakes hardest short of cobbles, sand rides soft; the rougher ones are off-road.
+    assert_eq!(grades.map(feel), [(20, 7), (25, 7), (25, 6), (40, 6), (10, 6)]);
+    assert!(feel(Chunky).0 < feel(Cobbles).0);
+    let mut distinct = grades.map(feel).to_vec();
+    distinct.dedup();
+    assert_eq!(distinct.len(), grades.len());
+}

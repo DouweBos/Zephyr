@@ -302,6 +302,12 @@ impl WorldMap {
         };
         let (rise, cut_share) =
             if on_crest { (0.0, 0.0) } else { self.banks.bank(self.land(), x, y, &road, class, raw, self.on_climb(x, y)) };
+        // A ford opens out: the banks ease off down to the water, as they do at a junction.
+        let open = 1.0 - self.roads[road.road].fords.iter().map(|&(a, b)| {
+            let off = smax(0.0, smax(a - road.along_m, road.along_m - b));
+            smoothstep(60.0, 20.0, off)
+        }).fold(0.0, smax);
+        let (rise, cut_share) = (rise * open, cut_share * open);
         let dz = (raw - road.elevation_m).abs();
         let (easy, steep) = (12.0 + dz * 1.6, 4.0 + dz * 1.8);
         let cut = if raw > road.elevation_m { cut_share } else { 0.0 };
@@ -318,11 +324,32 @@ impl WorldMap {
         let h = self.harbour_basin(x, y, raw + (road.elevation_m - sink - raw) * w + rise);
         // A cave's cutting levels its floor through the road's bank too.
         let h = self.cuttings.iter().fold(h, |h, c| c.height(x, y, h));
+        let h = if open < 1.0 { self.above_ford(x, y, h, &road) } else { h };
         // A road's bank never fills a river's water beside it.
         match self.land().water_floor(x, y) {
             Some(floor) => h.min(floor),
             None => h,
         }
+    }
+
+    /// Beside a ford, out of the brook's own channel, the road's cut leaves the ground just above the water, so the
+    /// brook doesn't spill along the track.
+    fn above_ford(&self, x: f64, y: f64, h: f64, road: &RoadHit) -> f64 {
+        let r = &self.roads[road.road];
+        let Some(&(a, b)) = r.fords.iter().min_by(|p, q| {
+            let off = |f: &(f64, f64)| (road.along_m - (f.0 + f.1) / 2.0).abs();
+            off(p).partial_cmp(&off(q)).unwrap()
+        }) else {
+            return h;
+        };
+        let level = r.elevation_at((a + b) / 2.0) + crate::road_builder::FORD_DEPTH_M;
+        let in_brook = self.land().waters.iter().any(|w| {
+            !w.line.is_far(x, y, 30.0) && {
+                let (d, segment, t) = w.line.nearest(x, y);
+                d < w.width(segment, t) / 2.0 + 0.5
+            }
+        });
+        if in_brook || road.distance_m < road.half_width + 0.3 { h } else { smax(h, level + 0.12) }
     }
 
     /// How fully a point lies in a polder road's roadside ditch (0 to 1).
@@ -485,7 +512,7 @@ impl WorldMap {
             for s in &road.surfaces {
                 let a = if t.forward { s.start_m } else { road.length_m() - s.end_m };
                 let b = if t.forward { s.end_m } else { road.length_m() - s.start_m };
-                laid.push(SurfaceStretch::new(offset + a, offset + b, s.surface, s.name.clone(), s.half_width));
+                laid.push(SurfaceStretch { track: s.track, ..SurfaceStretch::new(offset + a, offset + b, s.surface, s.name.clone(), s.half_width) });
             }
             bores.extend(laid_tunnels(road, t.forward, offset));
             if samples.is_empty() {
@@ -582,7 +609,7 @@ impl WorldMap {
             for s in &road.surfaces {
                 let a = if t.forward { s.start_m } else { road.length_m() - s.end_m };
                 let b = if t.forward { s.end_m } else { road.length_m() - s.start_m };
-                laid.push(SurfaceStretch::new(road_m + a, road_m + b, s.surface, s.name.clone(), s.half_width));
+                laid.push(SurfaceStretch { track: s.track, ..SurfaceStretch::new(road_m + a, road_m + b, s.surface, s.name.clone(), s.half_width) });
             }
             bores.extend(laid_tunnels(road, t.forward, road_m));
             road_m += road.length_m();

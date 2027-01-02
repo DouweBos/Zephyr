@@ -60,7 +60,7 @@ fn shoulder_m(w: &World, hit: &world::world_map::RoadHit) -> f64 {
     use world::road::RoadClass as C;
     use world::surface::RoadSurface as S;
     match (hit.surface, crate::road_profile::drawn_class(&w.map.roads[hit.road], hit.along_m)) {
-        (S::Gravel, _) => (2.4 - hit.half_width).max(0.0),
+        (s, _) if s.is_gravel() => (2.4 - hit.half_width).max(0.0),
         (S::Bricks | S::Cobbles, _) | (_, C::Boulevard) => 0.04,
         (_, C::Pass | C::Coast | C::Main) => 1.1,
         _ => 0.04,

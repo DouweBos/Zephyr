@@ -23,6 +23,8 @@ impl LaneBand {
 
 pub const TWO_ABREAST_HALF_WIDTH_M: f64 = 2.6;
 pub const PAIR_SPACING_M: f64 = 0.9;
+/// A doubletrack's ruts either side of its centre, metres.
+pub const RUT_M: f64 = 0.8;
 pub const ROW_M: f64 = 2.4;
 pub const LOOKAHEAD_S: f64 = 2.5;
 pub const LOOKAHEAD_MIN_M: f64 = 10.0;
@@ -35,6 +37,14 @@ pub const LANE_ACCEL: f64 = 1.0;
 pub fn band(route: &Route, distance: f64, ahead: f64) -> LaneBand {
     let half_width = route.half_width(distance).min(route.half_width(distance + ahead));
     let shift = route.lane_shift(distance);
+    // A doubletrack's pair rides its two ruts; a narrow track files down its one line.
+    let track = route.track(distance).max(route.track(distance + ahead));
+    if track == crate::surface::TRACK_NARROW {
+        return LaneBand { left: shift, right: shift };
+    }
+    if track == crate::surface::TRACK_DOUBLE && route.track(distance) == route.track(distance + ahead) {
+        return LaneBand { left: shift - RUT_M, right: shift + RUT_M };
+    }
     if half_width >= TWO_ABREAST_HALF_WIDTH_M {
         // On a main road the pair rides the cycle lane; on a lane, the middle of its right half.
         let middle = 3.4f64.min(half_width - 1.1) + shift;

@@ -97,6 +97,11 @@ impl Route {
         None
     }
 
+    /// The track class under `distance_m` (`surface::TRACK_*`), 0 off a gravel track.
+    pub fn track(&self, distance_m: f64) -> u8 {
+        self.stretch(distance_m).map_or(0, |s| s.track)
+    }
+
     pub fn surface(&self, distance_m: f64) -> RoadSurface {
         self.stretch(distance_m).map(|s| s.surface).unwrap_or_default()
     }

@@ -88,7 +88,8 @@ pub struct Structure {
 }
 
 /// The kinds of bridge a road may cross a river on; open, so later phases add theirs (arch, suspension, high).
-pub const BRIDGE_KINDS: [&str; 4] = ["stone", "fixed", "bascule", "wooden"];
+/// `ford`: no bridge, the road dips to the water and through it (a gravel track over a brook).
+pub const BRIDGE_KINDS: [&str; 5] = ["stone", "fixed", "bascule", "wooden", "ford"];
 
 /// A road's bridge over one river, as the design sets it; a crossing it doesn't name is stone at the usual clearance.
 #[derive(Clone, Debug, PartialEq)]

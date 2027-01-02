@@ -30,7 +30,11 @@ impl RoadFeel {
             // The slabs' joints knock every few metres, gentler than rough tar.
             RoadSurface::Concrete => 10.0,
             RoadSurface::Bricks => 20.0,
-            RoadSurface::Boardwalk | RoadSurface::Gravel => 25.0,
+            RoadSurface::Boardwalk | RoadSurface::Gravel | RoadSurface::Forest => 25.0,
+            RoadSurface::Hardpack => 20.0,
+            // Sand's loss is sinking in; it rides soft.
+            RoadSurface::Sand => 10.0,
+            RoadSurface::Chunky => 40.0,
             RoadSurface::Cobbles => 55.0,
         }
     }
@@ -61,7 +65,8 @@ pub mod tacx_neo {
             RoadSurface::Asphalt => 0,
             RoadSurface::Worn => 6,
             RoadSurface::Cobbles => 3,
-            RoadSurface::Gravel => 7,
+            RoadSurface::Gravel | RoadSurface::Hardpack => 7,
+            RoadSurface::Chunky | RoadSurface::Sand | RoadSurface::Forest => 6,
             RoadSurface::Bricks => 5,
             RoadSurface::Boardwalk => 9,
             RoadSurface::Concrete => 5,

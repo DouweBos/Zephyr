@@ -197,7 +197,7 @@ pub fn corner_radius(kind: JunctionKind, a: &Arm, b: &Arm) -> f64 {
     let one = |arm: &Arm| -> f64 { match arm.class {
         RoadClass::Boulevard | RoadClass::Main | RoadClass::Gate => 8.0,
         RoadClass::Country | RoadClass::Polder | RoadClass::Coast | RoadClass::Pass => 6.0,
-        RoadClass::Lane | RoadClass::Dyke => 4.0,
+        RoadClass::Lane | RoadClass::Dyke | RoadClass::Doubletrack | RoadClass::NarrowTrack => 4.0,
     } };
     let r = one(a).min(one(b));
     match kind {

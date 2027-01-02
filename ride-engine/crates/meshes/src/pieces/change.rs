@@ -20,7 +20,8 @@ pub fn look(road: &Road, along: f64) -> Look {
 pub fn kerbed(look: Look) -> bool {
     let (surface, class) = look;
     match surface {
-        RoadSurface::Gravel | RoadSurface::Boardwalk | RoadSurface::Concrete => false,
+        RoadSurface::Gravel | RoadSurface::Hardpack | RoadSurface::Chunky | RoadSurface::Sand | RoadSurface::Forest => false,
+        RoadSurface::Boardwalk | RoadSurface::Concrete => false,
         RoadSurface::Asphalt | RoadSurface::Worn => class == RoadClass::Boulevard,
         RoadSurface::Bricks | RoadSurface::Cobbles => matches!(class, RoadClass::Boulevard | RoadClass::Main | RoadClass::Country | RoadClass::Polder),
     }
@@ -31,7 +32,7 @@ pub fn classify(a: Look, b: Look) -> ChangeKind {
     let tar = |l: Look| matches!(l.0, RoadSurface::Asphalt | RoadSurface::Worn | RoadSurface::Concrete);
     if a.0 == RoadSurface::Boardwalk || b.0 == RoadSurface::Boardwalk {
         ChangeKind::BridgeApproach
-    } else if a.0 == RoadSurface::Gravel || b.0 == RoadSurface::Gravel {
+    } else if a.0.is_gravel() || b.0.is_gravel() {
         ChangeKind::Feathered
     } else if kerbed(a) != kerbed(b) && (tar(a) || tar(b)) {
         ChangeKind::TownGateway

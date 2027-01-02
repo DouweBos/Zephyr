@@ -69,7 +69,7 @@ pub fn hard_edge_m(w: &World, hit: &world::world_map::RoadHit) -> f64 {
     let class = crate::road_profile::drawn_class(road, hit.along_m);
     let hw = hit.half_width;
     match (hit.surface, class) {
-        (S::Gravel, _) => 2.4,
+        (s, _) if s.is_gravel() => 2.4,
         (S::Boardwalk, _) => hit.surface.verge_m(hw),
         // Footpaths: a boulevard's and a cobbled main street's out to 2.3 m past the carriageway, a kerbed lane's 1.4.
         (_, C::Boulevard) | (S::Bricks | S::Cobbles, C::Main) => hw + 2.3,

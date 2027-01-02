@@ -201,6 +201,7 @@ fn road_style(c: RoadClass) -> (Rgba, f64) {
         RoadClass::Pass => ([0.55, 0.24, 0.16, 1.0], 2.0),
         RoadClass::Coast => ([0.20, 0.30, 0.45, 1.0], 2.0),
         RoadClass::Dyke => ([0.30, 0.45, 0.22, 1.0], 1.6),
+        RoadClass::Doubletrack | RoadClass::NarrowTrack => ([0.55, 0.45, 0.30, 1.0], 1.2),
     }
 }
 

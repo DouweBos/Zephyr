@@ -151,7 +151,9 @@ impl<'a> Shaper<'a> {
                 continue;
             }
             let (d, segment, t) = water.line.nearest(x, y);
-            let floor = water.level(segment, t) + 1.5;
+            // A brook under 5 m wide all along runs in a shallow bed a track can ford; a river's floor stands higher.
+            let brook = water.widths.iter().all(|&w| w < 5.0);
+            let floor = water.level(segment, t) + if brook { 0.9 } else { 1.5 };
             if h <= floor {
                 continue;
             }

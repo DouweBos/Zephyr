@@ -148,8 +148,13 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
         } else {
             crate::road_alignment::profile_through(&line, &pins, plan.lift, plan.max_grade, plan.smoothing, land, &spans)
         };
+        // A ford takes the road down through the water; a bridge lifts it clear.
+        let (fords, crossings): (Vec<_>, Vec<_>) = crossings.into_iter().partition(|c| c.2 == FORD);
         let clearances: Vec<((f64, f64), f64)> = crossings.iter().map(|c| (c.0, c.1)).collect();
         heights = clear(&heights, &clearances);
+        for f in &fords {
+            heights = clear(&ford(&heights, f.0, f.1), &[(f.0, f.1 - FORD_DEPTH_M)]);
+        }
         let samples = line.iter().zip(&heights).map(|(q, &h)| sample(q.0, q.1, h)).collect();
         let mut road = Road::new(index, plan.name.clone(), plan.from.clone(), plan.to.clone(), samples);
         road.road_class = plan.road_class;
@@ -159,6 +164,7 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
         if crossings.iter().any(|c| c.2 != "stone") {
             road.bridge_kinds = crossings.iter().map(|c| c.2.clone()).collect();
         }
+        road.fords = fords.iter().map(|f| f.0).collect();
         road.surfaces = stretches(&road, plan, centres);
         road.tunnels = spans
             .iter()
@@ -179,6 +185,29 @@ fn deck_span(line: &[Pt], land: &AeoliaLand, length: f64) -> Vec<(f64, f64)> {
     }
 }
 
+pub const FORD: &str = "ford";
+/// How far under the water's level a ford's road runs, metres: a wash a few centimetres deep over its stones.
+pub const FORD_DEPTH_M: f64 = 0.06;
+
+/// The road brought down through a ford over `span` at `level`, easing back to its own line over about 60 m.
+pub fn ford(heights: &[f64], span: (f64, f64), level: f64) -> Vec<f64> {
+    let (lo, hi) = span;
+    let target = level - FORD_DEPTH_M;
+    let cut: Vec<f64> = (0..heights.len())
+        .map(|i| {
+            let m = i as f64 * SPACING;
+            let d = if m < lo { lo - m } else if m > hi { m - hi } else { 0.0 };
+            smax(0.0, heights[i] - (target + d * 0.06))
+        })
+        .collect();
+    if !cut.iter().any(|&c| c > 0.0) {
+        return heights.to_vec();
+    }
+    let dip = smooth(&cut, 3, false);
+    let scale = (0..heights.len()).map(|i| if dip[i] > 1e-6 { cut[i] / dip[i] } else { 0.0 }).reduce(smax).unwrap_or(1.0);
+    (0..heights.len()).map(|i| heights[i] - dip[i] * smax(1.0, scale)).collect()
+}
+
 /// `bridges`, each with its kind, at the clearance and of the kind the road's design names for that water.
 pub fn bridges_named(line: &[Pt], waters: &[Water], named: &[crate::river::RoadBridge]) -> Vec<((f64, f64), f64, String)> {
     let mut out = vec![];
@@ -188,7 +217,8 @@ pub fn bridges_named(line: &[Pt], waters: &[Water], named: &[crate::river::RoadB
             match plan {
                 Some(b) => {
                     let (segment, t) = nearest_on(water, line, span);
-                    let clear = b.clearance.map_or(level, |c| water.level_at(segment, t) + c);
+                    // A ford meets the water itself; a bridge clears it.
+                    let clear = if b.kind == FORD { water.level_at(segment, t) } else { b.clearance.map_or(level, |c| water.level_at(segment, t) + c) };
                     out.push((span, clear, b.kind.clone()));
                 }
                 None => out.push((span, level, "stone".to_owned())),

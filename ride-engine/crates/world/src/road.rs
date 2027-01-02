@@ -22,6 +22,10 @@ pub enum RoadClass {
     /// How the paving through a portal gate draws (`SurfaceStretch::gate`), the same on both sides of the way through:
     /// a main road's width, edge lines and shoulder with a solid centre line. Never a design's class.
     Gate,
+    /// How a gravel doubletrack draws (`SurfaceStretch::track`): two ruts and a grass centre. Never a design's class.
+    Doubletrack,
+    /// How a narrow gravel track draws: one worn line. Never a design's class.
+    NarrowTrack,
 }
 
 impl RoadClass {
@@ -41,6 +45,8 @@ impl RoadClass {
         match self {
             Self::Main => "main",
             Self::Gate => "gate",
+            Self::Doubletrack => "doubletrack",
+            Self::NarrowTrack => "narrowTrack",
             _ => Self::NAMES[self as usize],
         }
     }
@@ -54,6 +60,8 @@ impl RoadClass {
             Self::Coast => 3.3,
             Self::Dyke => 2.9,
             Self::Polder => 3.0,
+            Self::Doubletrack => 1.8,
+            Self::NarrowTrack => 1.0,
         }
     }
     /// Its index in the road mesh's packed uv, the same in both renderers.
@@ -99,6 +107,8 @@ pub struct Road {
     pub bridges: Vec<(f64, f64)>,
     /// Each bridge's kind, in `bridges`' order, where the design names any (`river::BRIDGE_KINDS`); empty: all stone.
     pub bridge_kinds: Vec<String>,
+    /// Where a gravel track fords a brook, metres from its `from` end: the road dips through the water, no bridge.
+    pub fords: Vec<(f64, f64)>,
     /// How far either side the ground is shaped to it, metres.
     pub reach_m: f64,
     /// Where it runs under the ground, metres from `from`.
@@ -118,6 +128,7 @@ impl Road {
             surfaces: vec![],
             bridges: vec![],
             bridge_kinds: vec![],
+            fords: vec![],
             reach_m: crate::road_builder::REACH_M,
             tunnels: vec![],
         }
@@ -169,10 +180,19 @@ impl Road {
             return 1.1;
         }
         match (self.road_class, self.surface_at(metres)) {
-            (_, S::Gravel | S::Boardwalk | S::Bricks | S::Cobbles) => 0.0,
+            (_, s) if s.is_gravel() => 0.0,
+            (_, S::Boardwalk | S::Bricks | S::Cobbles) => 0.0,
             (RoadClass::Pass | RoadClass::Coast | RoadClass::Main, _) => 1.1,
             _ => 0.0,
         }
+    }
+
+    /// The road's height `metres` from its from end.
+    pub fn elevation_at(&self, metres: f64) -> f64 {
+        let u = (metres / crate::route::SPACING).max(0.0);
+        let i = (u as usize).min(self.samples.len().saturating_sub(2));
+        let (a, b) = (&self.samples[i], &self.samples[i + 1]);
+        a.elevation_m + (b.elevation_m - a.elevation_m) * (u - i as f64).clamp(0.0, 1.0)
     }
 
     pub fn half_width_at(&self, metres: f64) -> f64 {

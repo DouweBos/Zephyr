@@ -178,7 +178,14 @@ fn road_classes_pack_into_the_mesh() {
             for offset in [-6.9, -2.0, 0.0, 3.1, 7.0] {
                 let (o, s, cl) = unpack(packed_u(offset, *surface, *class));
                 // Concrete packs as asphalt in the classes past the last.
-                let (c, k) = if *surface == RoadSurface::Concrete { (c + meshes::road_profile::CONCRETE_CLASS as usize, 0) } else { (c, k) };
+                // Gravel's other grades pack in gravel's slot in their own classes, GRAVEL_CLASS on (no track: + 0).
+                let (c, k) = if *surface == RoadSurface::Concrete {
+                    (c + meshes::road_profile::CONCRETE_CLASS as usize, 0)
+                } else if surface.is_gravel() && *surface != RoadSurface::Gravel {
+                    ((meshes::road_profile::GRAVEL_CLASS + meshes::road_profile::grade_index(*surface) * 3) as usize, 3)
+                } else {
+                    (c, k)
+                };
                 assert!(cl == c && s == k && (o as f64 - offset).abs() < 0.001, "{class:?} {surface:?} {offset}");
             }
         }
@@ -187,4 +194,12 @@ fn road_classes_pack_into_the_mesh() {
     let columns: std::collections::BTreeSet<usize> =
         RoadClass::ALL.iter().flat_map(|c| RoadSurface::ALL.iter().map(move |s| across(*s, *c).len())).collect();
     assert_eq!(columns.len(), 1);
+    // A doubletrack's and a narrow track's grade and class decode as the shader does: (class - 20) / 3, (class - 20) % 3.
+    for (class, track) in [(RoadClass::Doubletrack, 1), (RoadClass::NarrowTrack, 2)] {
+        for surface in RoadSurface::GRAVEL {
+            let (_, s, cl) = unpack(packed_u(0.0, surface, class));
+            let g = cl as i64 - meshes::road_profile::GRAVEL_CLASS;
+            assert_eq!((s, g / 3, g % 3), (3, meshes::road_profile::grade_index(surface), track), "{class:?} {surface:?}");
+        }
+    }
 }

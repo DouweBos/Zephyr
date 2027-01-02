@@ -576,10 +576,12 @@ pub fn roads_file(map: &world::WorldMap) -> level::RoadsFile {
                         town: s.town,
                         gate: s.gate,
                         sunken: s.sunken,
+                        track: s.track,
                     })
                     .collect(),
                 bridges: r.bridges.iter().map(|&(a, b)| [a, b]).collect(),
                 bridge_kinds: r.bridge_kinds.clone(),
+                fords: r.fords.iter().map(|&(a, b)| [a, b]).collect(),
                 tunnels: r
                     .tunnels
                     .iter()
@@ -604,6 +606,7 @@ pub fn roads_from(file: &level::RoadsFile) -> Result<Vec<world::road::Road>, Str
             road.reach_m = r.reach_m;
             road.bridges = r.bridges.iter().map(|b| (b[0], b[1])).collect();
             road.bridge_kinds = r.bridge_kinds.clone();
+            road.fords = r.fords.iter().map(|f| (f[0], f[1])).collect();
             road.tunnels = r
                 .tunnels
                 .iter()
@@ -626,6 +629,7 @@ pub fn roads_from(file: &level::RoadsFile) -> Result<Vec<world::road::Road>, Str
                         town: s.town,
                         gate: s.gate,
                         sunken: s.sunken,
+                        track: s.track,
                     })
                 })
                 .collect::<Result<_, String>>()?;

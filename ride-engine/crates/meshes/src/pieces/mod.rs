@@ -156,7 +156,7 @@ pub fn carriageway(road: &Road, along: f64) -> f64 {
 
 pub fn edge_of(surface: RoadSurface, class: RoadClass) -> f64 {
     match surface {
-        RoadSurface::Gravel => 2.1,
+        s if s.is_gravel() && !matches!(class, RoadClass::Doubletrack | RoadClass::NarrowTrack) => 2.1,
         RoadSurface::Boardwalk => road_profile::BOARDWALK_EDGE,
         _ => road_profile::left(surface, class)[1].0 + 0.07,
     }
@@ -169,7 +169,7 @@ pub fn rank(road: &Road, along: f64) -> f64 {
         RoadClass::Coast | RoadClass::Pass => 5.0,
         RoadClass::Country | RoadClass::Polder => 4.0,
         RoadClass::Dyke => 3.0,
-        RoadClass::Lane => 2.0,
+        RoadClass::Lane | RoadClass::Doubletrack | RoadClass::NarrowTrack => 2.0,
     };
     let surface = match road.surface_at(along) {
         RoadSurface::Asphalt | RoadSurface::Worn | RoadSurface::Concrete => 0.5,

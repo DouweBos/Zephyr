@@ -31,6 +31,13 @@ pub struct Surface {
     /// A sunken lane's stretch (a holle weg).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sunken: bool,
+    /// A gravel track's class: 1 a doubletrack, 2 a narrow track (`world::surface::TRACK_*`).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub track: u8,
+}
+
+fn is_zero(v: &u8) -> bool {
+    *v == 0
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -52,6 +59,9 @@ pub struct Road {
     /// Each bridge's kind in `bridges`' order, where the design names any; none: all stone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bridge_kinds: Vec<String>,
+    /// Where a gravel track fords a brook, metres along.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fords: Vec<[f64; 2]>,
     /// Where it runs under the ground (spec/composites/tunnels.md).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tunnels: Vec<Tunnel>,

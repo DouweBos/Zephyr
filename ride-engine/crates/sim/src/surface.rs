@@ -3,4 +3,4 @@
 
 pub use world::road::{ROAD_HALF_WIDTH, Traversal};
 pub use world::segments::{ClimbKilometre, RouteSegment, Segment, SegmentKind};
-pub use world::surface::{RoadSurface, SurfaceStretch};
+pub use world::surface::{RoadSurface, SurfaceStretch, Tyres, TRACK_DOUBLE, TRACK_NARROW};

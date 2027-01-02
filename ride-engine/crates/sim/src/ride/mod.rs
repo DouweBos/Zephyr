@@ -471,7 +471,7 @@ impl RideSession {
         }
         let road = Road {
             grade: self.feel.road_grade(&self.route, self.distance),
-            crr: self.surface().crr(),
+            crr: self.surface().crr_on(self.physics.tyres),
             draft: self.draft,
             feel: self.feel,
             gear: self.gears.gear,

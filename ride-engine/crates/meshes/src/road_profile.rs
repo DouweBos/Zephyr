@@ -28,6 +28,10 @@ const PATH: (f64, f64) = RoadClass::POLDER_PATH_M;
 const POLDER_PATH: [Column; 8] =
     [(1.5, 0.0), (2.93, 0.0), (3.0, 0.02), (3.5, 0.3), (PATH.0 - 0.3, 0.3), (PATH.0, 0.07), (PATH.1, 0.07), (PATH.1 + 0.4, 0.3)];
 const GRAVEL: [Column; 8] = [(0.7, 0.0), (1.5, 0.01), (2.1, 0.03), (2.5, 0.08), (2.9, 0.16), (3.4, 0.24), (4.0, 0.3), (4.6, 0.34)];
+/// A doubletrack: two ruts a few centimetres down either side of a grass crown, a loose edge into the verge.
+const DOUBLETRACK: [Column; 8] = [(0.5, 0.01), (0.8, 0.035), (1.15, 0.01), (1.8, 0.03), (2.2, 0.08), (2.6, 0.15), (3.2, 0.24), (3.8, 0.3)];
+/// A narrow track: one worn line, the ground rising off it sooner.
+const NARROW_TRACK: [Column; 8] = [(0.3, 0.005), (0.65, 0.01), (1.0, 0.03), (1.3, 0.08), (1.7, 0.15), (2.2, 0.23), (2.8, 0.29), (3.4, 0.33)];
 const BOARDWALK: [Column; 8] = [(1.0, 0.0), (2.15, 0.0), (2.3, 0.0), (2.34, 0.12), (2.42, 0.6), (4.6, 0.6), (5.6, 0.62), (6.6, 0.85)];
 
 /// Width of the boardwalk's deck to the outside of its beam: where the posts and rails stand.
@@ -44,7 +48,11 @@ pub fn right(surface: RoadSurface, class: RoadClass) -> &'static [Column; 8] {
 pub fn left(surface: RoadSurface, class: RoadClass) -> &'static [Column; 8] {
     use RoadSurface::*;
     match surface {
-        Gravel => &GRAVEL,
+        Gravel | Hardpack | Chunky | Sand | Forest => match class {
+            RoadClass::Doubletrack => &DOUBLETRACK,
+            RoadClass::NarrowTrack => &NARROW_TRACK,
+            _ => &GRAVEL,
+        },
         Boardwalk => &BOARDWALK,
         Asphalt | Worn | Concrete => tarmac(class),
         Bricks => match class {
@@ -69,6 +77,7 @@ fn tarmac(class: RoadClass) -> &'static [Column; 8] {
         RoadClass::Coast => &COAST,
         RoadClass::Dyke => &DYKE,
         RoadClass::Main | RoadClass::Gate => &MAIN,
+        RoadClass::Doubletrack | RoadClass::NarrowTrack => &NARROW_LANE,
     }
 }
 
@@ -84,6 +93,13 @@ pub fn drawn_class(road: &Road, along: f64) -> RoadClass {
     let Some(stretch) = road.stretch(along) else { return road.road_class };
     if stretch.gate {
         return RoadClass::Gate;
+    }
+    if stretch.surface.is_gravel() {
+        match stretch.track {
+            world::surface::TRACK_DOUBLE => return RoadClass::Doubletrack,
+            world::surface::TRACK_NARROW => return RoadClass::NarrowTrack,
+            _ => {}
+        }
     }
     if road.road_class == RoadClass::Boulevard {
         return if stretch.town { RoadClass::Boulevard } else { RoadClass::Main };
@@ -105,13 +121,35 @@ pub fn blended(road: &Road, along: f64) -> Vec<Column> {
 /// The first of the class slots concrete slabs are packed in, as road.wgsl reads them.
 pub const CONCRETE_CLASS: i64 = 9;
 
+/// The first of the class slots a gravel grade and track class are packed in, in gravel's surface slot (3): the grade
+/// (0 fine, 1 hardpack, 2 chunky, 3 sand, 4 forest) times three plus the track (0 none, 1 doubletrack, 2 narrow).
+pub const GRAVEL_CLASS: i64 = 20;
+
+/// A gravel grade's index in its packed class.
+pub fn grade_index(surface: RoadSurface) -> i64 {
+    match surface {
+        RoadSurface::Hardpack => 1,
+        RoadSurface::Chunky => 2,
+        RoadSurface::Sand => 3,
+        RoadSurface::Forest => 4,
+        _ => 0,
+    }
+}
+
 /// uv.x for a vertex: the offset across (clamped to the road's width) plus 20 per surface and 160 per class.
 pub fn packed_u(offset: f64, surface: RoadSurface, class: RoadClass) -> f32 {
     use world::swift::{smax, smin};
+    let track = match class {
+        RoadClass::Doubletrack => 1,
+        RoadClass::NarrowTrack => 2,
+        _ => 0,
+    };
     // Concrete has no surface slot of its own (6 and 7 are the junction patch and its paint): it's packed as asphalt
-    // in the classes past the last, CONCRETE_CLASS on.
+    // in the classes past the last, CONCRETE_CLASS on. Gravel's other grades and its tracks likewise, GRAVEL_CLASS on;
+    // plain fine gravel keeps its road's class.
     let (slot, class) = match surface {
         RoadSurface::Concrete => (0, CONCRETE_CLASS + class.index() as i64),
+        s if s.is_gravel() && (s != RoadSurface::Gravel || track != 0) => (3, GRAVEL_CLASS + grade_index(s) * 3 + track),
         _ => (surface as u8 as i64, class.index() as i64),
     };
     (smax(-9.5, smin(9.5, offset)) + 20.0 * (slot + 8 * class) as f64) as f32

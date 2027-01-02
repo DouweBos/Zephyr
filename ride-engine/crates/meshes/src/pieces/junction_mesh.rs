@@ -20,7 +20,9 @@ pub const PAINT_KIND: u8 = 7;
 const PAINT_LIFT: f64 = 0.012;
 
 pub fn patch_u(surface: RoadSurface) -> f32 {
-    20.0 * (PATCH_KIND as f32 + 8.0 * surface as u8 as f32)
+    // Gravel's grades share gravel's slot on a patch (kinds past 5 aren't pavings the shader knows).
+    let paving = if surface.is_gravel() { RoadSurface::Gravel } else { surface };
+    20.0 * (PATCH_KIND as f32 + 8.0 * paving as u8 as f32)
 }
 
 pub fn paint_u() -> f32 {
@@ -265,6 +267,7 @@ pub fn lines(look: (RoadSurface, RoadClass)) -> Option<(Option<(f64, f64)>, f64,
         RoadClass::Polder => (None, 3.0 - 0.225, 0.11, Some((3.0, 3.0))),
         // A dyke's red strips run to its edge, with no edge line.
         RoadClass::Dyke => return None,
+        RoadClass::Doubletrack | RoadClass::NarrowTrack => return None,
     })
 }
 

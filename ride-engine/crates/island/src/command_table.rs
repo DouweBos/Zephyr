@@ -98,7 +98,7 @@ fn edits() -> Vec<Command> {
             req("road", String, "The road's name."),
             req("from", Number, "Where it starts, a share of the road from its from end, 0 to 1."),
             req("to", Number, "Where it ends, a share, past from."),
-            req("surface", one_of(&["asphalt", "worn", "cobbles", "gravel", "bricks", "boardwalk", "concrete"]), "What it's laid with."),
+            req("surface", one_of(&["asphalt", "worn", "cobbles", "gravel", "bricks", "boardwalk", "concrete", "hardpack", "fine", "chunky", "sand", "forest"]), "What it's laid with."),
             p("name", String, "Its name, as a sector the ride times (Cobbler's Wall)."),
         ]),
         command("remove-sector", E, "Take a surface off a road, by its index in the road's sectors (show-road lists them).", vec![
