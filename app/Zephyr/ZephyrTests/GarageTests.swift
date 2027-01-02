@@ -62,7 +62,7 @@ struct GarageTests {
         let served = try #require(app.training.garageShop)
         #expect(served.item("allround")?.owned == true && served.item("carbon50")?.owned == true)
         #expect(served.item("gale")?.owned == false && served.item("gale")?.price == 40_000)
-        #expect(served.frames.count == 3 && served.wheels.count == 4)
+        #expect(served.frames.count == 4 && served.wheels.count == 4, "the gravel frame beside the three road frames")
     }
 
     @Test func theRideTakesTheChosenBikesNumbers() throws {
@@ -74,8 +74,8 @@ struct GarageTests {
         #expect(shop.rideBike(RiderLook(bike: "ascent", wheels: "deep80"))?.claim == Activity.Bike(frame: "allround", wheels: "carbon50"))
         let setup = ZephyrRideSession.setup(route: try #require(EngineRoutes.route(id: "polder-loop")), startM: 0, ftp: 250,
                                             profile: Fixtures.athlete, day: .now, bike: bike)
-        let sent = try #require(setup["bike"] as? [String: Double])
-        #expect(sent == ["cdaDelta": bike.cdaDelta, "kg": bike.kg])
+        let sent = try #require(setup["bike"] as? [String: Any])
+        #expect(sent["cdaDelta"] as? Double == bike.cdaDelta && sent["kg"] as? Double == bike.kg && sent["tyres"] as? String == "road")
         #expect(ZephyrRideSession.setup(route: try #require(EngineRoutes.route(id: "polder-loop")), startM: 0, ftp: 250,
                                         profile: Fixtures.athlete, day: .now)["bike"] == nil)
     }
