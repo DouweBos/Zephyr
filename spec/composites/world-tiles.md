@@ -98,7 +98,7 @@ Status: confirmed by the maintainer, 2027-01-02
 - [Mac] [iPhone] Given a free ride offline, when the rider nears a junction whose chosen way on leads onto ground that isn't on the device, then the ride turns round there, back along the road it came, and the ride says "Turning round: the road ahead isn't on this device yet. Connect to ride on." test `free_ride.rs#offline_a_way_on_into_missing_ground_turns_the_rider_round`, test `WorldTilesTests.swift#offlineTheFreeRideTurnsRoundWithAWarning`
 - [Mac] [iPhone] [Web] Given a file missing, when the engine needs it, then it fetches it or goes without; it never bakes or generates the level on the device. test `world_tiles.rs#offline_a_missing_file_reads_nothing_and_fetches_nothing`
 - [Mac] [iPhone] Given `-ZephyrMock YES`, when the engine asks for the manifest and tiles, then the mock answers the checkout's level through the same paths. test `WorldTilesTests.swift#theMockServesTheCheckoutsLevelAsTiles`
-- [Web] Given a published manifest, when a ride opens in the browser, then the world's files come from `/api/world/tiles/<hash>` through that manifest. no coverage: checked in the browser against `npm run dev:backend`; ride-engine/web's workers have no test runner
+- [Web] Given a published manifest, when a ride opens in the browser, then the world's files come through their packs from `/api/world/packs/<id>` (or `/api/world/tiles/<hash>`) through that manifest. no coverage: checked in Chromium against `npm run dev:backend` (2027-01-02); ride-engine/web's workers have no test runner
 
 ## Interactions
 
@@ -119,10 +119,10 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Leads | Tiles stream from the mock or `npm run dev:backend` (a free ride from an empty cache fetched 2,824 files as it rode, drawn whole), the route fetch shows the loading card, and the offline route filter and turn-round work (2027-01-02) |
+| Mac | Leads | Tiles stream from the mock or `npm run dev:backend` (a free ride from an empty cache fetched 2,824 files as it rode, drawn whole), the route fetch shows the loading card, and the offline route filter and turn-round work. A cold Polder Loop on a 20 Mbit/s, 80 ms link: 23.4 s and 2,207 requests file by file, 13.0 s and 127 requests in packs (12.3 s against 2.6 s at 100 Mbit/s) (2027-01-02) |
 | iPhone | Unverified | Same engine, pump and app code; builds for the simulator, not yet run there |
-| iPad | Unverified | Same as the iPhone |
-| Web | Unverified | The ride's workers fetch the manifest and files by hash when one is published, and the bundled level before that; not yet checked in a browser |
+| iPad | Matches | On the iPad Pro 13-inch (M5) simulator from an empty cache against `npm run dev:backend` through a 20 Mbit/s, 80 ms link: Polder Loop's loading card showed while 96 requests brought its files (12.8 s), then it rode drawn whole; a free ride taken offline turned round with its warning, which fits at the top of the world in portrait (regular) and across a window narrowed below 700 pt (compact) (2027-01-02) |
+| Web | Matches | In Chromium against `npm run dev:backend` and a local publish, a cold Polder Loop read its level through 103 requests for packs and rode drawn whole: 33 s to ride on a 20 Mbit/s, 80 ms link against 57 s and 2,132 requests file by file (2027-01-02) |
 
 ## Open questions
 
