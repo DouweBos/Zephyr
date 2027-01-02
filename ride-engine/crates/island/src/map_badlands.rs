@@ -99,7 +99,8 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     if total < 1.0 {
         return Err(format!("{c}: the edge runs {total:.2} km; give it at least 1"));
     }
-    let outward = |s: f64| mul(left(along(&line, s)), -1.0);
+    // Judged over 800 m, so a ragged outline's kinks don't swing a feature off square.
+    let outward = |s: f64| mul(norm((-4..=4).map(|k| left(along(&line, (s + 0.1 * k as f64).clamp(0.0, total)))).fold((0.0, 0.0), add)), -1.0);
 
     // Features along it, in seeded slots, each kept clear of roads.
     let canyons = int(a, "canyons", c)?.map_or(((total / 3.5).round() as usize).max(1), |v| v as usize);
@@ -109,9 +110,11 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let order: Vec<Kind> = (0..slots).map(|i| if (i + 1) * canyons / slots > i * canyons / slots { Kind::Canyon } else { Kind::Spur }).collect();
     let margin = 0.6;
     let mut features: Vec<Feature> = Vec::new();
+    let mut probes: Vec<(f64, Vec<V>)> = Vec::new();
+    let ring_d = |p: V| (0..n).map(|m| to_segment(p, ring[m], ring[(m + 1) % n])).fold(f64::MAX, f64::min);
     for (i, &kind) in order.iter().enumerate() {
         let slot = (total - 2.0 * margin) / slots as f64;
-        let s = margin + slot * (i as f64 + 0.5 + 0.3 * hash(seed, 61, i as i64));
+        let seeded = margin + slot * (i as f64 + 0.5 + 0.3 * hash(seed, 61, i as i64));
         let (width, length) = match kind {
             // Canyons mostly short with the odd long one; spurs broad and blunt, never longer than wide.
             Kind::Canyon => (0.5 + 0.5 * unit(seed, 62, i), 1.2 + 2.8 * unit(seed, 63, i).powf(1.2)),
@@ -122,12 +125,43 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
         };
         let length = length.min(slot * 1.8).max(0.3);
         let width = width.min(slot * 0.7);
-        let dir = if kind == Kind::Canyon { -1.0 } else { 1.0 };
-        let probe: Vec<V> = (0..=4).map(|j| add(at(&line, s), mul(outward(s), dir * length * j as f64 / 4.0))).collect();
+        let turn = 28.0 * hash(seed, 67, i as i64);
+        // Its walls keep clear of roads, and a canyon runs only where the table has room for it, clear of the outline
+        // elsewhere and of other canyons: it's cut shorter, down to 0.8 km, or moved along its slot to where it fits.
+        let probe = |s: f64, length: f64, j: usize| {
+            let d = if kind == Kind::Canyon { rotate(mul(outward(s), -1.0), turn) } else { outward(s) };
+            add(at(&line, s), mul(d, length * j as f64 / 6.0))
+        };
+        let fits = |s: f64, length: f64| {
+            // A canyon's wander, bend and forked head reach past its centre line, so roads keep further off.
+            let reach = if kind == Kind::Canyon { width / 2.0 + 0.12 * length } else { width / 2.0 };
+            (0..=if kind == Kind::Canyon { 8 } else { 6 }).all(|j| {
+                let p = probe(s, length, j);
+                let t = length * j as f64 / 6.0;
+                clear(p, ROAD_CLEAR + reach)
+                    && (kind == Kind::Spur
+                        || j == 0
+                        || j > 6
+                        || (inside(&ring, p) && ring_d(p) >= (0.5 * t).min(width / 2.0 + 0.25) && probes.iter().all(|(w, q): &(f64, Vec<V>)| q.iter().all(|q| len(sub(*q, p)) > (w + width) / 2.0 + 0.3))))
+            })
+        };
+        let placed = if kind == Kind::Canyon {
+            (0..9)
+                .map(|m| seeded + slot * 0.4 * [0.0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0, -1.0][m])
+                .filter(|s| *s > margin && *s < total - margin)
+                .flat_map(|s| [1.0, 0.75, 0.55, 0.4].iter().map(move |k| (s, (length * k).max(0.8))))
+                .find(|(s, l)| fits(*s, *l))
+        } else {
+            Some((seeded, length)).filter(|(s, l)| fits(*s, *l))
+        };
+        let (s, length) = placed.map_or((seeded, None), |(s, l)| (s, Some(l)));
         // Canyons side by side keep apart, so their walls never meet.
         let crowded = kind == Kind::Canyon && features.iter().any(|f| f.kind == Kind::Canyon && (f.s - s).abs() < 1.6);
-        if !crowded && probe.iter().all(|p| clear(*p, ROAD_CLEAR + width)) {
-            features.push(Feature { kind, s, width, length, bend: 0.25 * hash(seed, 66, i as i64), turn: 28.0 * hash(seed, 67, i as i64), fork: kind == Kind::Canyon && length > 1.3 && hash(seed, 68, i as i64) > -0.6 });
+        if let (false, Some(length)) = (crowded, length) {
+            if kind == Kind::Canyon {
+                probes.push((width, (1..=6).map(|j| probe(s, length, j)).collect()));
+            }
+            features.push(Feature { kind, s, width, length, bend: 0.25 * hash(seed, 66, i as i64), turn, fork: kind == Kind::Canyon && length > 1.3 && hash(seed, 68, i as i64) > -0.6 });
         }
     }
 
@@ -269,7 +303,6 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
             }
             break (edge_pts, canyon_lines, polygon);
         };
-        if std::env::var("BD").is_ok() { for &(i, j) in &found { if j < i + 8 { for k in i.saturating_sub(2)..j + 3 { eprintln!("  {k} {:?} {:.3},{:.3}", tag(k), edge_pts[k].0 .0, edge_pts[k].0 .1); } } eprintln!("cross {:?}@{i} {:?}@{j}", tag(i), tag(j)); } }
         // A canyon crossing something is made plainer (no fork, then straight, then shorter) before it's dropped.
         let ft = &mut features[f];
         if ft.kind == Kind::Canyon && ft.fork {
@@ -389,7 +422,7 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
             .take_while(|p| inner_ok(*p) && rim_d(*p) >= (0.7 * len(sub(*p, head))).min(WASH_IN))
             .collect();
         if feeder.len() >= 2 {
-            let depths: Vec<f64> = (0..feeder.len()).map(|j| 40.0 * (1.0 - j as f64 / (feeder.len() - 1) as f64).powf(0.7)).collect();
+            let depths: Vec<f64> = (0..feeder.len()).map(|j| 50.0 * (1.0 - j as f64 / (feeder.len() - 1) as f64).powf(0.7)).collect();
             washes.push(wash(&feeder, &depths, 0.32));
             if let Some(t) = tributary(&feeder, seed + 95 + *f as i64, &off_rim) {
                 washes.push(t);
@@ -398,41 +431,48 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     }
     let extra = int(a, "washes", c)?.unwrap_or(5).max(0) as usize;
     let down = { let (s, c) = tilt_toward.to_radians().sin_cos(); (s, c) };
-    let (minx, maxx) = polygon.iter().fold((f64::MAX, f64::MIN), |m, p| (m.0.min(p.0), m.1.max(p.0)));
-    let (miny, maxy) = polygon.iter().fold((f64::MAX, f64::MIN), |m, p| (m.0.min(p.1), m.1.max(p.1)));
-    let mut made = 0;
-    for w in 0..extra * 20 {
-        if made >= extra {
+    // Each drains off the rim on the downhill side: from where it pours over, straight in, then up the tilt, wandering,
+    // keeping off the rim, from its deepest at the lip to nothing where it rises.
+    let n = polygon.len();
+    let turn = if ring_area(&polygon) >= 0.0 { -1.0 } else { 1.0 };
+    let outward = |i: usize| {
+        let (p, q) = (polygon[(i + n - 1) % n], polygon[(i + 1) % n]);
+        mul(left(norm(sub(q, p))), turn)
+    };
+    let downhill = |v: V| v.0 * down.0 + v.1 * down.1;
+    let mut lips: Vec<usize> = (0..n).filter(|&i| downhill(outward(i)) > 0.35 && clear(polygon[i], ROAD_CLEAR + 0.3)).collect();
+    lips.sort_by(|&i, &j| hash(seed, 100, i as i64).total_cmp(&hash(seed, 100, j as i64)));
+    let mut made: Vec<V> = Vec::new();
+    for (w, &i) in lips.iter().enumerate() {
+        if made.len() >= extra {
             break;
         }
-        let start = (minx + (maxx - minx) * (hash(seed, 100, w as i64) + 1.0) / 2.0, miny + (maxy - miny) * (hash(seed, 101, w as i64) + 1.0) / 2.0);
-        if !inner_ok(start) {
+        let lip = polygon[i];
+        if made.iter().any(|q| len(sub(*q, lip)) < 2.5) {
             continue;
         }
-        // From nothing where it rises to its deepest where it pours over the rim: one that a road stops is none.
-        let course: Vec<V> = (0..=24)
-            .map(|j| j as f64 / 24.0)
-            .map(|t| add(add(start, mul(down, 7.0 * t)), mul(left(down), fractal(seed + 110 + w as i64, t * 7000.0, 3000.0, 500.0) * 0.8 * t)))
-            .collect();
-        let mut run: Vec<V> = course.iter().copied().take_while(|p| inner_ok(*p)).collect();
-        let Some(&over) = course.get(run.len()) else { continue };
-        if inside(&polygon, over) || !clear(over, ROAD_CLEAR) {
-            continue;
+        let inward = mul(outward(i), -1.0);
+        let up = mul(down, -1.0);
+        let mut course = vec![add(lip, mul(outward(i), 0.15)), lip];
+        for j in 1..=20 {
+            let t = j as f64 / 20.0;
+            let heading = norm(add(mul(inward, (1.0 - t * 4.0).max(0.0)), mul(up, (t * 4.0).min(1.0))));
+            let wander = fractal(seed + 110 + w as i64, t * 5000.0, 2500.0, 400.0) * 0.35;
+            let next = add(add(*course.last().unwrap(), mul(heading, 0.25)), mul(left(heading), wander * 0.25));
+            let travelled = len(sub(next, lip));
+            if !inner_ok(next) || rim_d(next) < (0.8 * travelled).min(WASH_IN) {
+                break;
+            }
+            course.push(next);
         }
-        // Off the rim until it heads straight for it, its last stretch closing on the rim at a good angle.
-        let approach = run.len().saturating_sub(4);
-        let closing = run[approach..].windows(2).all(|w| rim_d(w[0]) - rim_d(w[1]) > 0.15);
-        if !closing || !run[..approach].iter().all(|p| rim_d(*p) > WASH_IN) {
-            continue;
-        }
-        run.push(over);
-        if run.len() >= 5 {
-            let depths: Vec<f64> = (0..run.len()).map(|j| 30.0 * (j as f64 / (run.len() - 1) as f64).powf(0.6)).collect();
-            washes.push(wash(&run, &depths, 0.3));
-            if let Some(t) = tributary(&run, seed + 130 + w as i64, &off_rim) {
+        if course.len() >= 7 {
+            let m = course.len() - 1;
+            let depths: Vec<f64> = (0..=m).map(|j| 40.0 * (1.0 - j.saturating_sub(1) as f64 / (m - 1) as f64).powf(0.7)).collect();
+            washes.push(wash(&course, &depths, 0.36));
+            if let Some(t) = tributary(&course[1..], seed + 130 + w as i64, &off_rim) {
                 washes.push(t);
             }
-            made += 1;
+            made.push(lip);
         }
     }
     let mut surface = vec![("washes", Json::array(washes))];
@@ -481,8 +521,8 @@ fn tributary(main: &[V], seed: i64, ok: &dyn Fn(V) -> bool) -> Option<Json> {
     (run.len() >= 3).then(|| {
         let n = run.len() - 1;
         Json::object(vec![
-            ("width", Json::num(0.22)),
-            ("line", Json::array(run.iter().enumerate().map(|(k, p)| Json::numbers(&[r4(p.0), r4(p.1), (20.0 * (1.0 - k as f64 / n as f64).powf(0.7)).round()])).collect())),
+            ("width", Json::num(0.26)),
+            ("line", Json::array(run.iter().enumerate().map(|(k, p)| Json::numbers(&[r4(p.0), r4(p.1), (26.0 * (1.0 - k as f64 / n as f64).powf(0.7)).round()])).collect())),
         ])
     })
 }
