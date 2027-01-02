@@ -67,8 +67,9 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         let lively = clamp(0.35 + speed * 1.5, 0.35, 1.6);
         grad += wave_slope(q, t * 0.2, along, 1.6, 7, 0.022 * lively, pixel);
         let across = vec2<f32>(-along.y, along.x);
-        let streak = noise(vec2<f32>(dot(q, along) * 0.12, dot(q, across) * 1.1));
-        fleck = smoothstep(0.78, 0.95, streak) * clamp(speed * 2.5, 0.0, 0.6) * clamp(1.0 - pixel * 0.5, 0.0, 1.0);
+        // Short soft flecks drifting with the current, broken up by the ripples, not long painted lines.
+        let streak = noise(vec2<f32>(dot(q, along) * 0.5, dot(q, across) * 1.4)) * (0.6 + 0.4 * noise(q * 0.8 + 11.0));
+        fleck = smoothstep(0.66, 0.95, streak) * clamp(speed * 2.5, 0.0, 0.6) * clamp(1.0 - pixel * 0.5, 0.0, 1.0);
     }
     // Toward its banks or shore (normal.x over normal.y, 1 at the waterline) water shoals, with a broken foam line.
     let edge = clamp(in.normal.x / max(in.normal.y, 1e-3), 0.0, 1.0);
@@ -87,7 +88,7 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     var albedo = select(mix(DEEP, SHALLOW, (1.0 - facing) * 0.25), bed * (1.0 - 0.45 * smoothstep(0.9, 1.0, shore)), inland);
     let lap = select(0.35, 0.12, inland && speed <= 0.002);
     let foam = smoothstep(0.86, 1.0, shore) * smoothstep(0.45, 0.7, noise(p * 0.9 - flow * t * 0.9)) * lap;
-    albedo = mix(albedo, vec3<f32>(0.62, 0.66, 0.64), clamp(foam + fleck * 0.25, 0.0, 1.0));
+    albedo = mix(albedo, vec3<f32>(0.62, 0.66, 0.64), clamp(foam + fleck * 0.07, 0.0, 1.0));
     let rough = mix(0.04, 0.16, clamp(dist / 1500.0, 0.0, 1.0));
     // Seen from either side it's lit from above, by Godot's standard BRDF: GGX sun glint, the sky by its env BRDF.
     let color = lit(in, true, albedo, n, rough, 0.0, 0u);
