@@ -60,6 +60,23 @@ fn region(v: &Value, at: &str) -> R<Region> {
         polygon: opt(v, "polygon").map(|p| points(p, at)).transpose()?.unwrap_or_default(),
         weight: opt_num(v, "weight", at)?.unwrap_or(1.0),
         climate: opt_str(v, "climate", at)?,
+        surface: opt(v, "surface").map(|s| surface(s, &format!("{at}.surface"))).transpose()?,
+    })
+}
+
+fn fixed<const N: usize>(v: Option<&Value>, at: &str) -> R<Option<[f64; N]>> {
+    v.map(|p| numbers(p, at).and_then(|n| n.try_into().map_err(|_| format!("{at}: {N} numbers")))).transpose()
+}
+
+fn surface(v: &Value, at: &str) -> R<RegionSurface> {
+    object(v, at)?;
+    Ok(RegionSurface {
+        tilt: fixed::<2>(opt(v, "tilt"), &format!("{at}.tilt"))?,
+        dunes: fixed::<3>(opt(v, "dunes"), &format!("{at}.dunes"))?,
+        washes: match opt(v, "washes") {
+            Some(_) => list(v, "washes", |w, at| Ok(Wash { width: num(get(w, "width", at)?, at)?, line: points(get(w, "line", at)?, at)? }))?,
+            None => vec![],
+        },
     })
 }
 

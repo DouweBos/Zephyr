@@ -37,6 +37,7 @@ struct FlatRegion {
     detail: f64,
     biome: usize,
     weight: f64,
+    surface: Option<crate::region_surface::Surface>,
 }
 
 /// Sea this near the shore (metres) is probed for narrow water: inlets up to about 250 m across.
@@ -87,6 +88,7 @@ impl<'a> Shaper<'a> {
                     detail: detail(r.plan.biome),
                     biome: r.biome,
                     weight: r.plan.weight,
+                    surface: r.plan.surface.as_ref().map(|s| crate::region_surface::Surface::new(s, &r.plan.polygon)),
                 })
                 .collect(),
             shapes: land.regions.iter().map(|r| &r.shape).collect(),
@@ -115,7 +117,8 @@ impl<'a> Shaper<'a> {
                 continue;
             }
             let roll = noise::fbm(x / r.scale, y / r.scale, 4, seed.wrapping_add(1).wrapping_add(k as u64)) * 0.5 + 0.5;
-            h += w * (r.base + r.relief * roll);
+            let own = r.surface.as_ref().map_or(0.0, |s| s.at(x, y));
+            h += w * (r.base + r.relief * roll + own);
             detail_sum += w * r.detail;
             forest += w * r.forest;
             out[channel::BIOMES + r.biome] += w as f32;

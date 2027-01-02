@@ -99,6 +99,24 @@ pub struct Region {
     pub weight: f64,
     /// Its climate's name (`climate.rs`); none is temperate.
     pub climate: Option<String>,
+    /// Its own surface over the relief (a tilt, dunes, washes); none leaves the relief as it rolls.
+    pub surface: Option<RegionSurface>,
+}
+
+/// `"surface"`: `tilt` [bearing the ground falls toward, m a km], `dunes` [height m, wavelength km, bearing the wind
+/// blows toward], `washes` dry channels cut down into it.
+#[derive(Clone, Debug, Default)]
+pub struct RegionSurface {
+    pub tilt: Option<[f64; 2]>,
+    pub dunes: Option<[f64; 3]>,
+    pub washes: Vec<Wash>,
+}
+
+/// A dry channel, km: x, y, depth in metres; `width` km across its floor and walls.
+#[derive(Clone, Debug)]
+pub struct Wash {
+    pub width: f64,
+    pub line: Vec<Vec<f64>>,
 }
 
 #[derive(Clone, Debug)]

@@ -11,7 +11,7 @@ pub struct MapEdit {
 }
 
 /// The map edits built so far, in the table's order.
-pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "fjord", "escarpment", "import-coast", "set-seabed", "set-track", "set-crossing"];
+pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "fjord", "escarpment", "badlands", "import-coast", "set-seabed", "set-track", "set-crossing"];
 
 pub fn commands() -> Vec<Command> {
     use Kind::Edit as E;
@@ -87,6 +87,21 @@ pub fn commands() -> Vec<Command> {
             p("edgeOnly", Boolean, "Reshape only an existing region's rim: the stretch of its outline along the line becomes the notched edge and gets the rim ridge; the rest of its outline and all its settings stay."),
             p("reentrants", Integer, "Re-entrants cut back into the edge (one per 1.5 km if unset)."),
             p("biome", one_of(&world::design::Biome::NAMES), "The table's biome (heath if unset)."),
+            p("seed", Integer, "The noise's seed (1 if unset)."),
+        ]),
+        command("badlands", E, "Turn a plateau region into mesa country: its edge broken into spurs and canyons cut back into the table under a rim that is cliff in places and broken slope in others, talus below, buttes standing off it, and its top given washes feeding the canyons, low dunes and a gentle tilt; seeded, and refused if a road would go over its grade.", vec![
+            req("region", String, "The plateau's region."),
+            p("edge", Path, "The stretch of its outline to break, [[x, y], …] km along it (all of it if unset)."),
+            p("height", Number, "The table's height, metres (the region's base if unset)."),
+            p("foot", Number, "The ground below the edge, metres (the default region's base if unset)."),
+            p("canyons", Integer, "Canyons cut back into the edge (one per 2.5 km if unset)."),
+            p("spurs", Integer, "Spurs standing out from it (one per 3 km if unset)."),
+            p("buttes", Integer, "Buttes off the edge (one per spur if unset)."),
+            p("washes", Integer, "Washes across the top besides each canyon's feeder (2 if unset)."),
+            p("tilt", Number, "How far the top falls, metres a km (8 if unset; 0 for none)."),
+            p("tiltToward", Number, "The bearing it falls toward, degrees (0, north, if unset)."),
+            p("dunes", Number, "The dunes' height, metres (5 if unset; 0 for none)."),
+            p("wind", Number, "The bearing the wind blows toward, degrees, the dunes' crests across it (70 if unset)."),
             p("seed", Integer, "The noise's seed (1 if unset)."),
         ]),
         command("import-coast", E, "Splice a real coastline into the coast from GeoJSON (a cached file or OpenStreetMap's coastline), turned, moved and scaled, between two coast points; landmarks it must keep are checked, and the new points are marked real.", vec![

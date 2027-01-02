@@ -27,6 +27,7 @@ pub mod road_fit;
 pub mod road_follow;
 pub mod rider_pose;
 pub mod river;
+pub mod region_surface;
 pub mod river_land;
 pub mod route;
 pub mod route_library;
