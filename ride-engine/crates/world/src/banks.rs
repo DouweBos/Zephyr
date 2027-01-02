@@ -30,8 +30,9 @@ pub const TAIL: (f64, f64) = (24.0, 40.0);
 pub const STEEP_CREST: (f64, f64) = (ASPHALT_VERGE + 1.2, ASPHALT_VERGE + 5.2);
 /// `RoadSurface::Asphalt.verge_m(ROAD_HALF_WIDTH)`: a main road's verge.
 const ASPHALT_VERGE: f64 = crate::road::ROAD_HALF_WIDTH + 2.7;
-/// A sunken lane's (holle weg's) banks: steep loess faces from just past the verge, about this high, on both sides.
-pub const SUNKEN_FACE: (f64, f64) = (ASPHALT_VERGE + 0.3, ASPHALT_VERGE + 3.4);
+/// A sunken lane's (holle weg's) banks: steep loess faces from just past the verge, about this high, on both sides,
+/// wide enough that level 0's 2 m ground draws each as a curved wall rather than one facet.
+pub const SUNKEN_FACE: (f64, f64) = (ASPHALT_VERGE + 0.3, ASPHALT_VERGE + 6.3);
 pub const SUNKEN_M: f64 = 4.6;
 pub const POLDER_M: f64 = 1.3;
 pub const HILL_M: f64 = 4.4;

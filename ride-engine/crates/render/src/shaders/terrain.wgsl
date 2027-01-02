@@ -32,6 +32,11 @@ const SCREE = vec3<f32>(0.1800, 0.1780, 0.1700);
 const ALPINE_HIGH = vec3<f32>(0.1500, 0.1700, 0.0600);
 const SNOW_WHITE = vec3<f32>(0.8900, 0.9114, 0.9551);
 const DIRT = vec3<f32>(0.1873, 0.1193, 0.0593);
+const IVY = vec3<f32>(0.0190, 0.0620, 0.0120);
+const FERN = vec3<f32>(0.1300, 0.2800, 0.0300);
+const MOSS = vec3<f32>(0.0450, 0.1100, 0.0150);
+const LOESS = vec3<f32>(0.3000, 0.2150, 0.1150);
+const ROOT = vec3<f32>(0.0800, 0.0560, 0.0380);
 const VERGE_GREEN = vec3<f32>(0.0880, 0.1900, 0.0300);
 const DITCH_WATER = vec3<f32>(0.028, 0.055, 0.050);
 const PASTURE_GATE = vec2<f32>(5.0, 10.8);
@@ -311,6 +316,35 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         rock *= mix(1.0, mix(0.72, 1.1, smoothstep(0.25, 0.7, stones)), fade(px, 1.8) * 0.8 + 0.2);
         color = mix(color, rock, rockiness);
     }
+    // A lowland lane's steep banks (a holle weg's walls): ivy, ferns and moss with roots gripping the face and only
+    // small patches of bare loess, never the crags' rock.
+    let holle = select(smoothstep(0.12, 0.26, slope) * smoothstep(15.0, 12.5, in.uv.x) * smoothstep(260.0, 180.0, in.world.y)
+        * (1.0 - sea_cliff), 0.0, island);
+    if (holle > 0.0) {
+        let fall = normalize(wn.xz + vec2<f32>(1e-4, 0.0));
+        let across_ = dot(p, vec2<f32>(-fall.y, fall.x));
+        let down_ = dot(p, fall) + in.world.y;
+        // Ivy in sheets of leaf clusters over moss, glossy leaves catching the light.
+        let leaves = noise(p * 0.75 + 4.2) * 0.65 + noise(p * 2.2) * 0.35 * fade(px, 2.2);
+        let sheet = smoothstep(0.38, 0.55, fbm(p * 0.09 + 1.3));
+        var bank_c = mix(MOSS * mix(0.8, 1.15, noise(p * 0.7)), IVY * mix(0.4, 2.8, smoothstep(0.3, 0.75, leaves)), sheet);
+        // Ferns in clumps, their fronds combed down the fall line.
+        let clump = smoothstep(0.52, 0.62, fbm(p * 0.15 + 5.1));
+        let frond = mix(0.65, 1.3, smoothstep(0.35, 0.65, noise(vec2<f32>(across_ * 1.6, down_ * 0.5))));
+        bank_c = mix(bank_c, FERN * frond, clump * 0.95);
+        // Bare loess only in small scars on the steepest bits.
+        let loess = smoothstep(0.655, 0.7, fbm(p * 0.13 + 8.7) + (fine - 0.5) * 0.1) * smoothstep(0.2, 0.3, slope);
+        bank_c = mix(bank_c, LOESS * (0.75 + 0.35 * noise(p * 2.3)), loess);
+        // Roots gripping the upper face from the beeches along its top, in runs along the lane.
+        let wander = across_ * 0.55 + (noise(vec2<f32>(across_ * 0.25, down_ * 0.5)) - 0.5) * 1.6;
+        let strand = 1.0 - smoothstep(0.1, 0.17, abs(fract(wander) - 0.5) + (1.0 - fade(px, 1.0)) * 0.3);
+        let roots = strand * smoothstep(0.42, 0.55, noise(vec2<f32>(across_ * 0.07, 3.0))) * smoothstep(9.8, 11.2, in.uv.x) * smoothstep(14.2, 13.0, in.uv.x);
+        bank_c = mix(bank_c, ROOT * (0.6 + 0.5 * noise(p * 3.1)), roots);
+        // Under the beeches the faces lie in shade, dappled where the canopy opens.
+        bank_c *= mix(0.78, 1.0, smoothstep(0.35, 0.7, fbm(p * 0.13 + 2.2)));
+        color = mix(color, bank_c, holle);
+        rockiness *= 1.0 - holle;
+    }
     color = mix(color, ROCK_GREY * 1.3, scree * (1.0 - rockiness));
     if (alp_scree > 0.0) {
         let stones = noise(p * 2.3 + 1.7) * 0.6 + noise(p * 6.1) * 0.4 * fade(px, 6.1);
@@ -366,13 +400,13 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let beyond = max(roadside - 8.0, 0.0);
     let ragged = noise(p * 0.17) * 0.65 + noise(p * 0.7 + 2.0) * 0.35;
     let kept = (1.0 - smoothstep(0.0, 1.0, beyond / 13.0 + (ragged - 0.5) * 1.3 * min(beyond / 3.0, 1.0)))
-        * (1.0 - beach) * (1.0 - rockiness) * (1.0 - snow_cover) * (1.0 - dunes * 0.65);
+        * (1.0 - beach) * (1.0 - rockiness) * (1.0 - snow_cover) * (1.0 - dunes * 0.65) * (1.0 - holle);
     color = mix(color, VERGE_GREEN, kept);
     if (clim_share > 0.0) {
         color = mix(color, climate_ground(color, p, px, slope, lc_uv, rockiness, snow_cover, beach), clim_share);
     }
     // Painted turf wherever it's green, brushwork elsewhere; flowers by land.
-    let green = smoothstep(0.02, 0.16, (color.g - max(color.r, color.b)) / max(color.g, 1e-4));
+    let green = smoothstep(0.02, 0.16, (color.g - max(color.r, color.b)) / max(color.g, 1e-4)) * (1.0 - holle * 0.85);
     let down = to_eye.y / max(dist, 1e-3);
     var bloom = mix(vec4<f32>(0.88, 0.8, 0.28, 0.2), vec4<f32>(0.86, 0.88, 0.8, 0.2), max(pasture, shore));
     bloom = mix(bloom, vec4<f32>(0.7, 0.58, 0.8, 0.26), clamp(alp, 0.0, 1.0) * (1.0 - tundra));

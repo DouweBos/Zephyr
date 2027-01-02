@@ -197,7 +197,7 @@ mod tests {
 
     /// A level 0 tile at the origin with flat ground `height` up and a 2 m box's worth of placements.
     fn tile(height: f32, instances: Vec<zwl::Instance>) -> zwl::Tile {
-        let (cells, size) = (4usize, 256.0f32);
+        let (cells, size) = (crate::ground::terrain::CELLS[0], 256.0f32);
         let n = cells + 1;
         let mut positions: Vec<[f32; 3]> = (0..n * n).map(|k| [(k % n) as f32 * size / cells as f32, height, -((k / n) as f32) * size / cells as f32]).collect();
         positions.extend(std::iter::repeat_n([0.0, height - 2.0, 0.0], (n + 2) * (n + 2) - 4 - n * n));

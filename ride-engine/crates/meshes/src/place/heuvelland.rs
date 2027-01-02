@@ -86,7 +86,7 @@ pub fn sunken_canopy(road: &Road, key: TileKey, w: &World, out: &mut TileScenery
             let right = (sind(p.heading), -cosd(p.heading));
             for side in [1.0, -1.0] {
                 let mut rng = SeededRandom::new(((metres * 10.0) as u64).wrapping_mul(0x2545_F491) ^ (road.id as u64) << 20 ^ if side > 0.0 { 0x51 } else { 0xA3 });
-                let (pick, along, out_m, size) = (rng.closed(0.0, 1.0), rng.closed(-2.5, 2.5), rng.closed(4.6, 6.4), rng.closed(0.55, 0.8));
+                let (pick, along, out_m, size) = (rng.closed(0.0, 1.0), rng.closed(-2.5, 2.5), rng.closed(6.6, 8.2), rng.closed(0.6, 0.85));
                 let fwd = (cosd(p.heading), sind(p.heading));
                 let at = |o: f64| (p.x + right.0 * o * side + fwd.0 * along, p.y + right.1 * o * side + fwd.1 * along);
                 let (x, y) = at(road.half_width + out_m);

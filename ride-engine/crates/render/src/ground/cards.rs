@@ -90,6 +90,11 @@ impl Cover {
             if tilt < 0.95 && rng.f() > remap(tilt, 0.66, 0.95, 0.5, 1.0) {
                 continue;
             }
+            // A lane's steep bank shows its ivy, ferns and roots between the odd tuft.
+            let face = s.roadside < 14.0 && tilt < 0.88;
+            if face && rng.f() < 0.5 {
+                continue;
+            }
             let patch = self.patches.get(x, z);
             // Clumps of wildflowers a stride or two across along the verges, where the chase camera sees them.
             let bloom = patch < 0.05 && self.detail.get(x * 0.7 + 90.0, z * 0.7) < -0.2;
@@ -122,6 +127,10 @@ impl Cover {
                 size = rng.range(1.3, 2.1);
             } else if patch < -0.32 {
                 row = FLOWERS;
+            }
+            // No meadow flowers on a shaded bank face: rank grass.
+            if face && row == FLOWERS {
+                row = TALL;
             }
             let mut dryness = (0.5 + patch + rng.range(-0.3, 0.3)).clamp(0.0, 1.0);
             if strip {

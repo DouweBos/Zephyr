@@ -435,6 +435,7 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
     let mut covers: Vec<Option<(f64, f32)>> = vec![None; n * n];
     let mut islands: Vec<(usize, usize, Option<RoadHit>)> = vec![];
     let mut roadsides = vec![0.0f64; n * n];
+    let mut sinks = vec![0.0f64; n * n];
     let baked = w.level.as_ref().map(|l| l.ground(key));
     for j in 0..n {
         for i in 0..n {
@@ -483,6 +484,9 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
             }
             roadsides[k] = roadside;
             near[k] = road.as_ref().map_or(99.0, |r| r.roadside_m()) < FINE_REACH_M || (key.level == 0 && w.on_banks(x, y));
+            if key.level == 0 {
+                sinks[k] = crate::bank_skin::sink(road.as_ref());
+            }
             if let Some(island) = island {
                 islands.push((k, island, road));
             }
@@ -512,6 +516,16 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
             mesh.vertex(world(x, y, heights[j * n + i]), normal(i, j), uvs[j * n + i]);
         }
     }
+    // A sunken lane's faces draw from sunk copies of their vertices, under the bank skin.
+    let mut drawn: Vec<u32> = (0..(n * n) as u32).collect();
+    for k in 0..n * n {
+        if sinks[k] > 0.0 {
+            let mut p = mesh.positions[k];
+            p.y -= sinks[k] as f32;
+            drawn[k] = mesh.vertex(p, mesh.normals[k], mesh.uvs[k]);
+        }
+    }
+    let d = |k: u32| drawn[k as usize];
     for j in 0..cells {
         for i in 0..cells {
             if !coarse.is_empty() && coarse[(j / 2) * (cells / 2) + i / 2] {
@@ -519,15 +533,15 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
                     continue;
                 }
                 let a = (j * n + i) as u32;
-                let (b, c, d) = (a + 2, a + 2 * n as u32 + 2, a + 2 * n as u32);
-                mesh.triangle(a, b, c);
-                mesh.triangle(a, c, d);
+                let (b, c, e) = (a + 2, a + 2 * n as u32 + 2, a + 2 * n as u32);
+                mesh.triangle(d(a), d(b), d(c));
+                mesh.triangle(d(a), d(c), d(e));
                 continue;
             }
             let a = (j * n + i) as u32;
-            let (b, c, d) = (a + 1, a + n as u32 + 1, a + n as u32);
-            mesh.triangle(a, b, c);
-            mesh.triangle(a, c, d);
+            let (b, c, e) = (a + 1, a + n as u32 + 1, a + n as u32);
+            mesh.triangle(d(a), d(b), d(c));
+            mesh.triangle(d(a), d(c), d(e));
         }
     }
     // Skirts: a curtain down from each edge, hiding the gap to a coarser neighbour.
@@ -558,6 +572,15 @@ pub fn terrain(key: TileKey, w: &World) -> WorldMesh {
                 mesh.triangle(a, d, c);
             }
         }
+    }
+    if key.level == 0 && sinks.iter().any(|&s| s > 0.0) {
+        let cover = |x: f64, y: f64| {
+            let i = (((x - key.min_x()) / step).round().max(0.0) as usize).min(n - 1);
+            let j = (((y - key.min_y()) / step).round().max(0.0) as usize).min(n - 1);
+            let uv = uvs[j * n + i];
+            v2((uv.x / 100.0).floor() * 100.0, uv.y)
+        };
+        crate::bank_skin::skin(key, w, &cover, &mut mesh);
     }
     mesh
 }

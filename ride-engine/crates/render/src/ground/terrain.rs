@@ -63,7 +63,7 @@ impl Ground {
             return;
         }
         let m = &t.terrain;
-        let cells = tile_cells(m.positions.len());
+        let cells = tile_cells(level, m.positions.len());
         let n = cells + 1;
         if cells > 0 && m.normals.len() >= n * n && m.uvs.len() >= n * n {
             let size = m.positions[n - 1][0] - m.positions[0][0];
@@ -310,11 +310,14 @@ impl Ground {
     }
 }
 
-/// A tile's cells from its vertex count: an n x n lattice (n = cells + 1) and a skirt of n down each edge; 0 if it
-/// fits none. Read, not assumed: the app's level 0 tiles went from 64 to 128 cells, and rows read at 64 floated grass.
-pub fn tile_cells(vertices: usize) -> usize {
-    let n = ((vertices as f64 + 4.0).sqrt().round() as usize).saturating_sub(2);
-    if n > 1 && (n + 2) * (n + 2) - 4 == vertices { n - 1 } else { 0 }
+/// Each level's cells, as `meshes::tiles::CELLS` builds them (a test holds them equal).
+pub const CELLS: [usize; 4] = [128, 16, 16, 16];
+
+/// A tile's cells at its level: an n x n lattice (n = cells + 1) first, then its skirts and any bank skin; 0 if it
+/// holds fewer vertices than that lattice.
+pub fn tile_cells(level: usize, vertices: usize) -> usize {
+    let cells = CELLS.get(level).copied().unwrap_or(0);
+    if cells > 0 && vertices >= (cells + 1) * (cells + 5) { cells } else { 0 }
 }
 
 impl Grid {
@@ -399,13 +402,15 @@ mod tests {
     }
 
     #[test]
-    fn samples_a_tile_at_whatever_cells_it_comes_in() {
-        for cells in [64, 128] {
+    fn samples_a_tile_whatever_follows_its_lattice() {
+        for extra in [0, 900] {
             let mut g = Ground::default();
-            g.add_tile(&tile(cells));
+            let mut t = tile(128);
+            t.terrain.positions.extend(std::iter::repeat_n([0.0, -50.0, 0.0], extra));
+            g.add_tile(&t);
             for (x, z) in [(10.0, -30.0), (200.5, -140.25), (3.0, -251.0)] {
                 let h = g.sample(x, z).expect("sampled").height;
-                assert!((h - (x - 2.0 * z)).abs() < 1e-3, "{cells} cells at {x}, {z}: {h}");
+                assert!((h - (x - 2.0 * z)).abs() < 1e-3, "{extra} vertices after the lattice, at {x}, {z}: {h}");
             }
         }
     }
@@ -414,7 +419,7 @@ mod tests {
     /// roadside stays 7 m: the forest share is unpacked from it at each corner first.
     #[test]
     fn mixes_the_roadside_apart_from_the_forest_share() {
-        let mut t = tile(64);
+        let mut t = tile(128);
         for (k, uv) in t.terrain.uvs.iter_mut().enumerate() {
             *uv = [if k % 2 == 0 { 907.0 } else { 7.0 }, 0.0];
         }
@@ -460,10 +465,11 @@ mod tests {
     }
 
     #[test]
-    fn reads_cells_from_the_vertex_count() {
-        assert_eq!(tile_cells(65 * 65 + 4 * 65), 64);
-        assert_eq!(tile_cells(129 * 129 + 4 * 129), 128);
-        assert_eq!(tile_cells(17 * 17 + 4 * 17), 16);
-        assert_eq!(tile_cells(1000), 0);
+    fn reads_cells_from_the_level() {
+        assert_eq!(tile_cells(0, 129 * 129 + 4 * 129), 128);
+        assert_eq!(tile_cells(0, 129 * 129 + 4 * 129 + 900), 128);
+        assert_eq!(tile_cells(1, 17 * 17 + 4 * 17), 16);
+        assert_eq!(tile_cells(0, 1000), 0);
+        assert_eq!(CELLS, meshes::tiles::CELLS);
     }
 }

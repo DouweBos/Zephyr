@@ -229,7 +229,8 @@ fn lane_edges(road: &Road, flemish: bool, key: TileKey, w: &World, out: &mut Til
     let map = &w.map;
     let hw = road.half_width;
     for (metres, e) in edges(road, 2.5, key, w) {
-        if crate::place::town::in_town_core(w, e.x, e.y) {
+        // A sunken lane's banks are its edges.
+        if crate::place::town::in_town_core(w, e.x, e.y) || road.stretch(metres).is_some_and(|s| s.sunken) {
             continue;
         }
         let tick = (metres / 2.5) as i64;

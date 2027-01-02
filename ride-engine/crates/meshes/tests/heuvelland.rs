@@ -96,7 +96,7 @@ fn a_sunken_lane_runs_between_banks() {
         let n = dx.hypot(dy);
         let (rx, ry) = (dy / n, -dx / n);
         for side in [-1.0, 1.0] {
-            let off = road.half_width + 4.0;
+            let off = road.half_width + 6.5;
             let rise = map.height(a.x + rx * off * side, a.y + ry * off * side) - a.elevation_m;
             assert!((2.5..5.3).contains(&rise), "a bank {rise:.1} m high at {m:.0} m");
             rises.push(rise);
@@ -117,7 +117,7 @@ fn beeches_arch_over_a_sunken_lane() {
         .filter(|i| i.kind == K::Broadleaf && i.variant == BEECH)
         .filter(|i| {
             let (x, y) = at(i);
-            world().map.nearest_road(x, y).is_some_and(|h| h.road == road.id && h.sunken && h.distance_m < road.half_width + 7.0)
+            world().map.nearest_road(x, y).is_some_and(|h| h.road == road.id && h.sunken && h.distance_m < road.half_width + 9.0)
         })
         .collect();
     assert!(beeches.len() >= 30, "{} beeches along the Dassenberg's sunken stretch", beeches.len());
@@ -195,4 +195,19 @@ fn heuvelland_is_open_farmland_with_woods_on_its_steep_sides() {
     assert!(n > 2000, "{n} cells");
     assert!(wooded * 4 < n, "{wooded} of {n} cells wooded: it reads as forest");
     assert!(steep_wooded * 2 > steep, "{steep_wooded} of {steep} steep cells wooded");
+}
+
+#[test]
+fn a_sunken_lanes_banks_are_drawn_finer_than_the_ground() {
+    let road = road("Dassenberg");
+    let stretch = road.surfaces.iter().find(|s| s.sunken).unwrap();
+    let mid = road.samples[((stretch.start_m + stretch.end_m) / 20.0) as usize];
+    let key = key0(mid.x, mid.y);
+    let mesh = meshes::tiles::terrain(key, world());
+    let n = meshes::tiles::CELLS[0] + 1;
+    let extra = &mesh.positions[n * n + 4 * n..];
+    // The sunk copies of the grid's vertices under the faces, then the skin: a vertex every metre and half metre.
+    let skin: Vec<_> = extra.iter().filter(|p| (world().map.height(p.x as f64, -p.z as f64) + 0.02 - p.y as f64).abs() < 0.05).collect();
+    assert!(skin.len() > 2 * 28 * 150, "{} skin vertices", skin.len());
+    assert!(extra.len() > skin.len(), "the grid's faces sink under the skin");
 }

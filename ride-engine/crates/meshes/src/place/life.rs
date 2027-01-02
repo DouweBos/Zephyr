@@ -35,6 +35,10 @@ pub fn life(key: TileKey, w: &World, ground: Option<&DrawnGround>, out: &mut Til
                 continue;
             }
         }
+        // Nobody stands on a sunken lane's steep banks.
+        if spot.kind != LifeKind::Sailboat && crate::bank_skin::dips(w, spot.x, spot.y) {
+            continue;
+        }
         let h = if spot.kind == LifeKind::Sailboat {
             world::land::SEA_LEVEL
         } else {
