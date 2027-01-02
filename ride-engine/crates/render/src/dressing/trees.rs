@@ -167,6 +167,11 @@ pub fn climate_picks(ground: &crate::ground::Ground, x: f32, z: f32) -> [Climate
     let Some(climates) = ground.land.as_ref().and_then(|l| l.climate.as_ref()).map(|c| &c.climates) else { return keep };
     let id = ground.climate_pick(x, z, roll(x, z, 9.0));
     let Some(info) = climates.get(id).filter(|_| id != 0) else { return keep };
+    // Bare rock grows nothing; toward a patch's edge the odd tree still stands.
+    let rock = ground.climate_at(x, z).map_or(0.0, |c| c.outcrop);
+    if rock > 0.3 + 0.6 * roll(x, z, 11.0) {
+        return [ClimatePick::Nothing; 3];
+    }
     let choose = |list: &[String]| -> ClimatePick {
         let name = &list[((roll(x, z, 10.0) * list.len() as f32) as usize).min(list.len() - 1)];
         SPECIES.iter().position(|s| s.file == name).map_or(ClimatePick::Keep, ClimatePick::Species)

@@ -149,6 +149,9 @@ pub struct Climate {
     /// How much bare soil shows between the grass, 0 to 1.
     #[serde(default)]
     pub aridity: f64,
+    /// How much open ground is bare rock in the climate's rock colour (limestone pavement, lava fields), 0 to 1.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub outcrops: f64,
     /// Metres above which snow lies, or none.
     #[serde(default)]
     pub snowline: Option<f64>,
@@ -162,6 +165,10 @@ pub struct Climate {
     pub ambience: Ambience,
     #[serde(default = "default_blend")]
     pub blend: f64,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn is_default_species(s: &Species) -> bool {
@@ -186,6 +193,7 @@ impl Climate {
             }
         };
         range("aridity", self.aridity, 0.0, 1.0);
+        range("outcrops", self.outcrops, 0.0, 1.0);
         if let Some(s) = self.snowline {
             range("snowline", s, 0.0, NO_SNOW);
         }

@@ -261,9 +261,15 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         let reach = 0.22 * smoothstep(0.55, 0.9, run) * (0.35 + 0.65 * tuft) + 0.06 * blade - 0.02;
         let aa = max(px, 0.01);
         let grass = smoothstep(-reach - aa, -reach + aa, -in_edge);
-        var turf = Turf(VERGE_GREEN, vec2<f32>(0.0));
+        // A climate's grass and dry grass at the verge's own lightness; temperate keeps the verge green exactly.
+        let c_uv = (vec2<f32>(in.world.x, -in.world.z) - land.xy) / max(land.zw, vec2<f32>(1e-3));
+        let c_grass = textureSampleLevel(climate, linear_clamp, c_uv, 0, 0.0);
+        let c_dry = textureSampleLevel(climate, linear_clamp, c_uv, 1, 0.0);
+        let c_own = mix(c_grass.rgb, c_dry.rgb, 0.5 * c_dry.a);
+        let verge_green = mix(VERGE_GREEN, c_own * clamp(luma(VERGE_GREEN) / max(luma(c_own), 0.02), 0.5, 1.6), c_grass.a);
+        var turf = Turf(verge_green, vec2<f32>(0.0));
         if (grass > 0.0) {
-            turf = turf_paint(in.world.xz, art_green(VERGE_GREEN), dist, 1.0, 0.0, vec4<f32>(0.86, 0.8, 0.3, 0.16), tex, ground);
+            turf = turf_paint(in.world.xz, art_green(verge_green), dist, 1.0, 0.0, vec4<f32>(0.86, 0.8, 0.3, 0.16), tex, ground);
         }
         var verge = turf.color;
         if ((cls >= 1 && cls <= 4) || main_road) {

@@ -43,6 +43,8 @@ pub struct ClimateGround {
     pub grass: glam::Vec3,
     pub dry: glam::Vec3,
     pub aridity: f32,
+    /// How much of it is bare rock (limestone pavement, a lava field), where no grass or tree grows.
+    pub outcrop: f32,
 }
 
 #[derive(Default)]
@@ -270,13 +272,14 @@ impl Ground {
         let (w, h) = (l.width as usize, l.height as usize);
         let i = ((x - l.min[0]) / l.step).round();
         let j = ((-z - l.min[1]) / l.step).round();
-        if i < 0.0 || j < 0.0 || i >= w as f32 || j >= h as f32 || c.layers.len() < w * h * 8 {
+        if i < 0.0 || j < 0.0 || i >= w as f32 || j >= h as f32 || c.layers.len() < w * h * 16 {
             return None;
         }
         let at = (j as usize * w + i as usize) * 4;
         let (grass, dry) = (&c.layers[at..at + 4], &c.layers[w * h * 4 + at..w * h * 4 + at + 4]);
         let rgb = |t: &[u8]| glam::Vec3::new(t[0] as f32, t[1] as f32, t[2] as f32) / 255.0;
-        (grass[3] > 0).then(|| ClimateGround { share: grass[3] as f32 / 255.0, grass: rgb(grass), dry: rgb(dry), aridity: dry[3] as f32 / 255.0 })
+        let outcrop = c.layers[w * h * 12 + at + 3] as f32 / 255.0;
+        (grass[3] > 0).then(|| ClimateGround { share: grass[3] as f32 / 255.0, grass: rgb(grass), dry: rgb(dry), aridity: dry[3] as f32 / 255.0, outcrop })
     }
 
     /// Which climate a tree at x, z belongs to, by a roll in 0..1 across a border (climate.rs's shares); 0 is temperate.

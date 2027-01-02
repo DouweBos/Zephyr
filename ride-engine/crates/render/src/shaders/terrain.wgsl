@@ -43,7 +43,8 @@ fn climate_ground(color: vec3<f32>, p: vec2<f32>, uv: vec2<f32>, rockiness: f32,
     let grass = textureSampleLevel(climate, linear_clamp, uv, 0, 0.0).rgb;
     let dry = textureSampleLevel(climate, linear_clamp, uv, 1, 0.0);
     let soil = textureSampleLevel(climate, linear_clamp, uv, 2, 0.0).rgb;
-    let rock = textureSampleLevel(climate, linear_clamp, uv, 3, 0.0).rgb;
+    let rock_plane = textureSampleLevel(climate, linear_clamp, uv, 3, 0.0);
+    let rock = rock_plane.rgb;
     let sand = textureSampleLevel(climate, linear_clamp, uv, 4, 0.0).rgb;
     let lightness = clamp(luma(color) / luma(MEADOW), 0.25, 2.2);
     var veg = grass * lightness;
@@ -56,6 +57,12 @@ fn climate_ground(color: vec3<f32>, p: vec2<f32>, uv: vec2<f32>, rockiness: f32,
     let earth = mix(color, soil * clamp(luma(color) / max(luma(soil), 0.02), 0.6, 1.2), 0.7);
     let green = smoothstep(-0.01, 0.05, color.g - max(color.r, color.b));
     var out = mix(color, mix(earth, veg, green), (1.0 - rockiness) * (1.0 - snow) * (1.0 - beach));
+    // Outcrops (limestone pavement, lava fields): the baked patches, their edges broken up by noise, in the climate's
+    // rock colour with its own slabs and cracks.
+    let crag = rock_plane.a + (fbm(p * 0.045 + 9.1) - 0.5) * 0.55 + (noise(p * 0.4) - 0.5) * 0.12;
+    let bare_rock = smoothstep(0.42, 0.56, crag) * step(0.004, rock_plane.a);
+    let slab = rock * (0.72 + 0.45 * noise(p * 0.5)) * mix(0.78, 1.12, fbm(p * 0.09 + 2.3)) * mix(1.15, 1.0, smoothstep(0.42, 0.7, crag));
+    out = mix(out, slab, bare_rock * (1.0 - snow) * (1.0 - beach));
     let rocky = rock * clamp(luma(color) / luma(ROCK_GREY), 0.35, 1.8);
     out = mix(out, rocky, rockiness * (1.0 - snow));
     out = mix(out, sand * (0.94 + 0.08 * noise(p * 0.07)), beach * (1.0 - snow));

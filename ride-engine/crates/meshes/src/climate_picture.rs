@@ -4,8 +4,8 @@
 
 use world::climate::{Climate, ClimateField, NO_SNOW};
 
-/// Planes of four bytes a texel: grass and the climates' share; dry grass and aridity; soil and the snowline; rock;
-/// sand; then the two climates holding the texel and the first's share of them.
+/// Planes of four bytes a texel: grass and the climates' share; dry grass and aridity; soil and the snowline; rock and
+/// outcrops (how much of the texel is bare rock); sand; then the two climates holding the texel and the first's share.
 pub const PLANES: usize = 6;
 /// The planes the GPU samples.
 pub const GPU_PLANES: usize = 5;
@@ -45,6 +45,7 @@ pub fn texel(climates: &[Climate], weights: &[(usize, f64)]) -> [[u8; 4]; PLANES
         colour(&mut out[2], &|c| c.soil.0);
         out[2][3] = (mix(&|c| c.snow()) / SNOW_STEP).round().clamp(0.0, 255.0) as u8;
         colour(&mut out[3], &|c| c.rock.0);
+        out[3][3] = byte(mix(&|c| c.outcrops) * share);
         colour(&mut out[4], &|c| c.sand.0);
     }
     let first = weights.first().copied().unwrap_or((0, 1.0));
@@ -61,7 +62,14 @@ pub fn paint(field: &ClimateField, min_x: f64, min_y: f64, step: f64, width: usi
     }
     let climates = &field.climates.list;
     let row = |j: usize| -> Vec<[[u8; 4]; PLANES]> {
-        (0..width).map(|i| texel(climates, &field.weights(min_x + i as f64 * step, min_y + j as f64 * step))).collect()
+        (0..width)
+            .map(|i| {
+                let (x, y) = (min_x + i as f64 * step, min_y + j as f64 * step);
+                let mut t = texel(climates, &field.weights(x, y));
+                t[3][3] = byte(outcrop(x, y, t[3][3] as f64 / 255.0));
+                t
+            })
+            .collect()
     };
     #[cfg(not(target_arch = "wasm32"))]
     let rows: Vec<Vec<[[u8; 4]; PLANES]>> = {
@@ -81,6 +89,36 @@ pub fn paint(field: &ClimateField, min_x: f64, min_y: f64, step: f64, width: usi
         }
     }
     Some(ClimatePicture { width, height, layers, climates: climates.clone() })
+}
+
+/// How much of the ground at x, y is bare rock for a climate's `outcrops` share: patches a hundred metres to half a
+/// kilometre across, more of them and larger the higher the share, none at 0. Baked here so the trees stand clear of
+/// the same patches the terrain shader paints.
+pub fn outcrop(x: f64, y: f64, share: f64) -> f64 {
+    if share <= 0.0 {
+        return 0.0;
+    }
+    let n = 0.65 * value_noise(x / 420.0, y / 420.0, 11) + 0.35 * value_noise(x / 150.0, y / 150.0, 23);
+    let edge = 1.0 - share;
+    let t = ((n - edge + 0.08) / 0.16).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Smooth value noise in 0..1 on a unit lattice.
+fn value_noise(x: f64, y: f64, salt: u32) -> f64 {
+    let hash = |i: i64, j: i64| -> f64 {
+        let mut h = (i as u32).wrapping_mul(73_856_093) ^ (j as u32).wrapping_mul(19_349_663) ^ salt.wrapping_mul(83_492_791);
+        h ^= h >> 13;
+        h = h.wrapping_mul(1_274_126_177);
+        h ^= h >> 16;
+        (h & 0xffff) as f64 / 65535.0
+    };
+    let (i, j) = (x.floor() as i64, y.floor() as i64);
+    let (fx, fy) = (x - x.floor(), y - y.floor());
+    let (sx, sy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
+    let a = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * sx;
+    let b = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * sx;
+    a + (b - a) * sy
 }
 
 impl ClimatePicture {

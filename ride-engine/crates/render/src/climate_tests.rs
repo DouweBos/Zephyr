@@ -128,6 +128,30 @@ fn a_climate_picks_its_own_species() {
 }
 
 #[test]
+fn nothing_grows_on_a_climates_bare_rock() {
+    use crate::dressing::trees::{climate_picks, ClimatePick, SPECIES};
+    let mut east = canyon();
+    east.species = [Some(vec!["olive_0".into()]), Some(vec!["maquis_0".into()]), Some(vec!["pine_0".into()])];
+    let mut l = land(east);
+    let c = l.climate.as_mut().unwrap();
+    let size = 60 * 4 * 4;
+    // A lava field over the grid's eastern ten texels (x past 2000 m).
+    for j in 0..4 {
+        for i in 50..60 {
+            c.layers[3 * size + (j * 60 + i) * 4 + 3] = 255;
+        }
+    }
+    let mut ground = crate::ground::Ground::default();
+    ground.land = Some(l);
+    let olive = ClimatePick::Species(SPECIES.iter().position(|s| s.file == "olive_0").unwrap());
+    assert_eq!(climate_picks(&ground, 1800.0, -80.0)[0], olive, "the climate's own tree off the rock");
+    for k in 0..20 {
+        assert_eq!(climate_picks(&ground, 2100.0 + k as f32 * 7.0, -60.0), [ClimatePick::Nothing; 3], "bare rock");
+    }
+    assert_eq!(ground.climate_at(2200.0, -80.0).map(|c| c.outcrop), Some(1.0));
+}
+
+#[test]
 fn the_climates_trees_grow_only_where_a_climate_names_them() {
     use crate::dressing::trees::{by_file, pick, Habitat, SPECIES, TEMPERATE_SPECIES};
     for s in &SPECIES[TEMPERATE_SPECIES..] {

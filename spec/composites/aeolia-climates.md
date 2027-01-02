@@ -23,7 +23,7 @@ Each profile holds (observed):
 
 | Part | What it sets |
 | --- | --- |
-| Ground | grass, dry grass, bare soil, rock and sand colours; aridity (how much bare ground shows between the grass); the snowline, or none |
+| Ground | grass, dry grass, bare soil, rock and sand colours; aridity (how much bare ground shows between the grass); outcrops (how much open ground is bare rock: limestone pavement, lava fields); the snowline, or none |
 | Plants | the tree species for broadleaf, conifer and shrub spots, from the world's tree models; an empty list grows none of that kind, no list keeps the temperate pick |
 | Sky and air | fog added to the forecast's, or a fog bank lying below a height and clearing above it; haze and clouds against the forecast's; the sun's strength |
 | Weather | rain against the forecast's (a desert's stays dry), drizzle whenever it's cloudy (the fjord), heat shimmer over hot ground, wind gusts |
@@ -45,12 +45,12 @@ The art direction's base stays everywhere: slightly saturated, teal-leaning wate
 | fjord (fjord and glacier) | a cool green, dark gneiss, snow from 850 m | spruce and birch | cloud, fog and drizzle, a weak sun, a cool muted grade; water and gulls |
 | lakes (the Italian lakes) | a warm green, pale limestone | olive, lime, cypress | soft warm haze, calm, a warm grade; birds and water |
 | canyon (red rock and the Pan) | khaki scrub on red sand, red sandstone, no snow | no trees, scrub only | clear and dry, rain mostly held off, a hard sun, heat shimmer, gusts; silence, the odd insect |
-| mediterranean (the Riviera) | dusty olive-green on terra rossa, pale limestone, pale sand, no snow | olive, stone pine, cypress | less cloud and rain, a strong sun, summer haze, a warm grade; cicadas |
-| volcanic (Fire Mountain) | sparse yellow-green on black cinder, basalt, black sand, no snow | pines (Scots pine until the Canary pine's model exists) | haze (vog), a hard sun, shimmer on the cinder; wind |
+| mediterranean (the Riviera) | summer-dry golden grass, pale limestone soil and outcrops, pale sand, no snow | olive, stone pine, cypress, maquis | less cloud and rain, a strong sun, summer haze, a warm grade; cicadas |
+| volcanic (Fire Mountain) | sparse hardy grass on rust-red cinder, black lava fields, black sand, no snow | pines (Scots pine until the Canary pine's model exists), sparse maquis scrub, nothing on the lava | haze (vog), a hard sun, shimmer on the cinder; wind |
 | jungle (the Jungle Coast) | a deep lush green on red-brown earth, mossy basalt, no snow | today's broadleaf until the jungle's models exist | steam and fog, showers under cloud, humid haze, a warm wet grade; frogs, insects and birds |
 | atlantic (Cork's coast) | a saturated wet green on dark earth, grey stone, no snow | today's species | soft drizzle under cloud, a soft sun, gusts off the sea; a saturated, cool grade; birds, sea and wind |
 | coastfog (San Francisco's bay) | golden dry grass hills, tan rock, no snow | oak, pine, cypress | advection fog banks lying low (below about 280 m) and clearing higher up, otherwise clear; cool sea air; birds, sea and wind |
-| aegean (Athens, Nafplio) | sparse olive-green on pale earth, pale limestone and marble, pale sand, no snow | olive, cypress | almost cloudless and dry, a hard bright sun, crisp air (less haze than the Riviera's), shimmer, high contrast; cicadas |
+| aegean (Athens, Nafplio) | sparse straw-gold grass on pale earth, more limestone and marble showing than the Riviera, pale sand, no snow | olive, cypress, maquis | almost cloudless and dry, a hard bright sun, crisp air (less haze than the Riviera's), shimmer, high contrast; cicadas |
 | urban (New York's riverside) | a tired park green, concrete grey, no snow | limes in streets and parks, no conifers | street-level haze, a slightly dimmed sun, calm, a muted grade; the city's hum, the river |
 
 ### The climates' trees
@@ -69,7 +69,8 @@ The climates' leaf pictures are drawn by `world/tools/make_climate_foliage.py`, 
 ### How it's drawn
 
 - **The ground** repaints its grass, dry grass, bare soil, rock, sand and snowline in the climate's colours wherever a climate other than temperate holds, and blends smoothly across borders: no seam on the ground. Temperate ground is drawn with no climate at all, so it doesn't change by a bit. (confirmed by the maintainer, 2027-01-01) The biome's own bare earth (vineyard soil, ploughed fields) stays earth, in the climate's soil colour at its own lightness; green ground takes the climate's grass (observed).
-- **Grass tufts** take the climate's grass in the same blend.
+- **Outcrops** open in patches a hundred metres to half a kilometre across on open ground, their edges broken up, in the climate's rock colour with slabs and cracks of their own: pale limestone in the Mediterranean, black lava fields on the volcano. The patches are baked with the climate, so grass and trees keep off the same rock the ground shows. (observed)
+- **Grass tufts** take the climate's grass in the same blend, thin out by its aridity, grow none on its bare rock, and a dry climate's verges carry few flowers; the grass creeping over the road's edge takes the climate's grass too.
 - **Trees** pick their species from the climate at their foot; across a border each tree rolls which side it belongs to, so woods mix rather than stop at a line. (observed)
 - **The sky, light and weather** follow the climates round the camera: the forecast's weather, shifted by each climate near the camera by its share there, eased over a few seconds so light never jumps; a jump of the camera (a new route, a portal) takes the new place's air at once. (confirmed by the maintainer, 2027-01-01)
 - **The grade** (warmth, saturation, contrast) and **heat shimmer** (a wavering of the far ground in hot, clear daylight) follow the same blend.
@@ -104,6 +105,8 @@ Status: observed
 - [Mac] Given a desert and a fjord, when it rains or clouds over in the forecast, then the desert stays mostly dry and the fjord drizzles. test `climate_tests.rs#weather_leans_the_way_the_climate_does`
 - [Mac] Given a fog bank climate (the fog coast), when the camera rises through it, then the fog is thick below its top and gone above it. test `climate_tests.rs#a_fog_bank_lies_low_and_clears_higher_up`
 - [Mac] Given a tree in a climate with its own species, when its species is picked, then it's one of the climate's; a climate with no broadleaf grows its conifers there and the other way round, one with no shrubs grows none, a model not built yet leaves today's tree, and temperate picks as before. test `climate_tests.rs#a_climate_picks_its_own_species`
+- [Mac] Given a climate with outcrops, when it's painted, then its bare rock lies in patches (not speckle) covering more ground the higher its share, none without, and the rock plane carries them. test `climates.rs#outcrops_are_baked_as_patches_where_a_climate_has_them`
+- [Mac] Given a tree on a climate's bare rock, when its species is picked, then nothing grows there, and the climate's own trees grow off it. test `climate_tests.rs#nothing_grows_on_a_climates_bare_rock`
 - [Mac] Given the island tool, when a region's climate is set, then only its lines change, temperate writes none, and an unknown climate is refused. test `climates.rs#a_regions_climate_is_set_in_its_own_line_and_temperate_writes_none`
 - [Mac] Given the island tool, when a climate is made, changed or removed, then it's validated (ranges, hex colours), temperate can't be changed, and one in use can't be removed. test `climates.rs#a_design_climate_is_made_changed_and_removed`
 - [Mac] Given a design, when it's validated, then an unknown or invalid climate, or an overridden temperate, is an error, and a species with no model a warning. test `climates.rs#climates_are_listed_shown_and_validated`
@@ -139,6 +142,7 @@ Status: observed
 - Water tint per climate (a glacier lake's milky turquoise, a Riviera's clear blue) waits for the rivers' water work (phase 2) to settle the water shader (awaits confirmation).
 - The app's soundscape should read the climate's ambient bed at the rider (`Soundscape`'s `Ambience`): a Swift change through the FFI, not built yet (awaits confirmation).
 - The Canary pine can now take the stone pine's needle tufts; its model (a tall, narrow, irregular crown of long drooping needle tufts on a straight bole) is still to make, and the volcano grows the Scots pine until then (awaits confirmation).
+- Terraces and dry stone walls belong to the Argolid's land, not its palette: they're level work (terraced slopes, walls along the lanes and round the groves) for that region's design pass (awaits confirmation).
 - The jungle's palms, tree ferns and canopy trees, the canyon's juniper and sage, and the alpine larch and dwarf pine are still to model, in phases 8–10 (awaits confirmation).
 
 ## Implementations

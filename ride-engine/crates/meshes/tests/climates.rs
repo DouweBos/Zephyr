@@ -85,3 +85,24 @@ fn the_climate_goes_over_the_link_whole() {
     assert_eq!(c.climates[0].name, "temperate");
     assert_eq!(c.climates[0].species, [None, None, None], "temperate keeps today's trees");
 }
+
+#[test]
+fn outcrops_are_baked_as_patches_where_a_climate_has_them() {
+    use climate_picture::outcrop;
+    let grid: Vec<(f64, f64)> = (0..100).flat_map(|j| (0..100).map(move |i| (i as f64 * 97.0, j as f64 * 103.0))).collect();
+    let cover = |share: f64| grid.iter().filter(|&&(x, y)| outcrop(x, y, share) > 0.5).count() as f64 / grid.len() as f64;
+    assert_eq!(cover(0.0), 0.0, "none without outcrops");
+    let (some, more) = (cover(0.22), cover(0.45));
+    assert!(some > 0.03 && some < 0.35 && more > some, "a share of the ground, more for more: {some} {more}");
+    // Patches, not speckle: 40 m apart the mask mostly agrees.
+    let same = grid.iter().filter(|&&(x, y)| (outcrop(x, y, 0.3) > 0.5) == (outcrop(x + 40.0, y, 0.3) > 0.5)).count();
+    assert!(same as f64 / grid.len() as f64 > 0.9, "{same}");
+    // Painted into the rock plane's alpha by the climate's share; temperate ground has none.
+    let d = with("The Vineyards", "mediterranean");
+    let p = picture(&d).unwrap();
+    let med = ClimateField::new(&d).climates.named("mediterranean").unwrap().clone();
+    assert!(med.outcrops > 0.0);
+    let want = (outcrop(4500.0, -5500.0, (med.outcrops * 255.0).round() / 255.0) * 255.0).round() as u8;
+    assert_eq!(texel(&p, 4500.0, -5500.0, 3)[3], want);
+    assert_eq!(texel(&p, -3500.0, 500.0, 3)[3], 0, "the Downs have no outcrops");
+}

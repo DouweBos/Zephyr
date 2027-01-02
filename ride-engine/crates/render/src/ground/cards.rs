@@ -133,9 +133,12 @@ impl Cover {
             let marram = region[0] > 0.4 && !strip;
             let mass = if marram { self.patches.get(x * 2.6 + 300.0, z * 2.6) + 0.25 * self.detail.get(x, z) } else { 0.0 };
             let mut bare = if marram { if mass > 0.02 { 0.0 } else { 0.97 } } else { region[0].max(region[2]).max(region[3]) * if strip { 0.2 } else { 0.75 } };
-            // A dry climate's grass grows in tufts with bare ground between.
+            // A dry climate's grass grows in tufts with bare ground between, none on its bare rock, and few flowers.
             if let Some(c) = g.climate_at(x, z) {
-                bare = bare.max(c.aridity * c.share * if strip { 0.3 } else { 0.85 });
+                bare = bare.max(c.aridity * c.share * if strip { 0.3 } else { 0.85 }).max(if strip { 0.0 } else { c.outcrop * 1.2 });
+                if row == FLOWERS && rng.f() < c.aridity * c.share * 1.4 {
+                    row = if strip { VERGE } else { MEADOW };
+                }
             }
             if rng.f() < bare {
                 continue;
