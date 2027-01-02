@@ -29,6 +29,12 @@ The rules a map pass is judged against: read before drawing, and check each rend
 - **Rain shadow and height make sense.** Dry country sits in the lee of the spine or at height; lush country on the windward side and in valleys; snow only on the highest ground.
 - **Neighbours make sense.** Don't put two famous real places side by side where their juxtaposition jars (San Francisco's Marina beside a Greek fishing village); separate them with invented land, water or a ridge, or give each its own coast.
 - **Real windows blend out.** A real 1:1 piece blends into invented coast over a band (500 m or more) at its edges, so its window's box never shows.
+- **Real windows keep apart:** at least 1 km between any two real pieces, so each can blend out.
+- **Check real coasts against landmarks** (for San Francisco: Fort Point, Lands End, Ocean Beach) after every splice; splices can silently drop real land.
+- **Clashing climates get a buffer** of at least 3 km of in-between country (tropical next to temperate).
+- **Marsh and kwelder lie on sheltered water** (a lagoon or estuary), never on an exposed coast.
+- **Region shapes follow the terrain.** A region's border runs along a ridge, valley, river, contour or escarpment, not a smooth rounded blob or an even band of colour; a later region painted over an older one mustn't leave the older edge showing.
+- **No ribbons.** Land between two waters is wide enough to carry relief and more than one road, or it's a real spit, causeway or dyke.
 
 ## Variety and riding
 
@@ -49,7 +55,7 @@ The rules a map pass is judged against: read before drawing, and check each rend
 ## Checklist before showing a map
 
 1. Would someone take the outline for a real island? Any slab, box or arm?
-2. Any straight coast or region edge over 1 km that isn't a real dyke, canal or quay?
+2. Any straight coast or region edge over 1 km that isn't a real dyke, canal or quay? Any region that's a smooth blob or an even band? Any ribbon of land?
 3. Does each region join its neighbours through a ridge, valley, river, pass or bay?
 4. Do climate and height make sense (dry in the lee, snow only up high)?
 5. Any jarring neighbours among the real places?
