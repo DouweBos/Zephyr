@@ -124,7 +124,10 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let px = fp.px;
     // Metres a pixel covers on the surface itself, for what's painted on steep faces (the plan's footprint shrinks there).
     let px_face = length(fwidth(in.world));
-    let tex = turf_texture(p);
+    let dwx = dpdx(in.world);
+    let dwy = dpdy(in.world);
+    let faces = face_weights(wn);
+    let tex = turf_faces(in.world, faces, dwx, dwy);
     let island = in.uv.y < 0.0;
     // A climb island's coarse far tiles would draw their facets' slope as flat polygons: there the smooth normal.
     let slope = select(max(1.0 - wn.y, 1.0 - face_n.y), 1.0 - wn.y, island);
@@ -336,27 +339,13 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     let holle = select(smoothstep(0.12, 0.26, slope) * smoothstep(15.0, 12.5, in.uv.x) * smoothstep(260.0, 180.0, in.world.y)
         * (1.0 - sea_cliff), 0.0, island);
     if (holle > 0.0) {
-        let fall = normalize(wn.xz + vec2<f32>(1e-4, 0.0));
-        let across_ = dot(p, vec2<f32>(-fall.y, fall.x));
-        let down_ = dot(p, fall) + in.world.y;
-        // Ivy in sheets of leaf clusters over moss, glossy leaves catching the light.
-        let leaves = noise(p * 0.75 + 4.2) * 0.65 + noise(p * 2.2) * 0.35 * fade(px, 2.2);
-        let sheet = smoothstep(0.38, 0.55, fbm(p * 0.09 + 1.3));
-        var bank_c = mix(MOSS * mix(0.8, 1.15, noise(p * 0.7)), IVY * mix(0.4, 2.8, smoothstep(0.3, 0.75, leaves)), sheet);
-        // Ferns in clumps, their fronds combed down the fall line.
-        let clump = smoothstep(0.52, 0.62, fbm(p * 0.15 + 5.1));
-        let frond = mix(0.65, 1.3, smoothstep(0.35, 0.65, noise(vec2<f32>(across_ * 1.6, down_ * 0.5))));
-        bank_c = mix(bank_c, FERN * frond, clump * 0.95);
-        // Bare loess only in small scars on the steepest bits.
-        let loess = smoothstep(0.655, 0.7, fbm(p * 0.13 + 8.7) + (fine - 0.5) * 0.1) * smoothstep(0.2, 0.3, slope);
-        bank_c = mix(bank_c, LOESS * (0.75 + 0.35 * noise(p * 2.3)), loess);
-        // Roots gripping the upper face from the beeches along its top, in runs along the lane.
-        let wander = across_ * 0.55 + (noise(vec2<f32>(across_ * 0.25, down_ * 0.5)) - 0.5) * 1.6;
-        let strand = 1.0 - smoothstep(0.1, 0.17, abs(fract(wander) - 0.5) + (1.0 - fade(px, 1.0)) * 0.3);
-        let roots = strand * smoothstep(0.42, 0.55, noise(vec2<f32>(across_ * 0.07, 3.0))) * smoothstep(9.8, 11.2, in.uv.x) * smoothstep(14.2, 13.0, in.uv.x);
-        bank_c = mix(bank_c, ROOT * (0.6 + 0.5 * noise(p * 3.1)), roots);
-        // Under the beeches the faces lie in shade, dappled where the canopy opens.
-        bank_c *= mix(0.78, 1.0, smoothstep(0.35, 0.7, fbm(p * 0.13 + 2.2)));
+        // Projected three ways, so the face's pattern neither stretches down a steep wall nor shears where its normal
+        // turns (a frame turned by the normal swings kilometres of world coordinates with it, in chevrons).
+        let w = faces;
+        var bank_c = vec3<f32>(0.0);
+        if (w.y > 0.0) { bank_c += holle_face(p, p.y, px, fine, slope, in.uv.x) * w.y; }
+        if (w.x > 0.0) { bank_c += holle_face(vec2<f32>(in.world.z, -in.world.y), -in.world.y, px_face, fine, slope, in.uv.x) * w.x; }
+        if (w.z > 0.0) { bank_c += holle_face(vec2<f32>(in.world.x, -in.world.y), -in.world.y, px_face, fine, slope, in.uv.x) * w.z; }
         color = mix(color, bank_c, holle);
         rockiness *= 1.0 - holle;
     }
@@ -426,13 +415,40 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
     var bloom = mix(vec4<f32>(0.88, 0.8, 0.28, 0.2), vec4<f32>(0.86, 0.88, 0.8, 0.2), max(pasture, shore));
     bloom = mix(bloom, vec4<f32>(0.7, 0.58, 0.8, 0.26), clamp(alp, 0.0, 1.0) * (1.0 - tundra));
     bloom.a *= (1.0 - dunes * 0.7) * (1.0 - polder * (1.0 - pasture) * 0.8) * (1.0 - forest);
+    // On a cutting's wall turf and brushwork are painted on the wall's own two side projections, in its own
+    // footprint: the plan's strokes would streak down it, turning with each facet into chevrons.
+    let qx = vec2<f32>(in.world.z, -in.world.y);
+    let qz = vec2<f32>(in.world.x, -in.world.y);
+    let fx = Footprint(px_face, vec2<f32>(dwx.z, -dwx.y), vec2<f32>(dwy.z, -dwy.y));
+    let fz = Footprint(px_face, vec2<f32>(dwx.x, -dwx.y), vec2<f32>(dwy.x, -dwy.y));
     var painted = Turf(color, vec2<f32>(0.0));
     if (green > 0.0) {
-        painted = turf_paint(p, art_green(color), dist, down, 0.0, bloom, tex, fp);
+        let grass = art_green(color);
+        var c = vec3<f32>(0.0);
+        var tilt = vec2<f32>(0.0);
+        if (faces.y > 0.0) {
+            let t = turf_paint(p, grass, dist, down, 0.0, bloom, tex, fp);
+            c += t.color * faces.y;
+            tilt += t.tilt * faces.y;
+        }
+        if (faces.x > 0.0) {
+            let t = turf_paint(qx, grass, dist, down, 0.0, bloom, tex, fx);
+            c += t.color * faces.x;
+            tilt += t.tilt * faces.x;
+        }
+        if (faces.z > 0.0) {
+            let t = turf_paint(qz, grass, dist, down, 0.0, bloom, tex, fz);
+            c += t.color * faces.z;
+            tilt += t.tilt * faces.z;
+        }
+        painted = Turf(c, tilt);
     }
     var brushed = color;
     if (green < 1.0) {
-        brushed = paint_strokes(color, p, px);
+        brushed = vec3<f32>(0.0);
+        if (faces.y > 0.0) { brushed += paint_strokes(color, p, px) * faces.y; }
+        if (faces.x > 0.0) { brushed += paint_strokes(color, qx, px_face) * faces.x; }
+        if (faces.z > 0.0) { brushed += paint_strokes(color, qz, px_face) * faces.z; }
     }
     color = mix(brushed, painted.color, green);
     nmap = mix(nmap, normalize(vec3<f32>(painted.tilt * 0.6, 1.0)) * 0.5 + 0.5, green * (1.0 - smoothstep(30.0, 90.0, dist)));
@@ -476,4 +492,47 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         out.color = vec4<f32>(mix(out.color.rgb, sky, g.shadow_far.y * grazing * band * mix(0.25, 0.7, waver)), 1.0);
     }
     return out;
+}
+
+// A holle weg's face in one projection: `q` the projected metres (y down the face on a side projection), `down`
+// metres down it. Ivy in sheets over moss, ferns in clumps combed down, small loess scars, roots gripping the top.
+fn holle_face(q: vec2<f32>, down: f32, px: f32, fine: f32, slope: f32, roadside: f32) -> vec3<f32> {
+    let leaves = noise(q * 0.75 + 4.2) * 0.65 + noise(q * 2.2) * 0.35 * fade(px, 2.2);
+    let sheet = smoothstep(0.38, 0.55, fbm(q * 0.09 + 1.3));
+    var c = mix(MOSS * mix(0.8, 1.15, noise(q * 0.7)), IVY * mix(0.4, 2.8, smoothstep(0.3, 0.75, leaves)), sheet);
+    let clump = smoothstep(0.52, 0.62, fbm(q * 0.15 + 5.1));
+    let frond = mix(0.65, 1.3, smoothstep(0.35, 0.65, noise(vec2<f32>(q.x * 1.6, down * 0.5))));
+    c = mix(c, FERN * frond, clump * 0.95);
+    let loess = smoothstep(0.655, 0.7, fbm(q * 0.13 + 8.7) + (fine - 0.5) * 0.1) * smoothstep(0.2, 0.3, slope);
+    c = mix(c, LOESS * (0.75 + 0.35 * noise(q * 2.3)), loess);
+    let wander = q.x * 0.55 + (noise(vec2<f32>(q.x * 0.25, down * 0.5)) - 0.5) * 1.6;
+    let strand = 1.0 - smoothstep(0.1, 0.17, abs(fract(wander) - 0.5) + (1.0 - fade(px, 1.0)) * 0.3);
+    let roots = strand * smoothstep(0.42, 0.55, noise(vec2<f32>(q.x * 0.07, 3.0))) * smoothstep(9.8, 11.2, roadside) * smoothstep(14.2, 13.0, roadside);
+    c = mix(c, ROOT * (0.6 + 0.5 * noise(q * 3.1)), roots);
+    return c * mix(0.78, 1.0, smoothstep(0.35, 0.7, fbm(q * 0.13 + 2.2)));
+}
+
+// turf_texture projected three ways by the smooth normal: on a cutting's wall the plan's tiles would smear down the
+// fall line in streaks, turning with each facet. Flat ground samples only the plan, as before.
+fn turf_faces(w: vec3<f32>, k: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -> vec3<f32> {
+    var t = vec3<f32>(0.0);
+    if (k.y > 0.0) { t += turf_grad(w.xz, dx.xz, dy.xz) * k.y; }
+    if (k.x > 0.0) { t += turf_grad(vec2<f32>(w.z, -w.y), vec2<f32>(dx.z, -dx.y), vec2<f32>(dy.z, -dy.y)) * k.x; }
+    if (k.z > 0.0) { t += turf_grad(vec2<f32>(w.x, -w.y), vec2<f32>(dx.x, -dx.y), vec2<f32>(dy.x, -dy.y)) * k.z; }
+    return t;
+}
+
+// Triplanar weights by the smooth normal, summing to 1, each under 2% dropped so flat ground pays for the plan alone.
+fn face_weights(n: vec3<f32>) -> vec3<f32> {
+    var k = pow(abs(n), vec3<f32>(4.0));
+    k /= k.x + k.y + k.z;
+    k = select(k, vec3<f32>(0.0), k < vec3<f32>(0.02));
+    return k / max(k.x + k.y + k.z, 1e-4);
+}
+
+fn turf_grad(p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec3<f32> {
+    let t = vec3<f32>(textureSampleGrad(detail, linear_repeat, p / 2.2 + 0.71, dx / 2.2, dy / 2.2).r,
+        textureSampleGrad(detail, linear_repeat, p / 6.0, dx / 6.0, dy / 6.0).r,
+        textureSampleGrad(detail, linear_repeat, p / 23.0 + 0.37, dx / 23.0, dy / 23.0).r);
+    return smoothstep(vec3<f32>(0.28), vec3<f32>(0.72), t);
 }
