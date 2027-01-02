@@ -508,6 +508,17 @@ export const RideImportAnswer = ReplanAnswer.extend({
 });
 export type RideImportAnswer = z.infer<typeof RideImportAnswer>;
 
+// The baked level as content-addressed files under a versioned manifest (spec/composites/world-tiles.md).
+export const WorldFileHash = z.string().regex(/^[0-9a-f]{64}$/);
+/** `GET /api/world/manifest[?v=]`: each level path to the SHA-256 of its bytes, served at `/api/world/tiles/<hash>`. */
+export const WorldManifest = z.object({
+  version: z.number().int().positive(),
+  level: z.string(),
+  publishedAt: z.string(),
+  files: z.record(z.string(), WorldFileHash),
+});
+export type WorldManifest = z.infer<typeof WorldManifest>;
+
 // Zephyr Ride's world as its server answers it: the routes everyone rides and the day's events (spec/composites/ride-events.md).
 
 /** A segment along a route, in route metres from its start. */

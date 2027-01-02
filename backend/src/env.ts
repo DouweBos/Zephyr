@@ -1,6 +1,8 @@
 export interface Env {
   DB: D1Database;
   FIT: R2Bucket;
+  /** The world's tiles and manifests (spec/composites/world-tiles.md); the mock has none. */
+  WORLD?: R2Bucket;
   KV: KVNamespace;
   /** One Durable Object per rider: the plan's write lock. */
   RIDER_LOCK: DurableObjectNamespace;

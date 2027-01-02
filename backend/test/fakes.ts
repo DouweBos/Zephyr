@@ -24,8 +24,9 @@ export class MemoryKV {
 export class MemoryR2 {
   readonly objects = new Map<string, { bytes: Uint8Array; contentType?: string }>();
 
-  async put(key: string, value: ArrayBuffer, opts?: { httpMetadata?: { contentType?: string } }) {
-    this.objects.set(key, { bytes: new Uint8Array(value), contentType: opts?.httpMetadata?.contentType });
+  async put(key: string, value: ArrayBuffer | Uint8Array | string, opts?: { httpMetadata?: { contentType?: string } }) {
+    const bytes = typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(value instanceof Uint8Array ? value.slice() : value);
+    this.objects.set(key, { bytes, contentType: opts?.httpMetadata?.contentType });
     return { key };
   }
 
@@ -39,6 +40,11 @@ export class MemoryR2 {
       size: bytes.length,
       arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     };
+  }
+
+  async head(key: string) {
+    const obj = this.objects.get(key);
+    return obj ? { key, size: obj.bytes.length } : null;
   }
 
   async delete(key: string) {

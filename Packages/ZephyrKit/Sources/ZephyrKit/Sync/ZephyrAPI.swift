@@ -89,7 +89,7 @@ nonisolated public enum JSONValue: Codable, Hashable, Sendable {
 /// The Zephyr Worker. Authenticated calls carry the Clerk session token.
 public final class ZephyrAPI: Sendable {
   public let baseURL: URL
-  private let transport: HTTPTransport
+  let transport: HTTPTransport
   private let token: @Sendable () async throws -> String?
 
   public init(baseURL: URL, transport: HTTPTransport = URLSessionTransport(), token: @escaping @Sendable () async throws -> String?) {
@@ -199,7 +199,7 @@ public final class ZephyrAPI: Sendable {
     return try JSONDecoder.zephyr.decode(T.self, from: try await perform(request))
   }
 
-  private func request(_ method: String, _ path: String, authenticated: Bool = true) async throws -> URLRequest {
+  func request(_ method: String, _ path: String, authenticated: Bool = true) async throws -> URLRequest {
     guard let url = URL(string: path, relativeTo: baseURL) else { throw APIError.badResponse }
     var request = URLRequest(url: url)
     request.httpMethod = method

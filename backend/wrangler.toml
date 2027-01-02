@@ -35,6 +35,11 @@ migrations_dir = "migrations"
 binding = "FIT"
 bucket_name = "zephyr-fit"
 
+# The baked level as tiles by hash and its manifests; written only by scripts/world-publish.ts.
+[[r2_buckets]]
+binding = "WORLD"
+bucket_name = "zephyr-world"
+
 [[kv_namespaces]]
 binding = "KV"
 id = "3512dea65a164db18ba228ae94b54c36"
