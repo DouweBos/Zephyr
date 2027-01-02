@@ -177,6 +177,8 @@ fn road_classes_pack_into_the_mesh() {
         for (k, surface) in RoadSurface::ALL.iter().enumerate() {
             for offset in [-6.9, -2.0, 0.0, 3.1, 7.0] {
                 let (o, s, cl) = unpack(packed_u(offset, *surface, *class));
+                // Concrete packs as asphalt in the classes past the last.
+                let (c, k) = if *surface == RoadSurface::Concrete { (c + meshes::road_profile::CONCRETE_CLASS as usize, 0) } else { (c, k) };
                 assert!(cl == c && s == k && (o as f64 - offset).abs() < 0.001, "{class:?} {surface:?} {offset}");
             }
         }
