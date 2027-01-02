@@ -293,6 +293,7 @@ fn queries() -> Vec<Command> {
             p("highlight", String, "A road or route id to draw over the rest."),
             p("contours", Number, "Draw a contour line every this many metres of height (none if unset)."),
             p("labels", one_of(&["levels"]), "levels: write each river point's water level beside it."),
+            p("fast", Boolean, "A draft in about a second after a shaping edit: the ground built only under the view, at about a pixel's size."),
         ]),
         command("show-river", Q, "A river's length, fall, levels, width range, banks, flow, structures and the roads crossing it; every river in brief if unset.", vec![
             p("river", String, "The river's name."),

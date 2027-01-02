@@ -46,6 +46,8 @@ pub struct Tool {
     pub(crate) climbs: Option<Vec<Vec<u8>>>,
     /// The baked level the world draws its ground and placements from, when there is one (`level_dir`).
     pub level: Option<PathBuf>,
+    /// Edits skip the before-and-after validation (`--quick`): a map pass checks with validate and lint when it wants.
+    pub quick: bool,
 }
 
 /// An absolute path with `.` and `..` folded away, as Foundation's `standardizedFileURL` makes it.
@@ -94,7 +96,7 @@ impl Tool {
         let redo_order = vec![Which::Design; editor.redo_stack.len()];
         let level = level_dir(&design, repo.as_deref());
         instances.level = level.clone().map(level::LevelDir::new);
-        let mut tool = Tool { design, editor, journal, autosave, assets: AssetTool::new(repo), instances, order, redo_order, world: None, climbs: None, level };
+        let mut tool = Tool { design, editor, journal, autosave, assets: AssetTool::new(repo), instances, order, redo_order, world: None, climbs: None, level, quick: false };
         tool.restore_instance_journal();
         Ok(tool)
     }
@@ -403,6 +405,10 @@ impl Tool {
         }
         if saves {
             self.write_journal()?;
+        }
+        if self.quick {
+            json.put("checked", Json::bool(false));
+            return Ok(Output::new(json));
         }
         for (k, v) in crate::queries::changes(&before, &after).members().cloned().unwrap_or_default() {
             json.put(&k, v);

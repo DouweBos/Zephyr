@@ -7,7 +7,7 @@ use crate::json::Json;
 use crate::preview::{Preview, make};
 use rayon::prelude::*;
 use world::design::Biome;
-use world::land::{Extent, SEA_LEVEL};
+use world::land::{Extent, SEA_LEVEL, STEP};
 use world::road::RoadClass;
 use world::route::SPACING;
 
@@ -49,8 +49,18 @@ fn view(args: &Json, e: Extent) -> View {
 }
 
 pub fn render(editor: &Editor, args: &Json) -> R<(Vec<u8>, Json)> {
-    let preview = make(&editor.document)?;
-    let view = view(args, crate::lookup::extent(&editor.document));
+    let extent = crate::lookup::extent(&editor.document);
+    let view = view(args, extent);
+    let fast = args.get("fast").and_then(|f| f.as_bool()) == Some(true);
+    // A draft's grid covers the view and a margin for shading, at the pixel's size (40 m at the finest).
+    let step = (view.mpp() * 1.5).clamp(STEP, 400.0);
+    let preview = if fast {
+        let m = 1500.0;
+        let area = Extent { min_x: (view.min_x - m).max(extent.min_x), min_y: (view.min_y - m).max(extent.min_y), max_x: (view.max_x + m).min(extent.max_x), max_y: (view.max_y + m).min(extent.max_y) };
+        crate::preview::draft(&editor.document, area, step)?
+    } else {
+        make(&editor.document)?
+    };
     let (w, h) = (view.width, view.height());
     let mut canvas = Canvas::new(w, h);
     ground(&preview, &view, &mut canvas);
@@ -58,7 +68,7 @@ pub fn render(editor: &Editor, args: &Json) -> R<(Vec<u8>, Json)> {
     if let Some(step) = args.get("contours").and_then(|v| v.as_num()).filter(|s| *s > 0.0) {
         contours(&preview, &view, step, &mut canvas);
     }
-    overlay(&preview, &view, args.str_at("highlight"), &mut canvas);
+    let (labels, dropped) = overlay(&preview, &view, args.str_at("highlight"), &mut canvas);
     let mut image = image::RgbaImage::new(w as u32, h as u32);
     for (k, px) in image.pixels_mut().enumerate() {
         let c = canvas.pixels[k];
@@ -73,7 +83,13 @@ pub fn render(editor: &Editor, args: &Json) -> R<(Vec<u8>, Json)> {
         ("height", Json::num(h as f64)),
         ("view", Json::numbers(&[view.min_x / 1000.0, view.min_y / 1000.0, view.max_x / 1000.0, view.max_y / 1000.0])),
         ("metresPerPixel", Json::num((view.mpp() * 10.0).round() / 10.0)),
+        ("labels", Json::num(labels as f64)),
+        ("labelsDropped", Json::num(dropped as f64)),
     ]);
+    let mut info = info;
+    if fast {
+        info.put("draft", Json::num(step.round()));
+    }
     Ok((png, info))
 }
 
@@ -127,12 +143,24 @@ fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
                     c = mix(c, woods, forest.min(1.0) * 0.6);
                     c = mix(c, rock, smooth(900.0, 1150.0, g) * 0.7);
                     c = mix(c, snow, smooth(1200.0, 1350.0, g));
-                    let gx = p.ground(x + mpp, y) - g;
-                    let gy = p.ground(x, y + mpp) - g;
-                    let n = [-gx / mpp, 1.0, -gy / mpp];
+                    // Relief reads at every zoom: slopes measured over a wider step, exaggerated when zoomed out.
+                    let step = mpp.max(15.0) * 1.5;
+                    let ez = (mpp / 8.0).clamp(1.0, 4.0);
+                    let gx = (p.ground(x + step, y) - p.ground(x - step, y)) * ez / (2.0 * step);
+                    let gy = (p.ground(x, y + step) - p.ground(x, y - step)) * ez / (2.0 * step);
+                    let n = [-gx, 1.0, -gy];
                     let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
                     let shade = 0f64.max((n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / len);
-                    let k = 0.55 + 0.6 * shade;
+                    let mut k = 0.35 + 0.85 * shade;
+                    c = mix(c, [0.93, 0.90, 0.82], smooth(150.0, 1100.0, g) * 0.22);
+                    // Contours every 100 m, stronger every 500 m.
+                    let (ex, ey) = (p.ground(x + mpp, y), p.ground(x, y + mpp));
+                    let band = |h: f64, m: f64| (h / m).floor();
+                    if g > 3.0 && (band(g, 500.0) != band(ex, 500.0) || band(g, 500.0) != band(ey, 500.0)) {
+                        k *= 0.62;
+                    } else if g > 3.0 && (band(g, 100.0) != band(ex, 100.0) || band(g, 100.0) != band(ey, 100.0)) {
+                        k *= 0.82;
+                    }
                     [c[0] * k, c[1] * k, c[2] * k]
                 }
             };
@@ -202,7 +230,8 @@ fn rivers(p: &Preview, view: &View, levels: bool, c: &mut Canvas) {
 
 const LIT: Rgba = [0.95, 0.35, 0.1, 1.0];
 
-fn overlay(p: &Preview, view: &View, highlight: Option<&str>, c: &mut Canvas) {
+/// Draws roads, landmarks and junctions; answers the labels drawn and those dropped for overlapping.
+fn overlay(p: &Preview, view: &View, highlight: Option<&str>, c: &mut Canvas) -> (usize, usize) {
     let scale = 1f64.max(view.width as f64 / 900.0);
     let px = |q: (f64, f64)| view.pixel(q.0, q.1);
     // Regions, faintly.
@@ -222,6 +251,22 @@ fn overlay(p: &Preview, view: &View, highlight: Option<&str>, c: &mut Canvas) {
         let w = ((if lit { width * 1.8 } else { width }) * scale).max(road.half_width * 2.0 / view.mpp());
         let pts: Vec<_> = road.samples.iter().map(|s| px((s.x, s.y))).collect();
         c.stroke(&pts, w, if lit { LIT } else { color }, None, false);
+        // Gravel stretches: a pale casing with brown dashes, so unpaved reads apart from asphalt.
+        if !lit {
+            let mut along = vec![0.0f64];
+            for s in road.samples.windows(2) {
+                along.push(along.last().unwrap() + ((s[1].x - s[0].x).powi(2) + (s[1].y - s[0].y).powi(2)).sqrt() * 1000.0);
+            }
+            for st in road.surfaces.iter().filter(|st| st.surface == world::surface::RoadSurface::Gravel) {
+                let (total, metres) = (along.last().copied().unwrap_or(1.0).max(1e-9), ((road.samples.len().max(2) - 1) as f64 * SPACING).max(1.0));
+                let (f0, f1) = (st.start_m / metres, st.end_m / metres);
+                let seg: Vec<_> = pts.iter().zip(&along).filter(|(_, d)| **d / total >= f0 - 0.002 && **d / total <= f1 + 0.002).map(|(q, _)| *q).collect();
+                if seg.len() > 1 {
+                    c.stroke(&seg, w + 1.2 * scale, [0.97, 0.93, 0.80, 1.0], None, false);
+                    c.stroke(&seg, w * 0.9, [0.55, 0.36, 0.16, 1.0], Some((4.0 * scale, 2.5 * scale)), false);
+                }
+            }
+        }
         if view.mpp() < 12.0 {
             // Its drawn corners, as handles.
             for q in p.corners(&road.name) {
@@ -234,20 +279,38 @@ fn overlay(p: &Preview, view: &View, highlight: Option<&str>, c: &mut Canvas) {
         let pts: Vec<_> = route.iter().map(|q| px((q.x, q.y))).collect();
         c.stroke(&pts, 3.5 * scale, LIT, None, false);
     }
+    // Labels by priority, none over another: towns, then landmarks (zoomed in), then other junctions (closer still).
+    let mut labels: Vec<(u8, String, f64, f64, f64, Rgba)> = Vec::new();
     for mark in p.landmarks() {
         let (x, y) = px((mark.x, mark.y));
         let r = 3.0 * scale;
         let color = if mark.kind == "boat" { [1.0, 1.0, 1.0, 1.0] } else { [0.75, 0.15, 0.2, 1.0] };
         c.square(x, y, r, color);
         if view.mpp() < 8.0 {
-            c.label(&mark.name, x + r + 2.0, y - r, 9.0 * scale, [0.45, 0.05, 0.1, 1.0]);
+            labels.push((1, mark.name.clone(), x + r + 2.0, y - r, 9.0 * scale, [0.45, 0.05, 0.1, 1.0]));
         }
     }
     for j in &p.junctions {
         let (x, y) = px((j.x, j.y));
-        let r = if p.has_town(&j.id) { 4.0 } else { 2.5 } * scale;
+        let town = p.has_town(&j.id);
+        let r = if town { 4.0 } else { 2.5 } * scale;
         c.disc(x, y, r + 1.0, [1.0, 1.0, 1.0, 1.0]);
         c.disc(x, y, r, [0.1, 0.1, 0.12, 1.0]);
-        c.label(&j.name, x + r + 3.0, y + 2.0, 10.0 * scale, [0.05, 0.05, 0.08, 1.0]);
+        if town || view.mpp() <= 6.0 {
+            labels.push((if town { 0 } else { 2 }, j.name.clone(), x + r + 3.0, y + 2.0, if town { 11.0 } else { 9.0 } * scale, [0.05, 0.05, 0.08, 1.0]));
+        }
     }
+    labels.sort_by_key(|l| l.0);
+    let mut taken: Vec<[f64; 4]> = vec![];
+    let mut dropped = 0;
+    for (_, name, lx, ly, size, color) in labels {
+        let rect = [lx, ly - size, lx + name.chars().count() as f64 * size * 0.56, ly + size * 0.25];
+        if taken.iter().any(|t| rect[0] < t[2] && t[0] < rect[2] && rect[1] < t[3] && t[1] < rect[3]) {
+            dropped += 1;
+            continue;
+        }
+        taken.push(rect);
+        c.label(&name, lx, ly, size, color);
+    }
+    (taken.len(), dropped)
 }

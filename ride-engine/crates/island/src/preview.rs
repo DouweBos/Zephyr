@@ -329,3 +329,10 @@ pub fn make(doc: &Json) -> R<Arc<Preview>> {
     }
     Ok(preview)
 }
+
+/// A draft of what a document makes over `area` (metres), its ground at `step` metres (`ground::draft`).
+pub fn draft(doc: &Json, area: world::land::Extent, step: f64) -> R<Arc<Preview>> {
+    let design = decode(doc)?;
+    let land = crate::ground::draft(&design, area, step);
+    Ok(Arc::new(Preview::new(design, land)))
+}

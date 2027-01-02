@@ -1,4 +1,4 @@
-//! `zephyr-island <command> [key=value …] [--args '<json>'] [--design <file>] [--dry-run] [--compact]`, or
+//! `zephyr-island <command> [key=value …] [--args '<json>'] [--design <file>] [--dry-run] [--quick] [--compact]`, or
 //! `zephyr-island mcp [--design <file>] [--no-autosave]` to serve the same commands as MCP tools over stdio, or
 //! `zephyr-island serve` for the editor app in a browser.
 use crate::assets::{AssetTool, repository};
@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "zephyr-island: edit Aeolia's design (aeolia.json) from the command line or as an MCP server.
 
-  zephyr-island <command> [key=value …] [--args '<json>' | --args -] [--design <file>] [--dry-run] [--compact]
-  zephyr-island mcp [--design <file>] [--no-autosave]
+  zephyr-island <command> [key=value …] [--args '<json>' | --args -] [--design <file>] [--dry-run] [--quick] [--compact]
+  zephyr-island mcp [--design <file>] [--no-autosave] [--quick]
   zephyr-island serve [--design <file>] [--port <n>] [--open] [--no-autosave]   the editor app in a browser
   zephyr-island bake [--out <dir>] [tiles=[[x,y],…]]   the design baked into the island level (world/level/aeolia)
   zephyr-island world-routes [--out <file>] [--check]   the level's routes as the backend serves them (engine/catalog/world.json)
@@ -41,6 +41,7 @@ pub fn main(arguments: &[String]) -> i32 {
     let (mut command, mut extra): (Option<&str>, Vec<&str>) = (None, vec![]);
     let (mut design, mut json, mut dry_run, mut compact, mut autosave) = (None::<&str>, None::<&str>, false, false, true);
     let (mut port, mut open) = (crate::serve::DEFAULT_PORT, false);
+    let mut quick = std::env::var("ZEPHYR_ISLAND_QUICK").is_ok_and(|v| v == "1");
     let mut pairs: Vec<(String, Json)> = vec![];
     let mut i = 0;
     while i < args.len() {
@@ -67,6 +68,7 @@ pub fn main(arguments: &[String]) -> i32 {
             "--dry-run" => dry_run = true,
             "--compact" => compact = true,
             "--no-autosave" => autosave = false,
+            "--quick" => quick = true,
             _ => {
                 if a.starts_with('-') {
                     return fail(&format!("unknown option {a}"), 2);
@@ -124,6 +126,7 @@ pub fn main(arguments: &[String]) -> i32 {
         Ok(t) => t,
         Err(e) => return fail(&format!("couldn't open {}: {e}", crate::tool::standardized(&url).display()), 1),
     };
+    tool.quick = quick;
     if command == "mcp" {
         crate::mcp::Server { tool }.serve();
         return 0;

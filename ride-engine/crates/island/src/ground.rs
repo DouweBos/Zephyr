@@ -107,3 +107,22 @@ fn write_grid(grid: &Field, path: &PathBuf) {
         let _ = std::fs::remove_file(old);
     }
 }
+
+/// Ground built only over `area` (metres) at `step`, not the whole extent at 40 m, for a draft render; the rest of the
+/// map reads as seabed.
+pub fn draft(design: &AeoliaDesign, area: Extent, step: f64) -> Arc<AeoliaLand> {
+    let key = format!("{}|{:?}|{step}", fnv(&format!("{design:?}")), (area.min_x, area.min_y, area.max_x, area.max_y));
+    if let Some((_, l)) = LANDS.lock().unwrap().iter().find(|(k, _)| *k == key) {
+        return l.clone();
+    }
+    let empty = Field { min_x: 0.0, min_y: 0.0, step: 1.0, nx: 0, ny: 0, channels: channel::COUNT, values: vec![] };
+    let mut land = AeoliaLand::with_grid(design.clone(), Some(empty));
+    let grid = {
+        let shaper = world::shaper::Shaper::new(&land);
+        Field::fill(area.min_x, area.min_y, area.max_x, area.max_y, step, channel::COUNT, |x, y, out| shaper.cell(x, y, out))
+    };
+    land.grid = grid;
+    let land = Arc::new(land);
+    LANDS.lock().unwrap().push((key, land.clone()));
+    land
+}

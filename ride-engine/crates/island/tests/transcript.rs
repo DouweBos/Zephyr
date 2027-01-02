@@ -156,12 +156,14 @@ fn newer(name: &str) -> bool {
 }
 
 /// Arguments and summary keys added since, taken out of ours.
-const NEWER_KEYS: [&str; 10] = ["deck", "sectors", "extent", "river", "labels", "climate", "sunken", "style", "contours", "tunnels"];
+const NEWER_KEYS: [&str; 11] = ["deck", "sectors", "extent", "river", "labels", "climate", "sunken", "style", "contours", "tunnels", "fast"];
 
 /// Wording re-decided since: walls went from 14% to 22% (aeolia-world-design.md, 2027-01-01); lint exits as validate
 /// does. Ours, then Swift's.
-const REDECIDED: [(&str, &str); 4] = [
+const REDECIDED: [(&str, &str); 6] = [
     ("3 validate or lint found errors.", "3 validate found errors."),
+    ("[--design <file>] [--dry-run] [--quick] [--compact]", "[--design <file>] [--dry-run] [--compact]"),
+    ("zephyr-island mcp [--design <file>] [--no-autosave] [--quick]", "zephyr-island mcp [--design <file>] [--no-autosave]"),
     ("walls 22% at most, past 16% only on lanes", "walls 14% at most"),
     ("walls stay at 22% at most: maxGrade is 0 to 0.22", "walls stay at 14% at most: maxGrade is 0 to 0.14"),
     ("walls stay at 0.22 at most (past 0.16 only on lanes, for 1.5 km at most).", "walls stay at 0.14 at most."),
@@ -204,6 +206,11 @@ fn prune(v: &mut Value) {
             }
             if map.contains_key("roadKm") {
                 map.remove("extent");
+            }
+            // A render's label counts came later.
+            if map.contains_key("metresPerPixel") {
+                map.remove("labels");
+                map.remove("labelsDropped");
             }
             map.values_mut().for_each(prune);
         }
