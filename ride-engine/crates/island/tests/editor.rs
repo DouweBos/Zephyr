@@ -373,6 +373,7 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         Edit::AddTunnel { road: s("R"), from: 300.0, to: 900.0, style: s("masonry"), name: Some(s("T")) },
         Edit::SetTunnel { road: s("R"), index: 0, from: None, to: Some(950.0), style: None, name: None },
         Edit::RemoveTunnel { road: s("R"), index: 0 },
+        map("set-lock", r#"{"coast": [2, 5], "real": "Golden Gate"}"#),
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();
     let table: BTreeSet<&str> = commands::all().iter().filter(|c| c.kind == Kind::Edit).map(|c| c.name.as_str()).collect();
@@ -382,4 +383,8 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
     }
     assert!(Edit::new("move-junction", &Json::parse(r#"{"junction": "a", "x": 1}"#).unwrap()).is_err());
     assert!(Edit::new("move-junction", &Json::parse(r#"{"junction": "a", "x": 1, "y": 2, "z": 3}"#).unwrap()).is_err());
+}
+
+fn map(command: &str, args: &str) -> Edit {
+    Edit::new(command, &Json::parse(args).unwrap()).unwrap()
 }

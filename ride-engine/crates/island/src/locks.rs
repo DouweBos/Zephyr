@@ -69,17 +69,23 @@ pub fn windows(design: &Value) -> Vec<String> {
 /// What an edit did to locked things: each a line naming it. Empty when it left them all as they were.
 pub fn violations(before: &Value, after: &Value) -> Vec<String> {
     let mut out = Vec::new();
-    let same_point = |a: &(f64, f64, String, Flags), b: &(f64, f64, String, Flags)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9 && a.2 == b.2;
-    let mut rings = vec![("the coast".to_string(), coast(before), coast(after))];
-    let after_islets = islets(after);
-    for (name, points) in islets(before) {
+    // A locked coast point must come through exactly: place, kind, height and flags.
+    let raw = |v: Option<&Value>| v.and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut rings = vec![("the coast".to_string(), raw(before.get("coast")), raw(after.get("coast")))];
+    let islet_rings = |d: &Value| -> Vec<(String, Vec<Value>)> {
+        rows(d, "islets").iter().map(|i| (i.get("name").and_then(Value::as_str).unwrap_or("").to_string(), raw(i.get("coast")))).collect()
+    };
+    let after_islets = islet_rings(after);
+    for (name, points) in islet_rings(before) {
         let now = after_islets.iter().find(|(n, _)| *n == name).map(|(_, p)| p.clone()).unwrap_or_default();
         rings.push((format!("islet {name}"), points, now));
     }
     for (what, was, now) in rings {
-        for (k, p) in was.iter().enumerate().filter(|(_, p)| p.3.locked) {
-            if !now.iter().any(|q| same_point(p, q)) {
-                out.push(format!("{what}'s locked point {k} ({:.3}, {:.3}, {})", p.0, p.1, p.2));
+        for (k, p) in was.iter().enumerate().filter(|(_, p)| point_flags(p).locked) {
+            if !now.contains(p) {
+                let a = p.as_array().cloned().unwrap_or_default();
+                let num = |i: usize| a.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+                out.push(format!("{what}'s locked point {k} ({:.3}, {:.3})", num(0), num(1)));
             }
         }
     }

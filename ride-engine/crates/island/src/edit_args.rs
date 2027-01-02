@@ -55,6 +55,7 @@ impl Edit {
             AddSector { .. } => "add-sector",
             RemoveSector { .. } => "remove-sector",
             River(r) => r.command(),
+            Map(m) => m.command,
         }
     }
 
@@ -62,6 +63,9 @@ impl Edit {
     pub fn args(&self) -> Json {
         if let Edit::River(r) = self {
             return r.args();
+        }
+        if let Edit::Map(m) = self {
+            return m.args.clone();
         }
         let mut o = Json::object(vec![]);
         let mut put = |key: &str, value: Option<Json>| {
@@ -331,6 +335,7 @@ impl Edit {
                 put("maxY", n(*max_y));
             }
             River(_) => unreachable!("written by RiverEdit::args"),
+            Map(_) => unreachable!("kept by MapEdit"),
         }
         o
     }

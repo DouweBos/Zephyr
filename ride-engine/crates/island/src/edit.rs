@@ -141,6 +141,8 @@ pub enum Edit {
     RemoveSector { road: String, index: i64 },
     /// Rivers, their structures, a road's bridges and a lake's outflow (`river_edit.rs`).
     River(crate::river_edit::RiverEdit),
+    /// Locks, coast and region shaping, ridges and imports (`map_edit.rs`).
+    Map(crate::map_edit::MapEdit),
     /// A climate of the design's own: `from` another's profile, or its own or the library's, with these fields set.
     SetClimate { name: String, from: Option<String>, fields: Vec<(String, Json)> },
     RemoveClimate { name: String },
@@ -345,6 +347,9 @@ impl Edit {
         use Edit::*;
         if crate::river_edit::NAMES.contains(&spec.name.as_str()) {
             return crate::river_edit::RiverEdit::new(&spec.name, node).map(River);
+        }
+        if crate::map_edit::NAMES.contains(&spec.name.as_str()) {
+            return crate::map_edit::MapEdit::new(&spec.name, node).map(Map);
         }
         Ok(match spec.name.as_str() {
             "add-junction" => AddJunction {

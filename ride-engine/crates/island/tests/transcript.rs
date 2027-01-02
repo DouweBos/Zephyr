@@ -150,6 +150,11 @@ const NEWER: [&str; 49] = [
     "lint",
 ];
 
+/// Newer, or a map edit (`map_edit.rs`), in either spelling.
+fn newer(name: &str) -> bool {
+    NEWER.contains(&name) || island::map_edit::NAMES.iter().any(|n| *n == name || n.replace('-', "_") == name)
+}
+
 /// Arguments and summary keys added since, taken out of ours.
 const NEWER_KEYS: [&str; 10] = ["deck", "sectors", "extent", "river", "labels", "climate", "sunken", "style", "contours", "tunnels"];
 
@@ -169,7 +174,7 @@ fn same_but_newer(ours: &str, swift: &str) -> bool {
         return true;
     }
     let lines: Vec<&str> = ours.split('\n').collect();
-    let text: Vec<&str> = lines.iter().copied().filter(|l| !NEWER.iter().any(|n| l.trim_start().starts_with(&format!("{n} ")))).collect();
+    let text: Vec<&str> = lines.iter().copied().filter(|l| !l.trim_start().split(' ').next().is_some_and(|w| !w.is_empty() && newer(w))).collect();
     if text.join("\n") == swift {
         return true;
     }
@@ -188,7 +193,7 @@ fn same_but_newer(ours: &str, swift: &str) -> bool {
 fn prune(v: &mut Value) {
     match v {
         Value::Array(items) => {
-            items.retain(|i| !i.get("name").and_then(Value::as_str).is_some_and(|n| NEWER.contains(&n)) && i.as_str() != Some("climates"));
+            items.retain(|i| !i.get("name").and_then(Value::as_str).is_some_and(newer) && i.as_str() != Some("climates"));
             items.iter_mut().for_each(prune);
         }
         Value::Object(map) => {

@@ -1,0 +1,101 @@
+//! The map-shaping edits (spec/composites/island-editor.md, Map tools): locks, coast and region shaping, ridges and
+//! imports. Each keeps its command and arguments as given, checked when made, so it reads back as it was spelled.
+use crate::commands::{command, one_of, p, req, Command, Kind, Shape};
+use crate::edit::R;
+use crate::json::Json;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MapEdit {
+    pub command: &'static str,
+    pub args: Json,
+}
+
+/// The map edits built so far, in the table's order.
+pub const NAMES: &[&str] = &["set-lock"];
+
+pub fn commands() -> Vec<Command> {
+    use Kind::Edit as E;
+    use Shape::*;
+    let all = vec![
+        command("set-lock", E, "Lock real or finished things so no edit moves, reshapes or removes them, or free them: coast points by index span or area, a road, region or junction; real names the 1:1 window they belong to (and locks them).", vec![
+            p("coast", Point, "Coast points [from, to] by index, inclusive, running on round the ring (from > to wraps)."),
+            p("area", Polygon, "Or every coast point inside this polygon, [[x, y], …] km."),
+            p("islet", String, "The islet whose points coast or area pick, instead of the main coast."),
+            p("road", String, "A road's name."),
+            p("region", String, "A region's name."),
+            p("junction", String, "A junction's id."),
+            p("locked", Boolean, "true locks (the default), false frees, taking real off too."),
+            p("real", NullableString, "The real window's name (Golden Gate): real things are locked and lint exempts them; null takes it off."),
+        ]),
+        command("roughen-coast", E, "Give a stretch of coast natural detail: seeded fractal capes and coves of about amplitude metres, new points every step metres; locked and real points and dykes stay exactly where they are.", vec![
+            req("from", Integer, "First coast point of the stretch, by index."),
+            req("to", Integer, "Last coast point, inclusive (from > to wraps round the ring)."),
+            p("amplitude", Number, "How far the shore wanders either side, metres (120 if unset)."),
+            p("step", Number, "Metres between the new points (150 if unset)."),
+            p("seed", Integer, "The noise's seed (1 if unset): another seed, another coast."),
+            p("islet", String, "An islet's ring instead of the main coast."),
+        ]),
+        command("grow-regions", E, "Redraw regions' borders from the terrain: each region claims the land its rules fit (height, slope, aspect, rain shadow, distance to the sea), inside a search area, and its polygon is traced from what it won.", vec![
+            req("rules", Edits, "[{region, minHeight?, maxHeight?, minSlope?, maxSlope?, aspect? (facing: n, ne, e, …, or degrees), aspectWidth? (degrees, 90), shadow? (lee|windward), wind? (degrees the wind comes from, 250), maxCoast? (km from the sea), priority?}, …]: the first rule a cell fits, by priority then order, wins it."),
+            p("area", Polygon, "Where to grow, [[x, y], …] km (the regions' own polygons grown by margin if unset)."),
+            p("margin", Number, "How far past the named regions' polygons they may grow, km (1.5 if unset)."),
+            p("cell", Number, "Grid metres (100 if unset)."),
+            p("smooth", Integer, "Passes of majority smoothing so borders don't fray (2 if unset)."),
+        ]),
+        command("add-ridge", E, "Add a ridge as hill country: a crest polyline with noise along it, peaks and side spurs branching off it (gullies between), as several ridges in the design; not a single cone.", vec![
+            req("name", String, "A unique name; spurs are named after it."),
+            req("line", Path, "The main crest, [[x, y, crest m], …] km."),
+            p("slope", Number, "How steeply its flanks fall, metres a km (300 if unset)."),
+            p("spurs", Integer, "Side spurs either side (about one per 1.2 km of crest if unset)."),
+            p("spurLength", Number, "Their length, km (about a quarter of the crest, 1.5 at most, if unset)."),
+            p("jitter", Number, "Metres the crest wanders and heights vary (80 if unset)."),
+            p("seed", Integer, "The noise's seed (1 if unset)."),
+        ]),
+        command("ria-bay", E, "Drown a river valley into the coast as a ria: a long branching inlet narrowing inland, its shores cliffed or beach, cut into the coast between two coast points.", vec![
+            req("from", Integer, "The coast point where its mouth begins, by index."),
+            req("to", Integer, "Where its mouth ends (the points between are replaced)."),
+            req("head", Point, "Its head inland, [x, y] km."),
+            p("branches", Integer, "Side arms (2 if unset)."),
+            p("kind", one_of(&["cliff", "beach", "flat"]), "Its shores' kind (cliff if unset)."),
+            p("height", Number, "A cliffed shore's height, metres (40 if unset)."),
+            p("seed", Integer, "The noise's seed (1 if unset)."),
+        ]),
+        command("escarpment", E, "Raise a table edge: a ragged escarpment along a line, the high side a region at a height with forked re-entrants cut back into it, as a region and ridges.", vec![
+            req("name", String, "The table's region name (made, or reshaped if it exists)."),
+            req("line", Path, "The escarpment's foot, [[x, y], …] km, the table on its left as it runs."),
+            req("height", Number, "The table's height, metres."),
+            p("depth", Number, "How far the table reaches back from the edge, km (4 if unset)."),
+            p("reentrants", Integer, "Re-entrants cut back into the edge (one per 1.5 km if unset)."),
+            p("biome", one_of(&world::design::Biome::NAMES), "The table's biome (heath if unset)."),
+            p("seed", Integer, "The noise's seed (1 if unset)."),
+        ]),
+        command("import-coast", E, "Splice a real coastline into the coast from GeoJSON (a cached file or OpenStreetMap's coastline), turned, moved and scaled, between two coast points; landmarks it must keep are checked, and the new points are marked real.", vec![
+            req("source", String, "A GeoJSON file (LineString or Polygon features, lon/lat) or osm:<south,west,north,east> (fetched once into the cache folder)."),
+            req("window", String, "The real window's name, written on every new point."),
+            req("from", Integer, "The coast point the splice starts after."),
+            req("to", Integer, "The coast point it ends before (the points between are replaced)."),
+            req("origin", Point, "The [lon, lat] that lands on at."),
+            req("at", Point, "Where the origin lands, [x, y] km."),
+            p("rotate", Number, "Degrees anticlockwise (0 if unset)."),
+            p("scale", Number, "1 is 1:1 (1 if unset)."),
+            p("landmarks", Edits, "[{name, lon, lat}, …]: real places that must end up on land, within tolerance of the coast they stood by."),
+            p("simplify", Number, "Metres of detail dropped (Douglas-Peucker, 20 if unset)."),
+            p("kind", one_of(&["cliff", "beach", "flat", "dune", "dyke"]), "The new points' kind (beach if unset)."),
+            p("cache", String, "Folder for fetched coastlines (ride-engine/tests/fixtures/coast if unset)."),
+        ]),
+        command("set-crossing", E, "A gravel track crossing a paved road at grade without splitting it: the track is split at a junction on the road there, which routes may turn at; null at removes it.", vec![
+            req("road", String, "The road crossed (kept whole)."),
+            req("junction", String, "The junction on it, where the crossing tracks end."),
+            p("at", NullableNumber, "Share of the road from its start where the junction sits (found from the junction if unset); null removes the crossing."),
+        ]),
+    ];
+    all.into_iter().filter(|c| NAMES.contains(&c.name.as_str())).collect()
+}
+
+impl MapEdit {
+    pub fn new(command: &str, args: &Json) -> R<MapEdit> {
+        let command = *NAMES.iter().find(|n| **n == command).ok_or_else(|| format!("no edit called {command}"))?;
+        crate::map_apply::check(command, args)?;
+        Ok(MapEdit { command, args: args.clone() })
+    }
+}

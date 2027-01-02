@@ -22,6 +22,8 @@ pub mod locks;
 pub mod lookup;
 pub mod mcp;
 pub mod preview;
+pub mod map_apply;
+pub mod map_edit;
 pub mod queries;
 pub mod rebake;
 pub mod sectors;

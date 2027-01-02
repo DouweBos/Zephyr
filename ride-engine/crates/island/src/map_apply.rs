@@ -1,0 +1,160 @@
+//! How the map edits change the document (`map_edit.rs`): each command's arguments checked, then applied.
+use crate::edit::R;
+use crate::json::{Json, Step};
+use crate::lookup::list;
+use crate::map_edit::MapEdit;
+
+pub fn key(k: &str) -> Step {
+    Step::Key(k.into())
+}
+
+/// Arguments a command takes, checked before it's made.
+pub fn check(command: &str, a: &Json) -> R<()> {
+    match command {
+        "set-lock" => set_lock_target(a).map(|_| ()),
+        _ => Ok(()),
+    }
+}
+
+pub fn apply(edit: &MapEdit, doc: &mut Json) -> R<()> {
+    let a = &edit.args;
+    match edit.command {
+        "set-lock" => set_lock(a, doc),
+        other => Err(format!("no edit called {other}")),
+    }
+}
+
+pub fn num(a: &Json, k: &str) -> Option<f64> {
+    a.get(k).and_then(Json::as_num)
+}
+
+pub fn int(a: &Json, k: &str, command: &str) -> R<Option<i64>> {
+    match a.get(k) {
+        None => Ok(None),
+        Some(v) => v.as_num().filter(|n| n.fract() == 0.0).map(|n| Some(n as i64)).ok_or_else(|| format!("{command}: {k} is a whole number")),
+    }
+}
+
+pub fn ring(a: &Json, k: &str) -> Option<Vec<(f64, f64)>> {
+    a.get(k)?.as_array()?.iter().map(|p| p.numbers_of().filter(|v| v.len() >= 2).map(|v| (v[0], v[1]))).collect()
+}
+
+/// The points of a ring from `from` to `to` inclusive, running on round it.
+pub fn span(n: usize, from: usize, to: usize) -> Vec<usize> {
+    let mut v = vec![from];
+    let mut k = from;
+    while k != to && v.len() <= n {
+        k = (k + 1) % n;
+        v.push(k);
+    }
+    v
+}
+
+/// The path to a ring of coast points: the main coast, or an islet's.
+pub fn coast_path(a: &Json, doc: &Json) -> R<Vec<Step>> {
+    match a.str_at("islet") {
+        None => Ok(vec![key("coast")]),
+        Some(name) => {
+            let i = list(doc, "islets").iter().position(|o| o.str_at("name") == Some(name)).ok_or_else(|| format!("no islet called {name}"))?;
+            Ok(vec![key("islets"), Step::Index(i), key("coast")])
+        }
+    }
+}
+
+pub fn coast_rows<'a>(doc: &'a Json, path: &[Step]) -> &'a [Json] {
+    let mut node = doc;
+    for s in path {
+        node = match s {
+            Step::Key(k) => node.get(k).unwrap_or(node),
+            Step::Index(i) => node.as_array().and_then(|a| a.get(*i)).unwrap_or(node),
+        };
+    }
+    node.as_array().map(|a| a.as_slice()).unwrap_or(&[])
+}
+
+struct LockTarget {
+    locked: bool,
+    /// `Some(None)` takes real off.
+    real: Option<Option<String>>,
+}
+
+fn set_lock_target(a: &Json) -> R<LockTarget> {
+    if ["coast", "area", "road", "region", "junction"].iter().all(|k| a.get(k).is_none()) {
+        return Err("set-lock needs coast, area, road, region or junction".into());
+    }
+    if a.get("coast").is_some() && a.get("area").is_some() {
+        return Err("set-lock takes coast or area, not both".into());
+    }
+    let locked = match a.get("locked") {
+        None => true,
+        Some(v) => v.as_bool().ok_or("set-lock: locked is true or false")?,
+    };
+    let real = match a.get("real") {
+        None => None,
+        Some(v) if v.is_null() => Some(None),
+        Some(v) => Some(Some(v.as_str().filter(|s| !s.trim().is_empty()).ok_or("set-lock: real is a window's name, or null")?.to_string())),
+    };
+    if !locked && matches!(real, Some(Some(_))) {
+        return Err("set-lock: a real thing is locked; locked=false takes real off".into());
+    }
+    Ok(LockTarget { locked, real })
+}
+
+/// The flags object a thing ends up with, or none.
+fn flags_after(old: crate::locks::Flags, t: &LockTarget) -> Option<Json> {
+    let real = if !t.locked { None } else { t.real.clone().unwrap_or(old.real) };
+    match real {
+        Some(r) => Some(Json::object(vec![("real", Json::str(r))])),
+        None if t.locked => Some(Json::object(vec![("locked", Json::bool(true))])),
+        None => None,
+    }
+}
+
+fn set_lock(a: &Json, doc: &mut Json) -> R<()> {
+    let t = set_lock_target(a)?;
+    if a.get("coast").is_some() || a.get("area").is_some() {
+        let path = coast_path(a, doc)?;
+        let rows = coast_rows(doc, &path).to_vec();
+        let n = rows.len();
+        let picked: Vec<usize> = if let Some(span_args) = a.get("coast").and_then(Json::numbers_of) {
+            let [from, to] = span_args[..] else { return Err("set-lock: coast is [from, to]".into()) };
+            let bad = |v: f64| v < 0.0 || v.fract() != 0.0 || v as usize >= n;
+            if bad(from) || bad(to) {
+                return Err(format!("set-lock: the ring has {n} points, 0 to {}", n.saturating_sub(1)));
+            }
+            span(n, from as usize, to as usize)
+        } else {
+            let area = ring(a, "area").filter(|r| r.len() >= 3).ok_or("set-lock: area is a polygon of three points or more")?;
+            let poly: Vec<Vec<f64>> = area.iter().map(|p| vec![p.0, p.1]).collect();
+            (0..n).filter(|&k| rows[k].numbers_of().is_some_and(|v| v.len() >= 2 && crate::lookup::contains(&poly, v[0], v[1]))).collect()
+        };
+        if picked.is_empty() {
+            return Err("set-lock: no coast points there".into());
+        }
+        for k in picked {
+            let mut p = path.clone();
+            p.push(Step::Index(k));
+            doc.modify(&p, |row| {
+                let old = crate::locks::point_flags(&row.to_serde());
+                let items: Vec<Json> = row.as_array().cloned().unwrap_or_default().into_iter().filter(|v| v.members().is_none()).collect();
+                let mut items = items;
+                items.extend(flags_after(old, &t));
+                *row = Json::array(items);
+                Ok(())
+            })?;
+        }
+    }
+    for (arg, rows_key, id) in [("road", "roads", "name"), ("region", "regions", "name"), ("junction", "junctions", "id")] {
+        let Some(name) = a.str_at(arg) else { continue };
+        let i = list(doc, rows_key).iter().position(|r| r.str_at(id) == Some(name)).ok_or_else(|| format!("no {arg} {name}"))?;
+        doc.modify(&[key(rows_key), Step::Index(i)], |r| {
+            let old = crate::locks::Flags::of(&r.to_serde());
+            let flags = flags_after(old, &t);
+            let get = |k: &str| flags.as_ref().and_then(|f| f.get(k).cloned());
+            r.set("locked", get("locked"));
+            r.set("real", get("real"));
+            Ok(())
+        })?;
+    }
+    Ok(())
+}

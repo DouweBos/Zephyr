@@ -256,6 +256,7 @@ fn edits() -> Vec<Command> {
     ]
     .into_iter()
     .chain(crate::river_edit::commands())
+    .chain(crate::map_edit::commands())
     .collect()
 }
 

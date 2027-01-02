@@ -52,6 +52,17 @@ impl Editor {
         if let Err(e) = decode(&next) {
             return Err(format!("the design wouldn't load after {}: {e}", edit.command()));
         }
+        if edit.command() != "set-lock" {
+            let locked = crate::locks::violations(&self.document.to_serde(), &next.to_serde());
+            if !locked.is_empty() {
+                let more = if locked.len() > 4 { format!(" and {} more", locked.len() - 4) } else { String::new() };
+                return Err(format!(
+                    "{} would change {}{more}; free them with set-lock locked=false first",
+                    edit.command(),
+                    locked[..locked.len().min(4)].join(", ")
+                ));
+            }
+        }
         let before = std::mem::replace(&mut self.document, next);
         self.undo_stack.push((edit.clone(), before));
         self.redo_stack.clear();
