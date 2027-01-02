@@ -379,7 +379,8 @@ def masonry_portal(level=2):
     # The body behind the face, into the hill.
     m.add("ashlar", cuboid((SETBACK / 2 + 0.25, (wall_top - 1.5) / 2, -wall_half - 0.4), (SETBACK + 0.5, wall_top + 1.5, 0.8)))
     m.add("ashlar", cuboid((SETBACK / 2 + 0.25, (wall_top - 1.5) / 2, wall_half + 0.4), (SETBACK + 0.5, wall_top + 1.5, 0.8)))
-    m.add("ashlar", cuboid((SETBACK / 2 + 0.25, wall_top - 0.6, 0), (SETBACK + 0.5, 1.2, 2 * wall_half)))
+    # Its top reaches a metre past the mouth's hole in the ground, so nothing under it shows from above.
+    m.add("ashlar", cuboid((SETBACK / 2 + 0.75, wall_top - 0.6, 0), (SETBACK + 1.5, 1.2, 2 * wall_half)))
     # The arch's reveal through the wall's depth, and the voussoirs: wedges standing 0.12 m proud, a keystone.
     inner = profile(0.0, steps, foot=-0.3)
     m.add("ashlar", band(inner, 0.0, SETBACK + 0.2, False))

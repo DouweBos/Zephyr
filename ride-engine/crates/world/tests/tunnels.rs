@@ -136,12 +136,20 @@ fn the_ground_meets_each_portal_faces_top() {
     for (face, inward, start) in [(t.start_m - 3.0, 1.0, true), (t.end_m + 3.0, -1.0, false)] {
         let top = map.portal_face_top(map.roads.iter().position(|x| x.name == ROAD).unwrap(), t, start);
         assert!((FACE_LOW_M[0]..=FACE_HIGH_M[0]).contains(&top), "a face {top:.1} m high");
-        let (x, y, road_m, heading) = at(r, face + inward * 0.5);
+        let (x, y, road_m, heading) = at(r, face + inward * 3.0);
         for s in [0.0, 3.0, -3.0, 6.0] {
             let (px, py) = (x + heading.sin() * s, y - heading.cos() * s);
             let over = map.height(px, py) - road_m;
-            // Just behind the face the ground stands at its top: neither open over it nor buried past it.
+            // At the back of the face's body the ground stands at its top: neither open over it nor buried past it.
             assert!((over - (top - 0.3)).abs() < 0.8, "{over:.1} m over the road {s} m off, the face {top:.1} m high");
+        }
+        // The notch runs on into the face's first metre, so no ground leans out in front of it.
+        let mr = map.roads.iter().find(|x| x.name == ROAD).unwrap();
+        let clear = world::tunnel::clear_half_width(mr.half_width, mr.shoulder_at(t.start_m));
+        for s in [0.0, clear + 1.0, -clear - 2.5] {
+            let (x, y, road_m, heading) = at(r, face + inward * 0.5);
+            let over = map.height(x + heading.sin() * s, y - heading.cos() * s) - road_m;
+            assert!(over < top - 3.0, "{over:.1} m over the road in the face's first metre, {s:.1} m off");
         }
     }
     // The entrance's hill stands high, the exit's low: one face reaches up, the other has the ground built up to it.

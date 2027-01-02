@@ -282,8 +282,17 @@ impl WorldMap {
         if let Some(t) = r.tunnels.iter().find(|t| road.along_m >= t.start_m - setback && road.along_m <= t.end_m + setback) {
             let clear = crate::tunnel::clear_half_width(r.half_width, r.shoulder_at(t.start_m));
             let top = self.portal_face_top(road.road, t, road.along_m - t.start_m < t.end_m - road.along_m);
-            return crate::tunnel::over_portal(clear, top, t.behind_face(road.along_m), road.distance_m, road.elevation_m, raw);
+            let behind = t.behind_face(road.along_m);
+            let hill = crate::tunnel::over_portal(clear, top, behind, road.distance_m, road.elevation_m, raw);
+            // The notch runs on into the face's body, and the ground climbs to the hill only inside it.
+            let rise = crate::tunnel::face_rise(behind);
+            return if rise >= 1.0 { hill } else { self.cut_height(x, y, raw, road) * (1.0 - rise) + hill * rise };
         }
+        self.cut_height(x, y, raw, road)
+    }
+
+    /// The ground cut to an open road: its banks, ditch, a portal's notch and a harbour's basin.
+    fn cut_height(&self, x: f64, y: f64, raw: f64, road: RoadHit) -> f64 {
         let class = self.roads[road.road].road_class;
         // On a dyke's crest the dyke is the road's bank: the road shapes only the crest, and digs no ditch.
         let on_crest = {

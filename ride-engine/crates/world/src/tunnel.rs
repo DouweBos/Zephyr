@@ -99,13 +99,22 @@ pub fn face_top(style: TunnelStyle, hill: f64) -> f64 {
 /// then back to the hill beyond its sides and deeper in.
 pub fn over_portal(clear_half: f64, top: f64, behind: f64, lateral: f64, road: f64, raw: f64) -> f64 {
     use crate::swift::smoothstep;
-    let behind = behind.max(0.0);
-    let cap = road + top - 0.3 + OVER_FACE_SLOPE * behind;
-    let floor = road + top - 0.3 - 0.7 * behind;
+    let past = (behind - FACE_RISE_M[1]).max(0.0);
+    let cap = road + top - 0.3 + OVER_FACE_SLOPE * past;
+    let floor = road + top - 0.3 - 0.7 * past;
     let half = FACE_HALF_M * clear_half / 5.0;
     let w = smoothstep(half, half - 3.0, lateral) * smoothstep(PORTAL_ZONE_M, PORTAL_ZONE_M - 5.0, behind);
     let to = raw.min(cap).max(floor);
     raw + (to - raw) * w
+}
+
+/// Metres behind a face the ground leaves the notch and reaches the hill over it, inside the 3.5 m of the face's body, so
+/// no ground cell straddling the face leans out in front of it.
+pub const FACE_RISE_M: [f64; 2] = [1.0, 2.5];
+
+/// How far the ground `behind` a face has left the notch for the hill, 0 to 1.
+pub fn face_rise(behind: f64) -> f64 {
+    crate::swift::smoothstep(FACE_RISE_M[0], FACE_RISE_M[1], behind)
 }
 
 /// How fully `metres` lies in a portal's notch, 0 beyond `APPROACH_M` out, 1 at the portal and inside.
