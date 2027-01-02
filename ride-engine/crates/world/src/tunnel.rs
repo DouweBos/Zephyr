@@ -15,6 +15,16 @@ pub const APPROACH_M: f64 = 30.0;
 pub const PORTAL_SETBACK_M: f64 = 3.0;
 /// The clear space beside the paving and its shoulder, each side, metres.
 pub const WALKWAY_M: f64 = 1.0;
+/// How high each style's portal face may stand over the road: a rock face reaches the hill up to its highest, a
+/// masonry headwall stands to its parapet; where the hill is lower the ground is built up behind the face, metres.
+pub const FACE_LOW_M: [f64; 2] = [9.0, 9.0];
+pub const FACE_HIGH_M: [f64; 2] = [14.0, 9.0];
+/// Where a rock face's crown, stretched to the hill, stands on its lower face over the collar, metres over the road.
+pub const FACE_BENCH_M: f64 = 8.2;
+/// Half a portal face's width as modelled for a 5 m clear half width; the world stretches it with the bore.
+pub const FACE_HALF_M: f64 = 13.0;
+/// How steeply the ground climbs from a portal face's top back to the hill.
+pub const OVER_FACE_SLOPE: f64 = 0.9;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,6 +83,29 @@ impl Tunnel {
     pub fn depth(&self, metres: f64) -> f64 {
         (metres - self.start_m).min(self.end_m - metres)
     }
+    /// Metres behind the nearer portal's face (negative in front of it).
+    pub fn behind_face(&self, metres: f64) -> f64 {
+        self.depth(metres) + PORTAL_SETBACK_M
+    }
+}
+
+/// How high a portal's face stands over its road with the hill `hill` metres over the road at it.
+pub fn face_top(style: TunnelStyle, hill: f64) -> f64 {
+    hill.clamp(FACE_LOW_M[style.index()], FACE_HIGH_M[style.index()])
+}
+
+/// The ground over a tunnel `behind` metres behind a portal's face of `top` metres and `lateral` metres off its road:
+/// brought down to meet the face's top, so no ground hangs open over it, or built up behind it where the hill is low,
+/// then back to the hill beyond its sides and deeper in.
+pub fn over_portal(clear_half: f64, top: f64, behind: f64, lateral: f64, road: f64, raw: f64) -> f64 {
+    use crate::swift::smoothstep;
+    let behind = behind.max(0.0);
+    let cap = road + top - 0.3 + OVER_FACE_SLOPE * behind;
+    let floor = road + top - 0.3 - 0.7 * behind;
+    let half = FACE_HALF_M * clear_half / 5.0;
+    let w = smoothstep(half, half - 3.0, lateral) * smoothstep(PORTAL_ZONE_M, PORTAL_ZONE_M - 5.0, behind);
+    let to = raw.min(cap).max(floor);
+    raw + (to - raw) * w
 }
 
 /// How fully `metres` lies in a portal's notch, 0 beyond `APPROACH_M` out, 1 at the portal and inside.

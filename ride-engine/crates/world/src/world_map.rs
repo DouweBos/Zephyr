@@ -257,6 +257,18 @@ impl WorldMap {
         self.islands.iter().any(|i| i.contains(x, y))
     }
 
+    /// How high the portal face at a tunnel's start (or end) stands over its road, as the hill at it has it.
+    pub fn portal_face_top(&self, road: usize, t: &crate::tunnel::Tunnel, start: bool) -> f64 {
+        let r = &self.roads[road];
+        let m = if start { t.start_m - crate::tunnel::PORTAL_SETBACK_M } else { t.end_m + crate::tunnel::PORTAL_SETBACK_M };
+        let k = (m / crate::route::SPACING).max(0.0);
+        let i = (k as usize).min(r.samples.len().saturating_sub(2));
+        let (a, b) = (&r.samples[i], &r.samples[i + 1]);
+        let f = (k - i as f64).clamp(0.0, 1.0);
+        let (x, y, h) = (a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.elevation_m + (b.elevation_m - a.elevation_m) * f);
+        crate::tunnel::face_top(t.style, self.terrain(x, y) - h)
+    }
+
     /// The ground with the roads cut in: level beside them, then easing back to the hillside.
     pub fn height(&self, x: f64, y: f64) -> f64 {
         let raw = self.terrain(x, y);
@@ -264,9 +276,13 @@ impl WorldMap {
         if (self.decks.contains_key(&road.road) || road.bridge) && raw < road.elevation_m - 1.5 {
             return raw;
         }
-        // Under the hill the ground stays the hill's.
-        if road.tunnel {
-            return raw;
+        // Under the hill the ground stays the hill's, brought down behind each portal to its face's top.
+        let r = &self.roads[road.road];
+        let setback = crate::tunnel::PORTAL_SETBACK_M;
+        if let Some(t) = r.tunnels.iter().find(|t| road.along_m >= t.start_m - setback && road.along_m <= t.end_m + setback) {
+            let clear = crate::tunnel::clear_half_width(r.half_width, r.shoulder_at(t.start_m));
+            let top = self.portal_face_top(road.road, t, road.along_m - t.start_m < t.end_m - road.along_m);
+            return crate::tunnel::over_portal(clear, top, t.behind_face(road.along_m), road.distance_m, road.elevation_m, raw);
         }
         let class = self.roads[road.road].road_class;
         // On a dyke's crest the dyke is the road's bank: the road shapes only the crest, and digs no ditch.

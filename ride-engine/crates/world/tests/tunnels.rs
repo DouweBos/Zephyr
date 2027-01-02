@@ -127,3 +127,27 @@ fn a_route_knows_where_its_tunnels_are() {
     let (s, e) = (back.tunnels[0].start_m, back.tunnels[0].end_m);
     assert!((s - (back.length_m() - forward.tunnels[0].end_m)).abs() < 15.0 && s < e, "{:?}", back.tunnels);
 }
+
+#[test]
+fn the_ground_meets_each_portal_faces_top() {
+    use world::tunnel::{FACE_HIGH_M, FACE_LOW_M};
+    let (map, r) = (with(), road(with()));
+    let t = &r.tunnels[0];
+    for (face, inward, start) in [(t.start_m - 3.0, 1.0, true), (t.end_m + 3.0, -1.0, false)] {
+        let top = map.portal_face_top(map.roads.iter().position(|x| x.name == ROAD).unwrap(), t, start);
+        assert!((FACE_LOW_M[0]..=FACE_HIGH_M[0]).contains(&top), "a face {top:.1} m high");
+        let (x, y, road_m, heading) = at(r, face + inward * 0.5);
+        for s in [0.0, 3.0, -3.0, 6.0] {
+            let (px, py) = (x + heading.sin() * s, y - heading.cos() * s);
+            let over = map.height(px, py) - road_m;
+            // Just behind the face the ground stands at its top: neither open over it nor buried past it.
+            assert!((over - (top - 0.3)).abs() < 0.8, "{over:.1} m over the road {s} m off, the face {top:.1} m high");
+        }
+    }
+    // The entrance's hill stands high, the exit's low: one face reaches up, the other has the ground built up to it.
+    let raw = |m: f64| {
+        let (x, y, h, _) = at(r, m);
+        map.terrain(x, y) - h
+    };
+    assert!(raw(t.start_m - 3.0) > FACE_LOW_M[0] && raw(t.end_m + 3.0) < FACE_LOW_M[0]);
+}

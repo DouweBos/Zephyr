@@ -5,11 +5,13 @@ use crate::place::common::point;
 use crate::scenery::{SceneryKind, TileScenery};
 use crate::tiles::TileKey;
 use crate::World;
-use world::tunnel::{clear_half_width, Tunnel, CROWN_M, LINING_M, PORTAL_SETBACK_M, PORTAL_ZONE_M};
+use world::tunnel::{clear_half_width, Tunnel, CROWN_M, LINING_M, PORTAL_SETBACK_M};
 
 /// How far past the bore's walls, and past its crown, the portal's hole in the ground reaches, metres.
 pub const HOLE_MARGIN_M: f64 = 0.8;
 pub const HOLE_HEADROOM_M: f64 = 1.5;
+/// How far behind a portal's face the ground's step may reach: a near tile's cell and a half.
+pub const HOLE_BEHIND_M: f64 = 3.0;
 /// The stride of a bore's centre line, metres.
 const STRIDE_M: f64 = 2.0;
 
@@ -106,13 +108,12 @@ pub fn in_tile(w: &World, key: TileKey) -> Vec<usize> {
 }
 
 /// Whether a ground triangle with its middle at x, y and its corners between `low` and `high` falls in a portal's
-/// mouth: across the bore's opening, from the headwall to the end of the portal zone, and lower than its roof.
+/// mouth: across the bore's opening where the ground steps from the notch up behind the face, reaching below the crown.
 pub fn holed(bores: &[&Bore], x: f64, y: f64, low: f64, high: f64) -> bool {
     bores.iter().any(|b| {
         let Some(hit) = b.at(x, y, b.clear_half_m + HOLE_MARGIN_M) else { return false };
-        let depth = b.depth(hit.along_m);
-        let mouth = depth > -(PORTAL_SETBACK_M + 0.5) && depth < PORTAL_ZONE_M + 5.0;
-        mouth && high > hit.elevation_m + 0.25 && low < hit.elevation_m + CROWN_M + LINING_M + HOLE_HEADROOM_M
+        let behind = b.tunnel.behind_face(hit.along_m);
+        behind > -0.5 && behind < HOLE_BEHIND_M && high > hit.elevation_m + 0.25 && low < hit.elevation_m + CROWN_M + LINING_M + HOLE_HEADROOM_M
     })
 }
 
