@@ -28,6 +28,7 @@ Status: observed
 | Allround frame (standard, free) | ΔCdA 0, 6.50 kg | unreviewed |
 | Ascent frame (climbing) | ΔCdA +0.002 m², 5.85 kg; 30,000 drops from level 6 | unreviewed |
 | Gale frame (aero) | ΔCdA −0.008 m², 6.90 kg; 40,000 drops from level 10 | unreviewed |
+| Gravel frame (gravel) | ΔCdA +0.010 m² (wider tyres, a taller front), 7.60 kg; gravel tyres (Crr by surface, [Ride simulation](ride-simulation.md)): about 0.75× the road tyres' on hardpack, fine and forest, 0.7× on chunky and sand, 1.25× on paved surfaces; 20,000 drops from level 3 | unreviewed (observed) |
 | Alloy 30 wheels (free, 30 mm) | ΔCdA +0.003 m², 1.85 kg | unreviewed |
 | Carbon 50 wheels (standard, free, 50 mm) | ΔCdA 0, 1.50 kg | unreviewed |
 | Climb 30 wheels (30 mm) | ΔCdA +0.002 m², 1.25 kg; 18,000 drops from level 4 | unreviewed |
@@ -45,6 +46,7 @@ Status: observed
 - [Engine] Given the standard frame and wheels, when the shop is read, then they're free, owned, ΔCdA 0 and 8.0 kg together, the old standard bike. test `equipment.test.ts#theStandardBikeIsTheOldOneAndFree`
 - [Engine] Given each item's numbers, when its stars are read, then they follow the kind's range in half stars. test `equipment.test.ts#starsFollowTheNumbersInHalfStars`
 - [Engine] Given the best aero setup, when a ride rides 250 W on the flat, then it's 1–3% faster than the standard bike; the climbing setup is faster up 8%. test `sim_equipment.rs#the_best_aero_setup_is_a_few_percent_faster_on_the_flat`, test `sim_equipment.rs#the_climbing_setup_is_faster_uphill_and_slower_on_the_flat`
+- [Engine] Given the Gravel frame, when a ride rides 250 W, then it's faster than the standard bike on hardpack and chunky gravel and slower on asphalt. test `sim_equipment.rs#the_gravel_bike_rolls_easier_on_gravel_and_harder_on_asphalt` (observed)
 - [Engine] Given a ride's setup with a bike, when the ride starts, then its physics rides the bike's drag and mass, and the world's riders keep the standard bike. test `sim_equipment.rs#a_ride_rides_the_bike_it_was_set_up_with`
 - [Engine] Given Zephyr Ride rides and rides from other services, when drops are read, then only Zephyr's earn, 20 a km and 2 a metre climbed, less what was spent. test `equipment.test.ts#dropsComeFromZephyrRidesDistanceAndClimbingLessSpending`
 - [Engine] Given kilometres ridden on a staged frame, when its stage is read, then it follows the 50/150/300/500 km ladder with what the next stage gives. test `equipment.test.ts#stagesFollowTheKilometresRiddenOnThatFrame`
