@@ -169,3 +169,30 @@ fn an_orchard_is_rows_of_hoogstam() {
         assert!(spaced.count() * 10 >= trees.len() * 7, "{}: not in rows", o.name);
     }
 }
+
+#[test]
+fn heuvelland_is_open_farmland_with_woods_on_its_steep_sides() {
+    use meshes::place::scenery::woods;
+    let w = world();
+    let (mut n, mut wooded, mut steep, mut steep_wooded) = (0, 0, 0, 0);
+    for j in 0..160 {
+        for i in 0..100 {
+            let (x, y) = (-6400.0 + i as f64 * 48.0, -5000.0 + j as f64 * 52.0);
+            if w.map.land().biome(world::design::Biome::Fields, x, y) <= 0.5 || w.map.land().height(x, y) < 20.0 {
+                continue;
+            }
+            let h = w.map.land().height(x, y);
+            let fall = ((w.map.land().height(x + 10.0, y) - h).hypot(w.map.land().height(x, y + 10.0) - h)) / 10.0;
+            let v = woods(x, y, w) >= 0.6;
+            n += 1;
+            wooded += v as usize;
+            if fall > 0.3 {
+                steep += 1;
+                steep_wooded += v as usize;
+            }
+        }
+    }
+    assert!(n > 2000, "{n} cells");
+    assert!(wooded * 4 < n, "{wooded} of {n} cells wooded: it reads as forest");
+    assert!(steep_wooded * 2 > steep, "{steep_wooded} of {steep} steep cells wooded");
+}

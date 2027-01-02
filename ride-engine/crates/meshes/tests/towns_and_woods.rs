@@ -61,7 +61,7 @@ fn built_up_ground_is_classed_as_town() {
 #[test]
 fn trees_grow_in_clusters_not_evenly() {
     let w = world();
-    // The downs west of Hawthorn: open fields with woods, copses and lines between them.
+    // Heuvelland west of Hagendoorn: open fields with woods on the steep sides, copses and lines between them.
     let (mut open, mut wooded, mut n) = (0, 0, 0);
     for j in 0..120 {
         for i in 0..120 {
@@ -72,5 +72,5 @@ fn trees_grow_in_clusters_not_evenly() {
         }
     }
     assert!(open * 2 > n, "{open} of {n} cells open");
-    assert!(wooded * 10 > n, "{wooded} of {n} cells in woods or copses");
+    assert!(wooded * 20 > n, "{wooded} of {n} cells in woods or copses");
 }

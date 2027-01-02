@@ -310,8 +310,14 @@ fn forest_at(x: f64, y: f64, h: f64, w: &World) -> f64 {
 }
 
 fn woods_at(x: f64, y: f64, h: f64, roadside: f64, patch: f64, edges: bool, w: &World) -> f64 {
-    let forest = forest_at(x, y, h, w).max(smoothstep(0.08, 0.18, world::noise::fbm(x * 0.004, y * 0.004, 3, 83)) * 0.75);
-    let copse = copse(x, y);
+    let wide = world::noise::fbm(x * 0.004, y * 0.004, 3, 83);
+    // Heuvelland's farmland is open: its woods hang on the steepest valley sides, with the odd small wood and copse.
+    let (forest, copse) = if w.map.land().biome(Biome::Fields, x, y) > 0.5 {
+        let steep = smoothstep(0.15, 0.28, slope_at(x, y, h, w)) * 0.85;
+        (steep.max(smoothstep(0.42, 0.5, wide) * 0.7), copse(x, y) * 0.5)
+    } else {
+        (forest_at(x, y, h, w).max(smoothstep(0.08, 0.18, wide) * 0.75), copse(x, y))
+    };
     let lane = if roadside > 9.5 && roadside < 12.5 && patch > 0.3 { 0.55 } else { 0.0 };
     let edge = if edges { field_edge(x, y) } else { 0.0 };
     (forest + copse + edge + lane).min(1.0)
