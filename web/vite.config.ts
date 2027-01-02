@@ -91,8 +91,9 @@ export default defineConfig({
   base: "/",
   define: { __ZEPHYR_VERSION__: JSON.stringify(appVersion()) },
   plugins: [react(), subresourceIntegrity(), appFallback(), rideFilesInDev()],
-  // `npm run dev:backend` serves the API on 8787; the dev server forwards to it so the app stays same-origin.
-  server: { proxy: { "/api": "http://localhost:8787" } },
+  // `npm run dev:backend` serves the API on 8787; the dev server forwards to it so the app stays same-origin
+  // (`ZEPHYR_API=http://localhost:8788` goes through scripts/throttle-proxy.mjs instead).
+  server: { proxy: { "/api": process.env.ZEPHYR_API ?? "http://localhost:8787" } },
   build: {
     outDir: "dist",
     emptyOutDir: true,
