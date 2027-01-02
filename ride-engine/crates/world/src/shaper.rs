@@ -130,7 +130,9 @@ impl<'a> Shaper<'a> {
                     over.push((k, share));
                 }
             }
-            let w = smoothstep(-REGION_BLEND, REGION_BLEND, d) * r.weight * (1.0 - sharp);
+            // The soft skirt gives way outside the border only: inside, the region keeps its weight in the blend, so
+            // where its edge fades from sharp to soft the top holds its height rather than sagging between the two.
+            let w = smoothstep(-REGION_BLEND, REGION_BLEND, d) * r.weight * (1.0 - sharp * (1.0 - smoothstep(-200.0, 0.0, d)));
             if w <= 0.0 {
                 continue;
             }

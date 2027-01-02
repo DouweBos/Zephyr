@@ -151,6 +151,22 @@ fn an_escarpments_rim_breaks_straight_into_the_drop_with_no_lip() {
     assert!(top > 380.0 && (top - below) > 0.55 * (top - foot), "top {top:.0}, 300 m out {below:.0}, foot {foot:.0}");
 }
 
+#[test]
+fn a_table_sharp_along_part_of_its_edge_holds_its_height_where_the_edge_turns_soft() {
+    // On open meadow, no other region under the table to pull its soft part down.
+    let bare = maps::design(maps::arc(0.0, std::f64::consts::TAU), vec![]);
+    let mut e = Editor::new(&serde_json::to_string_pretty(&bare).unwrap(), None).unwrap();
+    e.apply(&edit("paint-region", r#"{"name": "Mesa", "biome": "heath", "base": 400, "relief": 0, "weight": 2, "polygon": [[0, -3], [5, -3], [5, 3], [0, 3], [0, 1.5], [0, 0], [0, -1.5]]}"#)).unwrap();
+    // Only the west side's southern half turns sharp; the north half stays the soft blend.
+    e.apply(&edit("escarpment", r#"{"name": "Mesa", "line": [[0, 0], [0, -2.8]], "edgeOnly": true, "reentrants": 0, "seed": 3}"#)).unwrap();
+    let land = ground(&e);
+    // A kilometre in, along the side from the sharp stretch past where it ends: level, no trough between the two.
+    let row: Vec<f64> = (0..=40).map(|k| land.height(1000.0, -2000.0 + k as f64 * 100.0)).collect();
+    let (lo, hi) = row.iter().fold((f64::MAX, f64::MIN), |m, v| (m.0.min(*v), m.1.max(*v)));
+    let ends = row[0].min(row[40]);
+    assert!(ends - lo < 12.0 && hi - lo < 40.0, "{:?}", row.iter().map(|v| v.round()).collect::<Vec<_>>());
+}
+
 /// The steepest 150 m of a road as built, between shares of its length.
 fn steepest(e: &Editor, road: &str, from: f64, to: f64) -> f64 {
     let p = island::preview::make(&e.document).unwrap();
