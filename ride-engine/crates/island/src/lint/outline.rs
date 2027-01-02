@@ -9,6 +9,14 @@ pub const STRAIGHT_M: f64 = 1000.0;
 pub const STRAIGHT_ERROR_M: f64 = 1500.0;
 /// How far a run's points may stray from its chord and still read straight: this plus 1% of the chord, metres.
 const STRAIGHT_TOLERANCE_M: f64 = 25.0;
+/// A sandy (dune or beach) run may be long if it arcs: bowed to one side at least as much as a circle this wide would
+/// bow it, metres of radius, and by at least `ARC_MIN_M`, like the Holland coast or the Landes.
+const ARC_RADIUS_M: f64 = 60_000.0;
+const ARC_MIN_M: f64 = 8.0;
+/// How far a gentle arc's points may stray to the other side of its chord, or off the smooth curve through them, as a
+/// share of its bow; and the longest gap between its points, metres, so two ruled lines meeting at a bend aren't an arc.
+const ARC_WOBBLE: f64 = 0.35;
+const ARC_GAP_M: f64 = 500.0;
 /// Necks narrower than this may make an appendage, metres.
 const NECK_M: f64 = 2500.0;
 /// A lobe this much bigger than its neck squared hangs off the island.
@@ -133,7 +141,7 @@ pub fn straight_coast(map: &Map) -> Vec<Finding> {
             let first = members.iter().position(|k| !exempt(k)).unwrap_or(members.len());
             let Some(last) = members.iter().rposition(|k| !exempt(k)) else { continue };
             let (i, j) = (members[first.saturating_sub(1)], members[(last + 1).min(members.len() - 1)]);
-            if metres(xy[i], xy[j]) < STRAIGHT_M || along_dyke_road(map, xy[i], xy[j]) {
+            if metres(xy[i], xy[j]) < STRAIGHT_M || along_dyke_road(map, xy[i], xy[j]) || gentle_arc(&ring, &span(ring.len(), i, j)) {
                 continue;
             }
             let (a, b) = (xy[i], xy[j]);
@@ -151,7 +159,7 @@ pub fn straight_coast(map: &Map) -> Vec<Finding> {
                 ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0),
                 format!("{} run straight for {:.1} km ({}), from ({:.2}, {:.2}) to ({:.2}, {:.2})", what, metres(a, b) / 1000.0, kinds.join(", "), a.0, a.1, b.0, b.1),
                 if name == "the coast" {
-                    format!("roughen-coast from={i} to={j}; or, if it's a real dyke or real coast, make it a dyke or set-lock it real")
+                    format!("roughen-coast from={i} to={j} (character=sandy on dunes, for a gentle arc); or, if it's a real dyke or real coast, make it a dyke or set-lock it real")
                 } else {
                     format!("reshape {name}'s ring there with capes and coves")
                 },
@@ -159,6 +167,35 @@ pub fn straight_coast(map: &Map) -> Vec<Finding> {
         }
     }
     out
+}
+
+/// Whether a run is a sandy coast's long gentle arc: every point dune or beach (dykes and locked points aside), bowed
+/// one way at least as much as an `ARC_RADIUS_M` circle, not ruler-straight.
+pub fn gentle_arc(ring: &[Point], members: &[usize]) -> bool {
+    let judged: Vec<&Point> = members.iter().map(|k| &ring[*k]).filter(|p| p.2 != "dyke" && !p.3.locked).collect();
+    if judged.is_empty() || !judged.iter().all(|p| p.2 == "dune" || p.2 == "beach") {
+        return false;
+    }
+    let (a, b) = (&ring[members[0]], &ring[*members.last().unwrap()]);
+    let chord = metres((a.0, a.1), (b.0, b.1));
+    let (ux, uy) = ((b.0 - a.0) * 1000.0 / chord, (b.1 - a.1) * 1000.0 / chord);
+    let gaps = members.windows(2).all(|w| metres((ring[w[0]].0, ring[w[0]].1), (ring[w[1]].0, ring[w[1]].1)) <= ARC_GAP_M);
+    // Each point as (along the chord, off it), metres.
+    let pts: Vec<(f64, f64)> = members
+        .iter()
+        .map(|k| {
+            let (dx, dy) = ((ring[*k].0 - a.0) * 1000.0, (ring[*k].1 - a.1) * 1000.0);
+            (dx * ux + dy * uy, dx * uy - dy * ux)
+        })
+        .collect();
+    let (left, right) = pts.iter().fold((0.0f64, 0.0f64), |(l, r), p| (l.max(p.1), r.max(-p.1)));
+    let (bow, wobble) = if left >= right { (left, right) } else { (right, left) };
+    // The bow an arc through both ends would make: a parabola off the chord, 4·h·t·(1 − t), fitted by least squares.
+    let shape: Vec<f64> = pts.iter().map(|p| 4.0 * (p.0 / chord) * (1.0 - p.0 / chord)).collect();
+    let (num, den) = pts.iter().zip(&shape).fold((0.0, 0.0), |(n, d), (p, f)| (n + p.1 * f, d + f * f));
+    let h = if den > 0.0 { num / den } else { 0.0 };
+    let off_curve = pts.iter().zip(&shape).map(|(p, f)| (p.1 - h * f).abs()).fold(0.0, f64::max);
+    gaps && bow >= ARC_MIN_M.max(chord * chord / (8.0 * ARC_RADIUS_M)) && wobble <= ARC_WOBBLE * bow && off_curve <= ARC_WOBBLE * bow
 }
 
 /// Land hanging off the island by a narrow neck: a chord across land between two coast points close together but

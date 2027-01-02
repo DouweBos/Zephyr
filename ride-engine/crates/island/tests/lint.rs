@@ -38,6 +38,42 @@ fn straight_coasts_are_found_unless_dyke_or_real() {
     assert!(errors(&lint(&square("beach", Some(json!({"real": "Polder"})))), "straight-coast").is_empty());
 }
 
+/// A 12 km square whose sides bow out as arcs of `radius` km (none for ruler-straight), a point every 250 m.
+fn bowed(kind: &str, radius: Option<f64>) -> Value {
+    bowed_every(kind, radius, 48)
+}
+
+fn bowed_every(kind: &str, radius: Option<f64>, per_side: usize) -> Value {
+    let mut pts = Vec::new();
+    for (a, b) in [((-6.0, -6.0), (6.0, -6.0)), ((6.0, -6.0), (6.0, 6.0)), ((6.0, 6.0), (-6.0, 6.0)), ((-6.0, 6.0), (-6.0, -6.0))] {
+        let (nx, ny) = ((b.1 - a.1) / 12.0, -(b.0 - a.0) / 12.0);
+        for k in 0..per_side {
+            let t = k as f64 / per_side as f64;
+            let u = (t - 0.5) * 12.0;
+            let bow = radius.map_or(0.0, |r: f64| (r * r - u * u).sqrt() - (r * r - 36.0).sqrt());
+            pts.push(json!([round(a.0 + (b.0 - a.0) * t + nx * bow), round(a.1 + (b.1 - a.1) * t + ny * bow), kind]));
+        }
+    }
+    design(pts, wedges())
+}
+
+#[test]
+fn sandy_coasts_may_run_long_in_a_gentle_arc() {
+    // Arcs 40 km across pass on dunes and beaches; the same arc of cliffs, or ruler-straight dunes, doesn't.
+    for kind in ["dune", "beach"] {
+        let found = lint(&bowed(kind, Some(40.0)));
+        assert!(found.iter().all(|f| f.check != "straight-coast"), "{kind}: {:#?}", errors(&found, "straight-coast"));
+    }
+    assert!(!errors(&lint(&bowed("cliff", Some(40.0))), "straight-coast").is_empty());
+    let ruler = lint(&bowed("dune", None));
+    assert_eq!(errors(&ruler, "straight-coast").len(), 4);
+    assert!(errors(&ruler, "straight-coast")[0].fix.contains("character=sandy"));
+    // Points 3 km apart on the same arc are ruled lines meeting at bends, not an arc.
+    assert!(!errors(&lint(&bowed_every("dune", Some(40.0), 4)), "straight-coast").is_empty());
+    // Bowed less than a 60 km circle would bow it, a long run is flat enough to read as ruled.
+    assert!(!errors(&lint(&bowed("dune", Some(150.0))), "straight-coast").is_empty());
+}
+
 #[test]
 fn an_arm_on_a_narrow_neck_is_an_appendage() {
     let r = radius(0.0);

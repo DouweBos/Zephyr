@@ -23,7 +23,7 @@ The rules a map pass is judged against: read before drawing, and check each rend
 ## One landmass
 
 - **It reads as one real place, not a collage.** Someone seeing the outline cold should take it for a real island.
-- **No straight coastlines, rectangles or ruler edges.** No coast run, region border or polder block with a straight edge over about 1 km unless it's a real man-made line (a dyke, a canal, a quay).
+- **No straight coastlines, rectangles or ruler edges.** No coast run, region border or polder block with a straight edge over about 1 km unless it's a real man-made line (a dyke, a canal, a quay). Sandy coasts are the exception in their own way: dunes and beaches may run for many kilometres in a long gentle arc, as the Holland coast and the Landes do, as long as they bow (at least as much as a circle 60 km across); ruler-straight sand still fails (decided 2027-01-02).
 - **No appendages.** No region that sticks out of the island as a slab, arm or box; each region sits inside the outline with land or water round it that explains it.
 - **Regions join through geography**, never a seam: a ridge, a valley, a river, a pass, a cape, a bay, a change of height. The look blends across the border (climate border widths).
 - **The outline tells its story.** Capes where hard rock reaches the sea, bays where soft ground or rivers meet it, dunes on the windward flats, cliffs on the high coasts, estuaries at river mouths, islets off headlands.
