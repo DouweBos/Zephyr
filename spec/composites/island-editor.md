@@ -91,7 +91,7 @@ Rivers and canals are edited in the tool, from a mountain brook falling through 
 
 | Check | Finds | Exempt |
 | ----- | ----- | ------ |
-| `straight-coast` | a run of the coast or an islet staying within 25 m plus 1% of its chord for over 1 km (a warning to 1.5 km, an error past it) | dyke points, locked or real points, a run along a dyke road |
+| `straight-coast` | a run of the coast or an islet staying within 25 m plus 1% of its chord for over 1 km (a warning to 1.5 km, an error past it) | dyke, locked or real points (at a run's ends they're trimmed off and the rest judged), a run along a dyke road |
 | `straight-edge` | the same along a region's border where it shows on land (the owner changes across it), once for two regions sharing it | a locked or real region or neighbour, a stretch along a dyke road or canal |
 | `appendage` | land cut off by a chord across land under 2.5 km between two coast points far apart along the coast (at least four times the chord and 3 km), the lobe at least 1.5 km² and four times the chord squared; one finding per lobe | necks between real points |
 | `ribbon` | land (lakes out) narrower than 600 m for over 1 km, what opening the land by 300 m takes away | stretches whose coast is mostly dyke, locked or real |

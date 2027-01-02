@@ -129,12 +129,16 @@ pub fn straight_coast(map: &Map) -> Vec<Finding> {
         for (i, j) in straight_runs(&xy, true) {
             let members = span(ring.len(), i, j);
             let exempt = |k: &usize| ring[*k].2 == "dyke" || ring[*k].3.locked;
-            if members.iter().all(exempt) || along_dyke_road(map, xy[i], xy[j]) {
+            // Dyke and locked points at either end are allowed to run straight; what's left of the run between is judged.
+            let first = members.iter().position(|k| !exempt(k)).unwrap_or(members.len());
+            let Some(last) = members.iter().rposition(|k| !exempt(k)) else { continue };
+            let (i, j) = (members[first.saturating_sub(1)], members[(last + 1).min(members.len() - 1)]);
+            if metres(xy[i], xy[j]) < STRAIGHT_M || along_dyke_road(map, xy[i], xy[j]) {
                 continue;
             }
             let (a, b) = (xy[i], xy[j]);
             let kinds: Vec<&str> = {
-                let mut k: Vec<&str> = members.iter().map(|m| ring[*m].2.as_str()).collect();
+                let mut k: Vec<&str> = span(ring.len(), i, j).iter().map(|m| ring[*m].2.as_str()).collect();
                 k.sort();
                 k.dedup();
                 k
