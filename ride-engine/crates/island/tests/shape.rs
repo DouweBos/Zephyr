@@ -165,3 +165,49 @@ fn grow_regions_refuses_what_it_cannot_draw() {
     let err = e.apply(&edit("grow-regions", GROW)).unwrap_err();
     assert!(err.contains("Highwood"), "{err}");
 }
+
+fn on_land(coast: &[Value], x: f64, y: f64) -> bool {
+    let ring: Vec<Vec<f64>> = coast.iter().map(|p| vec![p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]).collect();
+    island::lookup::contains(&ring, x, y)
+}
+
+#[test]
+fn ria_bay_drowns_a_valley_into_the_coast() {
+    let before = square();
+    let mut e = open(&before);
+    e.apply(&edit("ria-bay", r#"{"from": 11, "to": 12, "head": [1.2, -0.3], "branches": 3, "seed": 4}"#)).unwrap();
+    let after = doc(&e);
+    let coast = after["coast"].as_array().unwrap();
+    let old = before["coast"].as_array().unwrap();
+    // The sea runs up the valley to near its head, the land round it stays.
+    for (x, y) in [(5.5, -0.75), (4.0, -0.6), (2.5, -0.45)] {
+        assert!(!on_land(coast, x, y), "({x}, {y}) is water");
+    }
+    assert!(on_land(coast, 0.5, -0.3) && on_land(coast, 4.0, -3.0) && on_land(coast, 4.0, 2.0));
+    // Only the points between the mouth's two are new, all cliffs with a height.
+    assert_eq!(&coast[..=11], &old[..=11]);
+    assert_eq!(&coast[coast.len() - 20..], &old[12..]);
+    let new = &coast[12..coast.len() - 20];
+    assert!(new.len() > 60 && new.iter().all(|p| p[2] == "cliff" && p[3] == json!(40.0)));
+    // It's open to the sea: no lagoon, no ribbon of land left between its arms.
+    let found = maps::lint(&after);
+    assert!(maps::errors(&found, "lagoon-mouth").is_empty() && maps::errors(&found, "ribbon").is_empty(), "{found:#?}");
+}
+
+#[test]
+fn ria_bay_refuses_what_would_not_be_a_ria() {
+    let mut e = open(&square());
+    for (args, says) in [
+        (r#"{"from": 11, "to": 12, "head": [9, 0]}"#, "isn't on land"),
+        (r#"{"from": 9, "to": 14, "head": [0, 0]}"#, "mouth"),
+        (r#"{"from": 11, "to": 12, "head": [5.9, -0.7]}"#, "inland"),
+        (r#"{"from": 11, "to": 11, "head": [0, 0]}"#, "two coast points"),
+    ] {
+        let err = e.apply(&edit("ria-bay", args)).unwrap_err();
+        assert!(err.contains(says), "{args}: {err}");
+    }
+    assert!(Edit::new("ria-bay", &Json::parse(r#"{"from": 1, "to": 2}"#).unwrap()).is_err());
+    // A locked point in the mouth stays locked.
+    e.apply(&edit("set-lock", r#"{"coast": [12, 12]}"#)).unwrap();
+    assert!(e.apply(&edit("ria-bay", r#"{"from": 11, "to": 13, "head": [1.2, -0.3]}"#)).unwrap_err().contains("locked"));
+}

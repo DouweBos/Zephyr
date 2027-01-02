@@ -49,7 +49,7 @@ fn anchored(row: &Json) -> bool {
     point_flags(&row.to_serde()).locked || row.as_array().and_then(|a| a.get(2)).and_then(Json::as_str) == Some("dyke")
 }
 
-fn row(x: f64, y: f64, kind: &str, height: Option<f64>) -> Json {
+pub fn row(x: f64, y: f64, kind: &str, height: Option<f64>) -> Json {
     let r4 = |v: f64| (v * 1e4).round() / 1e4;
     let mut items = vec![Json::num(r4(x)), Json::num(r4(y)), Json::str(kind)];
     if let Some(h) = height.filter(|_| kind == "cliff") {
@@ -111,7 +111,7 @@ fn crosses(a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)) -> bool {
     d1 * d2 < 0.0 && d3 * d4 < 0.0
 }
 
-fn self_crossing(ring: &[Json]) -> bool {
+pub fn self_crossing(ring: &[Json]) -> bool {
     let p: Vec<(f64, f64)> = ring.iter().map(|r| (pt(r).x, pt(r).y)).collect();
     let n = p.len();
     for i in 0..n {

@@ -26,6 +26,7 @@ pub mod map_apply;
 pub mod map_edit;
 mod map_grow;
 mod map_relief;
+mod map_ria;
 mod map_roughen;
 mod map_trace;
 pub mod queries;

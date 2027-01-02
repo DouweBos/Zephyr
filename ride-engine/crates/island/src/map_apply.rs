@@ -16,6 +16,7 @@ pub fn check(command: &str, a: &Json) -> R<()> {
         "grow-regions" => crate::map_grow::check(a),
         "add-range" => crate::map_relief::check_range(a),
         "escarpment" => crate::map_relief::check_escarpment(a),
+        "ria-bay" => crate::map_ria::check(a),
         _ => Ok(()),
     }
 }
@@ -28,6 +29,7 @@ pub fn apply(edit: &MapEdit, doc: &mut Json) -> R<()> {
         "grow-regions" => crate::map_grow::apply(a, doc),
         "add-range" => crate::map_relief::range(a, doc),
         "escarpment" => crate::map_relief::escarpment(a, doc),
+        "ria-bay" => crate::map_ria::apply(a, doc),
         other => Err(format!("no edit called {other}")),
     }
 }
@@ -165,4 +167,23 @@ fn set_lock(a: &Json, doc: &mut Json) -> R<()> {
         })?;
     }
     Ok(())
+}
+
+/// The ring with the points strictly between `from` and `to` (running on round it) replaced by `new`. A splice over
+/// index 0 puts the new points first.
+pub fn splice(rows: &[Json], from: usize, to: usize, new: Vec<Json>) -> Vec<Json> {
+    if from < to {
+        rows[..=from].iter().cloned().chain(new).chain(rows[to..].iter().cloned()).collect()
+    } else {
+        new.into_iter().chain(rows[to..=from].iter().cloned()).collect()
+    }
+}
+
+/// `from` and `to` as coast indices of a ring of `n`, not the same point.
+pub fn ends(a: &Json, command: &str, n: usize) -> R<(usize, usize)> {
+    let (from, to) = (int(a, "from", command)?.unwrap_or(-1), int(a, "to", command)?.unwrap_or(-1));
+    if from < 0 || to < 0 || from as usize >= n || to as usize >= n || from == to {
+        return Err(format!("{command}: from and to are two coast points of the ring's {n}, 0 to {}", n.saturating_sub(1)));
+    }
+    Ok((from as usize, to as usize))
 }
