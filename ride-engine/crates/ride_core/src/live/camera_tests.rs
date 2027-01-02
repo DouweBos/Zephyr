@@ -310,3 +310,21 @@ fn outside_cameras_come_down_to_the_chase_in_a_tunnel() {
         }
     }
 }
+
+#[test]
+fn the_chase_rides_out_of_a_tunnel_without_a_jump() {
+    let route = &tunnelled().1;
+    let t = route.tunnels[0].clone();
+    let mut rig = rig(CameraMode::Chase);
+    let (mut d, mut last): (f64, Option<Vec3>) = (t.end_m - 30.0, None);
+    while d < t.end_m + 40.0 {
+        let s = subject(route, d, 10.0, 85.0, 0.0, 0.0);
+        let shot = rig.shot(&s, 1.0 / 60.0, 56.0, &tunnel_ground);
+        assert!(shot.from.y < s.position.y + 4.0, "lifted {:.1} m over the rider {:.1} m past the end", shot.from.y - s.position.y, d - t.end_m);
+        if let Some(l) = last {
+            assert!(shot.from.distance(l) < 0.6, "a {:.1} m jump {:.1} m past the end", shot.from.distance(l), d - t.end_m);
+        }
+        last = Some(shot.from);
+        d += 10.0 / 60.0;
+    }
+}

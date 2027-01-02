@@ -52,6 +52,7 @@ Status: observed
 
 - **Chase, first person:** ride through as anywhere; the chase camera stays under the crown and within the walls.
 - **High, side, roadside and drone:** come down to the chase camera inside a tunnel and over its portal approaches (the last 20 m), and go back out after it.
+- **Out of the exit:** the chase keeps the tunnel's rules until it trails clear of the exit's face (the face's 3 m, the chase's 4.4 m and 3 m more past the end), so it never climbs the hill over the portal.
 
 ### Map, profile and sound
 
@@ -115,6 +116,7 @@ Status: observed
 - [Mac] [iPhone] [iPad] Given a ride into and out of a tunnel, when exposure adapts, then it eases up going in and down coming out, faster out, with no overshoot frame to frame. test `tunnel_light.rs#exposure_eases_in_slowly_and_out_quickly_without_pumping`
 - [Mac] [iPhone] [iPad] Given the camera deep in a tunnel, when the frame is culled, then the world outside is cut to the view through a portal on screen, and to nothing with no portal in view. test `tunnel_light.rs#the_world_outside_is_culled_to_the_portals_in_view`
 - [Mac] [iPhone] [iPad] Given the chase camera in a tunnel, when it's placed, then it stays under the crown and within the walls. test `camera_tests.rs#the_chase_camera_stays_under_a_tunnels_roof`
+- [Mac] [iPhone] [iPad] Given the chase camera riding out of a tunnel, when it passes the exit's face, then it stays near the rider's height without a jump. test `camera_tests.rs#the_chase_rides_out_of_a_tunnel_without_a_jump`
 - [Mac] [iPhone] [iPad] Given the drone, high, side or roadside camera, when the rider is in a tunnel, then it comes down to the chase camera, and goes back out after. test `camera_tests.rs#outside_cameras_come_down_to_the_chase_in_a_tunnel`
 - [Mac] [iPhone] [iPad] Given the minimap, when it's drawn, then a tunnel's stretch comes as its own line for the map to dash. test `tunnels.rs#the_minimap_has_a_line_for_each_tunnel`
 - [Mac] [iPhone] [iPad] Given a route with a tunnel, when the profile ahead shows it, then its stretch is shaded under the road and its roof dashed over it. preview `Profile through a tunnel`

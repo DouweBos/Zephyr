@@ -93,7 +93,9 @@ pub const DRONE_HEIGHT: f32 = 34.0;
 pub const DRONE_FIELD_OF_VIEW: f32 = 34.0;
 /// Outside cameras come down to the chase this far before a tunnel's portal, and go back out this far past its end.
 pub const TUNNEL_APPROACH_M: f64 = 20.0;
-const TUNNEL_EXIT_M: f64 = 5.0;
+/// Out past a tunnel's end, far enough that the chase trailing the rider is clear of the portal's face before it
+/// climbs over the ground again.
+const TUNNEL_EXIT_M: f64 = world::tunnel::PORTAL_SETBACK_M + CHASE_BACK as f64 + 3.0;
 /// Under a tunnel's roof the chase camera keeps this far below the crown and this far inside the walls' narrowest.
 const UNDER_CROWN_M: f32 = 1.0;
 const INSIDE_WALLS_M: f32 = 3.0;
