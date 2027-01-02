@@ -5,6 +5,7 @@
 pub mod bake;
 pub mod encode;
 pub mod features;
+pub mod wants;
 
 use crate::scenery::{SceneryInstance, TileScenery};
 use crate::tiles::TileKey;
@@ -55,19 +56,29 @@ impl<T> Cache<T> {
         self.map.remove(&k);
         self.order.retain(|o| *o != k);
     }
-    fn get_or(&mut self, k: (i64, i64), load: impl FnOnce() -> T) -> Arc<T> {
-        if let Some(v) = self.map.get(&k) {
-            return v.clone();
+    fn put(&mut self, k: (i64, i64), v: Arc<T>) {
+        if self.map.insert(k, v).is_none() {
+            self.order.push_back(k);
         }
-        let v = Arc::new(load());
-        self.map.insert(k, v.clone());
-        self.order.push_back(k);
         while self.order.len() > self.keep {
             let old = self.order.pop_front().unwrap();
             self.map.remove(&old);
         }
-        v
     }
+}
+
+/// `k`'s value from `cache`, else loaded outside the lock (a streamed file may be waited for) and kept unless `load`
+/// says a file it read is still on its way.
+fn cached<T>(cache: &Mutex<Cache<T>>, k: (i64, i64), load: impl FnOnce() -> (T, bool)) -> Arc<T> {
+    if let Some(v) = cache.lock().unwrap().map.get(&k) {
+        return v.clone();
+    }
+    let (v, keep) = load();
+    let v = Arc::new(v);
+    if keep {
+        cache.lock().unwrap().put(k, v.clone());
+    }
+    v
 }
 
 /// A loaded level, reading its tiles' files as they're asked for.
@@ -195,6 +206,18 @@ impl Baked {
         Self::new(Box::new(level::LevelDir::new(root)))
     }
 
+    /// A level file as the world reads it, through its store (and, streamed, the manifest it was built with).
+    pub fn read(&self, path: &str) -> Option<Vec<u8>> {
+        self.store.read(path)
+    }
+
+    /// A file and whether what was read may be remembered: not when it's missing but still on its way.
+    fn read_kept(&self, path: &str) -> (Option<Vec<u8>>, bool) {
+        let bytes = self.store.read(path);
+        let keep = bytes.is_some() || !self.store.may_arrive(path);
+        (bytes, keep)
+    }
+
     fn class(&self, x: i64, y: i64) -> TileClass {
         self.manifest.class(x, y).unwrap_or(TileClass::Generated)
     }
@@ -227,10 +250,12 @@ impl Baked {
     }
 
     fn load_ground(&self, x: i64, y: i64) -> Arc<Option<Ground>> {
-        self.ground.lock().unwrap().get_or((x, y), || {
-            let terrain = self.store.read(&terrain_path(x, y)).and_then(|b| TerrainTile::decode(&b).ok())?;
-            let cover = self.store.read(&cover_path(x, y)).and_then(|b| CoverTile::decode(&b).ok())?;
-            Some(Ground { terrain, cover })
+        cached(&self.ground, (x, y), || {
+            let (terrain, cover) = (self.read_kept(&terrain_path(x, y)), self.read_kept(&cover_path(x, y)));
+            let keep = terrain.1 && cover.1;
+            let terrain = terrain.0.and_then(|b| TerrainTile::decode(&b).ok());
+            let cover = cover.0.and_then(|b| CoverTile::decode(&b).ok());
+            (terrain.zip(cover).map(|(terrain, cover)| Ground { terrain, cover }), keep)
         })
     }
 
@@ -271,8 +296,9 @@ impl Baked {
     }
 
     fn load_placed(&self, x: i64, y: i64) -> Arc<Placed> {
-        self.placed.lock().unwrap().get_or((x, y), || {
-            let text = self.store.read(&instances_path(x, y)).map(|b| String::from_utf8_lossy(&b).into_owned());
+        cached(&self.placed, (x, y), || {
+            let (bytes, keep) = self.read_kept(&instances_path(x, y));
+            let text = bytes.map(|b| String::from_utf8_lossy(&b).into_owned());
             let instances = text.and_then(|t| InstanceTile::parse(x, y, &t).ok()).map(|t| t.instances).unwrap_or_default();
             let mut placed = Placed { instances, baked: HashMap::new(), hand: vec![] };
             for (k, i) in placed.instances.iter().enumerate() {
@@ -285,7 +311,7 @@ impl Baked {
                     None => placed.hand.push(k),
                 }
             }
-            placed
+            (placed, keep)
         })
     }
 
@@ -453,8 +479,9 @@ impl Baked {
             return None;
         }
         let (x, y) = level::tile_of(key.min_x(), key.min_y());
-        let tile = self.ditches.lock().unwrap().get_or((x, y), || {
-            self.store.read(&level::dir::ditches_path(x, y)).filter(|b| !b.is_empty()).and_then(|b| level::DitchTile::decode(&b).ok())
+        let tile = cached(&self.ditches, (x, y), || {
+            let (bytes, keep) = self.read_kept(&level::dir::ditches_path(x, y));
+            (bytes.filter(|b| !b.is_empty()).and_then(|b| level::DitchTile::decode(&b).ok()), keep)
         });
         let per = level::ditches::NEAR as i64;
         let (i, j) = (key.x - x * per, key.y - y * per);

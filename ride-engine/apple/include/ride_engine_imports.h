@@ -82,7 +82,8 @@ void ride_free_ride_set_turn(RideFreeRide *ride, uint8_t turn);
 uint8_t ride_free_ride_extend(RideFreeRide *ride, double distance_m);
 /// The road so far, as ride_engine_route gives a route.
 const char *ride_free_ride_route(const RideFreeRide *ride);
-/// {junction: {id, name, x, y, elevationM} | null, toJunctionM, turn, traversals, spot: {road, forward, metres, roadName}, turnRoad}
+/// {junction: {id, name, x, y, elevationM} | null, toJunctionM, turn, traversals, spot: {road, forward, metres, roadName}, turnRoad,
+/// warning: null | the turn-round offline at the edge of the streamed ground}
 /// `distance_m` in.
 const char *ride_free_ride_status(const RideFreeRide *ride, double distance_m);
 /// The turn cards `distance_m` in: {junction, toJunctionM, locked, chosen, branches: [{turn, angle, road, towards,

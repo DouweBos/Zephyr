@@ -149,7 +149,7 @@ mod tests {
             return;
         }
         let res = resources();
-        let source = WorldSource { design: res.join("Aeolia/aeolia.json"), climbs: res.join("Climbs"), islands: vec![], level: Some(level.clone()) };
+        let source = WorldSource { design: res.join("Aeolia/aeolia.json"), climbs: res.join("Climbs"), islands: vec![], level: Some(level.clone()), streamed: None };
         let w = source.world().unwrap();
         let routes = library(&w);
         let file: Value = serde_json::from_str(&std::fs::read_to_string(level.join("routes.json")).unwrap()).unwrap();

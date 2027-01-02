@@ -1,6 +1,7 @@
 module RideEngineC {
     header "ride_engine.h"
     header "ride_engine_imports.h"
+    header "ride_engine_tiles.h"
     link "ride_ffi"
     export *
 }

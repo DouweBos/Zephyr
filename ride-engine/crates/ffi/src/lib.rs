@@ -11,6 +11,7 @@ mod route_builder;
 mod ride;
 mod routes;
 mod session;
+mod tiles;
 mod world;
 #[cfg(test)]
 mod tests;

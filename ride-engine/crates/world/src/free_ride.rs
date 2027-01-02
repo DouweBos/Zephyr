@@ -14,6 +14,15 @@ pub const CARD_SHAPE_M: f64 = 250.0;
 /// Within this of straight ahead a way on is straight on.
 const STRAIGHT_RAD: f64 = 0.5;
 
+/// What growing a free ride's road did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Growth {
+    Same,
+    Grew,
+    /// The way on led onto ground that isn't on the device: the road turns back at the junction.
+    TurnedRound,
+}
+
 #[derive(Clone, Debug)]
 pub struct FreeRide {
     pub traversals: Vec<Traversal>,
@@ -55,14 +64,32 @@ impl FreeRide {
 
     /// Adds the next road once the rider is within `LOOKAHEAD_M` of the junction. Returns whether the road grew.
     pub fn extend_if_needed(&mut self, world: &WorldMap, distance_m: f64) -> bool {
-        let Some(&last) = self.traversals.last() else { return false };
+        self.extend_within(world, distance_m, |_| true) != Growth::Same
+    }
+
+    /// `extend_if_needed`, taking the way on only onto ground that's on the device: one that isn't turns the rider
+    /// round at the junction, back along the road they came, which they've just ridden (spec/composites/world-tiles.md).
+    pub fn extend_within(&mut self, world: &WorldMap, distance_m: f64, on_device: impl Fn(Traversal) -> bool) -> Growth {
+        let Some(&last) = self.traversals.last() else { return Growth::Same };
         if self.route.length_m() - distance_m >= LOOKAHEAD_M {
-            return false;
+            return Growth::Same;
         }
-        self.traversals.push(world.next(last, self.turn));
+        let next = world.next(last, self.turn);
+        let (next, growth) = if on_device(next) { (next, Growth::Grew) } else { (Traversal { road: last.road, forward: !last.forward }, Growth::TurnedRound) };
+        self.traversals.push(next);
         self.turn = Turn::Straight;
         self.route = road(world, &self.traversals);
-        true
+        growth
+    }
+
+    /// Every way the rider may take at the next junction, for fetching their ground ahead of them.
+    pub fn ways_ahead(&self, world: &WorldMap) -> Vec<Traversal> {
+        let Some(&last) = self.traversals.last() else { return vec![] };
+        let mut ways: Vec<Traversal> = [Turn::Left, Turn::Straight, Turn::Right].iter().map(|&t| world.next(last, t)).collect();
+        ways.dedup();
+        ways.sort_by_key(|t| (t.road, t.forward));
+        ways.dedup();
+        ways
     }
 
     /// Where on the island the rider is, `distance_m` into this free ride.

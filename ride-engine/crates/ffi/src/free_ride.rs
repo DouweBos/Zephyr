@@ -4,7 +4,7 @@ use std::ffi::c_char;
 use std::sync::Arc;
 
 use ride_core::meshes::World;
-use ride_core::world::free_ride::{FreeRide, Spot, TurnChoice};
+use ride_core::world::free_ride::{FreeRide, Growth, Spot, TurnChoice};
 use ride_core::world::road::Traversal;
 use ride_core::world::world_map::Turn;
 use serde_json::{json, Value};
@@ -15,6 +15,30 @@ pub struct RideFreeRide {
     world: Arc<World>,
     ride: FreeRide,
     start_m: f64,
+    /// The streamed level's ground, fetched ahead of the rider (spec/composites/world-tiles.md).
+    ground: Option<crate::tiles::Ground>,
+    /// Said while the ride turns round at the edge of what's on the device.
+    warning: Option<&'static str>,
+}
+
+const TURNING_ROUND: &str = "Turning round: the road ahead isn't on this device yet. Connect to ride on.";
+
+impl RideFreeRide {
+    fn new(world: Arc<World>, ride: FreeRide, start_m: f64) -> Self {
+        let ground = crate::tiles::Ground::of(&world);
+        let r = Self { world, ride, start_m, ground, warning: None };
+        r.fetch_ahead();
+        r
+    }
+
+    /// Queues the ground of the road being ridden and of every way on at its junction.
+    fn fetch_ahead(&self) {
+        if let Some(g) = &self.ground {
+            let mut roads = vec![*self.ride.traversals.last().expect("a free ride has a road")];
+            roads.extend(self.ride.ways_ahead(&self.world.map));
+            g.fetch(&roads);
+        }
+    }
 }
 
 fn traversal(v: &Value) -> Option<Traversal> {
@@ -52,7 +76,7 @@ pub unsafe extern "C" fn ride_free_ride_create(from_json: *const c_char) -> *mut
     } else {
         Spot::market_square(&world.map).free_ride(&world.map)
     };
-    Box::into_raw(Box::new(RideFreeRide { world, ride, start_m }))
+    Box::into_raw(Box::new(RideFreeRide::new(world, ride, start_m)))
 }
 
 /// # Safety
@@ -96,7 +120,18 @@ pub unsafe extern "C" fn ride_free_ride_set_turn(ride: *mut RideFreeRide, turn: 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ride_free_ride_extend(ride: *mut RideFreeRide, distance_m: f64) -> u8 {
     let Some(r) = (unsafe { ride.as_mut() }) else { return 0 };
-    u8::from(r.ride.extend_if_needed(&r.world.map, distance_m))
+    // Offline, a way on onto ground that isn't on the device turns the rider round; online it's fetched as they go.
+    let growth = match &r.ground {
+        Some(g) if !g.online() => r.ride.extend_within(&r.world.map, distance_m, |t| g.on_device(t)),
+        _ => r.ride.extend_within(&r.world.map, distance_m, |_| true),
+    };
+    match growth {
+        Growth::Same => return 0,
+        Growth::Grew => r.warning = None,
+        Growth::TurnedRound => r.warning = Some(TURNING_ROUND),
+    }
+    r.fetch_ahead();
+    1
 }
 
 /// The road so far as a ride_core route (as `ride_engine_route` gives one). Lives until the next call on this thread
@@ -112,7 +147,8 @@ pub unsafe extern "C" fn ride_free_ride_route(ride: *const RideFreeRide) -> *con
 
 /// Where the ride is `distance_m` in, as JSON: `junction` ({id, name, x, y, elevationM} or null) and `toJunctionM` ahead, the `turn`
 /// (left, straight, right), the `traversals` so far, the `spot` to carry on from next time ({road, forward, metres,
-/// roadName}), and `turnRoad`, the first samples `[x, y, elevation]` of the road the turn takes, for the minimap.
+/// roadName}), `turnRoad`, the first samples `[x, y, elevation]` of the road the turn takes, for the minimap, and
+/// `warning`, said while the ride turns round offline at the edge of the ground on the device (else null).
 ///
 /// # Safety
 /// `ride` must be live.
@@ -129,6 +165,7 @@ pub unsafe extern "C" fn ride_free_ride_status(ride: *const RideFreeRide, distan
             "traversals": r.ride.traversals.iter().map(|t| json!([t.road, t.forward])).collect::<Vec<_>>(),
             "spot": spot_json(&r.world, r.ride.spot(map, distance_m)),
             "turnRoad": r.ride.turn_road(map).iter().map(|s| json!([s.x, s.y, s.elevation_m])).collect::<Vec<_>>(),
+            "warning": r.warning,
         })
         .to_string(),
     )

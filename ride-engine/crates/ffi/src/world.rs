@@ -28,8 +28,10 @@ pub unsafe extern "C" fn ride_engine_load_design(design_path: *const c_char, cli
         return -1;
     }
     let mut source = SOURCE.lock().unwrap_or_else(|e| e.into_inner());
-    let (islands, level) = source.take().map(|s| (s.islands, s.level)).unwrap_or_default();
-    *source = Some(WorldSource { design, climbs, islands, level });
+    let (islands, level, streamed) = source.take().map(|s| (s.islands, s.level, s.streamed)).unwrap_or_default();
+    *source = Some(WorldSource { design, climbs, islands, level, streamed });
+    drop(source);
+    crate::tiles::attach();
     0
 }
 

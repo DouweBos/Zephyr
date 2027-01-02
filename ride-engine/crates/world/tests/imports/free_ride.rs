@@ -1,7 +1,7 @@
 //! Free rides on Aeolia: the road grows the way the rider turns, and the next ride carries on where the last stopped
 //! (ZephyrKit's former `WorldTests.freeRidingTurnsTheWayYouAsk` and `FreeRideSpotTests`).
 use crate::fixtures::aeolia;
-use world::free_ride::{FreeRide, Spot, LOOKAHEAD_M};
+use world::free_ride::{FreeRide, Growth, Spot, LOOKAHEAD_M};
 use world::road::Traversal;
 use world::world_map::Turn;
 
@@ -122,4 +122,26 @@ fn a_free_ride_goes_through_summit_isles_gates_like_any_other_way_on() {
     }
     let back = ride.traversals.iter().position(|t| world.portal(t.road).is_some_and(|p| p.to == "gate-alpe-dhuez")).expect("the return gate");
     assert_eq!(world.roads[ride.traversals[back + 1].road].id, lane.id, "back up the lane to the plaza");
+}
+
+#[test]
+fn offline_a_way_on_into_missing_ground_turns_the_rider_round() {
+    let world = aeolia();
+    let canal = world.roads.iter().find(|r| r.name == "Canal Road").unwrap();
+    let sluice = world.roads.iter().find(|r| r.name == "Sluice Road").unwrap().id;
+    let arriving = Traversal { road: canal.id, forward: true };
+    // Right at Polder Cross is Sluice Road, whose ground isn't on the device: the ride turns back up Canal Road.
+    let mut ride = FreeRide::new(world, arriving);
+    ride.turn = Turn::Right;
+    let near = ride.route.length_m() - 100.0;
+    assert_eq!(ride.extend_within(world, near, |t| t.road != sluice), Growth::TurnedRound);
+    assert_eq!(ride.traversals, [arriving, Traversal { road: canal.id, forward: false }]);
+    assert_eq!(ride.turn, Turn::Straight);
+    // Every way on at the junction is fetched ahead; with Sluice Road there, the ride takes it.
+    let mut ride = FreeRide::new(world, arriving);
+    assert!(ride.ways_ahead(world).iter().any(|t| t.road == sluice) && ride.ways_ahead(world).len() >= 2);
+    ride.turn = Turn::Right;
+    assert_eq!(ride.extend_within(world, near, |_| true), Growth::Grew);
+    assert_eq!(ride.traversals.last().unwrap().road, sluice);
+    assert_eq!(ride.extend_within(world, 0.0, |_| false), Growth::Same);
 }

@@ -111,7 +111,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut engine = pollster::block_on(ride_core::Engine::new(&instance, None, a.size))?;
     engine.scene.set_assets(&engine.device, &engine.queue, assets::Library::from_dir(&a.assets));
     let climbs = a.design.parent().and_then(|p| p.parent()).map(|p| p.join("Climbs")).ok_or("no Climbs folder")?;
-    engine.build_world(ride_core::world_source::WorldSource { design: a.design.clone(), climbs, islands: vec![], level: a.level.clone() });
+    engine.build_world(ride_core::world_source::WorldSource { design: a.design.clone(), climbs, islands: vec![], level: a.level.clone(), streamed: None });
     let texture = engine.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("popin"),
         size: wgpu::Extent3d { width: a.size.0, height: a.size.1, depth_or_array_layers: 1 },

@@ -40,6 +40,7 @@ fn main() {
         climbs: resources.join("Climbs"),
         islands: vec![],
         level: Some(repo.join("world/level/aeolia")),
+        streamed: None,
     });
     let options = ride_core::RideOptions { start_m, ftp: 250.0, kg: 72.0, threshold_hr: 170.0, day: 9130, unix: 1.8e9 };
     engine.start_ride(route, options);
