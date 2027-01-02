@@ -231,5 +231,5 @@ fn fs_leaves(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     if (a < 0.45) {
         discard;
     }
-    return shade(in, front, in.color.rgb, in.normal, 0.9, 0.15, 2u);
+    return shade(in, front, climate_dried(in.color.rgb, in.world), in.normal, 0.9, 0.15, 2u);
 }

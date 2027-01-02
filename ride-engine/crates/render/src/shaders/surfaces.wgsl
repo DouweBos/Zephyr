@@ -25,7 +25,7 @@ fn fs_foliage(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         discard;
     }
     let p = in.world.xz + in.world.y;
-    let albedo = in.color.rgb * (0.85 + 0.3 * noise(p * 1.7));
+    let albedo = climate_dried(in.color.rgb, in.world) * (0.85 + 0.3 * noise(p * 1.7));
     return shade(in, front, albedo, in.normal, 0.9, 0.15, 2u);
 }
 

@@ -148,6 +148,15 @@ fn luma(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.3, 0.59, 0.11));
 }
 
+// A dry climate's summer leaves (vines, hedges, scrub): darker and more olive by its share and aridity; none on
+// temperate ground, where the share is 0.
+fn climate_dried(c: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
+    let uv = (vec2<f32>(world.x, -world.z) - land.xy) / max(land.zw, vec2<f32>(1e-3));
+    let dryness = textureSampleLevel(climate, linear_clamp, uv, 0, 0.0).a * textureSampleLevel(climate, linear_clamp, uv, 1, 0.0).a;
+    let olive = luma(c) * vec3<f32>(0.9, 1.0, 0.42) * 0.42;
+    return mix(c, olive, clamp(dryness * 2.0, 0.0, 1.0));
+}
+
 // How much of a pattern `freq` cycles per metre to keep: none once a pixel covers more than half a cycle.
 fn keep(p: vec2<f32>, freq: f32) -> f32 {
     return 1.0 - smoothstep(0.2, 0.5, length(fwidth(p)) * freq);
