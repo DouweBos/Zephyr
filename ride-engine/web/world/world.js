@@ -5,13 +5,16 @@
 // Jobs each worker holds at once, so it never waits on a round trip between tiles.
 const DEPTH = 2;
 
-// The published level (spec/composites/world-tiles.md): its manifest once, pinned for this world, each file by hash.
+// The published level (spec/composites/world-tiles.md): its manifest once, pinned for this world, each file by hash
+// through its pack (`tiles.packs`, beside `tiles.base` by default).
 async function fetchTiles(tiles) {
   const manifest = await fetch(tiles.manifest).then(r => (r.ok ? r.json() : null), () => null);
   if (!manifest?.files?.["level.json"]) return null;
   const base = new URL(tiles.base, location.href).href;
+  const packBase = new URL(tiles.packs ?? "../packs/", base).href;
   const text = await fetch(base + manifest.files["level.json"]).then(r => (r.ok ? r.text() : null), () => null);
-  return text ? { manifest: text, files: manifest.files, tileBase: base, version: manifest.version } : null;
+  const packs = manifest.packs ?? {};
+  return text ? { manifest: text, files: manifest.files, tileBase: base, packs, packBase, version: manifest.version } : null;
 }
 
 async function fetchDesign(base, useLevel, tiles) {

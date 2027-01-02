@@ -33,7 +33,7 @@ interface WasmModule {
 }
 
 interface WorldModule {
-  World: new (options: { base: string; tiles?: { manifest: string; base: string } }) => {
+  World: new (options: { base: string; tiles?: { manifest: string; base: string; packs?: string } }) => {
     error: string | null;
     attach(engine: WasmEngine): Promise<void>;
     route(id: string): Promise<string>;
@@ -97,7 +97,7 @@ export async function openEngineRide(canvas: HTMLCanvasElement, opts: OpenOption
   const [wasm, worldModule, btModule] = (await Promise.all([load(`${base}pkg/ride_web.js`), load(`${base}world/world.js`), load(`${base}ride/bluetooth.js`)])) as [WasmModule, WorldModule, BluetoothModule];
   // The workers start building at once, while the engine and its models load.
   // The published level streams by hash from the backend (spec/composites/world-tiles.md); the bundled one until then.
-  const world = new worldModule.World({ base: `${base}design/`, tiles: { manifest: "/api/world/manifest", base: "/api/world/tiles/" } });
+  const world = new worldModule.World({ base: `${base}design/`, tiles: { manifest: "/api/world/manifest", base: "/api/world/tiles/", packs: "/api/world/packs/" } });
   await wasm.default();
   const fit = () => {
     const scale = Math.min(window.devicePixelRatio || 1, 2);

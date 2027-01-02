@@ -16,15 +16,48 @@ function levelUrl(path) {
   return hash ? level.tileBase + hash : null;
 }
 
+// Packs lately unpacked, each id to a promise of its members' bytes by path (null when it couldn't be had); the
+// browser's HTTP cache keeps the packs themselves.
+const unpacked = new Map();
+const KEPT_PACKS = 12;
+
+function pack(id) {
+  let members = unpacked.get(id);
+  if (!members) {
+    members = fetch(level.packBase + id)
+      .then(async r => {
+        if (!r.ok) return null;
+        const raw = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+        const out = new Map();
+        let at = 0;
+        for (const [path, length] of level.packs[id]) {
+          out.set(path, new Uint8Array(raw, at, length));
+          at += length;
+        }
+        return at === raw.byteLength ? out : null;
+      })
+      .catch(() => null);
+    unpacked.set(id, members);
+    if (unpacked.size > KEPT_PACKS) unpacked.delete(unpacked.keys().next().value);
+  }
+  return members;
+}
+
+// A level file's bytes: from its pack when published in one, else alone; null when the server hasn't got it.
+async function levelBytes(path) {
+  const id = level?.packOf?.[path];
+  const inPack = id ? (await pack(id))?.get(path) : null;
+  if (inPack) return inPack.slice();
+  const url = levelUrl(path);
+  const r = url ? await fetch(url).catch(() => null) : null;
+  return r?.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+}
+
 // The level files a tile reads, fetched before it's built; a file the server hasn't got stands empty.
 async function fetchLevelFiles(key) {
   if (!level) return;
   const paths = builder.level_files(...key);
-  await Promise.all(paths.map(async path => {
-    const url = levelUrl(path);
-    const r = url ? await fetch(url) : null;
-    builder.add_level_file(path, r?.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array());
-  }));
+  await Promise.all(paths.map(async path => builder.add_level_file(path, (await levelBytes(path)) ?? new Uint8Array())));
 }
 
 function built(type, bytes, extra = {}) {
@@ -40,10 +73,10 @@ onmessage = async ({ data }) => {
       if (data.level) {
         builder.use_level(data.level.manifest);
         level = data.level;
+        level.packOf = Object.fromEntries(Object.entries(level.packs ?? {}).flatMap(([id, members]) => members.map(([path]) => [path, id])));
         // roads.json names the junctions' pieces the author picked.
-        const url = levelUrl("roads.json");
-        const roads = url ? await fetch(url).then(r => (r.ok ? r.arrayBuffer() : null), () => null) : null;
-        if (roads) builder.add_level_file("roads.json", new Uint8Array(roads));
+        const roads = await levelBytes("roads.json");
+        if (roads) builder.add_level_file("roads.json", roads);
       }
       postMessage({ type: "ready", sight: builder.sight(), routes: data.lead ? builder.routes() : null, ms: performance.now() - started });
     } else if (data.type === "route") {
