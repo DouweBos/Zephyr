@@ -9,10 +9,9 @@ use meshes::TileKey;
 use world::landmarks::LandmarkKind;
 
 const WALLS: [&str; 6] = ["cobblers-wall", "kalkberg", "dassenberg", "bergrade-wall", "keienberg", "mergelweg"];
-/// `place/heuvelland.rs`'s pinned broadleaf variants.
-const APPLE: u8 = 24;
-const PEAR: u8 = 25;
-const BEECH: u8 = 26;
+const APPLE: u8 = meshes::place::heuvelland::HOOGSTAM_APPLE as u8;
+const PEAR: u8 = meshes::place::heuvelland::HOOGSTAM_PEAR as u8;
+const BEECH: u8 = meshes::place::heuvelland::CANOPY_BEECH as u8;
 
 fn tiles_round(x: f64, y: f64, reach: f64) -> Vec<TileKey> {
     let (lo, hi) = (key0(x - reach, y - reach), key0(x + reach, y + reach));

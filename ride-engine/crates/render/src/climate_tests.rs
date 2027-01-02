@@ -160,6 +160,12 @@ fn the_climates_trees_grow_only_where_a_climate_names_them() {
     // Today's trees keep their places among their kind, so pinned trees and the impostor atlas don't move.
     assert_eq!(by_file("pine_0"), Some((2, 3)));
     assert_eq!(by_file("apple_0"), Some((0, 7)));
+    // Heuvelland pins its hand-placed trees by their place among the broadleaves.
+    use meshes::place::heuvelland::{CANOPY_BEECH, HOOGSTAM_APPLE, HOOGSTAM_PEAR};
+    let pinned = |v: usize| Some((0, (v - crate::dressing::trees::PINNED as usize) as u8));
+    assert_eq!(by_file("hoogstam_apple_0"), pinned(HOOGSTAM_APPLE));
+    assert_eq!(by_file("hoogstam_pear_0"), pinned(HOOGSTAM_PEAR));
+    assert_eq!(by_file("beech_2"), pinned(CANOPY_BEECH));
     let conifers: Vec<usize> = (0..SPECIES.len()).filter(|&i| SPECIES[i].kind == 2).collect();
     for roll in [0.0, 0.3, 0.6, 0.99] {
         assert!(conifers[pick(&conifers, Habitat::default(), roll)] < TEMPERATE_SPECIES, "temperate never picks a climate's tree");
