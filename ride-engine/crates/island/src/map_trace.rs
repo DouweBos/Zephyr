@@ -159,3 +159,79 @@ pub fn chaikin(ring: &[(f64, f64)]) -> Vec<(f64, f64)> {
         })
         .collect()
 }
+
+/// `traced` with every run of it outside `area` swapped for the run of `old` there, so a partial redraw leaves the
+/// outline outside the area exactly as it was. Both rings are taken anticlockwise.
+pub fn keep_outside(old: &[(f64, f64)], traced: &[(f64, f64)], area: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let ccw = |r: &[(f64, f64)]| {
+        let a: f64 = (0..r.len()).map(|k| r[k].0 * r[(k + 1) % r.len()].1 - r[(k + 1) % r.len()].0 * r[k].1).sum();
+        let mut v = r.to_vec();
+        if a < 0.0 {
+            v.reverse();
+        }
+        v
+    };
+    let (old, traced) = (ccw(old), ccw(traced));
+    let poly: Vec<Vec<f64>> = area.iter().map(|p| vec![p.0, p.1]).collect();
+    let inside = |p: &(f64, f64)| crate::lookup::contains(&poly, p.0, p.1);
+    // Runs of points outside the area, broken where an edge between two outside points passes through it.
+    let through = |p: (f64, f64), q: (f64, f64)| (1..20).any(|k| {
+        let t = k as f64 / 20.0;
+        inside(&(p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t))
+    });
+    let runs = |r: &[(f64, f64)]| -> Vec<(usize, usize)> {
+        let n = r.len();
+        let breaks = |i: usize| inside(&r[i]) || through(r[(i + n - 1) % n], r[i]);
+        let Some(start) = (0..n).find(|&k| breaks(k)) else { return vec![] };
+        let mut out = vec![];
+        let mut k = 0;
+        while k < n {
+            let i = (start + k) % n;
+            if inside(&r[i]) {
+                k += 1;
+                continue;
+            }
+            let from = k;
+            k += 1;
+            while k < n && !breaks((start + k) % n) {
+                k += 1;
+            }
+            out.push(((start + from) % n, (start + k - 1) % n));
+        }
+        out
+    };
+    let Some(first) = traced.iter().position(inside) else { return old };
+    // Started inside the area, so no run of the trace wraps past its start.
+    let traced: Vec<(f64, f64)> = traced[first..].iter().chain(&traced[..first]).copied().collect();
+    let (old_runs, new_runs) = (runs(&old), runs(&traced));
+    if old_runs.is_empty() {
+        return traced;
+    }
+    let d = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
+    let take = |r: &[(f64, f64)], (a, b): (usize, usize)| -> Vec<(f64, f64)> {
+        let n = r.len();
+        let len = (b + n - a) % n + 1;
+        (0..len).map(|k| r[(a + k) % n]).collect()
+    };
+    let n = traced.len();
+    let mut out = Vec::with_capacity(n);
+    let mut k = 0;
+    while k < n {
+        let i = k;
+        match new_runs.iter().find(|r| r.0 == i) {
+            None => {
+                out.push(traced[i]);
+                k += 1;
+            }
+            Some(&run) => {
+                let best = old_runs.iter().min_by(|p, q| {
+                    let cost = |r: &&(usize, usize)| d(old[r.0], traced[run.0]) + d(old[r.1], traced[run.1]);
+                    cost(p).total_cmp(&cost(q))
+                });
+                out.extend(take(&old, *best.unwrap()));
+                k += (run.1 + n - run.0) % n + 1;
+            }
+        }
+    }
+    out
+}

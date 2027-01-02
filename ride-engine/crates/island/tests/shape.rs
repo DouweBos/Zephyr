@@ -232,6 +232,34 @@ fn grow_regions_follows_height_and_rain_shadow() {
 }
 
 #[test]
+fn grow_regions_within_redraws_only_inside_its_area() {
+    // The Downs/Highwood border redrawn from the terrain only in the north (y > 2); south of it, both outlines stay
+    // exactly as they were, point for point.
+    let before = ridged();
+    let within = [[-9.5, 2.0], [9.5, 2.0], [9.5, 9.5], [-9.5, 9.5]];
+    let mut e = open(&before);
+    let args = json!({"rules": [{"region": "Highwood", "shadow": "lee", "wind": 250}, {"region": "Downs"}], "within": within});
+    e.apply(&edit("grow-regions", &args.to_string())).unwrap();
+    let after = doc(&e);
+    let pts = |d: &Value, k: usize| -> Vec<(f64, f64)> { d["regions"][k]["polygon"].as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect() };
+    for k in [0, 1] {
+        let (old, new) = (pts(&before, k), pts(&after, k));
+        assert_ne!(old, new, "region {k} was redrawn in the north");
+        // Every old point south of the area is still there, and nothing new lies south of it.
+        for p in old.iter().filter(|p| p.1 < 2.0) {
+            assert!(new.contains(p), "region {k} lost {p:?}");
+        }
+        assert!(new.iter().filter(|p| p.1 < 2.0).all(|p| old.contains(p)), "region {k} gained points outside the area");
+        // Inside, the border left the straight line x = 0.
+        assert!(new.iter().any(|p| p.1 > 2.5 && p.1 < 8.0 && p.0.abs() > 0.3), "region {k} still straight in the north");
+    }
+    // Tops, not named, is untouched; an area and within together are refused.
+    assert_eq!(after["regions"][2], before["regions"][2]);
+    let both = json!({"rules": [{"region": "Downs"}], "within": within, "area": within});
+    assert!(Edit::new("grow-regions", &Json::parse(&both.to_string()).unwrap()).is_err());
+}
+
+#[test]
 fn grow_regions_refuses_what_it_cannot_draw() {
     for args in [r#"{"rules": []}"#, r#"{"rules": [{"region": "Tops", "aspect": "up"}]}"#, r#"{"rules": [{"region": "Tops", "shadow": "west"}]}"#,
         r#"{"rules": [{"region": "Tops", "height": 3}]}"#, r#"{"rules": [{"region": "Tops"}], "cell": 5}"#] {

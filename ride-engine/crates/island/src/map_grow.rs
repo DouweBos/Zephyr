@@ -73,8 +73,13 @@ fn rules(a: &Json) -> R<Vec<Rule>> {
 pub fn check(a: &Json) -> R<()> {
     rules(a)?;
     let c = "grow-regions";
-    if a.get("area").is_some() && ring(a, "area").is_none_or(|r| r.len() < 3) {
-        return Err(format!("{c}: area is a polygon of three points or more"));
+    for k in ["area", "within"] {
+        if a.get(k).is_some() && ring(a, k).is_none_or(|r| r.len() < 3) {
+            return Err(format!("{c}: {k} is a polygon of three points or more"));
+        }
+    }
+    if a.get("area").is_some() && a.get("within").is_some() {
+        return Err(format!("{c}: area or within, not both"));
     }
     if num(a, "cell").is_some_and(|v| !(25.0..=500.0).contains(&v)) {
         return Err(format!("{c}: cell is 25 to 500 metres"));
@@ -151,13 +156,20 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let index: Vec<usize> =
         names.iter().map(|n| regions.iter().position(|r| r.str_at("name") == Some(n)).ok_or(format!("{c}: no region called {n}; paint it first"))).collect::<R<_>>()?;
     let polygon = |k: usize| ring(&regions[k], "polygon").unwrap_or_default();
+    let olds: Vec<Vec<(f64, f64)>> = index.iter().map(|&k| polygon(k)).collect();
     let margin = num(a, "margin").unwrap_or(1.5);
     let cell = num(a, "cell").unwrap_or(100.0);
     let design = crate::editor::decode(doc)?;
     let e = design.extent.unwrap_or([-25.0, -12.5, 13.5, 12.5]);
+    let within = ring(a, "within");
     let area = ring(a, "area");
-    let pts: Vec<(f64, f64)> = area.clone().unwrap_or_else(|| index.iter().flat_map(|&k| polygon(k)).collect());
-    let pad = if area.is_some() { 0.2 } else { margin + 0.2 };
+    let pts: Vec<(f64, f64)> = match (&area, &within) {
+        (Some(r), _) => r.clone(),
+        // Partial: the regions' whole polygons are on the grid, so what lies outside keeps its owner.
+        (_, Some(w)) => index.iter().flat_map(|&k| polygon(k)).chain(w.iter().copied()).collect(),
+        _ => index.iter().flat_map(|&k| polygon(k)).collect(),
+    };
+    let pad = if area.is_some() || within.is_some() { 0.2 } else { margin + 0.2 };
     let fold = |f: fn(f64, f64) -> f64, init: f64, g: fn(&(f64, f64)) -> f64| pts.iter().map(g).fold(init, f);
     let bbox = [
         (fold(f64::min, f64::MAX, |p| p.0) - pad).max(e[0]),
@@ -177,7 +189,7 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
         grid.fill(&crate::lint::points(&lake.polygon), &mut land, false);
     }
     let mut inside = vec![false; n];
-    match &area {
+    match area.as_ref().or(within.as_ref()) {
         Some(r) => grid.fill(r, &mut inside, true),
         None => {
             index.iter().for_each(|&k| grid.fill(&polygon(k), &mut inside, true));
@@ -188,8 +200,19 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let t = terrain(&grid, &ground);
     let sea: Vec<bool> = land.iter().map(|l| !l).collect();
     let coast_m = grid.distance(&sea);
-    // Each cell to the first rule it fits: Some(k) for names[k], None for unclaimed.
-    let mut label: Vec<Option<usize>> = vec![None; n];
+    // Each cell to the first rule it fits: Some(k) for names[k], None for unclaimed. Partial, cells start with the
+    // region drawing them (the later on an overlap), and keep it outside the area or where no rule fits.
+    let mut before: Vec<Option<usize>> = vec![None; n];
+    if within.is_some() {
+        let mut order: Vec<usize> = (0..index.len()).collect();
+        order.sort_by_key(|&k| index[k]);
+        for k in order {
+            let mut m = vec![false; n];
+            grid.fill(&olds[k], &mut m, true);
+            (0..n).filter(|&i| m[i]).for_each(|i| before[i] = Some(k));
+        }
+    }
+    let mut label = before.clone();
     for i in (0..n).filter(|&i| inside[i] && land[i]) {
         let (x, y) = grid.km(i);
         let mut cache: Vec<(f64, bool)> = Vec::new();
@@ -201,7 +224,8 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
             cache.push((wind, v));
             v
         };
-        label[i] = rules.iter().find(|r| fits(r, i, &t, coast_m[i], &mut lee_of)).map(|r| names.iter().position(|n| *n == r.region).unwrap());
+        let fit = rules.iter().find(|r| fits(r, i, &t, coast_m[i], &mut lee_of)).map(|r| names.iter().position(|n| *n == r.region).unwrap());
+        label[i] = fit.or(label[i]);
     }
     let smooth = num(a, "smooth").unwrap_or(2.0) as usize;
     for _ in 0..smooth {
@@ -211,11 +235,21 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     for _ in 0..4 {
         label = majority(&grid, &label, |i| inside[i] && !land[i] && coast_m[i] <= 600.0, 1);
     }
-    let label = one_part_each(&grid, label, names.len());
+    let mut label = one_part_each(&grid, label, names.len());
+    if within.is_some() {
+        (0..n).filter(|&i| !inside[i]).for_each(|i| label[i] = before[i]);
+    }
     for (k, &r) in index.iter().enumerate() {
         let mask: Vec<bool> = label.iter().map(|l| *l == Some(k)).collect();
+        if within.is_some() && !(0..n).any(|i| inside[i] && (mask[i] || before[i] == Some(k))) {
+            continue;
+        }
         let fillable: Vec<bool> = label.iter().map(|l| l.is_none_or(|v| v == k)).collect();
-        let ring = crate::map_trace::outline(&grid, &mask, &fillable).filter(|r| r.len() >= 3).ok_or(format!("{c}: {} fits nowhere in the area; loosen its rule", names[k]))?;
+        let traced = crate::map_trace::outline(&grid, &mask, &fillable).filter(|r| r.len() >= 3).ok_or(format!("{c}: {} fits nowhere in the area; loosen its rule", names[k]))?;
+        let ring = match &within {
+            Some(w) => crate::map_trace::keep_outside(&olds[k], &traced, w),
+            None => traced,
+        };
         let r4 = |v: f64| (v * 1e4).round() / 1e4;
         let poly = Json::array(ring.iter().map(|p| Json::numbers(&[r4(p.0), r4(p.1)])).collect());
         doc.modify(&[key("regions"), Step::Index(r)], |row| {

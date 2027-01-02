@@ -38,7 +38,8 @@ pub fn commands() -> Vec<Command> {
         ]),
         command("grow-regions", E, "Redraw regions' borders from the terrain: each region claims the land its rules fit (height, slope, aspect, rain shadow, distance to the sea), inside a search area, and its polygon is traced from what it won.", vec![
             req("rules", Edits, "[{region, minHeight?, maxHeight?, minSlope?, maxSlope?, aspect? (facing: n, ne, e, …, or degrees), aspectWidth? (degrees, 90), shadow? (lee|windward), wind? (degrees the wind comes from, 250), maxCoast? (km from the sea), priority?}, …]: the first rule a cell fits, by priority then order, wins it."),
-            p("area", Polygon, "Where to grow, [[x, y], …] km (the regions' own polygons grown by margin if unset)."),
+            p("area", Polygon, "Where to grow, [[x, y], …] km (the regions' own polygons grown by margin if unset); a named region outside it is lost."),
+            p("within", Polygon, "Or redraw only inside this polygon, km: outside it every named region keeps its outline point for point, and cells no rule fits keep their region."),
             p("margin", Number, "How far past the named regions' polygons they may grow, km (1.5 if unset)."),
             p("cell", Number, "Grid metres (100 if unset)."),
             p("smooth", Integer, "Passes of majority smoothing so borders don't fray (2 if unset)."),
