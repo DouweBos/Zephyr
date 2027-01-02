@@ -24,10 +24,12 @@ pub enum Material {
     Ice,
     /// A portal gate's veil and glowing channels (veil.wgsl): alpha picks where the gate leads, 255 the channels.
     Veil,
+    /// A road tunnel's lining, portals and rock (tunnel.wgsl): alpha / 16 picks the surface.
+    Tunnel,
 }
 
 impl Material {
-    pub const ALL: [Material; 14] = [
+    pub const ALL: [Material; 15] = [
         Material::Plain,
         Material::Terrain,
         Material::Water,
@@ -42,6 +44,7 @@ impl Material {
         Material::SnowWall,
         Material::Ice,
         Material::Veil,
+        Material::Tunnel,
     ];
 
     pub fn entry_point(self) -> &'static str {
@@ -60,6 +63,7 @@ impl Material {
             Material::SnowWall => "fs_snow_wall",
             Material::Ice => "fs_ice",
             Material::Veil => "fs_veil",
+            Material::Tunnel => "fs_tunnel",
         }
     }
 
@@ -223,6 +227,17 @@ const STONE_PLAIN: u8 = 0;
 const STONE_RUBBLE: u8 = 32; // + 0 Ventoux, 32 Alps, 64 Flanders
 const STONE_ASHLAR: u8 = 128;
 const STONE_BOARDS: u8 = 160; // + 0 Alps, 32 elsewhere
+// Tunnel surfaces (tunnel.wgsl), alpha / 16: the lining's panels, shotcrete, concrete, the lining's courses, blasted
+// rock, a bare vault's cut rock, a headwall's ashlar, its voussoirs and the lit SOS sign.
+const TUNNEL_PANEL: u8 = 0;
+const TUNNEL_SHOTCRETE: u8 = 16;
+const TUNNEL_CONCRETE: u8 = 32;
+const TUNNEL_COURSES: u8 = 48;
+const TUNNEL_ROCK: u8 = 64;
+const TUNNEL_CUT_ROCK: u8 = 80;
+const TUNNEL_ASHLAR: u8 = 96;
+const TUNNEL_VOUSSOIR: u8 = 112;
+const TUNNEL_SIGN: u8 = 128;
 
 /// A scenery part's paint (sRGB, and the material's value in alpha) and material, by its model and name: Zephyr
 /// World's Climbs.material and Look.part_material.
@@ -256,12 +271,18 @@ pub fn part_paint(k: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         // A lock's bluestone coping and concrete, and its gates' white-painted beams and rails.
         ("rock", kind::LOCK_WALL) => return ([150, 156, 160, STONE_ASHLAR], Material::Stone),
         ("paint", kind::LOCK_WALL | kind::LOCK_GATE) => return ([236, 236, 230, 255], Material::Plain),
-        // A tunnel's blasted rock, its masonry and its concrete; the lining's pale band reflects the lamps.
-        ("rock", kind::TUNNEL_PORTAL | kind::TUNNEL_LINING) => return (white(STONE_PLAIN), Material::Stone),
+        // A tunnel's surfaces, each painted by tunnel.wgsl's TUNNEL_* code.
+        ("rock", kind::TUNNEL_PORTAL | kind::TUNNEL_LINING) => return (white(TUNNEL_ROCK), Material::Tunnel),
+        ("cutRock", _) => return (white(TUNNEL_CUT_ROCK), Material::Tunnel),
+        ("tunnelPanel", _) => return (white(TUNNEL_PANEL), Material::Tunnel),
+        ("shotcrete", _) => return (white(TUNNEL_SHOTCRETE), Material::Tunnel),
+        ("kerb", _) => return (white(TUNNEL_CONCRETE), Material::Tunnel),
+        ("liningStone", _) => return (white(TUNNEL_COURSES), Material::Tunnel),
+        ("ashlar", kind::TUNNEL_PORTAL) => return (white(TUNNEL_ASHLAR), Material::Tunnel),
+        ("voussoir", _) => return (white(TUNNEL_VOUSSOIR), Material::Tunnel),
+        ("sosSign", _) => return (white(TUNNEL_SIGN), Material::Tunnel),
+        ("sosCabinet", _) => return ([196, 74, 22, 255], Material::Plain),
         ("ashlar", _) => return (white(STONE_ASHLAR), Material::Stone),
-        ("shotcrete", _) => return ([158, 155, 146, 255], Material::Plain),
-        ("tunnelPaint", _) => return ([214, 212, 202, 255], Material::Plain),
-        ("kerb", _) => return ([128, 127, 121, 255], Material::Plain),
         ("rock", kind::LIGHTHOUSE) => return ([230, 225, 210, 255], Material::Glass),
         ("roof", kind::LIGHTHOUSE) => return ([204, 43, 33, 255], Material::Plaster),
         ("rock", kind::PARAPET) | ("wall", kind::PARAPET) if name == "rock" || variant == 0 => {

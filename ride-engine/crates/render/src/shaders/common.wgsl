@@ -235,18 +235,21 @@ struct Bore {
     sun: f32,
     sky: f32,
     lamp: vec3<f32>,
+    glint: vec3<f32>,
 };
 
 // The sky's share at the last point `sunlight` lit, for its caller's fill and reflection.
 var<private> tunnel_sky: f32 = 1.0;
 
 // Inside a bore near the camera the daylight falls off from its portals (the sky over 30 m, the sun over 8 m) and
-// the lamps along its crown light it, brightest under each, a little bounced light everywhere in it.
-fn tunnel_light(world: vec3<f32>, n: vec3<f32>) -> Bore {
+// the lamps along its crown light it: down-throwing, so each leaves a pool under it and a glint on glossy walls, a
+// little bounced light everywhere in it.
+fn tunnel_light(world: vec3<f32>, n: vec3<f32>, view: vec3<f32>, roughness: f32) -> Bore {
     var out: Bore;
     out.sun = 1.0;
     out.sky = 1.0;
     out.lamp = vec3<f32>(0.0);
+    out.glint = vec3<f32>(0.0);
     let count = u32(g.tunnel.x);
     for (var i = 0u; i < count; i++) {
         let a = g.tunnels[i * 3u];
@@ -268,12 +271,14 @@ fn tunnel_light(world: vec3<f32>, n: vec3<f32>) -> Bore {
         let day = clamp(1.0 - depth / 30.0, 0.0, 1.0);
         out.sky = day * day;
         out.sun = 1.0 - smoothstep(0.0, 8.0, depth);
-        let colour = select(vec3<f32>(0.92, 0.96, 1.0), vec3<f32>(1.0, 0.6, 0.24), m.y > 0.5);
+        let colour = select(vec3<f32>(0.95, 0.97, 1.0), vec3<f32>(1.0, 0.7, 0.4), m.y > 0.5);
         let side = normalize(vec3<f32>(-flat.y, 0.0, flat.x));
         let across = 0.6 * m.x;
         let lamps = max(m.z, 1.0);
         let k0 = round(tc * lamps);
         var sum = 0.0;
+        var glint = 0.0;
+        let power = exp2(10.0 * (1.0 - roughness) + 1.0);
         for (var k = k0 - 1.0; k <= k0 + 1.0; k += 1.0) {
             if (k < 0.0 || k > lamps || (k == 0.0 && m.w == 1.0) || (k == lamps && m.w == 2.0)) {
                 continue;
@@ -282,10 +287,17 @@ fn tunnel_light(world: vec3<f32>, n: vec3<f32>) -> Bore {
             for (var s = -1.0; s <= 1.0; s += 2.0) {
                 let to = base + side * (s * across) - world;
                 let dist = max(length(to), 1e-3);
-                sum += max(dot(n, to / dist), 0.0) / (1.0 + dist * dist / 12.0);
+                let l = to / dist;
+                // A tight pool straight under the lamp, a dimmer throw beyond it, a little spill up over the vault.
+                let cone = smoothstep(0.55, 0.98, l.y);
+                let reach = select(0.25 + 0.75 * cone * cone, 0.5, l.y < 0.0) / (1.0 + dist * dist / 4.0);
+                sum += max(dot(n, l), 0.0) * reach;
+                let h = normalize(l + view);
+                glint += pow(max(dot(n, h), 0.0), power) * (power + 2.0) * 0.125 * reach * step(0.0, dot(n, l));
             }
         }
-        out.lamp = colour * g.tunnel.y * (sum + 0.12);
+        out.lamp = colour * g.tunnel.y * (sum * 3.0 + 0.16);
+        out.glint = colour * g.tunnel.y * glint * 0.12;
         return out;
     }
     return out;
@@ -300,7 +312,7 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
     if (riders_cast) {
         shadow = min(shadow, rider_shadow(world, n));
     }
-    let bore = tunnel_light(world, n);
+    let bore = tunnel_light(world, n, view, roughness);
     tunnel_sky = bore.sky;
     shadow *= bore.sun;
     let attenuation = shadow;
@@ -340,6 +352,7 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
         let lobe = pow(max(dot(n, h), 0.0), power) * (power + 2.0) * 0.125;
         out.specular = sun * attenuation * lobe * fresnel * specular * 2.0 * smoothstep(0.0, 0.1, ndl) / PI;
     }
+    out.specular += bore.glint * specular;
     return out;
 }
 
