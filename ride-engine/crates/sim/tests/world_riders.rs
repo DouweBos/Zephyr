@@ -156,7 +156,11 @@ fn starting_with_a_pacer_puts_you_in_its_group_where_it_is() {
     let s = session(p.route_id, 0.0, Some(p.id), None, EVENING);
     let w = s.world.as_ref().unwrap();
     let lead = s.group.rider(p.id).expect("the pacer on your road");
-    assert!(lead.distance > s.distance && lead.distance - s.distance < 30.0, "{} {}", lead.distance, s.distance);
+    // At the back of the group, a few metres behind its rearmost rider.
+    let pacer = w.find(p.id).unwrap();
+    let tail = w.riders.iter().filter(|r| r.leader == Some(p.id)).map(|r| pacer.distance - r.distance).fold(0.0, f64::max);
+    let gap = lead.distance - s.distance - tail;
+    assert!(lead.distance > s.distance && (0.0..8.0).contains(&gap), "{} {} behind a {tail:.0} m group", lead.distance, s.distance);
     assert!(s.speed > 5.0, "at their speed: {}", s.speed);
     let status = s.pacer_group.as_ref().unwrap();
     assert!(status.is_in && status.pacer_id == p.id, "{status:?}");
