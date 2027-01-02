@@ -33,6 +33,9 @@ struct RideScreen: View {
                     world(fills: layout.floatsHUD).frame(width: rect.width, height: rect.height).offset(x: rect.minX, y: rect.minY)
                 }
                 if showsPanels(layout) { panels(layout, frames: frames) }
+                if showsPanels(layout), let rect = Self.announcementsFrame(frames, showsWorld: showsWorld) {
+                    Color.clear.rideAnnouncements(ride).frame(width: rect.width, height: rect.height).offset(x: rect.minX, y: rect.minY)
+                }
                 state(layout).frame(width: proxy.size.width, height: proxy.size.height)
             }
         }
@@ -86,6 +89,11 @@ struct RideScreen: View {
         } else if layout.floatsHUD, showsWorld {
             overlay(layout)
         }
+    }
+
+    /// Where a panels layout shows the ride's announcements: over the world, or over the numbers without one.
+    static func announcementsFrame(_ frames: RideFrames, showsWorld: Bool) -> CGRect? {
+        showsWorld ? frames.world : frames.panel
     }
 
     /// The numbers and touch bar beside or under the world on a device, once there's a ride to show in them.

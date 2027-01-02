@@ -43,6 +43,15 @@ struct RideOnDeviceTests {
         #expect(landscape.bar?.maxX == side.width)
     }
 
+    @Test func announcementsShowOverTheWorldOrTheNumbers() {
+        for layout in [RideDeviceLayout.padPortrait, .holder, .holderLandscape] {
+            let riding = layout.frames(in: phone, showsWorld: true)
+            #expect(RideScreen.announcementsFrame(riding, showsWorld: true) == riding.world, "\(layout)")
+            let flat = layout.frames(in: phone, showsWorld: false)
+            #expect(RideScreen.announcementsFrame(flat, showsWorld: false) == flat.panel, "\(layout)")
+        }
+    }
+
     @Test func numbersOnlyTurnsTheWorldOff() throws {
         for layout in [RideDeviceLayout.stand, .padPortrait, .holder, .holderLandscape] {
             let frames = layout.frames(in: phone, showsWorld: false)
