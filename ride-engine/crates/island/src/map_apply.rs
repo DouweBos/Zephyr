@@ -12,6 +12,7 @@ pub fn key(k: &str) -> Step {
 pub fn check(command: &str, a: &Json) -> R<()> {
     match command {
         "set-lock" => set_lock_target(a).map(|_| ()),
+        "roughen-coast" => crate::map_roughen::check(a),
         _ => Ok(()),
     }
 }
@@ -20,6 +21,7 @@ pub fn apply(edit: &MapEdit, doc: &mut Json) -> R<()> {
     let a = &edit.args;
     match edit.command {
         "set-lock" => set_lock(a, doc),
+        "roughen-coast" => crate::map_roughen::apply(a, doc),
         other => Err(format!("no edit called {other}")),
     }
 }

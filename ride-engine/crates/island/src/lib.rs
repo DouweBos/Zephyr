@@ -24,6 +24,7 @@ pub mod mcp;
 pub mod preview;
 pub mod map_apply;
 pub mod map_edit;
+mod map_roughen;
 pub mod queries;
 pub mod rebake;
 pub mod sectors;
