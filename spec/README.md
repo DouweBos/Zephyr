@@ -135,6 +135,7 @@ Close gaps continuously:
 - [Island editor app](composites/island-editor-app.md)
 - [Island level](composites/island-level.md)
 - [Tunnels](composites/tunnels.md)
+- [World tiles](composites/world-tiles.md)
 - [Strength session](composites/strength-session.md)
 - [Progress screen](composites/progress-screen.md)
 - [Connections screen](composites/connections-screen.md)

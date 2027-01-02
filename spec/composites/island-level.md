@@ -5,7 +5,7 @@ Aeolia as authored content: a level saved as files (terrain, ground cover, road 
 **Level:** composite<br>
 **Leads:** Mac<br>
 **Uses:** [Ride engine](ride-engine.md), [Aeolia world design](aeolia-world-design.md), [Modelled scenery](modelled-scenery.md), [Model gallery](model-gallery.md)<br>
-**Used by:** [Island editor](island-editor.md), [Island editor app](island-editor-app.md), [Zephyr Ride](zephyr-ride.md), [Zephyr for web](web-app.md)
+**Used by:** [World tiles](world-tiles.md), [Island editor](island-editor.md), [Island editor app](island-editor-app.md), [Zephyr Ride](zephyr-ride.md), [Zephyr for web](web-app.md)
 
 ### The decision
 
@@ -54,7 +54,7 @@ Road ribbons are still built in code, but from the authored splines, and they st
 - Loads the level and builds tiles from it: terrain and ground from the height and cover tiles, roads from the splines and pieces, instances placed as their files say, scatter from the cover. Nothing about where things go is decided at load.
 - **As built (observed):** a level that holds everything (`Manifest::stands_alone`: its places, water, land cover, ditches and far tiles, and no tile left generated) is the world on its own (`World::from_level`): the road graph from `roads.json`, the towns, landmarks and climb islands' bridges from `places.json` (the climbs' own files give their islands' roads and profiles), water from `water.json`, the land cover picture, the ditches, the far tiles and every tile (the climb islands' too) from the level's files. The design isn't read: anything that would generate from it stops the build. A ride's world source (`world_source.rs`) builds that way whenever such a level is loaded and no imported island is moored; imported islands, still generated, and older levels draw on the design too.
 - Routes, the riders' room, the minimap and the HUD's profile come from `roads.json` and `routes.json`.
-- The Mac and iPhone apps bundle the level; the web fetches its tiles as it fetches assets.
+- The level reaches the engine as [World tiles](world-tiles.md): each file under the hash of its bytes, listed by a versioned manifest the backend serves, cached on the device; a Release build still bundles the level, which answers any file whose bytes match (confirmed by the maintainer, 2027-01-02).
 
 ### The editor
 
