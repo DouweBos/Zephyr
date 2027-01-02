@@ -98,6 +98,32 @@ fn an_escarpment_raises_a_table_with_a_steep_notched_edge() {
     assert!(Edit::new("escarpment", &Json::parse(r#"{"name": "T", "line": [[0, 0], [1, 0]], "height": 5}"#).unwrap()).is_err());
 }
 
+#[test]
+fn an_escarpment_edge_only_reshapes_just_a_regions_rim() {
+    let mut e = open();
+    e.apply(&edit("paint-region", r#"{"name": "Mesa", "biome": "heath", "base": 300, "relief": 20, "polygon": [[0, -2.5], [4, -2.5], [4, 2.5], [0, 2.5]]}"#)).unwrap();
+    let regions = |e: &Editor| e.document.to_serde()["regions"].as_array().unwrap().clone();
+    let before = regions(&e);
+    // The foot runs north to south down the west side, so the table (the Mesa) lies on its left.
+    e.apply(&edit("escarpment", r#"{"name": "Mesa", "line": [[0, 2.3], [0, -2.3]], "edgeOnly": true, "seed": 3}"#)).unwrap();
+    let after = regions(&e);
+    assert_eq!(after.len(), before.len());
+    let (old, new) = (before.iter().find(|r| r["name"] == "Mesa").unwrap(), after.iter().find(|r| r["name"] == "Mesa").unwrap());
+    for k in ["base", "biome", "relief", "weight"] {
+        assert_eq!(old.get(k), new.get(k), "{k} kept");
+    }
+    let poly: Vec<(f64, f64)> = new["polygon"].as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect();
+    // The east side is as it was; the west side is a notched edge cut back into the table, never out past the foot.
+    assert!(poly.contains(&(4.0, -2.5)) && poly.contains(&(4.0, 2.5)));
+    let west: Vec<&(f64, f64)> = poly.iter().filter(|p| p.0 < 2.0).collect();
+    assert!(west.len() > 20 && west.iter().all(|p| p.0 > -0.05), "{west:?}");
+    assert!(west.iter().filter(|p| p.0 > 0.4).count() > 3, "re-entrants cut back");
+    // The rim ridge takes the region's base as the table's height.
+    let rim = e.document.to_serde()["ridges"].as_array().unwrap().iter().find(|r| r["name"] == "Mesa rim").cloned().unwrap();
+    assert_eq!(rim["line"][0][2].as_f64(), Some(315.0));
+    assert!(e.apply(&edit("escarpment", r#"{"name": "Nowhere", "line": [[0, 0], [0, 1]], "edgeOnly": true}"#)).is_err());
+}
+
 /// The steepest 150 m of a road as built, between shares of its length.
 fn steepest(e: &Editor, road: &str, from: f64, to: f64) -> f64 {
     let p = island::preview::make(&e.document).unwrap();

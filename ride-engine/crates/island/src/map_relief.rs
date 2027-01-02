@@ -146,8 +146,14 @@ pub fn check_escarpment(a: &Json) -> R<()> {
     if line2(a, "line").is_none_or(|l| l.len() < 2) {
         return Err(format!("{c}: line is the foot, [[x, y], …], two points or more"));
     }
-    if num(a, "height").is_none_or(|v| !(20.0..=3000.0).contains(&v)) {
-        return Err(format!("{c}: height is the table's, 20 to 3000 metres"));
+    let edge_only = match a.get("edgeOnly") {
+        None => false,
+        Some(v) => v.as_bool().ok_or(format!("{c}: edgeOnly is true or false"))?,
+    };
+    match num(a, "height") {
+        None if edge_only => {}
+        Some(v) if (20.0..=3000.0).contains(&v) => {}
+        _ => return Err(format!("{c}: height is the table's, 20 to 3000 metres (the region's base if edgeOnly)")),
     }
     if num(a, "depth").is_some_and(|v| !(0.5..=30.0).contains(&v)) {
         return Err(format!("{c}: depth is 0.5 to 30 km"));
@@ -166,7 +172,13 @@ pub fn escarpment(a: &Json, doc: &mut Json) -> R<()> {
     if taken(doc, "ridges", &format!("{name} rim")) {
         return Err(format!("{c}: there are ridges called {name} rim already"));
     }
-    let height = num(a, "height").unwrap_or(200.0);
+    let edge_only = a.get("edgeOnly").and_then(Json::as_bool).unwrap_or(false);
+    let existing = list(doc, "regions").iter().position(|r| r.str_at("name") == Some(&name));
+    if edge_only && existing.is_none() {
+        return Err(format!("{c}: edgeOnly reshapes a region's rim, and there's no region called {name}"));
+    }
+    let region_base = existing.and_then(|i| list(doc, "regions")[i].get("base").and_then(Json::as_num));
+    let height = num(a, "height").or(region_base).unwrap_or(200.0);
     let depth = num(a, "depth").unwrap_or(4.0);
     let seed = int(a, "seed", c)?.unwrap_or(1);
     let foot: Vec<P3> = line2(a, "line").unwrap_or_default().into_iter().map(|p| (p.0, p.1, 0.0)).collect();
@@ -212,6 +224,20 @@ pub fn escarpment(a: &Json, doc: &mut Json) -> R<()> {
     for p in &polygon {
         check_point(doc, p.0, p.1).map_err(|e| format!("{c}: the table reaches {e}"))?;
     }
+    if edge_only {
+        // Only the stretch of the region's outline along the foot becomes the notched edge; the rest, and every other
+        // setting of the region, stays.
+        let i = existing.unwrap();
+        let old = crate::map_apply::ring(&list(doc, "regions")[i], "polygon").unwrap_or_default();
+        let foot: Vec<(f64, f64)> = edge.iter().map(|p| (p.0, p.1)).collect();
+        let new = splice_edge(&old, &foot).map_err(|e| format!("{c}: {e}"))?;
+        let poly = Json::array(new.iter().map(|p| Json::numbers(&[r4(p.0), r4(p.1)])).collect());
+        doc.modify(&[key("regions"), Step::Index(i)], |r| {
+            r.put("polygon", poly);
+            Ok(())
+        })?;
+        return append(ridge_row(&format!("{name} rim"), (height / 0.25).max(300.0), &rim), "ridges", doc);
+    }
     let poly = Json::array(polygon.iter().map(|p| Json::numbers(&[r4(p.0), r4(p.1)])).collect());
     let biome = a.str_at("biome").unwrap_or("heath");
     match list(doc, "regions").iter().position(|r| r.str_at("name") == Some(&name)) {
@@ -237,4 +263,32 @@ pub fn escarpment(a: &Json, doc: &mut Json) -> R<()> {
     }
     // Steep enough to fall the table's height in 250 m.
     append(ridge_row(&format!("{name} rim"), (height / 0.25).max(300.0), &rim), "ridges", doc)
+}
+
+/// `ring` with the stretch running along `edge` (between its points nearest the edge's ends, the way round that keeps
+/// closer to it) replaced by the edge itself.
+fn splice_edge(ring: &[(f64, f64)], edge: &[(f64, f64)]) -> R<Vec<(f64, f64)>> {
+    let n = ring.len();
+    let d = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
+    let nearest = |q: (f64, f64)| (0..n).min_by(|&i, &j| d(ring[i], q).total_cmp(&d(ring[j], q))).unwrap();
+    let (i0, i1) = (nearest(edge[0]), nearest(*edge.last().unwrap()));
+    if i0 == i1 {
+        return Err("the line's ends meet the region's outline at the same point; draw the foot along its edge".into());
+    }
+    let between = |a: usize, b: usize| -> Vec<usize> { (1..(b + n - a) % n).map(|k| (a + k) % n).collect() };
+    let off = |ks: &[usize]| {
+        let total: f64 = ks.iter().map(|&k| edge.iter().map(|&e| d(e, ring[k])).fold(f64::MAX, f64::min)).sum();
+        if ks.is_empty() { 0.0 } else { total / ks.len() as f64 }
+    };
+    let (fwd, back) = (between(i0, i1), between(i1, i0));
+    let out: Vec<(f64, f64)> = if off(&fwd) <= off(&back) {
+        edge.iter().copied().chain(back.iter().map(|&k| ring[k])).collect()
+    } else {
+        edge.iter().rev().copied().chain(fwd.iter().map(|&k| ring[k])).collect()
+    };
+    let rows: Vec<Json> = out.iter().map(|p| crate::map_roughen::row(p.0, p.1, "beach", None)).collect();
+    if crate::map_roughen::self_crossing(&rows) {
+        return Err("the new edge crosses the rest of the region's outline; draw the foot nearer its edge".into());
+    }
+    Ok(out)
 }

@@ -65,8 +65,9 @@ pub fn commands() -> Vec<Command> {
         command("escarpment", E, "Raise a table edge: a ragged escarpment along a line, the high side a region at a height with forked re-entrants cut back into it, as a region and ridges.", vec![
             req("name", String, "The table's region name (made, or reshaped if it exists)."),
             req("line", Path, "The escarpment's foot, [[x, y], …] km, the table on its left as it runs."),
-            req("height", Number, "The table's height, metres."),
+            p("height", Number, "The table's height, metres (required unless edgeOnly, which takes the region's base)."),
             p("depth", Number, "How far the table reaches back from the edge, km (4 if unset)."),
+            p("edgeOnly", Boolean, "Reshape only an existing region's rim: the stretch of its outline along the line becomes the notched edge and gets the rim ridge; the rest of its outline and all its settings stay."),
             p("reentrants", Integer, "Re-entrants cut back into the edge (one per 1.5 km if unset)."),
             p("biome", one_of(&world::design::Biome::NAMES), "The table's biome (heath if unset)."),
             p("seed", Integer, "The noise's seed (1 if unset)."),
