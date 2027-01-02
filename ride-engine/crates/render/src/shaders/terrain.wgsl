@@ -314,10 +314,21 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
             rock = mix(gravel, crag, smoothstep(0.18, 0.34, slope + (mid - 0.5) * 0.12));
         }
         rock = mix(rock, select(ROCK_GREY * 1.25, SCREE * (0.9 + 0.3 * strata), island), tundra * 0.7);
-        // Broken stone and its joints projected three ways, so a cutting's wall doesn't smear the plan's pattern down it.
-        let grain = rock_grain(in.world, normalize(mix(wn, face_n, 0.5)), px_face);
-        rock *= mix(1.0, mix(0.72, 1.1, smoothstep(0.3, 0.7, grain.z)) * mix(0.86, 1.1, grain.x), fade(px_face, 1.8) * 0.8 + 0.2);
-        rock *= 1.0 - 0.5 * grain.y * smoothstep(0.45, 0.75, slope);
+        // Broken stone from the plan on gentle ground; on steep faces projected three ways with its joints, so a
+        // cutting's wall doesn't smear the plan's pattern down it. Only the steep share pays for the three samples.
+        let steep = smoothstep(0.35, 0.5, slope);
+        var broken = 1.0;
+        if (steep < 1.0) {
+            let stones = noise(p * 1.8 + 4.1) * 0.6 + noise(p * 5.3) * 0.4 * fade(px, 5.3);
+            broken = mix(1.0, mix(0.72, 1.1, smoothstep(0.25, 0.7, stones)), fade(px, 1.8) * 0.8 + 0.2);
+        }
+        var faced = 1.0;
+        if (steep > 0.0) {
+            let grain = rock_grain(in.world, normalize(mix(wn, face_n, 0.5)), px_face);
+            faced = mix(1.0, mix(0.72, 1.1, smoothstep(0.3, 0.7, grain.z)) * mix(0.86, 1.1, grain.x), fade(px_face, 1.8) * 0.8 + 0.2)
+                * (1.0 - 0.5 * grain.y * smoothstep(0.45, 0.75, slope));
+        }
+        rock *= mix(broken, faced, steep);
         color = mix(color, rock, rockiness);
     }
     // A lowland lane's steep banks (a holle weg's walls): ivy, ferns and moss with roots gripping the face and only

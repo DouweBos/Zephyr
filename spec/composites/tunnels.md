@@ -34,8 +34,8 @@ Status: observed
    - **Masonry:** coursed stone in 0.34 m courses of 30–60 cm blocks, buff and grey with the odd rusty one, dark mortar joints, soot at the crown and damp and moss at the foot; a refuge niche every 50 m; past the first 40 m from each portal the vault goes bare, the stone walls carrying a rough cut-rock vault.
 3. **Lamps:** a line of fittings along the crown's shoulder every 12 m, white LED in rock tunnels and sodium amber in masonry ones, and twice as close over the first 40 m in from each portal (the entrance zone).
 4. **The ground holed:** the near ground (the 2 m and 4 m tiles) leaves out its triangles over the bore only across each portal's face, where the ground steps from the road up to the face's top, so the opening is open; the lining and the headwall close what's left. Farther tiles draw the hill whole.
-6. **Rock:** the tunnel's rock, the cuttings' walls and the ground's cliffs share one rock, projected from all three sides so it never stretches on a steep face.
 5. **No roadside furniture** inside: no snow poles, parapets, walls, hedges, lamp posts, kilometre stones or banners; the trees and scatter over the hill stand on the hill.
+6. **Rock:** the tunnel's rock, the cuttings' walls and the ground's cliffs share one rock, projected from all three sides on steep faces (from about 50°, fully from 60°) so it never stretches there; gentler rocky ground keeps the ground's own broken stone, drawn once from above, so it costs what it did.
 
 ### Light
 
