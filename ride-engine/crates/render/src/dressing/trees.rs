@@ -43,6 +43,8 @@ pub struct Species {
     /// Stylized.SURFACES' mean colour of the species' bark.
     bark: [f32; 3],
     tint: [f32; 3],
+    /// The leaf colour under the tint: the green most species share, or a climate tree's own (an olive's grey-green).
+    leaf: [f32; 3],
     foliage: &'static str,
     /// Weights in open country, by water (lakeshores, marsh) and on the heath; all nought for one placed by hand
     /// (the farms' apple trees).
@@ -51,27 +53,31 @@ pub struct Species {
 
 /// Within a kind, the woodland species come first: the horizon's woods draw only those (`woodland`). The climates' own
 /// species come last, with no habitat, so only a climate naming them grows them (aeolia-climates.md).
+const GREEN: [f32; 3] = [0.62, 0.74, 0.46];
+/// An olive's leaves: grey-green, the silver of their undersides in the atlas itself.
+const OLIVE: [f32; 3] = [0.56, 0.64, 0.6];
+
 pub const SPECIES: [Species; 20] = [
-    Species { kind: 0, file: "oak_0", height: 10.5, bark: [0.38, 0.33, 0.28], tint: [0.62, 0.74, 0.34], foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
-    Species { kind: 0, file: "oak_1", height: 11.0, bark: [0.38, 0.33, 0.28], tint: [0.6, 0.72, 0.33], foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
-    Species { kind: 0, file: "beech_0", height: 11.5, bark: [0.52, 0.52, 0.49], tint: [0.5, 0.74, 0.36], foliage: "broadleaf", habitat: [0.17, 0.0, 0.04] },
-    Species { kind: 0, file: "beech_1", height: 12.5, bark: [0.52, 0.52, 0.49], tint: [0.54, 0.77, 0.38], foliage: "broadleaf", habitat: [0.15, 0.0, 0.04] },
-    Species { kind: 0, file: "lime_0", height: 12.5, bark: [0.42, 0.37, 0.31], tint: [0.68, 0.86, 0.4], foliage: "broadleaf", habitat: [0.22, 0.06, 0.02] },
-    Species { kind: 0, file: "birch_0", height: 10.5, bark: [0.84, 0.82, 0.77], tint: [0.78, 0.88, 0.42], foliage: "broadleaf", habitat: [0.1, 0.22, 0.5] },
-    Species { kind: 0, file: "willow_0", height: 8.5, bark: [0.4, 0.36, 0.3], tint: [0.76, 0.84, 0.52], foliage: "broadleaf", habitat: [0.04, 0.6, 0.0] },
-    Species { kind: 0, file: "apple_0", height: 5.2, bark: [0.36, 0.3, 0.25], tint: [0.6, 0.8, 0.4], foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
-    Species { kind: POPLAR, file: "poplar_0", height: 17.1, bark: [0.45, 0.41, 0.35], tint: [0.64, 0.82, 0.4], foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
-    Species { kind: POPLAR, file: "poplar_1", height: 18.6, bark: [0.45, 0.41, 0.35], tint: [0.6, 0.78, 0.38], foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
-    Species { kind: SHRUB_KIND, file: "shrub_0", height: 2.45, bark: [0.4, 0.35, 0.3], tint: [0.55, 0.72, 0.36], foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
-    Species { kind: SHRUB_KIND, file: "shrub_1", height: 2.72, bark: [0.4, 0.35, 0.3], tint: [0.55, 0.72, 0.36], foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
-    Species { kind: 2, file: "conifer_0", height: 14.4, bark: [0.34, 0.27, 0.22], tint: [0.5, 0.66, 0.42], foliage: "conifer", habitat: [0.32, 0.3, 0.3] },
-    Species { kind: 2, file: "conifer_1", height: 17.4, bark: [0.34, 0.27, 0.22], tint: [0.48, 0.64, 0.4], foliage: "conifer", habitat: [0.32, 0.3, 0.3] },
-    Species { kind: 2, file: "fir_0", height: 16.0, bark: [0.4, 0.36, 0.33], tint: [0.44, 0.62, 0.42], foliage: "conifer", habitat: [0.22, 0.2, 0.1] },
-    Species { kind: 2, file: "pine_0", height: 16.5, bark: [0.55, 0.36, 0.25], tint: [0.54, 0.68, 0.4], foliage: "conifer", habitat: [0.14, 0.2, 0.3] },
-    Species { kind: 0, file: "olive_0", height: 5.8, bark: [0.56, 0.54, 0.5], tint: [0.7, 0.76, 0.78], foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
-    Species { kind: 0, file: "olive_1", height: 6.4, bark: [0.56, 0.54, 0.5], tint: [0.68, 0.75, 0.76], foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
-    Species { kind: 2, file: "cypress_0", height: 18.0, bark: [0.42, 0.34, 0.28], tint: [0.38, 0.5, 0.3], foliage: "conifer", habitat: [0.0, 0.0, 0.0] },
-    Species { kind: 2, file: "stone_pine_0", height: 14.5, bark: [0.52, 0.34, 0.24], tint: [0.5, 0.64, 0.38], foliage: "conifer", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 0, file: "oak_0", height: 10.5, bark: [0.38, 0.33, 0.28], tint: [0.62, 0.74, 0.34], leaf: GREEN, foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
+    Species { kind: 0, file: "oak_1", height: 11.0, bark: [0.38, 0.33, 0.28], tint: [0.6, 0.72, 0.33], leaf: GREEN, foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
+    Species { kind: 0, file: "beech_0", height: 11.5, bark: [0.52, 0.52, 0.49], tint: [0.5, 0.74, 0.36], leaf: GREEN, foliage: "broadleaf", habitat: [0.17, 0.0, 0.04] },
+    Species { kind: 0, file: "beech_1", height: 12.5, bark: [0.52, 0.52, 0.49], tint: [0.54, 0.77, 0.38], leaf: GREEN, foliage: "broadleaf", habitat: [0.15, 0.0, 0.04] },
+    Species { kind: 0, file: "lime_0", height: 12.5, bark: [0.42, 0.37, 0.31], tint: [0.68, 0.86, 0.4], leaf: GREEN, foliage: "broadleaf", habitat: [0.22, 0.06, 0.02] },
+    Species { kind: 0, file: "birch_0", height: 10.5, bark: [0.84, 0.82, 0.77], tint: [0.78, 0.88, 0.42], leaf: GREEN, foliage: "broadleaf", habitat: [0.1, 0.22, 0.5] },
+    Species { kind: 0, file: "willow_0", height: 8.5, bark: [0.4, 0.36, 0.3], tint: [0.76, 0.84, 0.52], leaf: GREEN, foliage: "broadleaf", habitat: [0.04, 0.6, 0.0] },
+    Species { kind: 0, file: "apple_0", height: 5.2, bark: [0.36, 0.3, 0.25], tint: [0.6, 0.8, 0.4], leaf: GREEN, foliage: "broadleaf", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: POPLAR, file: "poplar_0", height: 17.1, bark: [0.45, 0.41, 0.35], tint: [0.64, 0.82, 0.4], leaf: GREEN, foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
+    Species { kind: POPLAR, file: "poplar_1", height: 18.6, bark: [0.45, 0.41, 0.35], tint: [0.6, 0.78, 0.38], leaf: GREEN, foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
+    Species { kind: SHRUB_KIND, file: "shrub_0", height: 2.45, bark: [0.4, 0.35, 0.3], tint: [0.55, 0.72, 0.36], leaf: GREEN, foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
+    Species { kind: SHRUB_KIND, file: "shrub_1", height: 2.72, bark: [0.4, 0.35, 0.3], tint: [0.55, 0.72, 0.36], leaf: GREEN, foliage: "broadleaf", habitat: [1.0, 1.0, 1.0] },
+    Species { kind: 2, file: "conifer_0", height: 14.4, bark: [0.34, 0.27, 0.22], tint: [0.5, 0.66, 0.42], leaf: GREEN, foliage: "conifer", habitat: [0.32, 0.3, 0.3] },
+    Species { kind: 2, file: "conifer_1", height: 17.4, bark: [0.34, 0.27, 0.22], tint: [0.48, 0.64, 0.4], leaf: GREEN, foliage: "conifer", habitat: [0.32, 0.3, 0.3] },
+    Species { kind: 2, file: "fir_0", height: 16.0, bark: [0.4, 0.36, 0.33], tint: [0.44, 0.62, 0.42], leaf: GREEN, foliage: "conifer", habitat: [0.22, 0.2, 0.1] },
+    Species { kind: 2, file: "pine_0", height: 16.5, bark: [0.55, 0.36, 0.25], tint: [0.54, 0.68, 0.4], leaf: GREEN, foliage: "conifer", habitat: [0.14, 0.2, 0.3] },
+    Species { kind: 0, file: "olive_0", height: 5.8, bark: [0.44, 0.43, 0.4], tint: [0.8, 0.84, 0.86], leaf: OLIVE, foliage: "olive", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 0, file: "olive_1", height: 6.4, bark: [0.44, 0.43, 0.4], tint: [0.78, 0.82, 0.84], leaf: OLIVE, foliage: "olive", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 2, file: "cypress_0", height: 18.0, bark: [0.42, 0.34, 0.28], tint: [0.42, 0.52, 0.36], leaf: [0.42, 0.56, 0.34], foliage: "conifer", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 2, file: "stone_pine_0", height: 14.5, bark: [0.52, 0.34, 0.24], tint: [0.58, 0.68, 0.46], leaf: [0.44, 0.58, 0.32], foliage: "needles", habitat: [0.0, 0.0, 0.0] },
 ];
 
 /// SPECIES before the climates' own: today's trees, whose places in the impostor atlas stay put.
@@ -318,7 +324,7 @@ fn params(spec: &Species, bark: bool, from: f32, to: f32, tall: f32) -> Params {
         return Params { base: [c[0], c[1], c[2], 0.0], lod, third: [0.0, 0.0, 0.0, 0.8], ..Default::default() };
     }
     let t = material::linear(spec.tint);
-    let leaf = material::linear([0.62, 0.74, 0.46]);
+    let leaf = material::linear(spec.leaf);
     let flags = CROWN | if shrub { SHRUB } else { 0 };
     // The axis the crown's cards are lit out from: a poplar's runs up its spindle, a round crown's is its middle.
     let axis = if spec.kind == POPLAR { [0.2 * sway_height, 0.85 * sway_height] } else { [0.6 * sway_height; 2] };

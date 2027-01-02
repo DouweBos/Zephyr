@@ -55,13 +55,15 @@ The art direction's base stays everywhere: slightly saturated, teal-leaning wate
 
 ### The climates' trees
 
-Modelled for the climates from photographs of the real trees (observed), drawn only where a climate names them; today's trees keep their places and picks:
+Modelled for the climates from the real trees' traits (observed), drawn only where a climate names them; today's trees keep their places and picks:
 
 | Model | The real tree | Drawn as |
 | --- | --- | --- |
-| olive_0, olive_1 | a grove olive: a squat, gnarled pale bole forking low into three or four scaffold limbs, an open crown wider than tall (5–7 m) of small grey-green masses with sky between | a pale, tapering-little bole with stout limbs, a broad open crown, a cool grey-green tint |
-| cypress_0 | an Italian cypress: a narrow dark flame 15–20 m tall and 2–3 m wide, widest low down, drawn to a sharp point | a flame-profiled column of scale-leaf clumps, near-black green |
-| stone_pine_0 | a stone pine: a tall orange-brown bole forking high into stout rising limbs under a broad, flat-topped dome with a flat underside | a stout bole, visible forking limbs, a flat, open dome about as wide as the tree is tall |
+| olive_0, olive_1 | an olive (as old grove trees grow in Puglia, Andalusia and the Peloponnese): a short, thick bole, twisted and often split into two or three stems, grey bark; a rounded, irregular, airy crown wider than tall (5–7 m), pruned to an open vase; narrow leaves, dark grey-green above and silvery below, so the crown reads silver-grey-green and shimmers | two or three leaning, twisting stems from one flared foot in grey bark; an open-centred crown of small, separate masses with sky between; the `olive` leaves: narrow, in opposite pairs, two in five turned silver; a grey-green leaf colour of its own |
+| cypress_0 | an Italian cypress: a narrow, dense, near-black green flame 15–20 m tall and 2–3 m wide, widest low down, drawn to a sharp point, its outline smooth | a flame-profiled column of close scale-leaf clumps with a long, fine tip, darker than any other tree |
+| stone_pine_0 | a stone pine (Pinus pinea, as on the Roman pines and the Tuscan coast): a tall, clear orange-brown bole with plated bark forking high into a few upswept limbs under a dense, flat-topped umbrella of dark-green needle tufts with a flat underside | a tall clear bole forking into three rising limbs, a dense parasol wider than it is deep; the `needles` leaves: brush tufts of long paired needles, dark at the base, lighter at the tips |
+
+The climates' leaf pictures are drawn by `world/tools/make_climate_foliage.py`, not photographed: each gathers its leaves into sprigs dense enough to hold their shape as the picture shrinks with distance. Each species has its own leaf colour; today's trees share one green. (observed)
 
 ### How it's drawn
 
@@ -135,7 +137,7 @@ Status: observed
 - How sharply should each border blend? The rain shadow over the Divide should be quick, the dunes into the polder gradual: each profile's border width is a first guess until the reshape puts them side by side (awaits confirmation).
 - Water tint per climate (a glacier lake's milky turquoise, a Riviera's clear blue) waits for the rivers' water work (phase 2) to settle the water shader (awaits confirmation).
 - The app's soundscape should read the climate's ambient bed at the rider (`Soundscape`'s `Ambience`): a Swift change through the FFI, not built yet (awaits confirmation).
-- The Canary pine needs a long-needle leaf atlas before its model reads as a pine rather than a broadleaf; the volcano grows the Scots pine until then (awaits confirmation).
+- The Canary pine can now take the stone pine's needle tufts; its model (a tall, narrow, irregular crown of long drooping needle tufts on a straight bole) is still to make, and the volcano grows the Scots pine until then (awaits confirmation).
 - The jungle's palms, tree ferns and canopy trees, the canyon's juniper and sage, and the alpine larch and dwarf pine are still to model, in phases 8–10 (awaits confirmation).
 
 ## Implementations
@@ -144,4 +146,4 @@ Status: observed
 - Bake and link: `ride-engine/crates/meshes/src/climate_picture.rs`, `ride-engine/crates/level/src/climate.rs`, `ride-engine/crates/zwl/src/lib.rs`
 - Renderer: `ride-engine/crates/render/src/climate.rs`, `ride-engine/crates/render/src/shaders/terrain.wgsl`, `ride-engine/crates/render/src/shaders/post.wgsl`, `ride-engine/crates/render/src/dressing/trees.rs`
 - Editor: `ride-engine/crates/island/src/climates.rs`
-- Species: `world/tools/make_trees.py`
+- Species: `world/tools/make_trees.py`, `world/tools/make_climate_foliage.py`
