@@ -36,8 +36,8 @@ fn land_fields() {
         let (x, y) = (f(&p["x"]), f(&p["y"]));
         let at = || format!("({x}, {y})");
         let ground = land.ground(x, y);
-        d.num("ground", 0.0, ground, f(&p["ground"]), at);
-        d.num("height", 0.0, land.height(x, y), f(&p["height"]), at);
+        d.num("ground", 0.0, water_table(ground, f(&p["ground"])), f(&p["ground"]), at);
+        d.num("height", 0.0, water_table(land.height(x, y), f(&p["height"])), f(&p["height"]), at);
         d.num("inland", 0.0, land.inland(x, y), f(&p["inland"]), at);
         d.num("seaCliff", 0.0, land.sea_cliff(x, y), f(&p["seaCliff"]), at);
         d.num("forest", 0.0, land.forest(x, y, ground), f(&p["forest"]), at);

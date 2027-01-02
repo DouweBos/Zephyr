@@ -2,10 +2,10 @@
 //! lakes and flats, then the coast.
 
 use crate::design::{Biome, CoastKind, Flat as FlatPlan, Region as RegionPlan};
-use crate::land::{channel, AeoliaLand, Coast, Lake, Ridge, Water, SEABED, SEED};
+use crate::land::{channel, AeoliaLand, Coast, Lake, Ridge, Water, LAND_FLOOR, SEABED, SEED};
 use crate::noise;
-use crate::shapes::{smooth_max, Polygon};
-use crate::swift::{smax, smoothstep};
+use crate::shapes::{smooth_max, smooth_max_above, Polygon};
+use crate::swift::{smax, smin, smoothstep};
 
 /// Regions blend into each other over this far either side of their edge, metres.
 pub const REGION_BLEND: f64 = 700.0;
@@ -172,6 +172,7 @@ impl<'a> Shaper<'a> {
             out[channel::BIOMES + r.biome] += e as f32;
         }
         let wander = 1.0 + 0.28 * noise::fbm(x / 650.0, y / 650.0, 3, seed.wrapping_add(3));
+        let before_ridges = h;
         for ridge in self.ridges {
             if ridge.line.is_far(x, y, ridge.drawn()) {
                 continue;
@@ -182,7 +183,15 @@ impl<'a> Shaper<'a> {
                 continue;
             }
             let rough = noise::ridged(x / 900.0, y / 900.0, 4, seed.wrapping_add(4)) * crate::swift::smin(1.0, crest / 900.0) * 90.0;
-            h = smooth_max(h, cone + rough * smoothstep(crest, crest * 0.5, crest - cone), 60.0);
+            let top = cone + rough * smoothstep(crest, crest * 0.5, crest - cone);
+            // The inherited blend dips up to 2.5 m below both where a cone runs just under the ground; a whole ridge's
+            // never does.
+            h = if ridge.whole { smooth_max_above(h, top, 60.0) } else { smooth_max(h, top, 60.0) };
+        }
+        // Those dips, ridge on ridge, took low land below the sea in pin-prick ponds: ridges never take it under the
+        // water table.
+        if h < LAND_FLOOR && before_ridges > h {
+            h = smax(h, smin(before_ridges, LAND_FLOOR));
         }
         h = self.valleys(x, y, h);
         h = self.lakes_and_flats(x, y, h);

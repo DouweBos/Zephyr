@@ -264,3 +264,32 @@ fn a_tracks_class_sets_its_grade_cap() {
     assert!(Edit::new("set-track", &Json::parse(r#"{"road": "R", "track": "goat"}"#).unwrap()).is_err());
     assert!(Edit::new("set-track", &Json::parse(r#"{"road": "R", "gravel": "mud"}"#).unwrap()).is_err());
 }
+
+/// Low fields at 3 m (polder ground) with two knolls of `kind` whose feet overlap.
+fn polder(whole: bool) -> Editor {
+    let mut d = maps::island();
+    d["default"] = serde_json::json!({"biome": "fields", "base": 3, "relief": 1.5, "scale": 0.8, "forest": 0.0});
+    d["regions"] = serde_json::json!([]);
+    d["ridges"] = serde_json::json!([
+        {"name": "West Knoll", "slope": 230, "line": [[-1.2, 0, 160], [-0.6, 0.4, 150]], "whole": whole},
+        {"name": "East Knoll", "slope": 230, "line": [[0.6, 0.3, 150], [1.2, -0.2, 160]], "whole": whole},
+    ]);
+    Editor::new(&serde_json::to_string_pretty(&d).unwrap(), None).unwrap()
+}
+
+#[test]
+fn low_ground_beside_ridges_never_sinks_below_the_sea() {
+    for whole in [false, true] {
+        let land = ground(&polder(whole));
+        // Round the knolls' feet, where the old blend dipped 2.5 m a ridge, every 40 m.
+        let lowest = (0..=150)
+            .flat_map(|i| (0..=100).map(move |j| (-3.0 + i as f64 * 0.04, -2.0 + j as f64 * 0.04)))
+            .map(|(x, y)| (land.height(x * 1000.0, y * 1000.0), x, y))
+            .fold((f64::MAX, 0.0, 0.0), |a, b| if b.0 < a.0 { b } else { a });
+        assert!(lowest.0 >= 0.45, "whole {whole}: {:.2} m at ({:.2}, {:.2})", lowest.0, lowest.1, lowest.2);
+    }
+    // A whole ridge never takes the ground below what it was: round its foot the fields hold their own level.
+    let (old, new) = (ground(&polder(false)), ground(&polder(true)));
+    let dips = |l: &world::AeoliaLand| (0..=150).flat_map(|i| (0..=8).map(move |j| (-3.0 + i as f64 * 0.04, 0.7 + j as f64 * 0.05))).map(|(x, y)| l.grid.value(x * 1000.0, y * 1000.0, 0)).fold(f64::MAX, f64::min);
+    assert!(dips(&new) > dips(&old) + 0.5, "foot {:.2} m whole, {:.2} m before", dips(&new), dips(&old));
+}

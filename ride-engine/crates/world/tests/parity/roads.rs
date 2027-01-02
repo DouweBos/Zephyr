@@ -90,8 +90,8 @@ fn world_heights_and_roads() {
     for p in g["points"].as_array().unwrap() {
         let (x, y) = (f(&p["x"]), f(&p["y"]));
         let at = || format!("({x}, {y})");
-        d.num("height", 0.0, map.height(x, y), f(&p["height"]), at);
-        d.num("terrain", 0.0, map.terrain(x, y), f(&p["terrain"]), at);
+        d.num("height", 0.0, water_table(map.height(x, y), f(&p["height"])), f(&p["height"]), at);
+        d.num("terrain", 0.0, water_table(map.terrain(x, y), f(&p["terrain"])), f(&p["terrain"]), at);
         d.num("ditch", 0.0, map.roadside_ditch(x, y), f(&p["ditch"]), at);
         d.eq("island", map.island(x, y).map(|i| i.id.as_str()), p["island"].as_str(), at);
         let hit = map.nearest_road(x, y);

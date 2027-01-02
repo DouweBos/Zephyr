@@ -132,6 +132,12 @@ pub fn smooth_max(a: f64, b: f64, k: f64) -> f64 {
     a + (b - a) * h + k * h * (1.0 - h) * 0.5
 }
 
+/// A smooth maximum that never falls below either value: `smooth_max`'s blend with its full rounding term.
+pub fn smooth_max_above(a: f64, b: f64, k: f64) -> f64 {
+    let h = smax(0.0, smin(1.0, 0.5 + 0.5 * (b - a) / k));
+    a + (b - a) * h + k * h * (1.0 - h)
+}
+
 /// Where two segments cross, as shares along each.
 pub fn crossing(a: P, b: P, c: P, d: P) -> Option<(f64, f64)> {
     let (rx, ry, sx, sy) = (b.x - a.x, b.y - a.y, d.x - c.x, d.y - c.y);

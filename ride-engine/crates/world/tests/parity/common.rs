@@ -59,6 +59,15 @@ pub fn f(v: &Value) -> f64 {
     v.as_f64().unwrap_or_else(|| panic!("not a number: {v}"))
 }
 
+/// Low land floored at the water table on purpose since the Swift goldens (spec `island-editor.md`, polder ground):
+/// where Swift's ground dipped below sea level between a low hollow's posts ours stands at up to half a metre, and a
+/// road's bank beside it a little higher, so low ground (under 3 m) may stand up to a metre above Swift's; roads fitted
+/// over it shift the ground near them elsewhere by under a millimetre.
+pub fn water_table(ours: f64, theirs: f64) -> f64 {
+    let raised = ours > theirs && theirs < 3.0 && ours - theirs <= 1.0;
+    if raised || (ours - theirs).abs() < 1e-3 { theirs } else { ours }
+}
+
 pub fn opt(v: &Value) -> Option<f64> {
     v.as_f64()
 }

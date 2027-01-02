@@ -47,6 +47,8 @@ impl Extent {
 }
 pub const STEP: f64 = 40.0;
 pub const SEABED: f64 = -30.0;
+/// The water table, metres: how low land may fall, whatever ridges, detail or the curve between posts do to it.
+pub const LAND_FLOOR: f64 = 0.5;
 pub const SEED: u64 = 0xAE0_11B;
 /// A harbour's front reaches this far from its town's centre, metres, fading over the outer 40%.
 pub const HARBOUR_REACH: f64 = 700.0;
@@ -334,6 +336,12 @@ impl AeoliaLand {
             return SEABED;
         }
         let mut h = self.grid.smooth(x, y, channel::HEIGHT) + self.detail(x, y);
+        // Land stays above the water table: the curve between posts overshoots, and detail dips, below a low hollow's
+        // own level, which left pin-prick ponds of sea in polder ground.
+        let shaped = self.grid.value(x, y, channel::HEIGHT);
+        if shaped > 0.0 {
+            h = smax(h, smin(shaped, LAND_FLOOR));
+        }
         let narrow = self.grid.value(x, y, channel::NARROW);
         if narrow > 0.01 {
             h = narrow_sea(h, self.inland(x, y), narrow);

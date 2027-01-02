@@ -19,6 +19,12 @@ const NORMAL_TOLERANCE: f32 = 0.02;
 /// Cover packed in the uvs steps where a rounded height crosses a threshold (a climb island's snow line): this share
 /// of a tile's uvs may.
 const UV_STEPS: f64 = 0.01;
+/// Low ground beside ridges on purpose since the Swift goldens (spec `island-editor.md`, polder ground): Swift's ridges
+/// dug up to a few metres below the ground (or seabed) they stood over, ours never lower it, so ground Swift had under
+/// 3 m may stand up to 3 m higher, with the normals round it and the rocks on it.
+fn water_table(ours: f32, theirs: f32) -> bool {
+    ours > theirs && theirs < 3.0 && ours - theirs <= 3.0
+}
 
 fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -92,8 +98,12 @@ fn ground(ours: &Mesh, theirs: &Mesh) -> Result<Floats, String> {
     let mut f = Floats::default();
     mesh(&Mesh { positions: vec![], normals: vec![], uvs: vec![], ..ours.clone() }, &Mesh { positions: vec![], normals: vec![], uvs: vec![], ..theirs.clone() }, &mut f)
         .and(if ours.positions.len() == theirs.positions.len() { Ok(()) } else { Err(format!("{} vertices, swift {}", ours.positions.len(), theirs.positions.len())) })?;
-    let worst = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
-    let (h, n) = (worst(&flat3(&ours.positions), &flat3(&theirs.positions)), worst(&flat3(&ours.normals), &flat3(&theirs.normals)));
+    let raised: Vec<[f32; 3]> = ours.positions.iter().zip(&theirs.positions).filter(|(a, b)| (a[1] - b[1]).abs() > HEIGHT_TOLERANCE && water_table(a[1], b[1])).map(|(a, _)| *a).collect();
+    let near_raised = |p: &[f32; 3]| raised.iter().any(|r| (r[0] - p[0]).hypot(r[2] - p[2]) < 5.0);
+    let worst = |a: &[[f32; 3]], b: &[[f32; 3]], heights: bool| {
+        a.iter().zip(b).zip(&ours.positions).filter(|&(_, p)| !near_raised(p)).flat_map(|((x, y), _)| if heights { vec![(x[0] - y[0]).abs(), (x[2] - y[2]).abs(), if water_table(x[1], y[1]) { 0.0 } else { (x[1] - y[1]).abs() }] } else { (0..3).map(|k| (x[k] - y[k]).abs()).collect() }).fold(0.0f32, f32::max)
+    };
+    let (h, n) = (worst(&ours.positions, &theirs.positions, true), worst(&ours.normals, &theirs.normals, false));
     // Aeolia's woods share (uv.x's hundreds) is the bake's own since the towns and woods (spec `island-level.md`), and
     // a town's built-up ground is clamped to 7 m from the road: only the roadside metres elsewhere and uv.y compare.
     // A climb island's cover (uv.y negative) is the engine's own since it packs 99ths and blends the cover cells.
@@ -393,6 +403,9 @@ fn tiles_match_swift() {
                     // Spectators stand on the drawn road, which pieces reshape at junctions and road changes.
                     // Level 1 stands the scattered trees, shrubs and rocks on level 0's drawn ground since the island
                     // level, so a baked one has one height for both.
+                    if SCATTERED.contains(&kind) && water_table(tx[10], ty[10]) {
+                        (tx[10], ty[10]) = (0.0, 0.0);
+                    }
                     if ON_THE_ROAD.contains(&kind) || (key.level == 1 && SCATTERED.contains(&kind)) {
                         worst_feet = worst_feet.max((tx[10] - ty[10]).abs());
                         (tx[10], ty[10]) = (0.0, 0.0);
