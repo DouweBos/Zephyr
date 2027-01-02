@@ -181,7 +181,7 @@ fn each_river_validation_fails_and_passes() {
         ("road-in-water", broken(&canal, &[("move-junction", json!({"junction": "canal-west", "x": -10.4, "y": -2.6}))])),
         ("bank-under-road", broken(&canal, &[("set-junction-elevation", json!({"junction": "canal-west", "elevation": 3.5}))])),
         ("river-off-land", broken(&valley, &[("insert-river-point", json!({"river": "Pool Beck", "index": 1, "x": 3.7, "y": 10.2}))])),
-        ("river-mouth-off-coast", broken(&valley, &[("move-river-point", json!({"river": "Pool Beck", "index": 3, "x": 3.78, "y": 2.9}))])),
+        ("river-mouth-off-coast", broken(&valley, &[("move-river-point", json!({"river": "Pool Beck", "index": 56, "x": 3.78, "y": 2.9}))])),
         (
             "rivers-cross",
             broken(&valley, &[("add-river", json!({"name": "Cross Beck", "line": [[3.5, 3.5, 61.5, 4], [3.95, 3.45, 61, 4], [3.9, 2.35, 60, 4]], "flow": 0.2}))]),
@@ -238,7 +238,7 @@ fn the_test_designs_pass_and_their_breakages_fail() {
     edit(&mut rising, "set-river-point", json!({"river": "Pool Beck", "index": 2, "level": 64})).unwrap();
     assert!(raises(&rising, "river-runs-uphill"));
     let mut inland = Editor::new(&valley.text(), None).unwrap();
-    edit(&mut inland, "move-river-point", json!({"river": "Pool Beck", "index": 3, "x": 3.78, "y": 2.9})).unwrap();
+    edit(&mut inland, "move-river-point", json!({"river": "Pool Beck", "index": 56, "x": 3.78, "y": 2.9})).unwrap();
     assert!(raises(&inland, "river-mouth-off-coast"));
     let mut low = Editor::new(&valley.text(), None).unwrap();
     edit(&mut low, "set-river-point", json!({"river": "Pool Beck", "index": 0, "level": 58.5})).unwrap();

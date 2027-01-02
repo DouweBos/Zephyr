@@ -1,6 +1,6 @@
 //! What stands along and across a banked or flowing river (`world::river`): stone revetment at the waterline where
 //! the bank is hard, a reed fringe where it's soft, and its locks, sluices and weirs built across the water; reed beds
-//! along lake shores.
+//! along lake shores, and stones in and beside a flowing beck.
 
 use crate::place::bridges::{beam, in_tile};
 use crate::scenery::{place, SceneryKind, TileScenery};
@@ -24,6 +24,8 @@ const MITRE: f64 = 0.32;
 const HOUSE_BACK: f64 = 9.0;
 /// Lake reeds: one chance in each cell of this grid, metres, out to this far into the water from the shore.
 const REED_GRID: f64 = 1.6;
+/// A flowing beck's stones: one chance every so many metres along it.
+const STONE_STEP: f64 = 2.5;
 const REED_DEPTH_M: f64 = 9.0;
 
 /// Hard or soft bank by stretches of a hundred metres or so.
@@ -52,6 +54,7 @@ pub fn river_works(key: TileKey, w: &World, out: &mut TileScenery) {
         }
         if key.level == 0 {
             banks(key, w, water, out);
+            beck_stones(key, w, water, out);
         }
         for s in &water.extras.structures {
             if s.kind == StructureKind::Lock {
@@ -106,6 +109,45 @@ fn banks(key: TileKey, w: &World, water: &Water, out: &mut TileScenery) {
                     out.place(SceneryKind::Tussock, 0, place(rx, ry, h, (unit(seed + 3) * std::f64::consts::TAU) as f32, (0.8 + unit(seed + 4) * 0.5) as f32));
                 }
             }
+        }
+    }
+}
+
+/// Stones along a flowing beck's edges, where the water breaks round them, and the odd one in the stream.
+fn beck_stones(key: TileKey, w: &World, water: &Water, out: &mut TileScenery) {
+    if water.extras.banks.is_some() || water.extras.flow <= 0.0 || water.canal {
+        return;
+    }
+    let p = &water.line.points;
+    for segment in 0..p.len().saturating_sub(1) {
+        let length = (p[segment + 1].x - p[segment].x).hypot(p[segment + 1].y - p[segment].y);
+        let count = (length / STONE_STEP).ceil().max(1.0) as usize;
+        let (tx, ty) = water.tangent(segment);
+        for k in 0..count {
+            let t = (k as f64 + 0.5) / count as f64;
+            let (cx, cy) = (p[segment].x + (p[segment + 1].x - p[segment].x) * t, p[segment].y + (p[segment + 1].y - p[segment].y) * t);
+            if !key.contains(cx, cy) {
+                continue;
+            }
+            let section = water.section(segment, t);
+            let seed = ((cx * 3.0) as i64 as u64).wrapping_mul(0x51_7C) ^ ((cy * 3.0) as i64 as u64);
+            let roll = unit(seed);
+            // At an edge, half in the water; or out in the stream where it's narrow enough to be shallow.
+            // Boulders sit mostly buried (the model shows about a quarter of its height): bigger ones at the edges.
+            let (across, size) = if roll < 0.4 {
+                ((section.half - 0.2 + unit(seed + 1) * 0.9) * if roll < 0.2 { 1.0 } else { -1.0 }, 0.3 + unit(seed + 3) * 0.35)
+            } else if roll < 0.46 && section.half < 4.0 {
+                ((unit(seed + 1) - 0.5) * section.half, 0.2 + unit(seed + 3) * 0.2)
+            } else {
+                continue;
+            };
+            let along = (unit(seed + 2) - 0.5) * STONE_STEP;
+            let (x, y) = (cx + tx * along - ty * across, cy + ty * along + tx * across);
+            if w.map.nearest_road(x, y).is_some_and(|r| r.roadside_m() < 3.0) {
+                continue;
+            }
+            let h = w.map.height(x, y).max(section.level - 0.25);
+            out.place(SceneryKind::Rock, (unit(seed + 4) * 3.0) as usize, place(x, y, h, (unit(seed + 5) * std::f64::consts::TAU) as f32, size as f32));
         }
     }
 }

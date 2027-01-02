@@ -264,6 +264,28 @@ fn a_dyke_is_mown_grass_down_both_faces() {
 }
 
 #[test]
+fn a_flowing_beck_has_its_stones() {
+    let valley = world_of(&fixture::design("valley-river"));
+    let beck = river(&valley, "Pool Beck");
+    let (mut stones, mut tiles) = (vec![], std::collections::HashSet::new());
+    for p in &beck.line.points {
+        let k = key(0, p.x, p.y);
+        if tiles.insert((k.x, k.y)) {
+            let mut out = TileScenery::default();
+            river_works(k, &valley, &mut out);
+            stones.extend(out.instances.iter().filter(|i| i.kind == SceneryKind::Rock).map(|i| i.transform.origin()));
+        }
+    }
+    // Stones at its edges, half in the water, and a few out in the stream.
+    let length: f64 = beck.line.points.windows(2).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum();
+    let near: Vec<f64> = stones.iter().map(|o| beck.across(o.x as f64, -o.z as f64)).map(|a| a.d - a.section.half).collect();
+    eprintln!("{} stones along {length} m", near.len());
+    assert!(near.len() as f64 > length / 20.0, "{} stones", near.len());
+    assert!(near.iter().all(|&d| d < 0.8));
+    assert!(near.iter().any(|&d| d < -1.0), "some out in the stream");
+}
+
+#[test]
 fn a_natural_lake_shore_is_calm_and_reedy() {
     let valley = world_of(&fixture::design("valley-river"));
     // Reed beds along the pool's shore, standing in its shallows.
