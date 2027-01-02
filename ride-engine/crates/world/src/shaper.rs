@@ -52,6 +52,7 @@ pub struct Shaper<'a> {
     flats: &'a [FlatPlan],
     flat: Vec<FlatRegion>,
     shapes: Vec<&'a Polygon>,
+    blended_seabed: bool,
 }
 
 impl<'a> Shaper<'a> {
@@ -78,6 +79,7 @@ impl<'a> Shaper<'a> {
                 })
                 .collect(),
             shapes: land.regions.iter().map(|r| &r.shape).collect(),
+            blended_seabed: land.design.blended_seabed,
         }
     }
 
@@ -227,7 +229,42 @@ impl<'a> Shaper<'a> {
         if d >= 0.0 {
             return (-1.0 + (on_land + 1.0) * smoothstep(0.0, 50.0 - 42.0 * steep, d), d, narrow);
         }
+        let steep = if self.blended_seabed && -d < 1600.0 { blended_steepness(coast, x, y, edge, -d) } else { steep };
         let depth = smoothstep(0.0, 1600.0 - 1200.0 * steep, -d);
         (-1.0 + (SEABED + 1.0) * depth, d, narrow)
     }
+}
+
+/// How cliffed the coast is round a point out at sea: every edge within reach along the shore, weighted by how little
+/// farther it is than the nearest, so the falloff changes smoothly between kinds and across a headland's bisector.
+fn blended_steepness(coast: &Coast, x: f64, y: f64, edge: usize, out: f64) -> f64 {
+    let pts = &coast.shape.points;
+    let n = pts.len();
+    let cliff = |i: usize| if coast.kinds[i % n] == CoastKind::Cliff { 1.0 } else { 0.0 };
+    let (sigma, reach) = ((out * 0.5).max(80.0), out * 4.0 + 400.0);
+    let (mut sum, mut weight) = (0.0, 0.0);
+    let mut add = |i: usize| -> f64 {
+        let (a, b) = (&pts[i % n], &pts[(i + 1) % n]);
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let len = dx.hypot(dy);
+        let t = if len > 0.0 { (((x - a.x) * dx + (y - a.y) * dy) / (len * len)).clamp(0.0, 1.0) } else { 0.0 };
+        let d = (x - a.x - dx * t).hypot(y - a.y - dy * t);
+        let w = len * (-((d - out) * (d - out)) / (2.0 * sigma * sigma)).exp();
+        sum += w * (cliff(i) + cliff(i + 1)) / 2.0;
+        weight += w;
+        len
+    };
+    let (mut ahead, mut behind) = (add(edge), 0.0);
+    for k in 1..n / 2 {
+        if ahead < reach {
+            ahead += add((edge + k) % n);
+        }
+        if behind < reach {
+            behind += add((edge + n - k) % n);
+        }
+        if ahead >= reach && behind >= reach {
+            break;
+        }
+    }
+    if weight > 0.0 { sum / weight } else { 0.0 }
 }

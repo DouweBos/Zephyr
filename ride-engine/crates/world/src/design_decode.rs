@@ -322,6 +322,12 @@ impl AeoliaDesign {
                 Some(_) => list(v, "climates", |c, at| serde_json::from_value(c.clone()).map_err(|e| format!("{at}: {e}")))?,
                 None => vec![],
             },
+            blended_seabed: match opt(v, "seabed").map(|s| s.as_str()) {
+                None => false,
+                Some(Some("blended")) => true,
+                Some(Some("nearest")) => false,
+                _ => return Err("seabed is blended or nearest".into()),
+            },
         })
     }
 

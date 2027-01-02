@@ -211,3 +211,26 @@ fn ria_bay_refuses_what_would_not_be_a_ria() {
     e.apply(&edit("set-lock", r#"{"coast": [12, 12]}"#)).unwrap();
     assert!(e.apply(&edit("ria-bay", r#"{"from": 11, "to": 13, "head": [1.2, -0.3]}"#)).unwrap_err().contains("locked"));
 }
+
+/// The biggest step in the seabed between samples 50 m apart past the square's north-east corner, cliffs to the south
+/// of it and dunes to the west.
+fn seabed_step(d: &Value) -> f64 {
+    let e = open(d);
+    let land = island::ground::land(&e.document, &island::editor::decode(&e.document).unwrap());
+    let h: Vec<f64> = (0..=40).map(|k| k as f64 / 40.0).map(|t| land.height((6.2 + 0.7 * t) * 1000.0, (4.6 + 2.0 * t) * 1000.0)).collect();
+    h.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f64::max)
+}
+
+#[test]
+fn set_seabed_blends_the_coasts_kinds_so_a_headland_leaves_no_wedge() {
+    let d = square();
+    let nearest = seabed_step(&d);
+    let mut e = open(&d);
+    e.apply(&edit("set-seabed", r#"{"mode": "blended"}"#)).unwrap();
+    assert_eq!(e.document.get("seabed").and_then(|v| v.as_str()), Some("blended"));
+    let blended = seabed_step(&doc(&e));
+    assert!(nearest > 8.0 && blended < 3.0, "nearest {nearest:.1} m, blended {blended:.1} m");
+    e.apply(&edit("set-seabed", r#"{"mode": "nearest"}"#)).unwrap();
+    assert!(e.document.get("seabed").is_none());
+    assert!(Edit::new("set-seabed", &Json::parse(r#"{"mode": "deep"}"#).unwrap()).is_err());
+}

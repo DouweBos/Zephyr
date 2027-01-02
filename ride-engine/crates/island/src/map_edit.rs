@@ -11,7 +11,7 @@ pub struct MapEdit {
 }
 
 /// The map edits built so far, in the table's order.
-pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "escarpment", "import-coast"];
+pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "escarpment", "import-coast", "set-seabed"];
 
 pub fn commands() -> Vec<Command> {
     use Kind::Edit as E;
@@ -82,6 +82,9 @@ pub fn commands() -> Vec<Command> {
             p("simplify", Number, "Metres of detail dropped (Douglas-Peucker, 20 if unset)."),
             p("kind", one_of(&["cliff", "beach", "flat", "dune", "dyke"]), "The new points' kind (beach if unset)."),
             p("cache", String, "Folder for fetched coastlines (ride-engine/tests/fixtures/coast if unset)."),
+        ]),
+        command("set-seabed", E, "How the seabed falls away from the coast: blended averages the coast's kinds along the shore, so a cliff beside a beach leaves no wedge; nearest (the default) takes the nearest edge's, as the shipped island is shaped.", vec![
+            req("mode", one_of(&["blended", "nearest"]), "blended or nearest."),
         ]),
         command("set-crossing", E, "A gravel track crossing a paved road at grade without splitting it: the track is split at a junction on the road there, which routes may turn at; null at removes it.", vec![
             req("road", String, "The road crossed (kept whole)."),

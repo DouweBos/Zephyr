@@ -328,6 +328,9 @@ pub struct AeoliaDesign {
     pub hub: Option<HubPlan>,
     /// The design's own climates, over and beside the library's (`climate::Climates`).
     pub climates: Vec<crate::climate::Climate>,
+    /// `"seabed": "blended"`: the seabed's falloff blends the coast's kinds along the shore rather than taking the
+    /// nearest edge's, so a cliff beside a beach leaves no wedge; off by default, keeping the shipped ground exact.
+    pub blended_seabed: bool,
 }
 
 pub const DEFAULT_MAX_GRADE: f64 = 0.10;
