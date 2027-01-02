@@ -50,7 +50,7 @@ The art direction's base stays everywhere: slightly saturated, teal-leaning wate
 | jungle (the Jungle Coast) | a deep lush green on red-brown earth, mossy basalt, no snow | today's broadleaf until the jungle's models exist | steam and fog, showers under cloud, humid haze, a warm wet grade; frogs, insects and birds |
 | atlantic (Cork's coast) | a saturated wet green on dark earth, grey stone, no snow | today's species | soft drizzle under cloud, a soft sun, gusts off the sea; a saturated, cool grade; birds, sea and wind |
 | coastfog (San Francisco's bay) | golden dry grass hills, tan rock, no snow | oak, pine, cypress | advection fog banks lying low (below about 280 m) and clearing higher up, otherwise clear; cool sea air; birds, sea and wind |
-| aegean (Athens, Nafplio) | sparse straw-gold grass on pale earth, more limestone and marble showing than the Riviera, pale sand, no snow | olive, cypress, maquis | almost cloudless and dry, a hard bright sun, crisp air (less haze than the Riviera's), shimmer, high contrast; cicadas |
+| aegean (Athens, Nafplio) | sparse pale straw grass over a paler, rosier terra rossa than the Riviera's, whiter limestone and marble showing, pale sand, no snow | olive, cypress, maquis | almost cloudless and dry, a hard bright sun, crisp air (less haze than the Riviera's), shimmer, high contrast; cicadas |
 | urban (New York's riverside) | a tired park green, concrete grey, no snow | limes in streets and parks, no conifers | street-level haze, a slightly dimmed sun, calm, a muted grade; the city's hum, the river |
 
 ### The climates' trees

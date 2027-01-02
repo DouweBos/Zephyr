@@ -124,8 +124,8 @@
     },
     {
       "name": "aegean", "label": "Aegean (Athens, Nafplio)",
-      "grass": "#a39a5a", "dry": "#d4ba7c", "soil": "#c2a47a", "rock": "#ddd6c8", "sand": "#eadfc4",
-      "aridity": 0.6, "outcrops": 0.3, "snowline": null,
+      "grass": "#8e8a6c", "dry": "#a29b80", "soil": "#937a64", "rock": "#d0cdc5", "sand": "#eadfc4",
+      "aridity": 0.4, "outcrops": 0.3, "snowline": null,
       "species": { "broadleaf": ["olive_0", "olive_1"], "conifer": ["cypress_0"], "shrub": ["maquis_0"] },
       "air": { "clouds": -0.4, "rain": 0.25, "sun": 1.2, "haze": 0.85, "shimmer": 0.5, "gust": 1.1 },
       "grade": { "warmth": 0.06, "saturation": 0.98, "contrast": 1.1 },
