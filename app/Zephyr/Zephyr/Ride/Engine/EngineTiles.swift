@@ -239,11 +239,14 @@ nonisolated enum EngineTiles {
             guard let fetch = (try? JSONSerialization.jsonObject(with: Data(String(cString: text).utf8))) as? [String: Any],
                   let id = (fetch["id"] as? NSNumber)?.uint64Value, let path = fetch["path"] as? String else { continue }
             slots.wait()
-            let wasOnline = ride_tiles_is_online() == 1
             get(path) { data, status, _ in
                 defer { slots.signal() }
                 data.withUnsafeBytes { ride_tiles_respond(id, Int32(status ?? 0), $0.bindMemory(to: UInt8.self).baseAddress, data.count) }
-                if (ride_tiles_is_online() == 1) != wasOnline { Task.detached { await refreshAvailability() } }
+                // Against what the lists last heard: answers overlap, so one that left it as it began may still flip it.
+                let online = ride_tiles_is_online() == 1
+                guard mirror.withLock({ m in defer { m.online = online }; return m.online != online }) else { return }
+                log.info("World tiles \(online ? "online" : "offline", privacy: .public)")
+                Task.detached { await refreshAvailability() }
             }
         }
     }

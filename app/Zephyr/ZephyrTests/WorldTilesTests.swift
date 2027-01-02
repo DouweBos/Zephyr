@@ -95,6 +95,29 @@ struct WorldTilesTests {
         await restore(cache)
     }
 
+    @Test func offlineTheRidersFreeRideSaysItTurnsRound() async throws {
+        let cache = scratch("free-session")
+        await streamFromNothing(cache)
+        UserDefaults.standard.set(true, forKey: "ZephyrMockOffline")
+        ride_tiles_set_online(0)
+        defer { UserDefaults.standard.removeObject(forKey: "ZephyrMockOffline") }
+        let app = AppSession.mock()
+        let trainer = try #require(app.trainer as? MockTrainer)
+        app.startZephyrRide(route: AppSession.freeRideStart.route)
+        let ride = try #require(app.zephyrRide)
+        ride.worldLoading(.ready)
+        trainer.simulate(power: 300)
+        ride.start()
+        var said: RideAnnouncement?
+        for _ in 1...(20 * 60 * 10) where said == nil {
+            ride.tick(dt: 0.05)
+            if ride.announcement?.kind == .turnRound { said = ride.announcement }
+        }
+        #expect(said?.message == "Turning round: the road ahead isn't on this device yet. Connect to ride on.")
+        ride_tiles_set_online(1)
+        await restore(cache)
+    }
+
     @Test func offlineTheFreeRideTurnsRoundWithAWarning() async throws {
         let cache = scratch("free")
         await streamFromNothing(cache)
