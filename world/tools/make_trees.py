@@ -114,15 +114,15 @@ SPECIES = {
                        leaf_size=(0.85, 1.1), leaf_every=0.2, leaf_levels=(1,), crown=(0, 0, 8.0), taper_children=True,
                        foliage="column", profile="flame", tip=1.3, clump_radius=(1.02, 1.12), clump_cards=46.0,
                        mid_keep=0.45, bark_levels=0),
-    # A stone pine: a tall clear bole forking high into a few upswept limbs under a dense, flat-topped parasol of
-    # needle tufts, its underside flat and dark.
-    "stone_pine": Species(height=7.2, leader=0.2, trunk_radius=0.44, taper=0.5, limb=0.82, trunk_wander=0.16, levels=3,
-                          children=(3, 3, 6), angle=(34, 48, 56), length=(5.0, 3.4, 1.7), start=(0.94, 0.45, 0.35),
-                          droop=(0.0, 0.0, 0.16, 0.2), up=(0.5, 0.32, 0.02, 0.0), wander=0.14, leaf_size=(1.1, 1.4),
-                          leaf_every=0.28, leaf_levels=(2, 3), crown=(0, 0, 9.5), face_up=0.6, foliage="clumps",
-                          clump_level=3, clump_radius=(1.25, 1.55), clump_flat=0.5, clump_low=-0.55, clump_cards=30.0,
-                          clump_inner=9.0, clump_gap=1.0, spacing=0.45, grow=1.15, holes=0.02, lobes=1, lift=1.5,
-                          squash=0.55, flare=1.35, bark_levels=2),
+    # A stone pine: a stout bole forking about halfway up into a few thick upswept limbs under a dense, flat-topped
+    # parasol of needle tufts about as wide as the tree is tall, its underside flat and dark.
+    "stone_pine": Species(height=5.8, leader=0.2, trunk_radius=0.44, taper=0.32, limb=0.78, trunk_wander=0.14, levels=3,
+                          children=(5, 4, 6), angle=(42, 60, 62), length=(5.0, 5.3, 2.2), start=(0.94, 0.45, 0.3),
+                          droop=(0.0, 0.0, 0.08, 0.16), up=(0.42, 0.26, 0.06, 0.0), wander=0.1, leaf_size=(1.15, 1.45),
+                          leaf_every=0.28, leaf_levels=(2, 3), crown=(0, 0, 9.5), face_up=0.65, foliage="clumps",
+                          clump_level=3, clump_radius=(1.6, 2.0), clump_flat=0.38, clump_low=-0.6, clump_cards=30.0,
+                          clump_inner=9.0, clump_gap=1.0, spacing=0.42, grow=1.15, holes=0.0, lobes=1, lift=1.5,
+                          squash=0.22, flare=1.5, bark_levels=2),
     # Maquis and garrigue: a low, dense, rounded cushion of small dark evergreen leaves (mastic, kermes oak, myrtle),
     # many stems from the ground hidden under it.
     "maquis": Species(height=0.0, trunk_radius=0.05, levels=2, children=(9, 5), angle=(64, 45), length=(1.15, 0.55),
@@ -143,7 +143,7 @@ PLAN = [
     ("poplar_0", "poplar", 1), ("poplar_1", "poplar", 2),
     ("shrub_0", "shrub", 1), ("shrub_1", "shrub", 2),
     ("conifer_0", "conifer", 1), ("conifer_1", "conifer", 2), ("fir_0", "fir", 1), ("pine_0", "pine", 1),
-    ("olive_0", "olive", 7), ("olive_1", "olive", 4), ("cypress_0", "cypress", 1), ("stone_pine_0", "stone_pine", 1),
+    ("olive_0", "olive", 7), ("olive_1", "olive", 4), ("cypress_0", "cypress", 1), ("stone_pine_0", "stone_pine", 1), ("stone_pine_1", "stone_pine", 5),
     ("maquis_0", "maquis", 1),
 ]
 

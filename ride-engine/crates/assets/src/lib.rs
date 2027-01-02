@@ -69,6 +69,8 @@ pub const FILES: &[&str] = &[
     "generated/trees/stone_pine_0_mid.glb",
     "generated/trees/maquis_0.glb",
     "generated/trees/maquis_0_mid.glb",
+    "generated/trees/stone_pine_1.glb",
+    "generated/trees/stone_pine_1_mid.glb",
     "generated/foliage/broadleaf_color.webp",
     "generated/foliage/conifer_color.webp",
     "generated/foliage/needles_color.webp",

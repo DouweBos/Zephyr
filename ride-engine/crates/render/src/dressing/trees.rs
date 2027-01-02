@@ -57,7 +57,7 @@ const GREEN: [f32; 3] = [0.62, 0.74, 0.46];
 /// An olive's leaves: grey-green, the silver of their undersides in the atlas itself.
 const OLIVE: [f32; 3] = [0.56, 0.64, 0.6];
 
-pub const SPECIES: [Species; 21] = [
+pub const SPECIES: [Species; 22] = [
     Species { kind: 0, file: "oak_0", height: 10.5, bark: [0.38, 0.33, 0.28], tint: [0.62, 0.74, 0.34], leaf: GREEN, foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
     Species { kind: 0, file: "oak_1", height: 11.0, bark: [0.38, 0.33, 0.28], tint: [0.6, 0.72, 0.33], leaf: GREEN, foliage: "broadleaf", habitat: [0.16, 0.06, 0.2] },
     Species { kind: 0, file: "beech_0", height: 11.5, bark: [0.52, 0.52, 0.49], tint: [0.5, 0.74, 0.36], leaf: GREEN, foliage: "broadleaf", habitat: [0.17, 0.0, 0.04] },
@@ -77,8 +77,9 @@ pub const SPECIES: [Species; 21] = [
     Species { kind: 0, file: "olive_0", height: 5.8, bark: [0.44, 0.43, 0.4], tint: [0.8, 0.84, 0.86], leaf: OLIVE, foliage: "olive", habitat: [0.0, 0.0, 0.0] },
     Species { kind: 0, file: "olive_1", height: 6.4, bark: [0.44, 0.43, 0.4], tint: [0.78, 0.82, 0.84], leaf: OLIVE, foliage: "olive", habitat: [0.0, 0.0, 0.0] },
     Species { kind: 2, file: "cypress_0", height: 18.0, bark: [0.42, 0.34, 0.28], tint: [0.42, 0.52, 0.36], leaf: [0.42, 0.56, 0.34], foliage: "conifer", habitat: [0.0, 0.0, 0.0] },
-    Species { kind: 2, file: "stone_pine_0", height: 14.5, bark: [0.52, 0.34, 0.24], tint: [0.58, 0.68, 0.46], leaf: [0.44, 0.58, 0.32], foliage: "needles", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 2, file: "stone_pine_0", height: 17.5, bark: [0.52, 0.34, 0.24], tint: [0.58, 0.68, 0.46], leaf: [0.44, 0.58, 0.32], foliage: "needles", habitat: [0.0, 0.0, 0.0] },
     Species { kind: SHRUB_KIND, file: "maquis_0", height: 1.7, bark: [0.36, 0.32, 0.28], tint: [0.62, 0.68, 0.56], leaf: [0.4, 0.52, 0.32], foliage: "olive", habitat: [0.0, 0.0, 0.0] },
+    Species { kind: 2, file: "stone_pine_1", height: 11.5, bark: [0.52, 0.34, 0.24], tint: [0.56, 0.66, 0.44], leaf: [0.44, 0.58, 0.32], foliage: "needles", habitat: [0.0, 0.0, 0.0] },
 ];
 
 /// SPECIES before the climates' own: today's trees, whose places in the impostor atlas stay put.
