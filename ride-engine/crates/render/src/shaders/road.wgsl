@@ -24,7 +24,7 @@ const MARSH_WATER = vec3<f32>(0.0100, 0.0331, 0.0272);
 // Value noise on an integer hash: `hash`'s sin loses all precision kilometres along a road, flattening fine noise there
 // to one value.
 fn ihash(p: vec2<f32>) -> f32 {
-    var h = bitcast<u32>(i32(p.x)) * 0x27d4eb2du ^ bitcast<u32>(i32(p.y)) * 0x165667b1u;
+    var h = (bitcast<u32>(i32(p.x)) * 0x27d4eb2du) ^ (bitcast<u32>(i32(p.y)) * 0x165667b1u);
     h = (h ^ (h >> 15u)) * 0x2c1b3c6du;
     h = (h ^ (h >> 12u)) * 0x297a2d39u;
     return f32(h ^ (h >> 15u)) / 4294967295.0;
