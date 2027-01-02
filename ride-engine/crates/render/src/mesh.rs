@@ -205,6 +205,7 @@ pub(crate) mod kind {
     pub const CLIMB_FEATURE: u8 = 48;
     pub const SNOW_BANK: u8 = 49;
     pub const SERAC: u8 = 50;
+    pub const TUSSOCK: u8 = 35;
     pub const PORTAL: u8 = 59;
     pub const PORTAL_VEIL: u8 = 60;
     pub const LOCK_WALL: u8 = 61;
@@ -288,6 +289,8 @@ pub fn part_paint(k: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "leaves" => ([168, 204, 102, 255], Material::Foliage),
         // Dune and marsh grass: a grey, straw-tipped green that sits on the sand rather than a black spike.
         "marram" => ([150, 160, 96, 255], Material::Plain),
+        // Reeds lit like grass; alpha 0 asks the foliage shader to turn each clump somewhere between green and straw.
+        "foliage" if k == kind::TUSSOCK => ([122, 148, 74, 0], Material::Foliage),
         "tyre" => ([22, 22, 24, 255], Material::Plain),
         "carSilver" => ([140, 145, 152, 255], Material::Plain),
         // Galvanised guard rails: a pale steel grey that reads against the asphalt and the grass.

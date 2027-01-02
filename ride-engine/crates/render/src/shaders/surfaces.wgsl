@@ -25,7 +25,10 @@ fn fs_foliage(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         discard;
     }
     let p = in.world.xz + in.world.y;
-    let albedo = climate_dried(in.color.rgb, in.world) * (0.85 + 0.3 * noise(p * 1.7));
+    // Reeds (alpha 0): clump by clump from green to last year's straw.
+    let straw = smoothstep(0.4, 0.9, noise(in.world.xz * 0.45 + 7.0)) * 0.8;
+    let reed = mix(in.color.rgb, vec3<f32>(0.55, 0.45, 0.19), select(0.0, straw, in.color.a < 0.5));
+    let albedo = climate_dried(reed, in.world) * (0.85 + 0.3 * noise(p * 1.7));
     return shade(in, front, albedo, in.normal, 0.9, 0.15, 2u);
 }
 

@@ -166,8 +166,11 @@ fn lake_reeds(key: TileKey, w: &World, out: &mut TileScenery) {
             let seed = (key.x * cells + i) as u64 ^ ((key.y * cells + j) as u64).wrapping_mul(0x9E37);
             let x = key.min_x() + (i as f64 + unit(seed)) * REED_GRID;
             let y = key.min_y() + (j as f64 + unit(seed + 1)) * REED_GRID;
+            // Beds a few to twenty metres long, thick at their hearts and thinning out, with open shore between.
+            let bed = world::noise::fbm(x / 14.0, y / 14.0, 3, 0x4EED) + 0.3 * world::noise::fbm(x / 70.0, y / 70.0, 2, 0x4EEE);
+            let thick = world::swift::smoothstep(0.02, 0.4, bed);
             let out_m = world::land::lake_distance(lakes, x, y, 10.0);
-            if !(-REED_DEPTH_M..1.0).contains(&out_m) || world::noise::fbm(x / 45.0, y / 45.0, 3, 0x4EED) < 0.05 {
+            if !(-REED_DEPTH_M * (0.3 + 0.7 * thick)..1.0).contains(&out_m) || unit(seed + 4) > thick {
                 continue;
             }
             let Some(level) = lakes.iter().find(|l| l.shore(x, y, 10.0) > -1.5).map(|l| l.level) else { continue };
@@ -175,7 +178,7 @@ fn lake_reeds(key: TileKey, w: &World, out: &mut TileScenery) {
             if !(h > level - 0.75 && h < level + 0.15) || w.map.nearest_road(x, y).is_some_and(|r| r.roadside_m() < 4.0) {
                 continue;
             }
-            out.place(SceneryKind::Tussock, 0, place(x, y, h.max(level - 0.3), (unit(seed + 2) * std::f64::consts::TAU) as f32, (0.8 + unit(seed + 3) * 0.6) as f32));
+            out.place(SceneryKind::Tussock, 0, place(x, y, h.max(level - 0.3), (unit(seed + 2) * std::f64::consts::TAU) as f32, (0.5 + thick * 0.6 + unit(seed + 3) * 0.4) as f32));
         }
     }
 }
