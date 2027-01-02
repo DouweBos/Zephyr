@@ -106,3 +106,40 @@ fn outcrops_are_baked_as_patches_where_a_climate_has_them() {
     assert_eq!(texel(&p, 4500.0, -5500.0, 3)[3], want);
     assert_eq!(texel(&p, -3500.0, 500.0, 3)[3], 0, "the Downs have no outcrops");
 }
+
+#[test]
+fn a_climates_woods_close_into_stands() {
+    let climbs = || -> Vec<Vec<u8>> {
+        let res = repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources/Climbs");
+        let mut names: Vec<_> = std::fs::read_dir(res).unwrap().map(|e| e.unwrap().path()).collect();
+        names.sort();
+        names.iter().map(|p| std::fs::read(p).unwrap()).collect()
+    };
+    let text = std::fs::read_to_string(repo().join("Packages/ZephyrKit/Sources/ZephyrKit/Resources/Aeolia/aeolia.json")).unwrap();
+    let mut design: serde_json::Value = serde_json::from_str(&text).unwrap();
+    for r in design["regions"].as_array_mut().unwrap() {
+        r["climate"] = serde_json::json!("pineta");
+    }
+    design["default"]["climate"] = serde_json::json!("pineta");
+    let mut pineta = serde_json::to_value(world::climate::library().iter().find(|c| c.name == "mediterranean").unwrap()).unwrap();
+    pineta["name"] = serde_json::json!("pineta");
+    pineta["stand"] = serde_json::json!(1.0);
+    design["climates"] = serde_json::json!([pineta]);
+    let closed = meshes::World::from_design(&design.to_string(), &climbs()).unwrap();
+    let open = world();
+    let grid: Vec<(f64, f64)> = (0..120).flat_map(|j| (0..120).map(move |i| (-14_000.0 + i as f64 * 190.0, -9_000.0 + j as f64 * 170.0))).collect();
+    let (mut woods, mut filled, mut bare) = (0, 0, 0);
+    for &(x, y) in &grid {
+        let (a, b) = (meshes::place::scenery::woods(x, y, open), meshes::place::scenery::woods(x, y, &closed));
+        assert!(b >= a - 1e-9, "a stand never thins the woods at {x},{y}: {a} {b}");
+        if a == 0.0 {
+            assert_eq!(b, 0.0, "open ground stays open at {x},{y}");
+            bare += 1;
+        } else if a > 0.3 {
+            woods += 1;
+            filled += (b > 0.95) as usize;
+        }
+    }
+    assert!(bare > 100 && woods > 100, "{bare} {woods}");
+    assert!(filled as f64 / woods as f64 > 0.9, "woods close into stands: {filled} of {woods}");
+}

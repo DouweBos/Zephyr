@@ -184,7 +184,14 @@ fn fs_bark(in: TreeOut, @builtin(front_facing) front: bool) -> FragmentOut {
     }
     // The bark photo's mean colour as soft noise (Stylized.soft), darker in the crown's shade.
     let soft = mix(0.86, 1.1, fbm(vec2<f32>(in.uv.x * 6.0, in.uv.y * 2.0)));
-    let albedo = mat.base.rgb * soft * in.color.r;
+    var bark = mat.base.rgb;
+    if (mat.accent.w > 0.5) {
+        // Plated bark: grey-brown plates a hand across, the under-bark's colour only in the cracks between them.
+        let q = in.uv * vec2<f32>(7.0, 4.0);
+        let crack = min(abs(noise(q) - 0.5), abs(noise(q * 1.7 + 5.3) - 0.5));
+        bark = mix(mat.accent.rgb, bark, smoothstep(0.02, 0.07, crack));
+    }
+    let albedo = bark * soft * in.color.r;
     return shade_ao(as_vertex_out(in), front, albedo, in.normal, 0.8, 0.5 * in.color.r, 0u, in.color.r);
 }
 

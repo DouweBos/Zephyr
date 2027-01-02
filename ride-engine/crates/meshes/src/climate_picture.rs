@@ -122,6 +122,14 @@ fn value_noise(x: f64, y: f64, salt: u32) -> f64 {
 }
 
 impl ClimatePicture {
+    /// The climates' `stand` at texel i, j (the two holding it, by the first's share).
+    pub fn stand(&self, i: usize, j: usize) -> f64 {
+        let t = &self.plane(5)[(j * self.width + i) * 4..][..4];
+        let of = |k: u8| self.climates.get(k as usize).map_or(0.0, |c| c.stand);
+        let share = t[2] as f64 / 255.0;
+        of(t[0]) * share + of(t[1]) * (1.0 - share)
+    }
+
     pub fn plane(&self, p: usize) -> &[u8] {
         let size = self.width * self.height * 4;
         &self.layers[p * size..(p + 1) * size]

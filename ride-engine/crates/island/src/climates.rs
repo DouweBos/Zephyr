@@ -26,6 +26,7 @@ const FIELDS: &[(&str, &[&str], Field, &str)] = &[
     ("sand", &["sand"], Field::Colour, "Sand and beaches, #rrggbb."),
     ("aridity", &["aridity"], Field::Number, "How much bare soil shows between the grass, 0 to 1."),
     ("outcrops", &["outcrops"], Field::Number, "How much open ground is bare rock in the rock colour (limestone, lava fields), 0 to 1."),
+    ("stand", &["stand"], Field::Number, "How far its woods close into stands with their crowns touching (a pineta), 0 to 1."),
     ("snowline", &["snowline"], Field::MaybeNumber, "Metres above which snow lies; null for none."),
     ("blend", &["blend"], Field::Number, "Metres either side of a region's edge it blends over (700 by default)."),
     ("fog", &["air", "fog"], Field::Number, "Fog added to the forecast's, 0 to 1."),

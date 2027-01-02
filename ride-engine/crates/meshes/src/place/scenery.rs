@@ -231,7 +231,7 @@ pub fn choose(x: f64, y: f64, roll: f64, pick: f64, w: &World) -> Option<Choice>
         return Some(Choice::new(K::Shrub, (pick * 997.0) as usize % SHRUBS));
     }
     // In clusters: the woods, copses, hedgerow trees and lane-side lines (`woods`), and only the odd tree in the open.
-    if !(roll < woods_at(x, y, h, roadside, patch, true, w) * by_road(roadside) + LONE) {
+    if !(roll < closed(x, y, woods_at(x, y, h, roadside, patch, true, w), w) * by_road(roadside) + LONE) {
         return (roll > 0.995 && slope > 0.2).then(|| rock((pick * 3.0) as usize, 1.0));
     }
     Some(tree(h, pick))
@@ -257,6 +257,25 @@ fn by_road(roadside: f64) -> f64 {
 /// in clumps, woods a few hundred metres across, copses, trees along some field edges and in runs beside the roads.
 /// The bake packs it in the cover's forest ninths, which the renderer's own trees follow.
 pub fn woods(x: f64, y: f64, w: &World) -> f64 {
+    let share = open_woods(x, y, w);
+    closed(x, y, share, w)
+}
+
+/// A climate's woods closed into stands by its `stand` (a pineta's crowns touching): the woods fill in, open ground
+/// and the odd tree stay as they are.
+fn closed(x: f64, y: f64, share: f64, w: &World) -> f64 {
+    let cover = crate::land_cover::aeolia(w);
+    let Some(c) = cover.climate.as_ref() else { return share };
+    let i = ((x - cover.min_x) / cover.step).round();
+    let j = ((y - cover.min_y) / cover.step).round();
+    if i < 0.0 || j < 0.0 || i as usize >= c.width || j as usize >= c.height {
+        return share;
+    }
+    let stand = c.stand(i as usize, j as usize);
+    share + stand * smoothstep(0.05, 0.3, share) * (1.0 - share)
+}
+
+fn open_woods(x: f64, y: f64, w: &World) -> f64 {
     let h = w.map.terrain(x, y);
     let land = w.map.land();
     let road = w.map.nearest_road(x, y);

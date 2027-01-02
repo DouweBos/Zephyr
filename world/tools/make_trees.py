@@ -28,13 +28,14 @@ class Species:
     up through the crown. `taper` is how much of its girth the trunk loses up its length, `limb` a child's girth against
     its parent's where it leaves, `trunk_wander` how crooked the bole grows. `squash` draws the clumps up toward the
     highest, flattening the crown's top (a stone pine's parasol); `tip` how sharply a flame's top is drawn in; `stems` splits the bole into that many twisted stems
-    from the foot, as an old olive's splits and hollows."""
+    from the foot, as an old olive's splits and hollows. `dome` raises the crown's middle that many metres over its rim,
+    and `dome_fill` clumps close the middle."""
 
     defaults = dict(leader=0.0, wander=0.12, foliage="twigs", clump_level=2, clump_radius=(1.5, 2.0), clump_flat=1.0,
                     clump_cards=11.0, clump_low=-0.75, twig_levels=(), fronds=False, cone=False, face_up=0.0,
                     taper_children=False, flare=1.6, mid_keep=0.26, clump_gap=0.82, clump_inner=1.6, whorl=0, mid_bark=2,
                     hollow=0.0, holes=0.0, lift=0.0, lobes=0, spacing=0.0, grow=1.0, hang_from=0.2, profile="spindle",
-                    taper=0.85, limb=0.55, trunk_wander=0.12, squash=1.0, tip=0.85, stems=1)
+                    taper=0.85, limb=0.55, trunk_wander=0.12, squash=1.0, tip=0.85, stems=1, dome=0.0, dome_fill=0)
 
     def __init__(self, **kw):
         self.__dict__.update(Species.defaults)
@@ -117,12 +118,12 @@ SPECIES = {
     # A stone pine: a stout bole forking about halfway up into a few thick upswept limbs under a dense, flat-topped
     # parasol of needle tufts about as wide as the tree is tall, its underside flat and dark.
     "stone_pine": Species(height=5.8, leader=0.2, trunk_radius=0.44, taper=0.32, limb=0.78, trunk_wander=0.14, levels=3,
-                          children=(5, 4, 6), angle=(42, 60, 62), length=(5.0, 5.3, 2.2), start=(0.94, 0.45, 0.3),
+                          children=(5, 4, 6), angle=(42, 62, 62), length=(5.2, 5.8, 2.2), start=(0.94, 0.45, 0.3),
                           droop=(0.0, 0.0, 0.08, 0.16), up=(0.42, 0.26, 0.06, 0.0), wander=0.1, leaf_size=(1.15, 1.45),
                           leaf_every=0.28, leaf_levels=(2, 3), crown=(0, 0, 9.5), face_up=0.65, foliage="clumps",
-                          clump_level=3, clump_radius=(1.6, 2.0), clump_flat=0.38, clump_low=-0.6, clump_cards=30.0,
-                          clump_inner=9.0, clump_gap=1.0, spacing=0.42, grow=1.15, holes=0.0, lobes=1, lift=1.5,
-                          squash=0.22, flare=1.5, bark_levels=2),
+                          clump_level=3, clump_radius=(1.6, 2.0), clump_flat=0.56, clump_low=-0.6, clump_cards=34.0,
+                          clump_inner=9.0, clump_gap=1.0, spacing=0.32, grow=1.2, holes=0.0, lobes=1, lift=1.5,
+                          squash=0.36, dome=2.0, dome_fill=10, flare=1.5, bark_levels=2),
     # Maquis and garrigue: a low, dense, rounded cushion of small dark evergreen leaves (mastic, kermes oak, myrtle),
     # many stems from the ground hidden under it.
     "maquis": Species(height=0.0, trunk_radius=0.05, levels=2, children=(9, 5), angle=(64, 45), length=(1.15, 0.55),
@@ -427,6 +428,17 @@ def open_crown(found, branches, sp, rng):
     if sp.squash < 1.0:
         top = max(c.z for c, _ in kept)
         kept = [(Vector((c.x, c.y, top - (top - c.z) * sp.squash)), r) for c, r in kept]
+    if sp.dome:
+        # A parasol's dome: its middle rises over the rim, and fill clumps close it so no sky shows through the middle.
+        rim = max(math.hypot(c.x - mid.x, c.y - mid.y) for c, _ in kept) or 1.0
+        top = max(c.z for c, _ in kept)
+        kept = [(c + Vector((0, 0, sp.dome * (1 - (math.hypot(c.x - mid.x, c.y - mid.y) / rim) ** 2))), r) for c, r in kept]
+        size = sum((r for _, r in kept), Vector()) / len(kept)
+        for k in range(sp.dome_fill):
+            a, d = k * 2.39996, rim * 0.62 * math.sqrt((k + 0.5) / sp.dome_fill)
+            x, y = mid.x + math.cos(a) * d, mid.y + math.sin(a) * d
+            z = top - size.z * 0.3 + sp.dome * (1 - (d / rim) ** 2)
+            kept.append((Vector((x, y, z)), size * rng.uniform(0.9, 1.1)))
     out = []
     for c, r in kept:
         out.append((c, r))

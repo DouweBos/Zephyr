@@ -152,6 +152,9 @@ pub struct Climate {
     /// How much open ground is bare rock in the climate's rock colour (limestone pavement, lava fields), 0 to 1.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub outcrops: f64,
+    /// How far its woods close into stands with their crowns touching (a pineta), 0 to 1; open ground stays open.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub stand: f64,
     /// Metres above which snow lies, or none.
     #[serde(default)]
     pub snowline: Option<f64>,
@@ -194,6 +197,7 @@ impl Climate {
         };
         range("aridity", self.aridity, 0.0, 1.0);
         range("outcrops", self.outcrops, 0.0, 1.0);
+        range("stand", self.stand, 0.0, 1.0);
         if let Some(s) = self.snowline {
             range("snowline", s, 0.0, NO_SNOW);
         }
