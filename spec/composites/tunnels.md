@@ -26,16 +26,20 @@ Status: observed
 ### In the world
 
 1. **Portals**, one at each end, facing out along the road, a little outside the point where the tunnel starts so no ground shows between the headwall and the cutting:
-   - **Rock:** a shotcrete collar ring round the opening standing proud of a rough rock face, with a drip lip over the arch, as the Alpine and Norwegian road tunnels cut since the 1970s are.
-   - **Masonry:** an ashlar headwall with a voussoir arch, a keystone, a string course and a parapet, splayed wing walls, as the 19th- and early 20th-century corniche and pass tunnels are.
-2. **Lining:** the bore in short pieces bent round the road's curve: a painted pale band on the lower walls over shotcrete (rock) or dressed stone (masonry), a kerbed walkway each side, a slab under the road so nothing shows beneath it, and a rough outer shell where the hill over it is thin.
+   - **Rock:** a shotcrete collar ring round the opening standing proud of a faceted rock face, cut back in a bench with a crown of rock above it, low sloped concrete wing walls each side and a drip lip over the arch, as the Alpine and Norwegian road tunnels cut since the 1970s are.
+   - **Masonry:** an ashlar headwall with a voussoir arch, a keystone, a string course and a parapet, wing walls stepping down in three courses, as the 19th- and early 20th-century corniche and pass tunnels are.
+   - **Fitted to the hill:** a portal's face stands 9 m high (masonry) or as high as the hill above it between 9 and 14 m (rock, its crown stretched to meet it), and the ground over the portal meets the face's top: cut down where the hill is higher, built up into a mound behind it where the hill is lower, easing back to the hill within 15 m behind the face and 3 m outside its sides.
+2. **Lining:** the bore in short pieces bent round the road's curve, a kerbed walkway each side, a slab under the road so nothing shows beneath it, and a rough outer shell where the hill over it is thin:
+   - **Rock:** light jointed wall panels 1.25 m wide over a dark plinth up to 3 m, grey shotcrete above, stained by seepage and soot towards the crown; an SOS niche with a lit blue sign and an orange cabinet every 150 m, past the first 20 m.
+   - **Masonry:** coursed stone in 0.34 m courses of 30–60 cm blocks, buff and grey with the odd rusty one, dark mortar joints, soot at the crown and damp and moss at the foot; a refuge niche every 50 m; past the first 40 m from each portal the vault goes bare, the stone walls carrying a rough cut-rock vault.
 3. **Lamps:** a line of fittings along the crown's shoulder every 12 m, white LED in rock tunnels and sodium amber in masonry ones, and twice as close over the first 40 m in from each portal (the entrance zone).
-4. **The ground holed:** the near ground (the 2 m and 4 m tiles) leaves out its triangles over the bore near each portal where the hill is lower than the crown, so the opening is open; the lining and the headwall close what's left. Farther tiles draw the hill whole.
+4. **The ground holed:** the near ground (the 2 m and 4 m tiles) leaves out its triangles over the bore only across each portal's face, where the ground steps from the road up to the face's top, so the opening is open; the lining and the headwall close what's left. Farther tiles draw the hill whole.
+6. **Rock:** the tunnel's rock, the cuttings' walls and the ground's cliffs share one rock, projected from all three sides so it never stretches on a steep face.
 5. **No roadside furniture** inside: no snow poles, parapets, walls, hedges, lamp posts, kilometre stones or banners; the trees and scatter over the hill stand on the hill.
 
 ### Light
 
-- **Inside, the sun and the sky go:** a surface in the bore gets the daylight that reaches in at the portals, falling from full at the portal to nothing over about 30 m for the sky's fill and 8 m for the sun, and the lamps' light beside it, brightest under each fitting.
+- **Inside, the sun and the sky go:** a surface in the bore gets the daylight that reaches in at the portals, falling from full at the portal to nothing over about 30 m for the sky's fill and 8 m for the sun, and the lamps' light beside it, a pool under each fitting and a glint in the glossy panels, each fitting.
 - **Exposure follows the eye** going in and coming out: it opens up towards the lamps' level over about 1.5 s riding in and closes down over about 0.6 s riding out, as eyes adapt (eased from where the camera is, not from the picture, so it never pumps).
 - The daylight reaching in is the sky's at that hour and weather; at night the lamps are all there is.
 
@@ -101,8 +105,10 @@ Status: observed
 - [Mac] [iPhone] [iPad] Given a road with a tunnel through a hill, when its heights are built, then the road runs on from the ground at its portals under its grade cap rather than over the hill. test `tunnels.rs#a_tunnels_road_runs_under_the_hill_from_its_portals`
 - [Mac] [iPhone] [iPad] Given a tunnel's portals, when the ground is built, then the cutting narrows to a notch within the headwall's wings over the last 30 m. test `tunnels.rs#the_cutting_narrows_to_a_notch_at_each_portal`
 - [Mac] [iPhone] [iPad] Given a route through a tunnel, when it's built, then it knows where the tunnel starts and ends in route metres, either way round. test `tunnels.rs#a_route_knows_where_its_tunnels_are`
-- [Mac] [iPhone] [iPad] Given a tunnel, when its near tiles are built, then the ground over the bore is holed at the portals where the hill is below the crown and whole everywhere else. test `tunnels.rs#the_ground_is_holed_only_at_the_portals`
-- [Mac] [iPhone] [iPad] Given a tunnel, when its near tiles are built, then it has a portal of its style at each end facing out, lining pieces end to end along it and lamps along its crown, closer over the entrance zones. test `tunnels.rs#a_tunnel_is_lined_lit_and_framed_by_its_portals`
+- [Mac] [iPhone] [iPad] Given a tunnel, when its near tiles are built, then the ground over the bore is holed only across the portals' faces and whole everywhere else. test `tunnels.rs#the_ground_is_holed_only_at_the_portals`
+- [Mac] [iPhone] [iPad] Given a tunnel, when its near tiles are built, then it has a portal of its style at each end facing out (a rock one with its crown reaching the face's top), lining pieces end to end along it with an SOS niche every 150 m in rock, and lamps along its crown, closer over the entrance zones. test `tunnels.rs#a_tunnel_is_lined_lit_and_framed_by_its_portals`
+- [Mac] [iPhone] [iPad] Given a tunnel's portals, when the ground is built, then it meets each face's top over the portal, cut down or built up, and keeps the hill's own height away from it. test `tunnels.rs#the_ground_meets_each_portal_faces_top`
+- [Mac] [iPhone] [iPad] Given an old masonry tunnel, when its near tiles are built, then it is lined in stone at its ends with refuges every 50 m and a bare rock vault between. test `tunnels.rs#an_old_bore_is_lined_at_its_ends_with_refuges_and_bare_rock_between`
 - [Mac] [iPhone] [iPad] Given a tunnel on a pass road, when its scenery is built, then no snow pole, parapet, wall, lamp post or marker stands in it. test `tunnels.rs#no_roadside_scenery_stands_in_a_tunnel`
 - [Mac] [iPhone] [iPad] Given the portal, lining and lamp files, when they're checked, then each has its levels and stays in its category's budget. test `assets.rs#the_tunnel_models_pass_their_checks`
 - [Mac] [iPhone] [iPad] Given the camera near a tunnel, when the light is gathered, then the bore's segments and lamps near it are handed to the shaders, the daylight falls from the portal inward and the lamps are closer at the entrances. test `tunnel_light.rs#daylight_falls_off_into_the_bore_and_the_lamps_take_over`
@@ -156,6 +162,7 @@ Status: observed
 - Design and ground: `ride-engine/crates/world/src/tunnel.rs`, `ride-engine/crates/world/src/design.rs`, `ride-engine/crates/world/src/road_builder.rs`, `ride-engine/crates/world/src/road_alignment.rs`, `ride-engine/crates/world/src/world_map.rs`, `ride-engine/crates/world/src/road_fit.rs`, `ride-engine/crates/world/src/route.rs`
 - Tiles: `ride-engine/crates/meshes/src/tunnels.rs`, `ride-engine/crates/meshes/src/place/tunnels.rs`, `ride-engine/crates/meshes/src/tiles.rs`, `ride-engine/crates/meshes/src/minimap.rs`
 - Light and culling: `ride-engine/crates/render/src/tunnel_light.rs`, `ride-engine/crates/render/src/frame.rs`, `ride-engine/crates/render/src/shaders/common.wgsl`, `ride-engine/crates/ride_core/src/tunnels.rs`
+- Surfaces: `ride-engine/crates/render/src/shaders/tunnel.wgsl`, `ride-engine/crates/render/src/shaders/terrain.wgsl`, `ride-engine/crates/render/src/mesh.rs`
 - Cameras: `ride-engine/crates/ride_core/src/live/camera.rs`
 - Island tool: `ride-engine/crates/island/src/tunnels.rs`
 - Level: `ride-engine/crates/level/src/roads.rs`, `ride-engine/crates/meshes/src/baked/mod.rs`

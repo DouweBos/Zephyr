@@ -7,10 +7,13 @@ use crate::scenery::{place, SceneryKind as K, TileScenery};
 use crate::simd::{v3, M4, V3};
 use crate::tiles::TileKey;
 use crate::World;
-use world::tunnel::PORTAL_SETBACK_M;
+use world::tunnel::{FACE_BENCH_M, PORTAL_SETBACK_M};
 
 /// The clear half width the portal and lining models are built to; a bore's own stretches them across.
 pub const MODEL_HALF_M: f64 = 5.0;
+/// The rock face's crown (`tunnelPortal-2`) and its height as modelled, from its bench up.
+pub const CROWN_VARIANT: usize = 2;
+pub const CROWN_MODEL_M: f64 = 2.8;
 /// How far into the portal's body the lining begins, metres from its face.
 pub const LINING_INSET_M: f64 = 3.0;
 /// A lining segment's length, and its overlap onto the next.
@@ -50,6 +53,14 @@ pub fn tunnels(key: TileKey, w: &World, out: &mut TileScenery) {
             let mut m = place(p.x, p.y, p.elevation, (p.heading + turn) as f32, 1.0);
             m.cols[2] *= across;
             out.place(K::TunnelPortal, style, m);
+            // A rock face's crown, stretched from its bench up to the hill.
+            if style == 0 {
+                let top = w.map.portal_face_top(b.road, t, turn == 0.0);
+                let mut crown = m;
+                crown.cols[1] *= ((top - FACE_BENCH_M) / CROWN_MODEL_M) as f32;
+                crown.cols[3].y += FACE_BENCH_M as f32;
+                out.place(K::TunnelPortal, CROWN_VARIANT, crown);
+            }
         }
         // The lining, from inside one portal's body to inside the other's.
         let (from, to) = (t.start_m - PORTAL_SETBACK_M + LINING_INSET_M, t.end_m + PORTAL_SETBACK_M - LINING_INSET_M);
@@ -69,7 +80,7 @@ pub fn tunnels(key: TileKey, w: &World, out: &mut TileScenery) {
                 (right(heading) * across).extend(0.0),
                 mid.extend(1.0),
             );
-            out.place(K::TunnelLining, style, m);
+            out.place(K::TunnelLining, lining_variant(t, m0, m1), m);
         }
         for metres in lamps(t.start_m, t.end_m) {
             let p = point(road, metres);
@@ -83,6 +94,28 @@ pub fn tunnels(key: TileKey, w: &World, out: &mut TileScenery) {
                 out.place(K::TunnelLamp, style, m);
             }
         }
+    }
+}
+
+/// Emergency niches: an SOS station every 150 m of a modern bore, a refuge every 50 m of an old one, none in the
+/// entrance zones.
+pub const SOS_SPACING_M: f64 = 150.0;
+pub const REFUGE_SPACING_M: f64 = 50.0;
+
+/// The lining variant for the segment from `m0` to `m1` along the road: 0 and 1 the styles' own, 2 a modern bore's SOS
+/// niche, 3 an old one's refuge, 4 an old one's masonry walls under the bare rock, past its lined entrance zones.
+pub fn lining_variant(t: &world::tunnel::Tunnel, m0: f64, m1: f64) -> usize {
+    let style = t.style.index();
+    let mid = (m0 + m1) / 2.0;
+    let spacing = if style == 0 { SOS_SPACING_M } else { REFUGE_SPACING_M };
+    let (a, b) = (m0 - t.start_m, m1 - t.start_m);
+    let niche = (a / spacing).floor() != (b / spacing).floor() && t.depth(mid) > ENTRANCE_ZONE_M / 2.0;
+    match (style, niche) {
+        (0, true) => 2,
+        (_, true) => 3,
+        (0, false) => 0,
+        _ if t.depth(mid) > ENTRANCE_ZONE_M => 4,
+        _ => 1,
     }
 }
 

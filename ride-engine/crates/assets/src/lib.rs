@@ -332,12 +332,16 @@ pub const MODELLED: &[&str] = &[
     "models/props/start_line_road",
     "models/props/start_line_track",
     "models/props/stone_wall",
+    "models/props/tunnel_crown_rock",
     "models/props/tunnel_lamp_led",
     "models/props/tunnel_lamp_sodium",
     "models/props/tunnel_lining_masonry",
     "models/props/tunnel_lining_rock",
+    "models/props/tunnel_niche_refuge",
+    "models/props/tunnel_niche_sos",
     "models/props/tunnel_portal_masonry",
     "models/props/tunnel_portal_rock",
+    "models/props/tunnel_vault_bare",
     "models/props/windmill_sails",
 ];
 

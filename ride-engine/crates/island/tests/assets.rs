@@ -233,7 +233,7 @@ fn the_tunnel_models_pass_their_checks() {
     let world = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../world");
     let catalog = Catalog::new(&world);
     let tunnel: Vec<_> = catalog.assets.iter().filter(|a| a.id.starts_with("props/tunnel_")).collect();
-    assert_eq!(tunnel.len(), 6, "{:?}", tunnel.iter().map(|a| &a.id).collect::<Vec<_>>());
+    assert_eq!(tunnel.len(), 10, "{:?}", tunnel.iter().map(|a| &a.id).collect::<Vec<_>>());
     for a in tunnel {
         assert_eq!(names(&a.levels), ["near", "mid", "far"], "{}", a.id);
         let errors: Vec<_> = check(a).into_iter().filter(|f| f.error).collect();

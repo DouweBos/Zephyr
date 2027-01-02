@@ -84,9 +84,21 @@ fn a_tunnel_is_lined_lit_and_framed_by_its_portals() {
     let w = world();
     let b = &meshes::tunnels::bores(w)[0];
     let all = placed(w);
-    let portals: Vec<_> = all.iter().filter(|i| i.kind == K::TunnelPortal).collect();
+    let portals: Vec<_> = all.iter().filter(|i| i.kind == K::TunnelPortal && i.variant == 0).collect();
     assert_eq!(portals.len(), 2);
-    assert!(portals.iter().all(|p| p.variant == 0));
+    // Over each rock face its crown, stretched from the bench to the face's top as the hill there has it.
+    let crowns: Vec<_> = all.iter().filter(|i| i.kind == K::TunnelPortal && i.variant == 2).collect();
+    assert_eq!(crowns.len(), 2);
+    let tops = [w.map.portal_face_top(b.road, &b.tunnel, true), w.map.portal_face_top(b.road, &b.tunnel, false)];
+    for c in &crowns {
+        let o = c.transform.cols[3];
+        let face = portals.iter().map(|p| p.transform.cols[3]).min_by(|a, q| {
+            let d = |v: &meshes::simd::V4| (v.x - o.x).hypot(v.z - o.z);
+            d(a).total_cmp(&d(q))
+        });
+        let reach = (o.y - face.unwrap().y + c.transform.cols[1].y * meshes::place::tunnels::CROWN_MODEL_M as f32) as f64;
+        assert!(tops.iter().any(|t| (reach - t).abs() < 0.05), "a crown reaching {reach:.1} m for faces {tops:?}");
+    }
     for p in &portals {
         // Each faces out of the hill: its +x (into the bore) points at the tunnel's middle.
         let o = p.transform.cols[3];
@@ -98,12 +110,33 @@ fn a_tunnel_is_lined_lit_and_framed_by_its_portals() {
         let along = (ahead.0 - near.0, ahead.1 - near.1);
         assert!(into.x as f64 * along.0 - into.z as f64 * along.1 > 0.0, "a portal faces into the hill");
     }
-    let lining = all.iter().filter(|i| i.kind == K::TunnelLining).count();
+    let lining: Vec<_> = all.iter().filter(|i| i.kind == K::TunnelLining).collect();
     let expected = (b.tunnel.length_m() / 2.5).ceil() as usize;
-    assert!(lining.abs_diff(expected) <= 2, "{lining} lining pieces for {expected}");
+    assert!(lining.len().abs_diff(expected) <= 2, "{} lining pieces for {expected}", lining.len());
+    // A modern bore's lining, an SOS niche every 150 m.
+    assert!(lining.iter().all(|i| i.variant == 0 || i.variant == 2));
+    let niches = lining.iter().filter(|i| i.variant == 2).count();
+    let spacing = meshes::place::tunnels::SOS_SPACING_M;
+    assert!(niches.abs_diff((b.tunnel.length_m() / spacing) as usize) <= 1, "{niches} SOS niches");
     let lamps: Vec<f64> = meshes::place::tunnels::lamps(b.tunnel.start_m, b.tunnel.end_m);
     assert_eq!(all.iter().filter(|i| i.kind == K::TunnelLamp).count(), lamps.len() * 2);
     assert!((lamps[1] - lamps[0] - 6.0).abs() < 1e-6 && lamps.windows(2).any(|w| (w[1] - w[0] - 12.0).abs() < 1e-6));
+}
+
+#[test]
+fn an_old_bore_is_lined_at_its_ends_with_refuges_and_bare_rock_between() {
+    use meshes::place::tunnels::lining_variant;
+    let b = &meshes::tunnels::bores(world())[0];
+    let mut t = b.tunnel.clone();
+    t.style = world::tunnel::TunnelStyle::Masonry;
+    let (s, e) = (t.start_m, t.end_m);
+    assert_eq!(lining_variant(&t, s + 10.0, s + 12.5), 1);
+    assert_eq!(lining_variant(&t, e - 12.5, e - 10.0), 1);
+    assert_eq!(lining_variant(&t, s + 101.0, s + 103.5), 4);
+    assert_eq!(lining_variant(&t, s + 99.0, s + 101.5), 3);
+    t.style = world::tunnel::TunnelStyle::Rock;
+    assert_eq!(lining_variant(&t, s + 149.0, s + 151.5), 2);
+    assert_eq!(lining_variant(&t, s + 101.0, s + 103.5), 0);
 }
 
 #[test]
