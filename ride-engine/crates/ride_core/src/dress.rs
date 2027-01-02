@@ -21,7 +21,7 @@ pub struct LookJson {
     pub rims: u8,
     pub tan_walls: bool,
     pub hair_style: u8,
-    /// The frame ridden: 0 Allround, 1 Ascent, 2 Gale (the renderer's `frame`, `frame_climb`, `frame_aero`).
+    /// The frame ridden: 0 Allround, 1 Ascent, 2 Gale, 3 Gravel (the renderer's `frame`, `frame_climb`, `frame_aero`, `frame_gravel`).
     #[serde(default)]
     pub frame_model: u8,
 }

@@ -16,6 +16,7 @@ export const GarageShopItem = z.object({
   name: z.string(),
   kind: z.string(),
   model: z.string(),
+  tyres: z.enum(["road", "gravel"]).optional(),
   cdaDelta: z.number().optional(),
   kg: z.number().optional(),
   aeroStars: z.number().optional(),

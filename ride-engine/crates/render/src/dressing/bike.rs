@@ -54,13 +54,17 @@ const PARTS: [(usize, &[&str]); 6] =
 const PEDAL: Vec3 = Vec3::new(0.0, -0.053, -0.08);
 const FADES: [[f32; 3]; 3] = [[0.02, 0.02, 0.025], [0.95, 0.95, 0.94], [0.06, 0.08, 0.14]];
 
-/// The frame model files by `Look::frame_model`: the Allround, the Ascent's round tubes, the Gale's deep aero tubes.
-const FRAMES: [&str; 3] = ["frame", "frame_climb", "frame_aero"];
+/// The frame model files by `Look::frame_model`: the Allround, the Ascent's round tubes, the Gale's deep aero tubes,
+/// the gravel frame's compact round tubes.
+const FRAMES: [&str; 4] = ["frame", "frame_climb", "frame_aero", "frame_gravel"];
+/// The gravel frame rides its own wheels, 40 mm knobbed tyres on shallow rims, whatever rims the look picked.
+const GRAVEL_FRAME: u8 = 3;
 
 /// The file a bike part is drawn from: the frame by model, the wheels by rim depth, falling back to the standard part.
 fn part_file(library: &assets::Library, name: &str, rims: u32, frame_model: u8) -> String {
     let variant = match name {
         "frame" => FRAMES.get(frame_model as usize).copied().unwrap_or("frame").to_string(),
+        _ if name.starts_with("wheel") && frame_model == GRAVEL_FRAME => format!("{name}_gravel"),
         _ if name.starts_with("wheel") && rims != 50 => format!("{name}_{rims}"),
         _ => name.to_string(),
     };
@@ -257,6 +261,8 @@ mod tests {
         assert_eq!(part_file(&library, "frame", 50, 2), "generated/bike/frame_aero.glb");
         assert_eq!(part_file(&library, "frame", 50, 9), "generated/bike/frame.glb", "an unknown model rides the Allround");
         assert_eq!(part_file(&library, "wheel_rear", 80, 2), "generated/bike/wheel_rear_80.glb");
+        assert_eq!(part_file(&library, "frame", 50, 3), "generated/bike/frame_gravel.glb");
+        assert_eq!(part_file(&library, "wheel_front", 80, 3), "generated/bike/wheel_front_gravel.glb", "the gravel frame's own wheels");
         assert_eq!(part_file(&library, "crank", 30, 1), "generated/bike/crank.glb");
     }
 }

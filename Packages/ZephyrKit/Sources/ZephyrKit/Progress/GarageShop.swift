@@ -49,6 +49,8 @@ nonisolated public struct GarageShop: Codable, Hashable, Sendable {
     public let kind: String
     /// What the world draws: a frame model number, a wheelset's rims (`shallow`, `mid`, `deep`), a kit's `design.<case>`.
     public let model: String
+    /// A frame's tyres, `gravel` for the gravel frame's wide ones; nil: road tyres.
+    public let tyres: String?
     public let cdaDelta: Double?
     public let kg: Double?
     public let aeroStars: Double?
@@ -58,13 +60,14 @@ nonisolated public struct GarageShop: Codable, Hashable, Sendable {
     public let owned: Bool
     public let stage: Stage?
 
-    public init(id: String, slot: Slot, name: String, kind: String, model: String, cdaDelta: Double? = nil, kg: Double? = nil,
-                aeroStars: Double? = nil, weightStars: Double? = nil, price: Int, level: Int, owned: Bool, stage: Stage? = nil) {
+    public init(id: String, slot: Slot, name: String, kind: String, model: String, tyres: String? = nil, cdaDelta: Double? = nil,
+                kg: Double? = nil, aeroStars: Double? = nil, weightStars: Double? = nil, price: Int, level: Int, owned: Bool, stage: Stage? = nil) {
       self.id = id
       self.slot = slot
       self.name = name
       self.kind = kind
       self.model = model
+      self.tyres = tyres
       self.cdaDelta = cdaDelta
       self.kg = kg
       self.aeroStars = aeroStars
@@ -123,7 +126,7 @@ nonisolated public struct GarageShop: Codable, Hashable, Sendable {
   public func rideBike(_ look: RiderLook) -> RideBike? {
     guard let (frame, wheels) = ridden(look) else { return nil }
     return RideBike(frame: frame.id, wheels: wheels.id, cdaDelta: (frame.cdaDelta ?? 0) + (wheels.cdaDelta ?? 0),
-                    kg: (frame.kg ?? 0) + (wheels.kg ?? 0))
+                    kg: (frame.kg ?? 0) + (wheels.kg ?? 0), tyres: frame.tyres ?? "road")
   }
 
   /// Why an item can't be bought now, or nil when it can.
@@ -141,12 +144,15 @@ nonisolated public struct RideBike: Codable, Hashable, Sendable {
   public let wheels: String
   public let cdaDelta: Double
   public let kg: Double
+  /// The ride engine's `Tyres`: `road` or `gravel`.
+  public let tyres: String
 
-  public init(frame: String, wheels: String, cdaDelta: Double, kg: Double) {
+  public init(frame: String, wheels: String, cdaDelta: Double, kg: Double, tyres: String = "road") {
     self.frame = frame
     self.wheels = wheels
     self.cdaDelta = cdaDelta
     self.kg = kg
+    self.tyres = tyres
   }
 
   /// The claim an uploaded ride makes; the server keeps it only for items the rider owns.
@@ -165,6 +171,8 @@ extension GarageShop {
       Item(id: "gale", slot: .frame, name: "Gale", kind: "Aero", model: "2", cdaDelta: -0.009, kg: 6.9, aeroStars: 4,
            weightStars: 1.5, price: 40_000, level: 10, owned: true,
            stage: Stage(number: 3, of: 5, km: 212, nextKm: 300, next: "−0.001 m² CdA")),
+      Item(id: "gravel", slot: .frame, name: "Gravel", kind: "Gravel", model: "3", tyres: "gravel", cdaDelta: 0.02, kg: 7.6,
+           aeroStars: 1, weightStars: 1, price: 20_000, level: 3, owned: false),
       Item(id: "alloy30", slot: .wheels, name: "Alloy 30", kind: "Training", model: "shallow", cdaDelta: 0.003, kg: 1.85,
            aeroStars: 1, weightStars: 1.5, price: 0, level: 1, owned: true),
       Item(id: "carbon50", slot: .wheels, name: "Carbon 50", kind: "All-round", model: "mid", cdaDelta: 0, kg: 1.5, aeroStars: 2.5,

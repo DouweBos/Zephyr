@@ -202,7 +202,7 @@ public struct RiderLook: Codable, Hashable, Sendable {
   public var wornGloves: Paint { gloves ?? .black }
 
   /// The frame model the world draws (the ride engine's: 0 Allround, 1 Ascent, 2 Gale).
-  public var frameModel: Int { ["ascent": 1, "gale": 2][bike ?? ""] ?? 0 }
+  public var frameModel: Int { ["ascent": 1, "gale": 2, "gravel": 3][bike ?? ""] ?? 0 }
 
   /// The style the rider's hair is drawn in: the one chosen, or the body's own.
   public var wornHairStyle: HairStyle { hairStyle ?? build.hairStyle }

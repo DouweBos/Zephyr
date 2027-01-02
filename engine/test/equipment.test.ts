@@ -65,6 +65,16 @@ describe("Equipment", () => {
     }
   });
 
+  it("theGravelFrameIsSoldWithItsTyres", () => {
+    const shop = garageShop([], [], t0);
+    const gravel = shop.items.find((i) => i.id === "gravel")!;
+    expect([gravel.slot, gravel.kind, gravel.model, gravel.tyres, gravel.owned]).toEqual(["frame", "Gravel", "3", "gravel", false]);
+    expect([gravel.price, gravel.level, gravel.cdaDelta, gravel.kg]).toEqual([20_000, 3, 0.02, 7.6]);
+    // Slower and heavier than any road frame: its stars sit at the bottom of both ranges.
+    expect([gravel.aeroStars, gravel.weightStars]).toEqual([1, 1]);
+    expect(shop.items.filter((i) => i.id !== "gravel").every((i) => i.tyres === undefined)).toBe(true);
+  });
+
   it("dropsComeFromZephyrRidesDistanceAndClimbingLessSpending", () => {
     const rides = [ride("a", t0, 30, 300), ride("b", t0 + DAY, 10, 0, { source: "strava", sport: "ride" })];
     expect(rideDrops(rides[0]!)).toBe(30 * 20 + 300 * 2);

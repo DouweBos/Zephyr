@@ -5,7 +5,8 @@
 # pedal and shoe (on each of the app's shoes).
 #
 #   blender -b -P tools/make_bike.py
-#   blender -b -P tools/make_bike.py -- frames   (only frame_climb and frame_aero, the Garage's other frames)
+#   blender -b -P tools/make_bike.py -- frames   (only frame_climb, frame_aero and frame_gravel, the Garage's other frames)
+#   blender -b -P tools/make_bike.py -- gravel   (only the gravel frame and its wheels)
 import math
 import os
 import sys
@@ -148,6 +149,8 @@ def box(name, centre, size, mat, bevel=0.003):
     for v in bm.verts:
         v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) + centre
     obj = finish(name, bm, mat)
+    if bevel <= 0:
+        return obj
     mod = obj.modifiers.new("bevel", "BEVEL")
     mod.width = bevel
     mod.segments = 3
@@ -205,14 +208,18 @@ def fuse(objs, name, voxel=0.0018, keep=0.12):
 
 
 def frame(style="standard"):
-    """The frame shell: the standard aero-ish frame, the Ascent's slim round tubes ("climb") or the Gale's deep,
-    truncated aero tubes ("aero")."""
-    climb, aero = style == "climb", style == "aero"
+    """The frame shell: the standard aero-ish frame, the Ascent's slim round tubes ("climb"), the Gale's deep,
+    truncated aero tubes ("aero") or the gravel frame's round tubes, steeply sloping top tube and wide stays ("gravel")."""
+    gravel = style == "gravel"
+    climb, aero = style == "climb" or gravel, style == "aero"
+    # Where the top tube meets the seat tube: well down it on the gravel frame's compact cluster.
+    cluster = SEAT + (Vector((0, -0.075, -0.022)) if gravel else Vector((0, 0, 0)))
+    girth = 1.12 if gravel else 1.0
 
     def tube(name, points, size, round_size=None, **kw):
         """A frame tube: round and slim on the climbing frame, deeper and flatter-sided on the aero one."""
         if climb and round_size is not None:
-            return sweep(name, points, round_size, "bike_paint", power=2.0, **kw)
+            return sweep(name, points, lambda t: tuple(v * girth for v in round_size(t)), "bike_paint", power=2.0, **kw)
         if aero:
             return sweep(name, points, lambda t: (size(t)[0] * 0.85, size(t)[1] * 1.4), "bike_paint", power=3.4, **kw)
         return sweep(name, points, size, "bike_paint", **kw)
@@ -227,7 +234,7 @@ def frame(style="standard"):
     parts.append(tube("down", [B(down_foot), B(BB.lerp(HEAD_BOTTOM, 0.5)), B(HEAD_BOTTOM + Vector((0, 0.01, 0.012)))],
                       lambda t: (0.03 - 0.004 * t, 0.042 - 0.007 * t), lambda t: (0.021 - 0.003 * t, 0.021 - 0.003 * t)))
     # Top tube, sloping, slimming toward the seat.
-    parts.append(tube("top", [B(HEAD_TOP + Vector((0, -0.028, 0.012))), B(HEAD_TOP.lerp(SEAT, 0.5) + Vector((0, -0.004, 0))), B(SEAT + Vector((0, 0.005, 0.004)))],
+    parts.append(tube("top", [B(HEAD_TOP + Vector((0, -0.028, 0.012))), B(HEAD_TOP.lerp(cluster, 0.5) + Vector((0, -0.004, 0))), B(cluster + Vector((0, 0.005, 0.004)))],
                       lambda t: (0.022 - 0.004 * t, 0.03 - 0.007 * t), lambda t: (0.016 - 0.002 * t, 0.016 - 0.002 * t)))
     if climb:
         # A straight round seat tube, bottom bracket to the top tube.
@@ -240,9 +247,10 @@ def frame(style="standard"):
     parts.append(sweep("bb", [A(-0.044, BB.y, BB.z), A(0.044, BB.y, BB.z)], lambda t: (0.024, 0.024), "bike_paint",
                        ref=Vector((0, 0, 1))))
     for side in (-1, 1):
-        dropout = Vector((side * 0.064, REAR.y, REAR.z))
-        # Seat stays: dropped well below the top tube, or meeting it on the climbing frame.
-        stay_top = SEAT + Vector((side * 0.014, -0.065, 0.006)) if not climb else SEAT + Vector((side * 0.013, -0.012, 0.012))
+        # Wider on the gravel frame, for its 40 mm tyres.
+        dropout = Vector((side * (0.07 if gravel else 0.064), REAR.y, REAR.z))
+        # Seat stays: dropped well below the top tube, or meeting it on the climbing and gravel frames.
+        stay_top = SEAT + Vector((side * 0.014, -0.065, 0.006)) if not climb else cluster + Vector((side * 0.013, -0.012, 0.012))
         parts.append(tube("stay", [B(stay_top), B(stay_top.lerp(dropout, 0.5) + Vector((side * 0.012, 0, 0))), B(dropout + Vector((0, 0.012, -0.004)))],
                           lambda t: (0.0105 - 0.002 * t, 0.017 - 0.004 * t), lambda t: (0.0075 - 0.0015 * t, 0.0075 - 0.0015 * t)))
         # Chain stays, deep at the bottom bracket.
@@ -251,7 +259,7 @@ def frame(style="standard"):
         parts.append(box("dropout", B(dropout), (0.008, 0.03, 0.03), "bike_paint", 0.004))
         # Fork blades, deep and bladed, bowing forward to the axle; slim and round on the climbing frame.
         crown = HEAD_BOTTOM + Vector((side * 0.043, -0.03, -0.006))
-        tip = Vector((side * 0.05, FRONT.y, FRONT.z))
+        tip = Vector((side * (0.058 if gravel else 0.05), FRONT.y, FRONT.z))
         parts.append(tube("fork", [B(crown), B(crown.lerp(tip, 0.5) + Vector((0, 0, -0.012))), B(tip)],
                           lambda t: (0.014 - 0.004 * t, 0.03 - 0.012 * t), lambda t: (0.011 - 0.003 * t, 0.014 - 0.004 * t)))
     parts.append(box("crown", B(HEAD_BOTTOM + Vector((0, -0.024, -0.004))), (0.105 if not climb else 0.098, 0.05, 0.03), "bike_paint", 0.012))
@@ -368,18 +376,32 @@ def apply_transform(obj):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
-def wheel(rear, depth=50):
+def wheel(rear, depth=50, gravel=False):
+    """A wheel: a carbon rim `depth` mm deep with a 28 mm tyre, or the gravel frame's 25 mm rim on a knobbed 40 mm tyre,
+    the same height overall so the bike sits where the road bike does."""
     objs = []
-    tyre_r = WHEEL - 0.0145
-    # A carbon rim `depth` mm deep (the 50 mm profile stretched from the tyre bed), wide at the tyre, rounded at the spokes.
+    # The tyre's half width and half height; the rim's bed drops by the extra height.
+    half_w, half_h = (0.0195, 0.019) if gravel else (0.0138, 0.0145)
+    tyre_r = WHEEL - half_h
+    bed = RIM_BED - 2 * (half_h - 0.0145)
+    scale = 1.35 if gravel else 1.0
+    # The 50 mm profile stretched from the tyre bed, wide at the tyre, rounded at the spokes.
     rim = [(0.0128, 0.3135), (0.0138, 0.303), (0.0135, 0.29), (0.0124, 0.278), (0.0098, 0.268), (0.0052, 0.2625),
            (0.0, 0.2612), (-0.0052, 0.2625), (-0.0098, 0.268), (-0.0124, 0.278), (-0.0135, 0.29), (-0.0138, 0.303),
            (-0.0128, 0.3135), (-0.009, 0.3155), (0.009, 0.3155)]
-    rim = [(x, RIM_BED - (RIM_BED - r) * depth / 50) for x, r in rim]
+    rim = [(x * scale, bed - (RIM_BED - r) * depth / 50) for x, r in rim]
     objs.append(revolve("rim", rim, "bike_rim", segments=128))
-    # 28 mm tyre.
-    tyre = [(0.0138 * math.cos(a), tyre_r + 0.0145 * math.sin(a)) for a in [2 * math.pi * k / 20 for k in range(20)]]
+    tyre = [(half_w * math.cos(a), tyre_r + half_h * math.sin(a)) for a in [2 * math.pi * k / 20 for k in range(20)]]
     objs.append(revolve("tyre", tyre, "bike_tyre", segments=128))
+    if gravel:
+        # Knobs: a file down the crown and staggered rows on either shoulder.
+        for k in range(60):
+            for x, lift in ((0.0, 0.0), (0.0115 if k % 2 else -0.0115, -0.005)):
+                # Built at the top of the wheel, then turned round the axle.
+                knob = box("knob", Vector((x, WHEEL + lift - 0.0008, 0)), (0.007, 0.003, 0.0055), "bike_tyre", 0)
+                knob.rotation_euler = (2 * math.pi * k / 60, 0, 0)
+                apply_transform(knob)
+                objs.append(knob)
     # Hub, flanges and 24 bladed spokes, alternating sides.
     objs.append(sweep("hub", [A(-0.05, 0, 0), A(0.05, 0, 0)], lambda t: (0.016 + 0.004 * math.sin(t * math.pi),) * 2, "bike_carbon",
                       ref=Vector((0, 0, 1)), samples=8, sides=20, power=2.0))
@@ -391,7 +413,7 @@ def wheel(rear, depth=50):
         out = Vector((0, math.cos(a), math.sin(a)))
         tangent = Vector((0, -math.sin(a), math.cos(a)))
         hub = Vector((side * 0.03, 0, 0)) + out * 0.026
-        rim_end = out * (RIM_BED - (RIM_BED - 0.264) * depth / 50)
+        rim_end = out * (bed - (RIM_BED - 0.264) * depth / 50)
         objs.append(sweep("spoke", [hub, rim_end], lambda t: (0.0011, 0.0024), "bike_metal", ref=tangent, samples=1, sides=6))
     # Disc rotor on the left with a six-arm spider.
     objs.append(disc("rotor", -0.046, 0.066, 0.08, 0.0018, "bike_rotor", segments=72))
@@ -404,7 +426,8 @@ def wheel(rear, depth=50):
         for i in range(11):
             r = 0.058 - i * 0.0034
             objs.append(disc("cog", 0.024 + i * 0.0036, 0.016, r, 0.0018, "bike_metal", teeth=int(r * 600), depth=0.0022))
-    return join(objs, ("wheel_rear" if rear else "wheel_front") + ("" if depth == 50 else "_%d" % depth))
+    suffix = "_gravel" if gravel else "" if depth == 50 else "_%d" % depth
+    return join(objs, ("wheel_rear" if rear else "wheel_front") + suffix)
 
 
 def crank():
@@ -510,11 +533,17 @@ def export(objs, name):
 def main():
     os.makedirs(OUT, exist_ok=True)
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    # The Garage's other frames (the Ascent and the Gale); `-- frames` writes only these.
-    for style, name in (("climb", "frame_climb"), ("aero", "frame_aero")):
+    # The Garage's other frames (the Ascent, the Gale and the gravel frame); `-- frames` writes only these.
+    styles = (("gravel", "frame_gravel"),) if "gravel" in args else (("climb", "frame_climb"), ("aero", "frame_aero"), ("gravel", "frame_gravel"))
+    for style, name in styles:
         clear()
-        export(frame(style) + cockpit() + saddle_and_post() + bottle(0.05 if style == "climb" else 0.068) + drivetrain(), name)
-    if "frames" in args:
+        export(frame(style) + cockpit() + saddle_and_post() + bottle(0.068 if style == "aero" else 0.05) + drivetrain(), name)
+    # The gravel frame's own wheels, which dressing/bike.rs picks for it whatever the rims.
+    if "frames" not in args:
+        for rear in (False, True):
+            clear()
+            export([wheel(rear, 25, gravel=True)], "wheel_%s_gravel" % ("rear" if rear else "front"))
+    if "frames" in args or "gravel" in args:
         return
     clear()
     export(frame() + cockpit() + saddle_and_post() + bottle() + drivetrain(), "frame")

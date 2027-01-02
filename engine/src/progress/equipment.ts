@@ -19,8 +19,10 @@ export interface EquipmentSpec {
   name: string;
   /** "Climbing", "Aero", "All-round" or, for kit, "Kit design". */
   kind: string;
-  /** What the world draws: a frame model (0 Allround, 1 Ascent, 2 Gale), a wheelset's rims, a kit's design key. */
+  /** What the world draws: a frame model (0 Allround, 1 Ascent, 2 Gale, 3 Gravel), a wheelset's rims, a kit's design key. */
   model: string;
+  /** A frame's tyres: the gravel frame's wide ones roll easier on gravel and harder on asphalt; absent: road tyres. */
+  tyres?: "road" | "gravel";
   /** Drag area against the standard bike, m², and mass, kg; kit has neither. */
   cdaDelta?: number;
   kg?: number;
@@ -41,6 +43,10 @@ export const EQUIPMENT: readonly EquipmentSpec[] = [
   {
     id: "gale", slot: "frame", name: "Gale", kind: "Aero", model: "2", cdaDelta: -0.008, kg: 6.9, price: 40_000, level: 10,
     stages: { km: STAGE_KM, cdaEach: 0.001 },
+  },
+  // The ride engine's Tyres::Gravel Crr (spec/engine/ride-simulation.md); 40 mm tyres and a taller front add drag.
+  {
+    id: "gravel", slot: "frame", name: "Gravel", kind: "Gravel", model: "3", cdaDelta: 0.02, kg: 7.6, tyres: "gravel", price: 20_000, level: 3,
   },
   { id: "alloy30", slot: "wheels", name: "Alloy 30", kind: "Training", model: "shallow", cdaDelta: 0.003, kg: 1.85, price: 0, level: 1 },
   { id: "carbon50", slot: "wheels", name: "Carbon 50", kind: "All-round", model: "mid", cdaDelta: 0, kg: 1.5, price: 0, level: 1 },
@@ -145,6 +151,7 @@ export interface ShopItem {
   name: string;
   kind: string;
   model: string;
+  tyres?: "road" | "gravel";
   cdaDelta?: number;
   kg?: number;
   aeroStars?: number;
@@ -178,6 +185,7 @@ export function garageShop(activities: readonly Activity[], purchases: readonly 
   const items = EQUIPMENT.map((spec): ShopItem => {
     const owned = ownedAt(spec.id, purchases, now);
     const item: ShopItem = { id: spec.id, slot: spec.slot, name: spec.name, kind: spec.kind, model: spec.model, price: spec.price, level: spec.level, owned };
+    if (spec.tyres) item.tyres = spec.tyres;
     if (spec.slot === "kit") return item;
     const stage = spec.stages && owned ? stageFor(spec.stages, km.get(spec.id) ?? 0) : undefined;
     const numbers = stagedNumbers(spec, stage?.number ?? 1);

@@ -20,7 +20,7 @@ extension ZephyrRideSession {
             "worldReady": worldReady
         ]
         if let feel = json(feel) { setup["feel"] = feel }
-        setup["bike"] = bike.map { ["cdaDelta": $0.cdaDelta, "kg": $0.kg] }
+        setup["bike"] = bike.map { ["cdaDelta": $0.cdaDelta, "kg": $0.kg, "tyres": $0.tyres] }
         if let template { setup["workout"] = workout(template, session: session) }
         // Outside an event Aeolia's other riders ride round you; a pacer start begins in that pacer's group.
         if event == nil {
