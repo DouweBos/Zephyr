@@ -173,11 +173,10 @@ impl<'a> Shaper<'a> {
         }
         let wander = 1.0 + 0.28 * noise::fbm(x / 650.0, y / 650.0, 3, seed.wrapping_add(3));
         for ridge in self.ridges {
-            if ridge.line.is_far(x, y, ridge.reach()) {
+            if ridge.line.is_far(x, y, ridge.drawn()) {
                 continue;
             }
-            let (d, segment, t) = ridge.line.nearest(x, y);
-            let crest = ridge.crest(segment, t);
+            let (d, crest) = ridge.at(x, y);
             let cone = crest - ridge.slope * d * wander / 1000.0;
             if cone <= h - 60.0 {
                 continue;

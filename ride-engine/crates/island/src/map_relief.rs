@@ -45,10 +45,69 @@ fn rotate(d: (f64, f64), degrees: f64) -> (f64, f64) {
     (d.0 * c - d.1 * s, d.0 * s + d.1 * c)
 }
 
+fn unit(d: (f64, f64)) -> (f64, f64) {
+    let l = d.0.hypot(d.1).max(1e-9);
+    (d.0 / l, d.1 / l)
+}
+
+/// A spur's crest from `start` heading `out`, turning toward `fall` as it descends and wandering a little, so it
+/// curves rather than running as a rod; its height falls from `top` to `foot` a little faster toward its nose, so it
+/// stands proud of the flank it runs down.
+fn course(start: (f64, f64), out: (f64, f64), fall: (f64, f64), length: f64, top: f64, foot: f64, seed: i64) -> Vec<P3> {
+    let steps = 8;
+    let mut p = start;
+    let mut line = vec![(p.0, p.1, top)];
+    for k in 1..=steps {
+        let u = k as f64 / steps as f64;
+        let toward = u.powf(0.8);
+        let heading = unit((out.0 + (fall.0 - out.0) * toward, out.1 + (fall.1 - out.1) * toward));
+        let heading = rotate(heading, fractal(seed, u * length * 1000.0, 1500.0, 400.0) * 18.0);
+        p = (p.0 + heading.0 * length / steps as f64, p.1 + heading.1 * length / steps as f64);
+        line.push((p.0, p.1, top - (top - foot) * u.powf(1.2)));
+    }
+    line
+}
+
+/// A line corner-cut into arcs (Chaikin's, three rounds, the ends kept), then a point every 100 m (twelve at least): the distance to a
+/// polyline creases along the bisector inside every bend, which the shaper draws as a straight gully down the flank.
+fn arcs(line: &[P3]) -> Vec<P3> {
+    let mut p = line.to_vec();
+    for _ in 0..3 {
+        if p.len() < 3 {
+            break;
+        }
+        let mix = |a: P3, b: P3, t: f64| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t);
+        let mut out = vec![p[0]];
+        for w in p.windows(2) {
+            out.push(mix(w[0], w[1], 0.25));
+            out.push(mix(w[0], w[1], 0.75));
+        }
+        out.push(*p.last().unwrap());
+        p = out;
+    }
+    let total: f64 = p.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
+    let step = total / (total / 0.1).ceil().max(12.0);
+    let mut out = vec![p[0]];
+    let mut next = step;
+    let mut s0 = 0.0;
+    for w in p.windows(2) {
+        let l = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        while next <= s0 + l && next < total - step * 0.5 {
+            let t = (next - s0) / l.max(1e-12);
+            out.push((w[0].0 + (w[1].0 - w[0].0) * t, w[0].1 + (w[1].1 - w[0].1) * t, w[0].2 + (w[1].2 - w[0].2) * t));
+            next += step;
+        }
+        s0 += l;
+    }
+    out.push(*p.last().unwrap());
+    out
+}
+
 fn ridge_row(name: &str, slope: f64, line: &[P3]) -> Json {
+    let line = &arcs(line);
     let r = |v: f64, k: f64| (v * k).round() / k;
     let pts = line.iter().map(|p| Json::numbers(&[r(p.0, 1e4), r(p.1, 1e4), r(p.2, 1.0)])).collect();
-    Json::object(vec![("name", Json::str(name)), ("slope", Json::num(slope.round())), ("line", Json::array(pts))])
+    Json::object(vec![("name", Json::str(name)), ("slope", Json::num(slope.round())), ("line", Json::array(pts)), ("whole", Json::bool(true))])
 }
 
 fn taken(doc: &Json, key: &str, name: &str) -> bool {
@@ -109,6 +168,7 @@ pub fn range(a: &Json, doc: &mut Json) -> R<()> {
     let spurs = int(a, "spurs", c)?.map(|v| v as usize).unwrap_or(((length / 1.2).round() as usize).max(1));
     let spur_length = num(a, "spurLength").unwrap_or((length * 0.25).clamp(0.5, 1.5));
     let mut n = 0;
+    let middle = length / 2.0;
     for (side, shift) in [(1.0, 0.25), (-1.0, -0.25)] {
         for k in 0..spurs {
             let at = (length * (k as f64 + 0.5 + shift) / spurs as f64).clamp(length * 0.08, length * 0.92);
@@ -116,16 +176,26 @@ pub fn range(a: &Json, doc: &mut Json) -> R<()> {
             let (root, (dx, dy)) = (crest[i].1, direction(&crest, i));
             n += 1;
             let r = |o: u64| hash(seed, 100 + o, n as i64);
-            let out = rotate((-dy * side, dx * side), r(0) * 35.0);
+            let normal = (-dy * side, dx * side);
+            // The fall line: square off the crest in its middle, fanning out along it toward its ends.
+            let fan = (at - middle) / middle;
+            let fall = unit((normal.0 + dx * fan * 0.9, normal.1 + dy * fan * 0.9));
             let len = spur_length * (0.85 + 0.35 * r(1));
-            let kink = rotate(out, r(2) * 20.0);
-            let mid = (root.0 + kink.0 * len * 0.5, root.1 + kink.1 * len * 0.5, root.2 * 0.72);
-            let tip = (mid.0 + out.0 * len * 0.5, mid.1 + out.1 * len * 0.5, (root.2 * 0.38).max(30.0));
-            let spur = [(root.0, root.1, root.2 - 10.0), mid, tip];
+            let spur = course((root.0, root.1), rotate(normal, r(0) * 30.0), fall, len, root.2 - 10.0, (root.2 * 0.38).max(30.0), seed + 200 + n as i64);
             rows.push(ridge_row(&format!("{name} spur {n}"), slope * 1.15, &spur));
-            let fork = rotate(out, if r(3) > 0.0 { 50.0 } else { -50.0 } + r(4) * 15.0);
-            let branch = [(mid.0, mid.1, mid.2 - 10.0), (mid.0 + fork.0 * len * 0.45, mid.1 + fork.1 * len * 0.45, (mid.2 * 0.5).max(25.0))];
-            rows.push(ridge_row(&format!("{name} spur {n}a"), slope * 1.3, &branch));
+            // A branch or two off its flanks, angled down and curving back toward the fall line, so the gullies
+            // between spurs fork round them.
+            let branches = if len > 1.0 && r(5) > -0.2 { 2 } else { 1 };
+            for b in 0..branches {
+                let u = if branches == 1 { 0.4 + 0.15 * r(6) } else { [0.3, 0.6][b] + 0.08 * r(6 + b as u64) };
+                let j = ((spur.len() - 1) as f64 * u).round() as usize;
+                let from = spur[j];
+                let ahead = unit((spur[j + 1].0 - from.0, spur[j + 1].1 - from.1));
+                let turn = if (r(3) > 0.0) == (b == 0) { 1.0 } else { -1.0 };
+                let off = rotate(ahead, turn * (40.0 + 20.0 * r(4 + b as u64).abs()));
+                let twig = course((from.0, from.1), off, fall, len * (0.4 + 0.15 * r(8 + b as u64)), from.2 - 10.0, (from.2 * 0.45).max(25.0), seed + 300 + 2 * n as i64 + b as i64);
+                rows.push(ridge_row(&format!("{name} spur {n}{}", ["a", "b"][b]), slope * 1.3, &twig));
+            }
         }
     }
     for row in rows {

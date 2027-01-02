@@ -136,6 +136,9 @@ pub struct Ridge {
     pub name: String,
     pub slope: f64,
     pub line: Vec<Vec<f64>>,
+    /// `"whole"`: its flanks drawn as far as their wander carries them, so none stops in a straight step where other
+    /// ground holds it up; off, as older ridges are, keeps their ground exact.
+    pub whole: bool,
 }
 
 #[derive(Clone, Debug)]

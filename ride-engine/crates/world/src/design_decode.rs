@@ -290,7 +290,12 @@ impl AeoliaDesign {
             default: region(get(v, "default", "design")?, "default")?,
             regions: list(v, "regions", region)?,
             ridges: list(v, "ridges", |r, at| {
-                Ok(Ridge { name: string(get(r, "name", at)?, at)?, slope: num(get(r, "slope", at)?, at)?, line: points(get(r, "line", at)?, at)? })
+                Ok(Ridge {
+                    name: string(get(r, "name", at)?, at)?,
+                    slope: num(get(r, "slope", at)?, at)?,
+                    line: points(get(r, "line", at)?, at)?,
+                    whole: opt(r, "whole").map(|b| b.as_bool().ok_or(format!("{at}: whole is true or false"))).transpose()?.unwrap_or(false),
+                })
             })?,
             flats: list(v, "flats", |f, at| {
                 Ok(Flat {

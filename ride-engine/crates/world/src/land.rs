@@ -75,6 +75,7 @@ pub struct Ridge {
     pub line: Polyline,
     pub crests: Vec<f64>,
     pub slope: f64,
+    pub whole: bool,
 }
 
 impl Ridge {
@@ -82,9 +83,36 @@ impl Ridge {
     pub fn reach(&self) -> f64 {
         self.crests.iter().copied().reduce(smax).unwrap_or(0.0) / self.slope * 1000.0
     }
+    /// How far from its line it's drawn: its reach, or for a whole ridge as far as the flanks' wander (down to 72% of
+    /// their slope) carries them.
+    pub fn drawn(&self) -> f64 {
+        if self.whole { self.reach() / 0.72 } else { self.reach() }
+    }
     pub fn crest(&self, segment: usize, t: f64) -> f64 {
         let c = &self.crests;
         c[segment] + (c[(c.len() - 1).min(segment + 1)] - c[segment]) * t
+    }
+    /// The distance to its line, metres, and its crest there. A whole ridge's crest is the average of the crests its
+    /// nearby segments give, weighted down over 60 m past the nearest: inside a bend, where the nearest segment
+    /// changes, the crest it gives jumps along a falling spur, which drew a straight step down the flank.
+    pub fn at(&self, x: f64, y: f64) -> (f64, f64) {
+        let (d, segment, t) = self.line.nearest(x, y);
+        if !self.whole {
+            return (d, self.crest(segment, t));
+        }
+        const BLEND: f64 = 60.0;
+        let p = &self.line.points;
+        let (mut w_sum, mut c_sum) = (0.0, 0.0);
+        for i in 0..p.len().saturating_sub(1).max(1) {
+            let k = (i + 1).min(p.len() - 1);
+            let (di, ti) = crate::shapes::segment(x, y, p[i], p[k]);
+            if di - d < 6.0 * BLEND {
+                let w = (-(di - d) / BLEND).exp();
+                w_sum += w;
+                c_sum += w * self.crest(i, ti);
+            }
+        }
+        (d, c_sum / w_sum)
     }
 }
 
@@ -231,7 +259,7 @@ impl AeoliaLand {
         let ridges = design
             .ridges
             .iter()
-            .map(|r| Ridge { line: km_line(&r.line), crests: r.line.iter().map(|q| q[2]).collect(), slope: r.slope })
+            .map(|r| Ridge { line: km_line(&r.line), crests: r.line.iter().map(|q| q[2]).collect(), slope: r.slope, whole: r.whole })
             .collect();
         let Waters { waters, lakes } = Waters::new(&design.rivers, &design.lakes);
         let clearings = design.clearings.iter().map(|c| (c[0] * 1000.0, c[1] * 1000.0, c[2] * 1000.0)).collect();

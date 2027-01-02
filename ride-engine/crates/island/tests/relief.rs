@@ -18,13 +18,13 @@ fn ground(e: &Editor) -> std::sync::Arc<world::AeoliaLand> {
     island::ground::land(&e.document, &island::editor::decode(&e.document).unwrap())
 }
 
-/// Rises and falls of over 15 m along a line beside the crest, 100 m at a time.
-fn bumps(e: &Editor, from: (f64, f64), to: (f64, f64)) -> usize {
+/// Rises and falls of over `by` metres along a line beside the crest, 100 m at a time.
+fn bumps(e: &Editor, from: (f64, f64), to: (f64, f64), by: f64) -> usize {
     let land = ground(e);
     let h: Vec<f64> = (0..=80).map(|k| k as f64 / 80.0).map(|t| land.height((from.0 + (to.0 - from.0) * t) * 1000.0, (from.1 + (to.1 - from.1) * t) * 1000.0)).collect();
     let (mut turns, mut rising, mut last) = (0, true, h[0]);
     for &v in &h[1..] {
-        if (rising && v < last - 15.0) || (!rising && v > last + 15.0) {
+        if (rising && v < last - by) || (!rising && v > last + by) {
             turns += 1;
             rising = !rising;
         }
@@ -42,8 +42,10 @@ fn a_range_has_spurs_and_gullies_where_a_ridge_is_a_rod() {
     let mut range = open();
     range.apply(&edit("add-range", &format!(r#"{{"name": "Spine", "line": {CREST}, "slope": 260, "seed": 3}}"#))).unwrap();
     let ridges: Vec<Value> = range.document.to_serde()["ridges"].as_array().unwrap().clone();
-    // One spur a side per 1.2 km of crest, each with a branch.
-    assert_eq!(ridges.len(), 1 + 2 * 2 * 7, "{}", ridges.len());
+    // One spur a side per 1.2 km of crest, each with a branch or two.
+    let spurs = ridges.iter().filter(|r| r["name"].as_str().unwrap().chars().last().unwrap().is_ascii_digit()).count();
+    assert_eq!(spurs, 2 * 7);
+    assert!(ridges.len() > 1 + 2 * 2 * 7, "{}", ridges.len());
     assert_eq!(ridges[1]["name"], "Spine spur 1");
     assert_eq!(ridges[2]["name"], "Spine spur 1a");
     for spur in &ridges[1..] {
@@ -54,10 +56,63 @@ fn a_range_has_spurs_and_gullies_where_a_ridge_is_a_rod() {
     // The crest wanders and peaks rather than running as drawn.
     let crest = ridges[0]["line"].as_array().unwrap();
     assert!(crest.len() > 10 && crest.iter().any(|p| p[2].as_f64().unwrap() > 610.0));
-    // A kilometre off the crest, the rod's flank is smooth and the range's crosses spurs and gullies.
-    let (a, b) = ((-3.5, -2.2), (3.5, -1.7));
-    let (r, g) = (bumps(&rod, a, b), bumps(&range, a, b));
-    assert!(g >= r + 4, "rod {r}, range {g}");
+    // A kilometre off the crest, the rod's flank only wobbles and the range's crosses spurs and gullies, rising and
+    // falling 60 m or more (100–300 m).
+    let legs = [((-3.5, -1.8), (0.0, -0.5)), ((0.0, -0.5), (3.5, -1.5))];
+    let (r, g) = (legs.iter().map(|(a, b)| bumps(&rod, *a, *b, 60.0)).sum::<usize>(), legs.iter().map(|(a, b)| bumps(&range, *a, *b, 60.0)).sum::<usize>());
+    assert!(r <= 1 && g >= 4, "rod {r}, range {g}");
+}
+
+type P = (f64, f64, f64);
+
+fn line(r: &Value) -> Vec<P> {
+    r["line"].as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap(), p[2].as_f64().unwrap())).collect()
+}
+
+fn heading(a: P, b: P) -> f64 {
+    (b.1 - a.1).atan2(b.0 - a.0).to_degrees()
+}
+
+fn turn(a: f64, b: f64) -> f64 {
+    ((b - a + 540.0) % 360.0 - 180.0).abs()
+}
+
+#[test]
+fn a_ranges_spurs_curve_taper_and_branch_and_its_flanks_never_step() {
+    let mut range = open();
+    range.apply(&edit("add-range", &format!(r#"{{"name": "Spine", "line": {CREST}, "slope": 260, "seed": 3}}"#))).unwrap();
+    let doc = range.document.to_serde();
+    let ridges = doc["ridges"].as_array().unwrap();
+    // Every line bends in gentle arcs, none kinked, and is drawn whole.
+    for r in ridges {
+        let l = line(r);
+        let sharpest = l.windows(3).map(|w| turn(heading(w[0], w[1]), heading(w[1], w[2]))).fold(0.0, f64::max);
+        assert!(sharpest < 15.0 && r["whole"] == true, "{} turns {sharpest:.0}° at a point", r["name"]);
+    }
+    let spurs: Vec<&Value> = ridges[1..].iter().filter(|r| r["name"].as_str().unwrap().chars().last().unwrap().is_ascii_digit()).collect();
+    // Spurs curve: most turn over 8° from their first reach to their last.
+    let curved = spurs.iter().filter(|r| {
+        let l = line(r);
+        let n = l.len();
+        turn(heading(l[0], l[n / 4]), heading(l[n * 3 / 4], l[n - 1])) > 8.0
+    });
+    assert!(curved.count() * 2 >= spurs.len(), "few spurs curve");
+    // They fall all the way to a nose at about 40% of the crest, standing at about 70% halfway.
+    for r in &spurs {
+        let l = line(r);
+        let (top, mid, foot) = (l[0].2, l[l.len() / 2].2, l[l.len() - 1].2);
+        assert!(l.windows(2).all(|w| w[1].2 <= w[0].2) && (0.6..0.85).contains(&(mid / top)) && foot / top < 0.45, "{}: {top:.0} → {mid:.0} → {foot:.0} m", r["name"]);
+    }
+    // Some longer spurs carry two branches, so the gullies between them fork.
+    assert!(ridges.iter().any(|r| r["name"].as_str().unwrap().ends_with('b')));
+    // Along the flanks, 20 m at a time, the ground never jumps as a step would (the crest a bend's two segments gave
+    // stepped 30–70 m down spurs).
+    let land = ground(&range);
+    for y in [-2.4, -1.8, 1.9, 2.5] {
+        let h: Vec<f64> = (0..=350).map(|k| -3.5 + k as f64 * 0.02).map(|x| land.height(x * 1000.0, y * 1000.0)).collect();
+        let jump = h.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f64::max);
+        assert!(jump < 15.0, "a {jump:.0} m step in 20 m at y {y}");
+    }
 }
 
 #[test]
