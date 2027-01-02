@@ -126,6 +126,7 @@ fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
     let l = [-0.6f64, 0.55, 0.6];
     let ln = (l[0] * l[0] + l[1] * l[1] + l[2] * l[2]).sqrt();
     let light = [l[0] / ln, l[1] / ln, l[2] / ln];
+    let tint = crate::render_climate::Tint::new(&p.design);
     canvas.pixels.par_chunks_mut(w).enumerate().for_each(|(row, line)| {
         // Row 0 is the image's top.
         let y = view.max_y - (row as f64 + 0.5) * mpp;
@@ -140,6 +141,9 @@ fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
                 _ => {
                     let (biome, forest) = p.cover(x, y);
                     let mut c = biome_color(biome);
+                    if let Some(t) = &tint {
+                        c = t.at(c, biome, x, y);
+                    }
                     c = mix(c, woods, forest.min(1.0) * 0.6);
                     c = mix(c, rock, smooth(900.0, 1150.0, g) * 0.7);
                     c = mix(c, snow, smooth(1200.0, 1350.0, g));

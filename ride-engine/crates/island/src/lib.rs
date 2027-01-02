@@ -38,6 +38,7 @@ pub mod queries;
 pub mod rebake;
 pub mod sectors;
 pub mod render;
+pub mod render_climate;
 mod river_apply;
 mod river_checks;
 pub mod river_edit;
