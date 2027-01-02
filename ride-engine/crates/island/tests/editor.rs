@@ -376,6 +376,8 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         map("set-lock", r#"{"coast": [2, 5], "real": "Golden Gate"}"#),
         map("roughen-coast", r#"{"from": 3, "to": 9, "amplitude": 200, "seed": 4}"#),
         map("grow-regions", r#"{"rules": [{"region": "X", "minHeight": 200, "aspect": "ne"}], "margin": 1}"#),
+        map("add-range", r#"{"name": "Hills", "line": [[0, 0, 300], [3, 1, 400]], "spurs": 2, "seed": 2}"#),
+        map("escarpment", r#"{"name": "Table", "line": [[0, 0], [3, 0]], "height": 200, "biome": "heath"}"#),
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();
     let table: BTreeSet<&str> = commands::all().iter().filter(|c| c.kind == Kind::Edit).map(|c| c.name.as_str()).collect();

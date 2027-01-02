@@ -11,7 +11,7 @@ pub struct MapEdit {
 }
 
 /// The map edits built so far, in the table's order.
-pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions"];
+pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "escarpment"];
 
 pub fn commands() -> Vec<Command> {
     use Kind::Edit as E;
@@ -42,7 +42,7 @@ pub fn commands() -> Vec<Command> {
             p("cell", Number, "Grid metres (100 if unset)."),
             p("smooth", Integer, "Passes of majority smoothing so borders don't fray (2 if unset)."),
         ]),
-        command("add-ridge", E, "Add a ridge as hill country: a crest polyline with noise along it, peaks and side spurs branching off it (gullies between), as several ridges in the design; not a single cone.", vec![
+        command("add-range", E, "Add a range of hill country: a crest polyline with noise along it, peaks and side spurs branching off it (gullies between), as several ridges in the design; not a single cone.", vec![
             req("name", String, "A unique name; spurs are named after it."),
             req("line", Path, "The main crest, [[x, y, crest m], …] km."),
             p("slope", Number, "How steeply its flanks fall, metres a km (300 if unset)."),
