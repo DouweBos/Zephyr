@@ -44,37 +44,39 @@ extension AppSession {
         let before = training.revision
         switch command {
         case .easeNextDays:
-            guard await training.ask(.ease) != nil else { return refusal() }
+            guard let applied = await training.ask(.ease) else { return refusal() }
             let changes = training.lastChanges
-            return done(changes.isEmpty ? "Eased the next days." : changes.joined(separator: " "), before: before)
+            return done(changes.isEmpty ? "Eased the next days." : changes.joined(separator: " "), applied, before: before)
         case .rideIndoors(let id):
             guard let session = training.session(id: id) else { return missing(id) }
-            guard await training.ask(.swap(sessionID: id, option: SwapOption.indoor.id, reason: "Asked to ride indoors")) != nil
+            guard let applied = await training.ask(.swap(sessionID: id, option: SwapOption.indoor.id, reason: "Asked to ride indoors"))
             else { return refusal() }
-            return done("\(SessionReview.name(of: session)) goes indoors.", before: before, link: .session(id: id))
+            return done("\(SessionReview.name(of: session)) goes indoors.", applied, before: before, link: .session(id: id))
         case .shuffle(let id):
             guard let session = training.session(id: id) else { return missing(id) }
-            guard let next = await training.shuffle(session) else { return refusal("Nothing similar fits that day.") }
-            return done("Swapped \(SessionReview.name(of: session)) for \(next.name).", before: before, link: .session(id: id))
+            guard let applied = await training.ask(.anotherLikeThis(sessionID: session.id)),
+                  let next = applied.workoutId.flatMap({ WorkoutLibrary.template(id: $0) })
+            else { return refusal("Nothing similar fits that day.") }
+            return done("Swapped \(SessionReview.name(of: session)) for \(next.name).", applied, before: before, link: .session(id: id))
         case .swapWorkout(let id, let templateID):
             guard let session = training.session(id: id) else { return missing(id) }
             guard let template = WorkoutLibrary.template(id: templateID) else { return .refused("There's no workout by that id.") }
             guard let applied = await training.swap(session, for: template) else { return refusal() }
-            return done("\(template.name) replaces \(SessionReview.name(of: session)).", before: before, link: .session(id: id),
+            return done("\(template.name) replaces \(SessionReview.name(of: session)).", applied, before: before, link: .session(id: id),
                         warnings: applied.warnings)
         case .skip(let id, _):
             guard let session = training.session(id: id) else { return missing(id) }
-            guard await training.skip(session) != nil else { return refusal() }
-            return done("Skipped \(SessionReview.name(of: session)).", before: before, link: .session(id: id))
+            guard let applied = await training.skip(session) else { return refusal() }
+            return done("Skipped \(SessionReview.name(of: session)).", applied, before: before, link: .session(id: id))
         case .move(let id, let day, _):
             guard let session = training.session(id: id) else { return missing(id) }
-            guard await training.move(session, to: day) != nil else { return refusal() }
-            return done("Moved \(SessionReview.name(of: session)) to \(day.formatted(.dateTime.weekday(.wide))).", before: before,
+            guard let applied = await training.move(session, to: day) else { return refusal() }
+            return done("Moved \(SessionReview.name(of: session)) to \(day.formatted(.dateTime.weekday(.wide))).", applied, before: before,
                         link: .session(id: id))
         case .schedule(let templateID, let day):
             guard let template = WorkoutLibrary.template(id: templateID) else { return .refused("There's no workout by that id.") }
             guard let applied = await training.schedule(template, on: day) else { return refusal() }
-            return done("\(template.name) is on \(day.formatted(.dateTime.weekday(.wide).day().month())).", before: before,
+            return done("\(template.name) is on \(day.formatted(.dateTime.weekday(.wide).day().month())).", applied, before: before,
                         link: applied.sessionId.map { .session(id: $0) }, warnings: applied.warnings)
         case .undo(let revision):
             guard await training.undo(revision: revision) != nil else { return refusal() }
@@ -97,9 +99,11 @@ extension AppSession {
         .refused(reason ?? training.lastRefusal ?? "Zephyr didn't change the plan.")
     }
 
-    /// Undo names the revision the change made; the backend puts back what it touched.
-    private func done(_ summary: String, before: Int, link: ZephyrLink? = nil, warnings: [String] = []) -> PlanCommandOutcome {
-        let made = training.revision
+    /// Undo names the revision the change's own answer made, not the store's latest: another change (the launch's, a
+    /// refresh's) may land while this one's follow-up loads, and undoing that would leave this one standing.
+    private func done(_ summary: String, _ applied: PlanOpAnswer.Applied, before: Int, link: ZephyrLink? = nil,
+                      warnings: [String] = []) -> PlanCommandOutcome {
+        let made = applied.plan.revision
         return .done(summary: summary, link: link, warnings: warnings, undo: made > before ? .undo(revision: made) : nil)
     }
 
