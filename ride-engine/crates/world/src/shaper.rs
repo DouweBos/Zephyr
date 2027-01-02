@@ -107,7 +107,7 @@ impl<'a> Shaper<'a> {
                     half: b.width * 500.0,
                 })
                 .collect(),
-            walls: land.design.basins.iter().filter_map(crate::basin_walls::Walls::new).collect(),
+            walls: land.design.basins.iter().filter_map(|b| crate::basin_walls::Walls::new(b, &land.design.basins)).collect(),
         }
     }
 

@@ -76,6 +76,7 @@ pub fn commands() -> Vec<Command> {
             p("hanging", Integer, "Hanging valleys, small U-valleys whose floors end high on the walls, 0 to 6 (2 if unset)."),
             p("kind", one_of(&["cliff", "beach", "flat"]), "Its shores' kind (cliff if unset)."),
             p("height", Number, "A cliffed shore's height at the water, metres, the walls rising from it (20 if unset)."),
+            p("shores", Number, "How far either side of the mouth the open coast is roughened into headlands and coves, km, 0 to 15 (6 if unset; 0 leaves it)."),
             p("islet", String, "Carve into this islet's coast rather than the main one."),
             p("seed", Integer, "The noise's seed (1 if unset)."),
         ]),

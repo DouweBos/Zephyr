@@ -178,9 +178,11 @@ fn a_fjords_walls_rise_straight_from_the_water_into_high_ground_that_blends_out(
             let smooth: Vec<f64> = (0..60usize).map(|k| ray[k.saturating_sub(1)..=k + 1].iter().sum::<f64>() / ray[k.saturating_sub(1)..=k + 1].len() as f64).collect();
             let dip = (1..60).map(|k| smooth[..k].iter().copied().fold(f64::MIN, f64::max).min(smooth[k..].iter().copied().fold(f64::MIN, f64::max)) - smooth[k]).fold(0.0, f64::max);
             assert!(dip < 12.0, "a {dip:.0} m trough behind the wall at {share} {side}");
-            // The high ground falls back to the land's own over kilometres, never in a step.
+            // The high ground falls back to the land's own over kilometres, never in a step (near the mouth it comes
+            // down toward the open coast sooner).
             let steepest = (80..400).map(|k| ray[k - 10] - ray[k]).fold(f64::MIN, f64::max);
-            assert!(steepest < 90.0 && ray[400] < 0.35 * top && ray[60] > 0.75 * top && ray[100] > 0.6 * top, "at {share} {side}: falls {steepest:.0} m in 250 m; {:.0} m at 1.5 km, {:.0} at 2.5, {:.0} at 10", ray[60], ray[100], ray[400]);
+            let held = if share < 0.3 { 0.45 } else { 0.6 };
+            assert!(steepest < 90.0 && ray[400] < 0.35 * top && ray[60] > 0.75 * top && ray[100] > held * top, "at {share} {side}: falls {steepest:.0} m in 250 m; {:.0} m at 1.5 km, {:.0} at 2.5, {:.0} at 10", ray[60], ray[100], ray[400]);
         }
     }
     assert!(seen >= 6, "{seen} clear rays");
@@ -217,5 +219,54 @@ fn a_fjords_hanging_valleys_are_u_valleys_whose_floors_end_high_over_the_water()
         let half = v["width"].as_f64().unwrap() / 2.0;
         assert!((off(0.1) - mid).abs() < 25.0 && (off(-0.1) - mid).abs() < 25.0, "floor across {:.0} {mid:.0} {:.0}", off(-0.1), off(0.1));
         assert!(off(half) - mid > 120.0 && off(-half) - mid > 120.0, "sides {:.0} {:.0} over {mid:.0}", off(-half), off(half));
+    }
+}
+
+#[test]
+fn a_fjords_high_ground_has_no_crease_off_a_bend() {
+    let ground = land(&carved());
+    // Off the inside of the fjord's bend (south of the south arm) the nearest point of its line jumps from one reach
+    // to the other; the high ground there must not show it as a crease. Heights are averaged along each transect's
+    // cross line, so the land's own bumps even out while a crease, running straight, stays.
+    let h = |x: f64, y: f64| ground.height(x * 1000.0, y * 1000.0);
+    for y in [-4.5, -5.5, -6.5] {
+        let at = |x: f64| (-4..=4).map(|k| h(x, y + 0.08 * k as f64)).sum::<f64>() / 9.0;
+        let row: Vec<f64> = (0..=60).map(|i| at(3.4 + i as f64 * 0.05)).collect();
+        let bends: Vec<f64> = (2..59).map(|i| (row[i + 2] - 2.0 * row[i] + row[i - 2]).abs()).collect();
+        let mut sorted = bends.clone();
+        sorted.sort_by(f64::total_cmp);
+        let (worst, typical) = (sorted[sorted.len() - 1], sorted[sorted.len() / 2]);
+        assert!(worst < 3.0 * typical + 2.0, "at y {y}: the slope turns {worst:.1} m over 100 m, {typical:.1} typically");
+    }
+}
+
+#[test]
+fn a_fjords_high_ground_meets_the_open_coast_in_headlands_not_a_wall() {
+    let before = points(&square()["coast"]);
+    let e = carved();
+    let doc = e.document.to_serde();
+    let coast = points(&doc["coast"]);
+    let ground = land(&e);
+    let h = |p: (f64, f64)| ground.height(p.0 * 1000.0, p.1 * 1000.0);
+    let walls: Vec<f64> = doc["basins"][0]["walls"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    // The open coast either side of the mouth is worn into headlands and coves, off the straight line it ran.
+    let near: Vec<(f64, f64)> = coast.iter().copied().filter(|p| p.0 > 11.0 && (1.5..6.0).contains(&p.1.abs())).collect();
+    assert!(near.iter().map(|p| (p.0 - 12.0).abs()).fold(0.0, f64::max) > 0.15, "{near:?}");
+    assert!(before.len() < coast.len());
+    // Its corners are round: within 800 m of the mouth no turn of the coast is sharper than 50°.
+    let mouth = (12.0, 0.0);
+    let turn = (1..coast.len() - 1)
+        .filter(|&i| (coast[i].0 - mouth.0).hypot(coast[i].1 - mouth.1) < 1.6 && (coast[i].0 - mouth.0).abs() < 0.8)
+        .map(|i| {
+            let (a, b) = ((coast[i].0 - coast[i - 1].0, coast[i].1 - coast[i - 1].1), (coast[i + 1].0 - coast[i].0, coast[i + 1].1 - coast[i].1));
+            (a.0 * b.1 - a.1 * b.0).atan2(a.0 * b.0 + a.1 * b.1).abs().to_degrees()
+        })
+        .fold(0.0, f64::max);
+    assert!(turn < 50.0, "a corner turning {turn:.0}°");
+    // Along the open coast the high ground comes down over a km or more: 300 m in it stands well under the walls.
+    for y in [-5.0, -4.0, -3.0, 3.0, 4.0, 5.0] {
+        let x = coast.iter().filter(|p| p.0 > 10.0 && (p.1 - y).abs() < 0.5).map(|p| p.0).fold(12.0, f64::min);
+        let inland = h((x - 0.3, y));
+        assert!(inland < 0.5 * walls[0], "{inland:.0} m 300 m in from the coast at y {y}");
     }
 }

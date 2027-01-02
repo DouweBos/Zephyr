@@ -15,6 +15,8 @@ pub struct Walls {
     head: f64,
     reach: f64,
     valleys: Vec<Valley>,
+    /// Every basin's line and half width (its arms' too), to tell the fjord's own shores from the open coast's.
+    shores: Vec<(Polyline, f64)>,
 }
 
 struct Valley {
@@ -48,7 +50,7 @@ fn rise(height: f64) -> f64 {
 }
 
 impl Walls {
-    pub fn new(b: &Basin) -> Option<Self> {
+    pub fn new(b: &Basin, all: &[Basin]) -> Option<Self> {
         let [mouth, head, reach] = b.walls?;
         if b.line.len() < 2 {
             return None;
@@ -58,37 +60,55 @@ impl Walls {
             let line = km_line(&v.line);
             Valley { along: lengths(&line), line, half: v.width * 500.0, floor: v.floor }
         });
-        Some(Self { along: lengths(&line), line, half: b.width * 500.0, mouth, head, reach: reach.max(2.0) * 1000.0, valleys: valleys.collect() })
+        Some(Self { along: lengths(&line), line, half: b.width * 500.0, mouth, head, reach: reach.max(2.0) * 1000.0,
+            valleys: valleys.collect(),
+            shores: all.iter().filter(|o| o.line.len() >= 2).map(|o| (km_line(&o.line), o.width * 500.0)).collect(),
+        })
     }
 
-    /// The wall's height at a point, the shoulder it rises to, or none out of its reach.
+    /// The wall's height at a point, how far out from the line it lies (blended, so a bend's inside shows no crease),
+    /// or none out of its reach.
     fn top(&self, x: f64, y: f64) -> Option<(f64, f64)> {
         if self.line.is_far(x, y, self.half + self.reach) {
             return None;
         }
-        let (r, _) = place(&self.line, &self.along, x, y);
-        // How far along, blended over the line's nearby points, so a bend's inside sees no step where the nearest
-        // point jumps from one reach to another.
-        let (mut sum, mut weight) = (0.0, 0.0);
+        // How far along and how far out, blended over the line's nearby points, so neither steps nor creases where
+        // the nearest point jumps from one reach to another.
+        let (mut sum, mut out, mut weight) = (0.0, 0.0, 0.0);
         for (p, a) in self.line.points.iter().zip(&self.along) {
-            let w = 1.0 / ((p.x - x).powi(2) + (p.y - y).powi(2) + 1.0e6).powi(2);
+            let d2 = (p.x - x).powi(2) + (p.y - y).powi(2);
+            let w = 1.0 / (d2 + 1.0e6).powi(2);
             sum += w * a;
+            out += w * d2.sqrt();
             weight += w;
         }
-        let s = sum / weight / self.along.last().copied().unwrap_or(1.0).max(1.0);
+        let total = self.along.last().copied().unwrap_or(1.0).max(1.0);
+        let s = sum / weight / total;
         let wobble = noise::fbm(x / 2600.0, y / 2600.0, 3, 0xF70D);
-        Some((r, (self.mouth + (self.head - self.mouth) * smoothstep(0.0, 1.0, s)) * (1.0 + 0.12 * wobble)))
+        // Low at the mouth, so its corners come down to the sea as headlands rather than standing square.
+        let mouth = 0.3 + 0.7 * smoothstep(-300.0, 1800.0, s * total);
+        Some((out / weight, (self.mouth + (self.head - self.mouth) * smoothstep(0.0, 1.0, s)) * mouth * (1.0 + 0.12 * wobble)))
+    }
+
+    /// How far a point lies from the nearest of the fjord's own shores (its arms' too), metres, as their lines draw them.
+    fn own_shore(&self, x: f64, y: f64, d: f64) -> f64 {
+        self.shores.iter().filter(|(l, half)| !l.is_far(x, y, d + half + 2500.0)).map(|(l, half)| l.nearest(x, y).0 - half).fold(d + 2500.0, f64::min).max(d)
     }
 
     /// The ground `d` metres in from the shore: steepest at the water, rounding into the shoulder, then the high
-    /// ground falling back over the reach (its outer edge wandering) to the land's own.
+    /// ground falling back over the reach (its outer edge wandering) to the land's own. Toward the open coast it comes
+    /// down over 1–3 km instead, unevenly, so it meets the sea in headlands and bays rather than a wall.
     pub fn raise(&self, x: f64, y: f64, d: f64, ground: f64) -> f64 {
         let Some((r, top)) = self.top(x, y) else { return ground };
-        let across = (d / rise(top)).clamp(0.0, 1.0);
+        let own = self.own_shore(x, y, d);
+        let open = smoothstep(100.0, 2000.0, own - d);
+        let across = ((d + (own - d) * open) / rise(top)).clamp(0.0, 1.0);
         let wall = top * (1.0 - (1.0 - across) * (1.0 - across));
         let outer = self.half + self.reach * (0.75 + 0.35 * (noise::fbm(x / 5000.0, y / 5000.0, 2, 0xF70E) * 0.5 + 0.5));
-        let fade = 1.0 - smoothstep(self.half + rise(top) + 500.0, outer.max(self.half + rise(top) + 1500.0), r);
-        smooth_max(ground, wall * fade, 40.0)
+        let fade = 1.0 - smoothstep(self.half + rise(top) + 800.0, outer.max(self.half + rise(top) + 1800.0), r);
+        let slope = 1000.0 + 2000.0 * (noise::fbm(x / 2200.0, y / 2200.0, 3, 0xF70F) * 0.5 + 0.5);
+        let coast = 1.0 - open * (1.0 - smoothstep(0.0, slope, d));
+        smooth_max(ground, wall * fade * coast, 40.0)
     }
 
     /// Hanging valleys cut into the raised ground: small U-valleys whose floors break off where the wall falls below

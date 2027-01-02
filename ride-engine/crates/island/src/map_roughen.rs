@@ -119,7 +119,7 @@ fn pt(row: &Json) -> Pt {
     Pt { x: n(0).unwrap_or(0.0), y: n(1).unwrap_or(0.0), kind: a.get(2).and_then(Json::as_str).unwrap_or("beach").into(), height: n(3) }
 }
 
-fn anchored(row: &Json) -> bool {
+pub fn anchored(row: &Json) -> bool {
     point_flags(&row.to_serde()).locked || row.as_array().and_then(|a| a.get(2)).and_then(Json::as_str) == Some("dyke")
 }
 

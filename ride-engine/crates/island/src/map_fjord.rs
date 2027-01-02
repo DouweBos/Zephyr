@@ -5,7 +5,7 @@ use crate::edit::R;
 use crate::json::Json;
 use crate::lookup::{append, list};
 use crate::map_apply::{coast_path, coast_rows, ends, int, num, splice};
-use crate::map_roughen::{fractal, hash, row, self_crossing};
+use crate::map_roughen::{anchored, fractal, hash, row, self_crossing};
 
 /// A seeded number in 0..1.
 fn unit(seed: i64, salt: u64, n: usize) -> f64 {
@@ -58,7 +58,8 @@ pub fn check(a: &Json) -> R<()> {
     if path(a).is_none_or(|p| p.is_empty()) {
         return Err(format!("{c}: path is [[x, y], …] km, from the mouth to the head"));
     }
-    let ranges: [(&str, f64, f64, &str); 6] = [
+    let ranges: [(&str, f64, f64, &str); 7] = [
+        ("shores", 0.0, 15.0, "km"),
         ("width", 0.5, 2.0, "km"),
         ("walls", 100.0, 1500.0, "metres"),
         ("depth", 20.0, 600.0, "metres"),
@@ -175,6 +176,32 @@ fn arm(base: V, dir: V, length: f64, width: f64, first: V, head: V, joins: (V, V
     (out, line)
 }
 
+/// A coast corner worn round: point `i` and the fjord's shore points within 600 m of it (after it when `fjord_after`)
+/// replaced by an arc from the open coast, as far along it as 40% of the next point, up to 600 m, to the fjord's
+/// shore as far in. Returns the rows replaced, the arc and the arc's open-coast end.
+fn fillet(rows: &[Json], i: usize, fjord_after: bool) -> Option<(std::ops::RangeInclusive<usize>, Vec<Json>, V)> {
+    let n = rows.len();
+    let at = |k: usize| rows[k].numbers_of().map(|v| (v[0], v[1])).unwrap_or_default();
+    let m = at(i);
+    let open = at(if fjord_after { (i + n - 1) % n } else { (i + 1) % n });
+    let r = (len(sub(open, m)) * 0.4).min(0.6);
+    // The fjord's side: the first of its shore points at least as far from the corner.
+    let step = |k: usize| if fjord_after { i + k } else { i.wrapping_sub(k) };
+    let k = (1..40).find(|&k| step(k) < n && len(sub(at(step(k)), m)) >= r)?;
+    let span = if fjord_after { i..=i + k - 1 } else { i + 1 - k..=i };
+    if span.clone().any(|j| anchored(&rows[j])) {
+        return None;
+    }
+    let a = add(m, mul(norm(sub(open, m)), r));
+    let b = at(step(k));
+    let kind = rows[i].as_array().and_then(|v| v.get(2)).and_then(Json::as_str).unwrap_or("cliff").to_string();
+    let height = rows[i].as_array().and_then(|v| v.get(3)).and_then(Json::as_num);
+    // The arc ends short of the fjord's point, which stays.
+    let (p0, p2) = if fjord_after { (a, b) } else { (b, a) };
+    let arc = (0..8).map(|j| j as f64 / 8.0 + if fjord_after { 0.0 } else { 1.0 / 8.0 }).map(|t| add(add(mul(p0, (1.0 - t) * (1.0 - t)), mul(m, 2.0 * t * (1.0 - t))), mul(p2, t * t))).map(|p| row(p.0, p.1, &kind, height)).collect();
+    Some((span, arc, a))
+}
+
 fn rd(v: f64, k: f64) -> f64 {
     (v * k).round() / k
 }
@@ -285,7 +312,20 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let kind = a.str_at("kind").unwrap_or("cliff");
     // A low cliff at the water: the basin's walls rise from it.
     let height = Some(num(a, "height").unwrap_or(20.0));
-    let next = splice(&rows, from, to, new.iter().map(|p| row(p.0, p.1, kind, height)).collect());
+    let mut next = splice(&rows, from, to, new.iter().map(|p| row(p.0, p.1, kind, height)).collect());
+    // The mouth's corners are worn round, the later first so the earlier's index holds; each remembers its outer
+    // end, where the open coast's roughening starts.
+    let (i0, i1) = if from < to { (from, from + new.len() + 1) } else { (next.len() - 1, new.len()) };
+    let mut ends = [m0, m1];
+    let mut order = [(0, i0), (1, i1)];
+    order.sort_by_key(|o| std::cmp::Reverse(o.1));
+    for (e, i) in order {
+        if let Some((span, arc, outer)) = fillet(&next, i, e == 0) {
+            ends[e] = outer;
+            next.splice(span, arc);
+        }
+    }
+    let [m0, m1] = ends;
     if self_crossing(&next) {
         return Err(format!("{c}: the fjord would cross the coast or itself; straighten its path, narrow it or take fewer arms"));
     }
@@ -317,7 +357,8 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
         .collect();
     // The walls rise toward the head; each hanging valley's floor breaks off about halfway up them.
     let (low, high) = (walls * 0.75, walls * 1.15);
-    let wall_at = |s: f64| low + (high - low) * smooth(0.0, 1.0, s / length);
+    // As the shaper draws them, low at the mouth.
+    let wall_at = |s: f64| (low + (high - low) * smooth(0.0, 1.0, s / length)) * (0.3 + 0.7 * smooth(-0.3, 1.8, s));
     let hanging: Vec<Json> = valleys
         .iter()
         .enumerate()
@@ -349,6 +390,34 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     })?;
     for b in basins {
         append(b, "basins", doc)?;
+    }
+    // The open coast either side of the mouth is roughened in the coast's own character, so the high ground meets
+    // the sea in headlands and coves rather than along a straight cliff.
+    let reach = num(a, "shores").unwrap_or(6.0);
+    if reach > 0.0 {
+        let character = if kind == "cliff" || kind == "rocky" { "rocky" } else { "mixed" };
+        for (end, back) in [(m0, true), (m1, false)] {
+            let rows = coast_rows(doc, &cpath).to_vec();
+            let n = rows.len();
+            let pt = |i: usize| rows[i].numbers_of().map(|v| (v[0], v[1])).unwrap_or_default();
+            let Some(i) = (0..n).find(|&i| len(sub(pt(i), end)) < 1e-3) else { continue };
+            let (mut j, mut run) = (i, 0.0);
+            for _ in 0..n / 3 {
+                let k = if back { (j + n - 1) % n } else { (j + 1) % n };
+                run += len(sub(pt(k), pt(j)));
+                j = k;
+                if run >= reach {
+                    break;
+                }
+            }
+            let (from, to) = if back { (j, i) } else { (i, j) };
+            let mut args = vec![("from", Json::num(from as f64)), ("to", Json::num(to as f64)), ("seed", Json::num(seed as f64)), ("character", Json::str(character)), ("amplitude", Json::num(450.0))];
+            if let Some(islet) = a.str_at("islet") {
+                args.push(("islet", Json::str(islet)));
+            }
+            // A stretch that can't be roughened without crossing itself is left as it was.
+            let _ = crate::map_roughen::apply(&Json::object(args), doc); 
+        }
     }
     Ok(())
 }
