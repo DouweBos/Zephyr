@@ -35,6 +35,11 @@ The rules a map pass is judged against: read before drawing, and check each rend
 - **Marsh and kwelder lie on sheltered water** (a lagoon or estuary), never on an exposed coast.
 - **Region shapes follow the terrain.** A region's border runs along a ridge, valley, river, contour or escarpment, not a smooth rounded blob or an even band of colour; a later region painted over an older one mustn't leave the older edge showing.
 - **No ribbons.** Land between two waters is wide enough to carry relief and more than one road, or it's a real spit, causeway or dyke.
+- **Grow region borders from the terrain:** high regions end at a contour; fill regions over land first, then extend them out to sea.
+- **Ridges have spurs,** with no straight crest run over 2 km; hill country isn't a row of cones.
+- **Real 1:1 roads keep clear** of high regions and ridge cones by about 1 km, so generated relief doesn't bend their grades.
+- **Lagoons have a mouth** at least 500 m wide.
+- **A real coast keeps its own kind;** never merge it into its neighbours' coast kinds.
 
 ## Variety and riding
 
@@ -45,6 +50,7 @@ The rules a map pass is judged against: read before drawing, and check each rend
 - **Real climbs keep their real numbers.** Where generated terrain can't give a real climb its height or grade, record it as an engine gap (terrain import), not a compromise in the route.
 - **Routes in every length and style** (the portfolio rules in the spec): flat loops for easy rides, walls, long climbs, crits, epics.
 - **Connections, not dead ends:** regions link by more than one road where the geography allows, so loops exist.
+- **Gravel is a network:** tracks form loops with no dead ends, link to paved roads for mixed routes, keep clear of junctions they don't use, and cover every region where real country has unpaved roads.
 
 ## Rendering the map for review
 
