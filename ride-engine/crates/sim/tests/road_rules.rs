@@ -24,9 +24,10 @@ fn group_fits(hw: f64) -> bool {
 fn lanes_and_tracks_are_narrow_and_the_group_stays_on_them() {
     assert_eq!(road("Vine Lane").half_width, RoadClass::Lane.half_width());
     let r = route("pinewood-gravel");
-    let gravel = r.surfaces.iter().find(|s| s.surface == RoadSurface::Gravel && s.length_m() > 500.0).unwrap();
+    // Pine Road is a doubletrack: 3.6 m of hardpack, narrower than its lane.
+    let gravel = r.surfaces.iter().find(|s| s.surface == RoadSurface::Hardpack && s.length_m() > 500.0).unwrap();
     let middle = (gravel.start_m + gravel.end_m) / 2.0;
-    assert_eq!(Some(r.half_width(middle)), RoadSurface::Gravel.narrow_half_width());
+    assert_eq!(r.half_width(middle), 1.8);
     let (shift, hw) = (r.lane_shift(middle), r.half_width(middle));
     assert!(LANE_RANGE.0 - shift > -hw && LANE_RANGE.1 - shift < hw);
     // The road narrows over tens of metres, not in a step.

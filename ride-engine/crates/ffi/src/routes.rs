@@ -162,7 +162,7 @@ mod tests {
         let polder = by_id("polder-loop");
         assert_eq!((polder["style"].as_str(), polder["isLoop"].as_bool()), (Some("flats"), Some(true)));
         assert!(polder["gainM"].as_f64().unwrap() < alpe["gainM"].as_f64().unwrap() / 10.0, "{polder}");
-        assert!(by_id("pinewood-gravel")["surfaces"].as_array().unwrap().iter().any(|s| s == "gravel"));
+        assert!(by_id("pinewood-gravel")["surfaces"].as_array().unwrap().iter().any(|s| s == "hardpack"));
         let walls = by_id("three-walls");
         assert!(walls["segments"].as_array().unwrap().len() >= 3, "{walls}");
         assert_eq!(walls["start"].as_array().unwrap().len(), 3);
