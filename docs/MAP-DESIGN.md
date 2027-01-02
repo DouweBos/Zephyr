@@ -61,7 +61,7 @@ The rules a map pass is judged against: read before drawing, and check each rend
 
 ## Checklist before showing a map
 
-`zephyr-island lint` checks 2, 7 and the spacing, buffer, gravel and lagoon rules as code (exit 3 on errors, each finding with a fix); `set-lock … real=<window>` exempts a real piece. The rest needs eyes on the render.
+`zephyr-island lint` checks 2, 7 and the spacing, buffer, gravel and lagoon rules as code (exit 3 on errors, each finding with a fix); Lock each real window as it's placed, so lint exempts it and no edit moves it: `set-lock area=[…] real=<window>` for its coast, then `set-lock region=<name> real=<window>` and `road=<name>` for each of its regions and roads (rivers and canals can't be locked yet). The rest needs eyes on the render.
 
 1. Would someone take the outline for a real island? Any slab, box or arm?
 2. Any straight coast or region edge over 1 km that isn't a real dyke, canal or quay? Any region that's a smooth blob or an even band? Any ribbon of land?
