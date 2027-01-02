@@ -69,6 +69,87 @@ fn roughen_coast_breaks_up_straight_shores_but_not_dykes_or_real_points() {
     assert!(coast.iter().all(|p| off(p) < 0.75), "{}", coast.iter().map(off).fold(0.0, f64::max));
 }
 
+/// The south shore (y = -6) roughened in a character: its largest reach off the old line, km, and how much it turns
+/// on a kilometre's scale against a 150 m one (total turning over each, radians).
+fn shore(character: &str) -> (f64, f64, f64) {
+    let mut e = open(&square());
+    e.apply(&edit("roughen-coast", &format!(r#"{{"from": 0, "to": 8, "amplitude": 600, "seed": 5, "character": "{character}"}}"#))).unwrap();
+    let c = doc(&e)["coast"].as_array().unwrap().clone();
+    let pts: Vec<(f64, f64)> = c.iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).take_while(|p| p.0 < 5.99).collect();
+    let reach = pts.iter().map(|p| (p.1 + 6.0).abs()).fold(0.0, f64::max);
+    let turning = |every: usize| {
+        let q: Vec<&(f64, f64)> = pts.iter().step_by(every).collect();
+        q.windows(3).map(|w| {
+            let (a, b) = ((w[1].0 - w[0].0).atan2(w[1].1 - w[0].1), (w[2].0 - w[1].0).atan2(w[2].1 - w[1].1));
+            let d = (b - a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+            d.abs()
+        }).sum::<f64>()
+    };
+    (reach, turning(7), turning(1))
+}
+
+#[test]
+fn roughen_coast_leads_with_headlands_and_keeps_to_its_character() {
+    let (mixed, rocky, sandy) = (shore("mixed"), shore("rocky"), shore("sandy"));
+    // Headlands and bays reach most of the amplitude; a sandy shore is smoothest at every scale, a rocky one busiest at
+    // the coves' scale.
+    assert!(mixed.0 > 0.35 && rocky.0 > 0.35 && sandy.0 > 0.2, "reach {mixed:?} {rocky:?} {sandy:?}");
+    assert!(sandy.1 < mixed.1 && sandy.2 < mixed.2 && rocky.1 > mixed.1, "turning {mixed:?} {rocky:?} {sandy:?}");
+    assert!(Edit::new("roughen-coast", &Json::parse(r#"{"from": 0, "to": 3, "character": "muddy"}"#).unwrap()).is_err());
+}
+
+/// Each headland of the square's open shores roughened rocky all round: its prominence over the deeper of the coves
+/// either side, its width halfway down and its width at that cove's level, metres (points every 50 m).
+fn headlands(seed: i64) -> Vec<(f64, f64, f64)> {
+    let mut e = open(&square());
+    e.apply(&edit("roughen-coast", &format!(r#"{{"from": 0, "to": 31, "amplitude": 900, "step": 50, "seed": {seed}, "character": "rocky"}}"#))).unwrap();
+    let c = doc(&e)["coast"].as_array().unwrap().clone();
+    let xy: Vec<(f64, f64)> = c.iter().map(|q| (q[0].as_f64().unwrap() * 1000.0, q[1].as_f64().unwrap() * 1000.0)).collect();
+    // Each side as (along it, seaward off it), its corners' easing left out.
+    let sides: [(fn(&(f64, f64)) -> (f64, f64), fn(&(f64, f64)) -> bool); 3] = [
+        (|q| (q.0, -q.1 - 6000.0), |q| q.1 < -4500.0 && q.0.abs() < 4500.0),
+        (|q| (q.1, q.0 - 6000.0), |q| q.0 > 4500.0 && q.1.abs() < 4500.0),
+        (|q| (-q.0, q.1 - 6000.0), |q| q.1 > 4500.0 && q.0.abs() < 4500.0),
+    ];
+    let mut out = vec![];
+    for (project, on) in sides {
+        let p: Vec<(f64, f64)> = xy.iter().filter(|q| on(q)).map(project).collect();
+        let width_at = |i: usize, level: f64| {
+            let (mut a, mut b) = (i, i);
+            while a > 0 && p[a].1 > level {
+                a -= 1;
+            }
+            while b + 1 < p.len() && p[b].1 > level {
+                b += 1;
+            }
+            (p[b].0 - p[a].0).abs()
+        };
+        for i in 1..p.len().saturating_sub(1) {
+            if !(p[i].1 > p[i - 1].1 && p[i].1 >= p[i + 1].1) {
+                continue;
+            }
+            let side = |r: &mut dyn Iterator<Item = usize>| r.take_while(|&k| p[k].1 <= p[i].1).map(|k| p[k].1).fold(p[i].1, f64::min);
+            let floor = side(&mut (0..i).rev()).max(side(&mut (i + 1..p.len())));
+            let prominence = p[i].1 - floor;
+            if prominence > 80.0 {
+                out.push((prominence, width_at(i, p[i].1 - prominence / 2.0), width_at(i, floor + 1.0)));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn a_rocky_coasts_headlands_are_blunt() {
+    for seed in [3, 5, 7, 11] {
+        let found = headlands(seed);
+        assert!(!found.is_empty(), "seed {seed}: no headlands");
+        for (prominence, half, base) in found {
+            assert!(half >= 300.0 && half >= prominence && base >= half, "seed {seed}: a headland {prominence:.0} m out is {half:.0} m wide halfway, {base:.0} m at its base");
+        }
+    }
+}
+
 #[test]
 fn roughen_coast_is_seeded_and_keeps_the_rest_of_the_ring() {
     let base = square();

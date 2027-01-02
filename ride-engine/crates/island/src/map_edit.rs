@@ -27,10 +27,11 @@ pub fn commands() -> Vec<Command> {
             p("locked", Boolean, "true locks (the default), false frees, taking real off too."),
             p("real", NullableString, "The real window's name (Golden Gate): real things are locked and lint exempts them; null takes it off."),
         ]),
-        command("roughen-coast", E, "Give a stretch of coast natural detail: seeded fractal capes and coves of about amplitude metres, new points every step metres; locked and real points and dykes stay exactly where they are.", vec![
+        command("roughen-coast", E, "Give a stretch of coast natural detail at every scale: headlands and bays of about amplitude metres, coves within them and small detail last, in a character, with new points every step metres; locked and real points and dykes stay exactly where they are.", vec![
             req("from", Integer, "First coast point of the stretch, by index."),
             req("to", Integer, "Last coast point, inclusive (from > to wraps round the ring)."),
-            p("amplitude", Number, "How far the shore wanders either side, metres (120 if unset)."),
+            p("amplitude", Number, "How far the largest headlands and bays reach either side, metres (120 if unset); smaller scales are smaller."),
+            p("character", one_of(&crate::map_roughen::Character::NAMES), "mixed (the default), rocky (more medium headlands and coves) or sandy (long smooth arcs, a rare spit)."),
             p("step", Number, "Metres between the new points (150 if unset)."),
             p("seed", Integer, "The noise's seed (1 if unset): another seed, another coast."),
             p("islet", String, "An islet's ring instead of the main coast."),
