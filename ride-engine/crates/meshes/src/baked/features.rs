@@ -13,7 +13,7 @@ use world::towns;
 /// The places as the generator laid them.
 pub fn places_file(w: &World) -> PlacesFile {
     PlacesFile {
-        towns: w.map.towns.iter().map(|t| Town { junction: t.junction.clone(), kind: t.kind.name().into() }).collect(),
+        towns: w.map.towns.iter().map(|t| Town { junction: t.junction.clone(), kind: t.kind.name().into(), style: (t.style != Default::default()).then(|| t.style.name().into()) }).collect(),
         landmarks: w
             .landmarks()
             .iter()
@@ -52,7 +52,7 @@ pub fn places_file(w: &World) -> PlacesFile {
 pub fn towns(p: &PlacesFile) -> Result<Vec<towns::Town>, String> {
     p.towns
         .iter()
-        .map(|t| Ok(towns::Town { junction: t.junction.clone(), kind: TownKind::named(&t.kind).ok_or(format!("no town kind {}", t.kind))?, style: Default::default() }))
+        .map(|t| Ok(towns::Town { junction: t.junction.clone(), kind: TownKind::named(&t.kind).ok_or(format!("no town kind {}", t.kind))?, style: t.style.as_deref().map_or(Ok(Default::default()), |s| world::design::TownStyle::named(s).ok_or(format!("no town style {s}")))? }))
         .collect()
 }
 

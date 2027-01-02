@@ -10,6 +10,9 @@ pub struct Town {
     pub junction: String,
     /// `harbour`, `market`, `village` or `hamlet`.
     pub kind: String,
+    /// How it builds, `limburg`; absent for the plain style.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

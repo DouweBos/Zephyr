@@ -270,6 +270,10 @@ impl TownStyle {
             _ => None,
         }
     }
+
+    pub fn name(self) -> &'static str {
+        Self::NAMES[self as usize]
+    }
 }
 
 /// A stretch of road lined with a terrace: shares of the way along it, on the left, the right or both (-1, 1, 0).

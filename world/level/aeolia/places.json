@@ -408,7 +408,7 @@
     {"junction":"saltpans","kind":"village"},
     {"junction":"vintners-cross","kind":"village"},
     {"junction":"mere-end","kind":"village"},
-    {"junction":"hawthorn","kind":"village"},
+    {"junction":"hawthorn","kind":"village","style":"limburg"},
     {"junction":"fort-hill","kind":"village"},
     {"junction":"east-cross","kind":"hamlet"},
     {"junction":"ridge-foot","kind":"hamlet"},
@@ -428,10 +428,10 @@
     {"junction":"westholt","kind":"hamlet"},
     {"junction":"gull-head","kind":"hamlet"},
     {"junction":"tern-isle","kind":"hamlet"},
-    {"junction":"kalkhoven","kind":"village"},
-    {"junction":"bergrade","kind":"village"},
-    {"junction":"heuvelrade","kind":"hamlet"},
-    {"junction":"mergelrode","kind":"hamlet"},
-    {"junction":"oversloot","kind":"hamlet"}
+    {"junction":"kalkhoven","kind":"village","style":"limburg"},
+    {"junction":"bergrade","kind":"village","style":"limburg"},
+    {"junction":"heuvelrade","kind":"hamlet","style":"limburg"},
+    {"junction":"mergelrode","kind":"hamlet","style":"limburg"},
+    {"junction":"oversloot","kind":"hamlet","style":"limburg"}
   ]
 }
