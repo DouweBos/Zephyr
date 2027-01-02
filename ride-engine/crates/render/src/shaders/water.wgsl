@@ -6,6 +6,8 @@ const SHALLOW = vec3<f32>(0.0100, 0.1065, 0.1065);
 // Ditches, canals and lakes: peaty water that reads by the sky it mirrors, a murky olive of its own so that from above
 // (the drone) a ditch isn't a black slab.
 const INLAND = vec3<f32>(0.030, 0.058, 0.050);
+// The bed seen through a shoal: silt and peat.
+const BED = vec3<f32>(0.085, 0.082, 0.050);
 
 // Sum of travelling waves' slopes: `count` waves from `length0` metres down, fanned about the wind.
 fn wave_slope(p: vec2<f32>, t: f32, down: vec2<f32>, length0: f32, count: i32, steep: f32, fade_px: f32) -> vec2<f32> {
@@ -66,7 +68,7 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
         let streak = noise(vec2<f32>(dot(q, along) * 0.12, dot(q, across) * 1.1));
         fleck = smoothstep(0.78, 0.95, streak) * clamp(speed * 2.5, 0.0, 0.6) * clamp(1.0 - pixel * 0.5, 0.0, 1.0);
     }
-    // Toward its banks (normal.x over normal.y, 1 at the waterline) river water shoals darker, with a broken foam line.
+    // Toward its banks or shore (normal.x over normal.y, 1 at the waterline) water shoals, with a broken foam line.
     let edge = clamp(in.normal.x / max(in.normal.y, 1e-3), 0.0, 1.0);
     let n = normalize(vec3<f32>(-grad.x, 1.0, -grad.y));
     let to_eye = g.camera.xyz - in.world;
@@ -74,9 +76,13 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let view = to_eye / max(dist, 1e-3);
     let facing = clamp(dot(n, view), 0.0, 1.0);
     let inland = in.color.r < 0.9;
-    var albedo = select(mix(DEEP, SHALLOW, (1.0 - facing) * 0.25), INLAND * (0.85 + 0.3 * noise(p * 0.15)), inland);
-    let foam = smoothstep(0.86, 1.0, edge) * smoothstep(0.45, 0.7, noise(p * 0.9 - flow * t * 0.9)) * 0.35;
-    albedo = mix(albedo * (1.0 - 0.3 * edge), vec3<f32>(0.62, 0.66, 0.64), clamp(foam + fleck * 0.25, 0.0, 1.0));
+    // Inland water shows its bed through the shoals, a peaty olive going dark over the deep, with a wet, dark line
+    // along the waterline itself.
+    let bed = mix(INLAND * 0.8, BED, edge * edge) * (0.85 + 0.3 * noise(p * 0.15));
+    var albedo = select(mix(DEEP, SHALLOW, (1.0 - facing) * 0.25), bed * (1.0 - 0.45 * smoothstep(0.9, 1.0, edge)), inland);
+    let lap = select(0.35, 0.12, inland && speed <= 0.002);
+    let foam = smoothstep(0.86, 1.0, edge) * smoothstep(0.45, 0.7, noise(p * 0.9 - flow * t * 0.9)) * lap;
+    albedo = mix(albedo, vec3<f32>(0.62, 0.66, 0.64), clamp(foam + fleck * 0.25, 0.0, 1.0));
     let rough = mix(0.04, 0.16, clamp(dist / 1500.0, 0.0, 1.0));
     // Seen from either side it's lit from above, by Godot's standard BRDF: GGX sun glint, the sky by its env BRDF.
     let color = lit(in, true, albedo, n, rough, 0.0, 0u);
@@ -93,7 +99,13 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let r = reflect(-view, n);
     // Inland water takes still water's Fresnel, stylised (12% looking down, a mirror at grazing angles), so a ditch shows
     // the sky even seen from straight above.
-    let mirror = select(env_brdf(rough, ndv, f0), 0.12 + 0.88 * schlick(ndv), inland);
-    let sky = sky_color(vec3<f32>(r.x, max(r.y, 0.02), r.z)) * mirror;
+    // Far off, inland water mirrors the sky a little above the horizon's haze (ripples tilt it up), so it reads blue as
+    // water does, not the haze's grey; near its banks they stand in the mirror and it darkens.
+    let lift = select(0.0, 0.14 + 0.22 * clamp(dist / 600.0, 0.0, 1.0), inland);
+    let mirror = select(env_brdf(rough, ndv, f0), (0.12 + 0.60 * schlick(ndv)) * (1.0 - 0.55 * edge), inland);
+    // The fill's sky is paled by its clouds; inland water mirrors the sky as it's seen, its colour drawn back out.
+    let seen = sky_color(vec3<f32>(r.x, max(r.y, 0.02) + lift, r.z));
+    let grey = dot(seen, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let sky = select(seen, max(vec3<f32>(grey) + (seen - grey) * 3.0, vec3<f32>(0.0)), inland) * mirror;
     return finish(in, color + glint + sky);
 }
