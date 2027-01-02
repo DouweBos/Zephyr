@@ -108,10 +108,10 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Leads | Tiles stream from the backend or the mock, the route fetch shows the loading card, and the offline route filter and turn-round work (2027-01-02) |
-| iPhone | Follows | Same engine and pump; the same app code |
-| iPad | Follows | Same as the iPhone |
-| Web | Follows | Streams from the same endpoints when a manifest is published; falls back to the bundled level before that |
+| Mac | Leads | Tiles stream from the mock or `npm run dev:backend` (a free ride from an empty cache fetched 2,824 files as it rode, drawn whole), the route fetch shows the loading card, and the offline route filter and turn-round work (2027-01-02) |
+| iPhone | Unverified | Same engine, pump and app code; builds for the simulator, not yet run there |
+| iPad | Unverified | Same as the iPhone |
+| Web | Unverified | The ride's workers fetch the manifest and files by hash when one is published, and the bundled level before that; not yet checked in a browser |
 
 ## Open questions
 
@@ -121,7 +121,7 @@ Status: observed
 
 ## Implementations
 
-- Backend: `backend/src/worldTiles.ts` (routes, the manifest and publishing), `backend/scripts/world-publish.ts`, `api/src/world.ts` (`WorldManifest`)
+- Backend: `backend/src/worldTiles.ts` (routes, the manifest and publishing), `backend/scripts/world-publish.ts`, `api/src/index.ts` (`WorldManifest`)
 - Engine: `ride-engine/crates/level/src/tiles.rs` (manifests, hashes and the tile source), `ride-engine/crates/meshes/src/baked/wants.rs` (what a ride wants), `ride-engine/crates/world/src/free_ride.rs` (the turn-round), `ride-engine/crates/ffi/src/tiles.rs` with `ride-engine/apple/include/ride_engine_tiles.h`
 - App: `app/Zephyr/Zephyr/Ride/Engine/EngineTiles.swift`, `app/Zephyr/Zephyr/Mocks/MockWorldTiles.swift`
 - Web: `ride-engine/web/world/worker.js`, `ride-engine/web/world/world.js`
