@@ -24,6 +24,7 @@ pub mod mcp;
 pub mod preview;
 pub mod map_apply;
 pub mod map_edit;
+mod map_crossing;
 mod map_grow;
 pub mod map_import;
 mod map_relief;

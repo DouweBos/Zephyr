@@ -147,6 +147,10 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
             return Err(format!("{at}: gravel is {}", GRAVEL_GRADES.join(", ")));
         }
     }
+    let crossings = match opt(v, "crossings") {
+        Some(c) => array(c, at)?.iter().map(|j| string(j, at)).collect::<R<Vec<_>>>()?,
+        None => vec![],
+    };
     Ok(RoadPlan {
         name: string(get(v, "name", at)?, at)?,
         from: string(get(v, "from", at)?, at)?,
@@ -173,6 +177,7 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
         tunnels,
         track,
         gravel,
+        crossings,
     })
 }
 

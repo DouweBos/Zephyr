@@ -112,6 +112,9 @@ fn references(d: &AeoliaDesign) -> Vec<Issue> {
                 out.push(error("road-junction-missing", &road.name, format!("{} runs to {end}, which isn't a junction", road.name)));
             }
         }
+        for j in road.crossings.iter().filter(|j| !known.contains(j.as_str())) {
+            out.push(error("road-junction-missing", &road.name, format!("{} is crossed at {j}, which isn't a junction", road.name)));
+        }
         if road.from == road.to && road.path.len() < 2 && road.follow.is_none() {
             out.push(error(
                 "road-too-short",
@@ -194,6 +197,12 @@ fn network(d: &AeoliaDesign, p: &Preview) -> Vec<Issue> {
     for road in &p.roads {
         links.entry(&road.from).or_default().insert(&road.to);
         links.entry(&road.to).or_default().insert(&road.from);
+        for j in d.roads.get(road.id).into_iter().flat_map(|plan| &plan.crossings) {
+            for end in [&road.from, &road.to] {
+                links.entry(j).or_default().insert(end);
+                links.entry(end).or_default().insert(j);
+            }
+        }
     }
     for j in &d.junctions {
         if !links.contains_key(j.id.as_str()) {
@@ -265,7 +274,7 @@ fn rideable(d: &AeoliaDesign, p: &Preview) -> Vec<Issue> {
             ));
         }
     }
-    out.extend(crate::validation_more::crossings(p, CROSSING_M, JUNCTION_CLEAR_M));
+    out.extend(crate::validation_more::crossings(d, p, CROSSING_M, JUNCTION_CLEAR_M));
     out
 }
 

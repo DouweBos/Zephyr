@@ -11,7 +11,7 @@ pub struct MapEdit {
 }
 
 /// The map edits built so far, in the table's order.
-pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "escarpment", "import-coast", "set-seabed", "set-track"];
+pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "escarpment", "import-coast", "set-seabed", "set-track", "set-crossing"];
 
 pub fn commands() -> Vec<Command> {
     use Kind::Edit as E;
@@ -91,12 +91,11 @@ pub fn commands() -> Vec<Command> {
             p("track", NullableString, "doubletrack or narrow; null makes it a road again (10% unless maxGrade says)."),
             p("gravel", NullableString, "hardpack, fine, chunky, sand or forest; null takes it off."),
         ]),
-        command("set-crossing", E, "A gravel track crossing a paved road at grade without splitting it: the track is split at a junction on the road there, which routes may turn at; null at removes it.", vec![
-            req("road", String, "The road crossed (kept whole)."),
-            req("junction", String, "The junction on it, where the crossing tracks end."),
-            p("at", NullableNumber, "Share of the road from its start where the junction sits (found from the junction if unset); null removes the crossing."),
-        ]),
-    ];
+        command("set-crossing", E, "A gravel track over a paved road at grade, the road kept whole: the junction the tracks meet at is snapped onto the road, which is pinned to its height there. Routes ride straight over; turning onto the road there is not yet possible.", vec![
+            req("road", String, "The paved road crossed, kept whole."),
+            req("junction", String, "The junction the crossing tracks end at, within 100 m of the road."),
+            p("remove", Boolean, "Takes the crossing off (the junction stays where it is)."),
+        ]),    ];
     all.into_iter().filter(|c| NAMES.contains(&c.name.as_str())).collect()
 }
 

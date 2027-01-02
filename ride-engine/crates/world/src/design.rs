@@ -203,6 +203,8 @@ pub struct RoadPlan {
     pub track: Option<Track>,
     /// How its gravel rides: hardpack, fine, chunky, sand or forest (data for now; the surface draws one gravel).
     pub gravel: Option<String>,
+    /// Junctions a gravel track crosses it at, at grade: the road stays whole and is pinned to each one's height.
+    pub crossings: Vec<String>,
 }
 
 /// A track's class: a doubletrack with a grass centre, or a narrow one a mule could take over a pass.

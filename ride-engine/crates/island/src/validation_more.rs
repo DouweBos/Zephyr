@@ -1,13 +1,21 @@
 //! Roads meeting away from their junctions, as `WorldTests.roadsMeetOnlyAtJunctions` finds them, on a grid.
 use crate::preview::Preview;
 use crate::validation::Issue;
+use world::design::AeoliaDesign;
 use std::collections::{HashMap, HashSet};
 
 fn km(metres: f64) -> String {
     format!("{:.2}", metres / 1000.0)
 }
 
-pub fn crossings(p: &Preview, crossing_m: f64, junction_clear_m: f64) -> Vec<Issue> {
+/// A road's ends, with the junctions gravel tracks cross it at, which it passes through.
+fn meets<'a>(d: &'a AeoliaDesign, road: &'a world::road::Road) -> Vec<&'a String> {
+    let mut v = vec![&road.from, &road.to];
+    v.extend(d.roads.get(road.id).into_iter().flat_map(|plan| &plan.crossings));
+    v
+}
+
+pub fn crossings(d: &AeoliaDesign, p: &Preview, crossing_m: f64, junction_clear_m: f64) -> Vec<Issue> {
     let cell = crossing_m;
     let key = |cx: i64, cy: i64| (cx << 32) | (cy as i32 as u32 as i64);
     let mut grid: HashMap<i64, Vec<(usize, f64, f64)>> = HashMap::new();
@@ -29,8 +37,8 @@ pub fn crossings(p: &Preview, crossing_m: f64, junction_clear_m: f64) -> Vec<Iss
                             continue;
                         }
                         let Some(b) = p.roads.iter().find(|r| r.id == road) else { continue };
-                        let ends = [&a.from, &a.to];
-                        let shared = [&b.from, &b.to]
+                        let ends = meets(d, a);
+                        let shared = meets(d, b)
                             .into_iter()
                             .filter(|e| ends.contains(e))
                             .filter_map(|id| p.junctions.iter().find(|j| &j.id == id));

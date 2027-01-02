@@ -18,6 +18,7 @@ pub fn check(command: &str, a: &Json) -> R<()> {
         "escarpment" => crate::map_relief::check_escarpment(a),
         "ria-bay" => crate::map_ria::check(a),
         "import-coast" => crate::map_import::check(a),
+        "set-crossing" => crate::map_crossing::check(a),
         "set-track" => {
             let c = "set-track";
             if a.str_at("road").is_none() || (a.get("track").is_none() && a.get("gravel").is_none()) {
@@ -51,6 +52,7 @@ pub fn apply(edit: &MapEdit, doc: &mut Json) -> R<()> {
         "escarpment" => crate::map_relief::escarpment(a, doc),
         "ria-bay" => crate::map_ria::apply(a, doc),
         "import-coast" => crate::map_import::apply(a, doc),
+        "set-crossing" => crate::map_crossing::apply(a, doc),
         "set-track" => {
             let name = a.str_at("road").unwrap_or_default();
             let i = crate::lookup::road(name, doc)?;

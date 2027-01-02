@@ -118,6 +118,9 @@ pub fn roads(junctions: &[Junction], design: &AeoliaDesign, land: &AeoliaLand, c
                 pins.push((nearest_index(&line, points[k]), pin));
             }
         }
+        for j in plan.crossings.iter().filter_map(|id| by_id.get(id.as_str())) {
+            pins.push((nearest_index(&line, (j.x, j.y)), j.elevation_m));
+        }
         pins.push((line.len() - 1, b.elevation_m));
         // Tunnels in samples: inside them the road doesn't follow the ground over it, and no river deep under the
         // hill lifts it (one at a portal stays, for validation to name).
