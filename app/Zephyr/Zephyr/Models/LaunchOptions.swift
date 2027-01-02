@@ -203,11 +203,12 @@ enum ZephyrPreferences {
     }
 
     static func trainerFeel(in defaults: UserDefaults = .standard) -> TrainerFeel {
-        TrainerFeel(difficulty: defaults.object(forKey: Key.trainerDifficulty) as? Double ?? TrainerFeel.defaultDifficulty,
-                    descentShare: defaults.object(forKey: Key.descentFeel) as? Double ?? TrainerFeel.defaultDescentShare,
-                    steadyClimb: defaults.bool(forKey: Key.steadyClimb), virtualShifting: defaults.bool(forKey: Key.virtualShifting),
-                    roadFeel: defaults.object(forKey: Key.roadFeel) as? Bool ?? true,
-                    roadFeelStrength: defaults.object(forKey: Key.roadFeelStrength) as? Double ?? 1)
+        TrainerFeel(difficulty: defaults.number(forKey: Key.trainerDifficulty) ?? TrainerFeel.defaultDifficulty,
+                    descentShare: defaults.number(forKey: Key.descentFeel) ?? TrainerFeel.defaultDescentShare,
+                    steadyClimb: defaults.flag(forKey: Key.steadyClimb) ?? false,
+                    virtualShifting: defaults.flag(forKey: Key.virtualShifting) ?? false,
+                    roadFeel: defaults.flag(forKey: Key.roadFeel) ?? true,
+                    roadFeelStrength: defaults.number(forKey: Key.roadFeelStrength) ?? 1)
     }
 
     static func save(_ feel: TrainerFeel, in defaults: UserDefaults = .standard) {
@@ -220,13 +221,12 @@ enum ZephyrPreferences {
     }
 
     static func usesPowerMeter(in defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: Key.usesPowerMeter) as? Bool ?? true
+        defaults.flag(forKey: Key.usesPowerMeter) ?? true
     }
 
     static var receivesBetaUpdates: Bool { UserDefaults.standard.bool(forKey: Key.receivesBetaUpdates) }
     /// On unless turned off: rides take the whole screen, as Zwift's do.
-    // bool(forKey:) also reads a launch argument, which arrives as the string "NO".
-    static var ridesFullScreen: Bool { UserDefaults.standard.object(forKey: Key.ridesFullScreen) == nil || UserDefaults.standard.bool(forKey: Key.ridesFullScreen) }
+    static var ridesFullScreen: Bool { UserDefaults.standard.flag(forKey: Key.ridesFullScreen) ?? true }
     static func ridesFlat(in defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: Key.ridesFlat) }
     static func setRidesFlat(_ flat: Bool, in defaults: UserDefaults = .standard) { defaults.set(flat, forKey: Key.ridesFlat) }
 }

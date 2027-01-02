@@ -104,7 +104,7 @@ final class MockTrainer: TrainerControlling {
     func usePreferences(_ defaults: UserDefaults) {
         guard defaults != .standard else { return preferences = nil }
         preferences = defaults
-        if let on = defaults.object(forKey: ZephyrPreferences.Key.usesPowerMeter) as? Bool { setUsesPowerMeter(on) }
+        if let on = defaults.flag(forKey: ZephyrPreferences.Key.usesPowerMeter) { setUsesPowerMeter(on) }
     }
 
     func startScan() {

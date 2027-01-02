@@ -37,7 +37,7 @@ final class RideConditions {
         let weather = defaults.string(forKey: ZephyrPreferences.Key.worldWeather).flatMap(WorldWeather.init) ?? Self.defaultWeather
         self.clock = clock
         self.weather = weather
-        volume = defaults.object(forKey: ZephyrPreferences.Key.rideVolume) as? Double ?? Self.defaultVolume
+        volume = defaults.number(forKey: ZephyrPreferences.Key.rideVolume) ?? Self.defaultVolume
         let sound = defaults.string(forKey: ZephyrPreferences.Key.rideSound).flatMap(SoundMode.init) ?? Self.defaultSound
         self.sound = startsMuted ? .off : sound
         audible = sound == .off ? .on : sound
