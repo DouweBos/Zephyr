@@ -1,7 +1,7 @@
 //! A fjord's walls, opt-in from a design basin's `walls`: U-trough sides rising straight from the water into high
 //! ground that falls back to the land's own over several km, higher toward the head, and hanging valleys whose
 //! floors end high on the walls.
-use crate::design::{Basin, Hanging};
+use crate::design::{Basin, Flat, Hanging};
 use crate::land::km_line;
 use crate::noise;
 use crate::shapes::{smooth_max, Polyline};
@@ -17,6 +17,9 @@ pub struct Walls {
     valleys: Vec<Valley>,
     /// Every basin's line and half width (its arms' too), to tell the fjord's own shores from the open coast's.
     shores: Vec<(Polyline, f64)>,
+    /// Town flats, metres: centre, inner and outer radius. The high ground stands back from each, so a town on the
+    /// fjord keeps its level.
+    towns: Vec<(f64, f64, f64, f64)>,
 }
 
 struct Valley {
@@ -25,6 +28,9 @@ struct Valley {
     half: f64,
     floor: f64,
 }
+
+/// How far past a town flat's edge the high ground takes to come back to full height, metres.
+const TOWN_CLEAR: f64 = 2500.0;
 
 /// Metres along a line at each of its points.
 fn lengths(line: &Polyline) -> Vec<f64> {
@@ -50,7 +56,7 @@ fn rise(height: f64) -> f64 {
 }
 
 impl Walls {
-    pub fn new(b: &Basin, all: &[Basin]) -> Option<Self> {
+    pub fn new(b: &Basin, all: &[Basin], flats: &[Flat]) -> Option<Self> {
         let [mouth, head, reach] = b.walls?;
         if b.line.len() < 2 {
             return None;
@@ -63,6 +69,7 @@ impl Walls {
         Some(Self { along: lengths(&line), line, half: b.width * 500.0, mouth, head, reach: reach.max(2.0) * 1000.0,
             valleys: valleys.collect(),
             shores: all.iter().filter(|o| o.line.len() >= 2).map(|o| (km_line(&o.line), o.width * 500.0)).collect(),
+            towns: flats.iter().map(|f| (f.x * 1000.0, f.y * 1000.0, f.inner * 1000.0, f.outer * 1000.0)).collect(),
         })
     }
 
@@ -108,7 +115,10 @@ impl Walls {
         let fade = 1.0 - smoothstep(self.half + rise(top) + 800.0, outer.max(self.half + rise(top) + 1800.0), r);
         let slope = 1000.0 + 2000.0 * (noise::fbm(x / 2200.0, y / 2200.0, 3, 0xF70F) * 0.5 + 0.5);
         let coast = 1.0 - open * (1.0 - smoothstep(0.0, slope, d));
-        smooth_max(ground, wall * fade * coast, 40.0)
+        let raised = smooth_max(ground, wall * fade * coast, 40.0);
+        // None of it within a town's flat, coming back only over 2.5 km past its edge.
+        let keep = self.towns.iter().map(|&(tx, ty, inner, outer)| smoothstep(inner, outer + TOWN_CLEAR, (x - tx).hypot(y - ty))).fold(1.0, f64::min);
+        ground + (raised - ground) * keep
     }
 
     /// Hanging valleys cut into the raised ground: small U-valleys whose floors break off where the wall falls below

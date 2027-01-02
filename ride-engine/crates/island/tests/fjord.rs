@@ -270,3 +270,21 @@ fn a_fjords_high_ground_meets_the_open_coast_in_headlands_not_a_wall() {
         assert!(inland < 0.5 * walls[0], "{inland:.0} m 300 m in from the coast at y {y}");
     }
 }
+
+#[test]
+fn a_town_at_a_fjords_head_keeps_its_level_under_lower_high_ground() {
+    let mut e = Editor::new(&serde_json::to_string_pretty(&square()).unwrap(), None).unwrap();
+    e.apply(&edit("add-flat", r#"{"name": "Fjordhead", "x": 0.3, "y": -2.55, "inner": 0.2, "outer": 0.5, "level": 6}"#)).unwrap();
+    e.apply(&edit("fjord", FJORD)).unwrap();
+    let ground = land(&e);
+    let h = |x: f64, y: f64| ground.height((0.3 + x) * 1000.0, (-2.55 + y) * 1000.0);
+    let round = |r: f64| (0..16).map(move |k| k as f64 * std::f64::consts::TAU / 16.0).map(move |a| (r * a.cos(), r * a.sin()));
+    // The town's flat stays at its level wherever it's land.
+    for (x, y) in std::iter::once((0.0, 0.0)).chain(round(0.1)).chain(round(0.2)) {
+        let v = h(x, y);
+        assert!(v < 0.0 || (v - 6.0).abs() < 8.0, "{v:.0} m at ({x}, {y}) in the flat");
+    }
+    // The walls come down to it: a km out the ground stands under 200 m, where without the town they'd be 500.
+    let near: Vec<f64> = round(1.0).map(|(x, y)| h(x, y)).filter(|v| *v > 0.0).collect();
+    assert!(!near.is_empty() && near.iter().all(|v| *v < 200.0), "{near:?}");
+}

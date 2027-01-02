@@ -312,7 +312,10 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let kind = a.str_at("kind").unwrap_or("cliff");
     // A low cliff at the water: the basin's walls rise from it.
     let height = Some(num(a, "height").unwrap_or(20.0));
-    let mut next = splice(&rows, from, to, new.iter().map(|p| row(p.0, p.1, kind, height)).collect());
+    // Beside a town's flat the shore is a low quay rather than the cliff, so the town keeps its level at the water.
+    let towns: Vec<(V, f64)> = list(doc, "flats").iter().filter_map(|f| Some(((f.get("x")?.as_num()?, f.get("y")?.as_num()?), f.get("outer")?.as_num()?))).collect();
+    let by_town = |p: V| towns.iter().any(|(c, outer)| len(sub(p, *c)) < outer + 0.3);
+    let mut next = splice(&rows, from, to, new.iter().map(|p| if by_town(*p) { row(p.0, p.1, "flat", None) } else { row(p.0, p.1, kind, height) }).collect());
     // The mouth's corners are worn round, the later first so the earlier's index holds; each remembers its outer
     // end, where the open coast's roughening starts.
     let (i0, i1) = if from < to { (from, from + new.len() + 1) } else { (next.len() - 1, new.len()) };
