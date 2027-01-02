@@ -28,13 +28,30 @@ export class Library {
   readonly all: WorkoutTemplate[];
   /** One template per workout, the length closest to an hour, in library order. */
   readonly families: WorkoutTemplate[];
-  private readonly byID = new Map<string, WorkoutTemplate>();
-  private readonly byFamily = new Map<string, WorkoutTemplate[]>();
-  private readonly exercisesByID = new Map<string, Exercise>();
-  private readonly sessionsByID = new Map<string, StrengthSessionTemplate>();
+  readonly catalog: Catalog;
+  private readonly byID: Map<string, WorkoutTemplate> = new Map();
+  private readonly byFamily: Map<string, WorkoutTemplate[]> = new Map();
+  private readonly exercisesByID: Map<string, Exercise> = new Map();
+  private readonly sessionsByID: Map<string, StrengthSessionTemplate> = new Map();
   private readonly custom = new Map<string, WorkoutTemplate>();
 
-  constructor(readonly catalog: Catalog) {
+  /**
+   * The catalog's library, or a new one sharing `from`'s parsed catalog with custom workouts of its own: parsing and
+   * scoring every length takes a request's worth of time, and a rider's library differs only in their own workouts.
+   */
+  constructor(from: Catalog | Library) {
+    if (from instanceof Library) {
+      this.catalog = from.catalog;
+      this.all = from.all;
+      this.families = from.families;
+      this.byID = from.byID;
+      this.byFamily = from.byFamily;
+      this.exercisesByID = from.exercisesByID;
+      this.sessionsByID = from.sessionsByID;
+      return;
+    }
+    const catalog = from;
+    this.catalog = catalog;
     const base: [WorkoutTemplate, boolean][] = [];
     for (const entry of catalog.workouts) {
       let steps;
@@ -69,7 +86,7 @@ export class Library {
       );
     }
     const seen = new Set<string>();
-    this.families = [];
+    const families: WorkoutTemplate[] = [];
     for (const t of this.all) {
       if (seen.has(t.family)) continue;
       seen.add(t.family);
@@ -77,8 +94,9 @@ export class Library {
         this.byFamily.get(t.family) ?? [],
         (a, b) => Math.abs(durationMinutes(a) - 60) < Math.abs(durationMinutes(b) - 60),
       );
-      if (pick) this.families.push(pick);
+      if (pick) families.push(pick);
     }
+    this.families = families;
     for (const e of catalog.exercises) if (!this.exercisesByID.has(e.id)) this.exercisesByID.set(e.id, e);
     for (const s of catalog.strengthSessions) if (!this.sessionsByID.has(s.id)) this.sessionsByID.set(s.id, s);
   }

@@ -4,7 +4,7 @@ import {
   type AthleteProfile,
   assessReadiness,
   breakDays,
-  catalog,
+  bundledLibrary,
   type CustomWorkout,
   customTemplate,
   defaultProfile,
@@ -85,7 +85,7 @@ export function validZone(tz: unknown): string {
 export const nowInstant = (ms: number) => fromMs(Math.floor(ms / 1000) * 1000);
 
 export function engineContext(timeZone: string, nowMs: number, customWorkouts: readonly CustomWorkout[] = []): EngineContext {
-  const lib = new Library(catalog);
+  const lib = new Library(bundledLibrary());
   lib.register(customWorkouts.flatMap((w) => customTemplate(w) ?? []));
   return { lib, cal: new TrainingCalendar(validZone(timeZone)), now: nowInstant(nowMs), newId: () => crypto.randomUUID() };
 }

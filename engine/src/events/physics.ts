@@ -46,17 +46,36 @@ export function steadySpeed(p: RidePhysics, power: number, grade: number, draft 
 
 /** A lap at a steady power, from the steady speed on each 100 m. */
 export function estimatedSeconds(p: RidePhysics, route: WorldRoute, power: number): number {
-  let total = 0;
-  for (let k = 0; k * 100 < route.lengthM; k++) total += 100 / Math.max(1, steadySpeed(p, power, route.grades[k]!));
-  return total;
+  return remembered(route, p, power, route.lengthM, () => {
+    let total = 0;
+    for (let k = 0; k * 100 < route.lengthM; k++) total += 100 / Math.max(1, steadySpeed(p, power, route.grades[k]!));
+    return total;
+  });
 }
 
 /** The first `metres` of a lap at a steady power. */
 export function estimatedSecondsTo(p: RidePhysics, route: WorldRoute, power: number, metres: number): number {
-  let total = 0;
-  for (let k = 0; k * 100 < metres; k++) {
-    const distance = k * 100;
-    total += Math.min(100, metres - distance) / Math.max(1, steadySpeed(p, power, route.grades[k]!));
-  }
-  return total;
+  return remembered(route, p, power, metres, () => {
+    let total = 0;
+    for (let k = 0; k * 100 < metres; k++) {
+      const distance = k * 100;
+      total += Math.min(100, metres - distance) / Math.max(1, steadySpeed(p, power, route.grades[k]!));
+    }
+    return total;
+  });
+}
+
+// A day's events ask the same laps again and again, each a bisection on every 100 m: kept per route, a few hundred each.
+const laps = new WeakMap<WorldRoute, Map<string, number>>();
+
+function remembered(route: WorldRoute, p: RidePhysics, power: number, metres: number, work: () => number): number {
+  const key = [p.riderKg, p.bikeKg, p.cda, p.crr, p.vibration, p.drivetrainEfficiency, p.airDensity, power, metres].join(",");
+  let known = laps.get(route);
+  if (!known) laps.set(route, (known = new Map()));
+  const hit = known.get(key);
+  if (hit !== undefined) return hit;
+  if (known.size >= 512) known.clear();
+  const seconds = work();
+  known.set(key, seconds);
+  return seconds;
 }

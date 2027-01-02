@@ -10,7 +10,7 @@ export const catalog: Catalog = catalogJson as Catalog;
 
 let shared: Library | undefined;
 
-/** The library built from the bundled catalog; build a fresh one (`new Library(catalog)`) to register a rider's own workouts. */
+/** The library built from the bundled catalog; `new Library(bundledLibrary())` shares its parsed catalog to register a rider's own workouts. */
 export function bundledLibrary(): Library {
   shared ??= new Library(catalog);
   return shared;
