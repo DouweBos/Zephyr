@@ -14,7 +14,9 @@ extension RoadSurface {
         case .asphalt: Theme.subtleFill
         case .worn: Theme.World.paint(.road)
         case .cobbles: Theme.World.paint(.rock)
-        case .gravel: Theme.World.paint(.sand)
+        case .gravel, .hardpack, .sand: Theme.World.paint(.sand)
+        case .chunky: Theme.World.paint(.rock)
+        case .forest: Theme.World.paint(.dirt)
         case .bricks: Theme.World.paint(.brick)
         case .boardwalk: Theme.World.paint(.dirt)
         case .concrete: Theme.World.paint(.roadLine)

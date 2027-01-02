@@ -153,7 +153,7 @@ nonisolated struct SynthState {
     windRight.tune(cutoff: 150 + speed * 58, q: 0.7, sampleRate: rate)
     howlPhase += Float(frames) / rate * 0.05
     howl.tune(cutoff: 380 + 160 * sin(howlPhase * 2 * .pi), q: 4, sampleRate: rate)
-    let surface = Int(l.surface.rawValue), ambience = Int(l.ambience.rawValue)
+    let surface = Int(l.surface.soundSurface.rawValue), ambience = Int(l.ambience.rawValue)
     let stonePitch: Float = l.surface == .bricks ? 0.1 : 0.15
     let daylight = Float(l.daylight)
     let has = fillRecordings(frames: frames, levels: l)

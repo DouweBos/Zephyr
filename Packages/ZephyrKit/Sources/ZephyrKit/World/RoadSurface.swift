@@ -2,7 +2,15 @@ import Foundation
 
 /// What a stretch of road is made of: how much it holds the tyres back and how hard it shakes the bike.
 nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Identifiable {
-  case asphalt = 0, worn, cobbles, gravel, bricks, boardwalk, concrete
+  /// `gravel` is fine loose gravel; hardpack, chunky, sand and forest dirt are gravel's other grades, in the engine's
+  /// order.
+  case asphalt = 0, worn, cobbles, gravel, bricks, boardwalk, concrete, hardpack, chunky, sand, forest
+
+  /// Any of gravel's grades: the route picker's Gravel chip counts them all.
+  public var isGravel: Bool { [.gravel, .hardpack, .chunky, .sand, .forest].contains(self) }
+
+  /// What the tyres sound like on it: every gravel grade crunches as gravel.
+  public var soundSurface: RoadSurface { isGravel ? .gravel : self }
 
   public var id: UInt8 { rawValue }
 
@@ -11,7 +19,11 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
     case .asphalt: "Asphalt"
     case .worn: "Rough asphalt"
     case .cobbles: "Cobbles"
-    case .gravel: "Gravel"
+    case .gravel: "Fine gravel"
+    case .hardpack: "Hardpack"
+    case .chunky: "Chunky gravel"
+    case .sand: "Sand"
+    case .forest: "Forest dirt"
     case .bricks: "Bricks"
     case .boardwalk: "Boardwalk"
     case .concrete: "Concrete slabs"
@@ -24,6 +36,10 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
     case .worn: "road.lanes"
     case .cobbles: "square.grid.3x3.fill"
     case .gravel: "circle.dotted"
+    case .hardpack: "square.dotted"
+    case .chunky: "circle.hexagongrid.fill"
+    case .sand: "aqi.medium"
+    case .forest: "leaf"
     case .bricks: "square.grid.3x2.fill"
     case .boardwalk: "rectangle.split.3x1"
     case .concrete: "square.split.2x2"
@@ -33,7 +49,7 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
   /// Gravel tracks and the boardwalk are narrower than any road they're laid on: half their width, metres.
   public var narrowHalfWidth: Double? {
     switch self {
-    case .gravel: 2.1
+    case .gravel, .hardpack, .chunky, .sand, .forest: 2.1
     case .boardwalk: 2.2
     default: nil
     }
@@ -44,7 +60,7 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
   public func vergeM(halfWidth: Double) -> Double {
     let main = halfWidth > WorldMap.roadHalfWidth - 0.5, kerbed = halfWidth > 2.95
     switch self {
-    case .gravel: return 2.6
+    case .gravel, .hardpack, .chunky, .sand, .forest: return halfWidth + 0.5
     case .boardwalk: return 6.0
     case .asphalt, .worn, .concrete: return main ? halfWidth + 2.7 : halfWidth + 0.3
     case .cobbles, .bricks: return main ? halfWidth + 2.7 : kerbed ? halfWidth + 1.8 : halfWidth + 0.3
@@ -60,7 +76,11 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
     case .worn: 0.006
     case .bricks: 0.006
     case .cobbles: 0.011
+    case .hardpack: 0.008
     case .gravel: 0.012
+    case .forest: 0.013
+    case .chunky: 0.020
+    case .sand: 0.060
     }
   }
 
@@ -69,7 +89,9 @@ nonisolated public enum RoadSurface: UInt8, Codable, CaseIterable, Sendable, Ide
   public var vibrationCrr: Double {
     switch self {
     case .asphalt, .boardwalk: 0
-    case .worn, .bricks, .cobbles, .gravel, .concrete: crr - RoadSurface.asphalt.crr
+    case .worn, .bricks, .cobbles, .gravel, .concrete, .hardpack, .chunky, .forest: crr - RoadSurface.asphalt.crr
+    // Sand loses most to the tyre sinking in, not to shaking.
+    case .sand: (crr - RoadSurface.asphalt.crr) * 0.2
     }
   }
 }

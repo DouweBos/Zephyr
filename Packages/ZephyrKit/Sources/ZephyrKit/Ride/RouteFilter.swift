@@ -22,7 +22,7 @@ nonisolated public enum RouteFilter: Hashable, Sendable, Identifiable {
     switch self {
     case .all: "All"
     case .style(let style): style.title
-    case .surface(let surface): surface.title
+    case .surface(let surface): surface.isGravel ? "Gravel" : surface.title
     }
   }
 
@@ -35,7 +35,9 @@ nonisolated public enum RouteFilter: Hashable, Sendable, Identifiable {
     case .all: true
     case .style(let style): route.style == style
     case .surface(let surface):
-      route.surfaceShares.first { $0.surface == surface }.map { $0.metres >= Self.surfaceMinimumM } ?? false
+      // Gravel counts every grade together.
+      route.surfaceShares.filter { surface.isGravel ? $0.surface.isGravel : $0.surface == surface }
+        .reduce(0) { $0 + $1.metres } >= Self.surfaceMinimumM
     }
   }
 }

@@ -20,8 +20,9 @@ struct RoadSurfaceTests {
 
   @Test func theIslandHasEverySurface() {
     let laid = Set(world.roads.flatMap { $0.surfaces.map(\.surface) })
-    // The frozen design predates Heuvelland's concrete slabs (`heuvelland.rs#the_plateau_lanes_are_concrete_slabs`).
-    #expect(laid.union([.concrete]) == Set(RoadSurface.allCases))
+    // The frozen design predates Heuvelland's concrete slabs (`heuvelland.rs#the_plateau_lanes_are_concrete_slabs`)
+    // and gravel's grades (`gravel.rs#a_tracks_grade_and_class_lay_its_surface_and_width`).
+    #expect(laid.union([.concrete]).union(RoadSurface.allCases.filter { $0.isGravel && $0 != .gravel }) == Set(RoadSurface.allCases))
     let canal = world.roads.first { $0.name == "Cobbler's Wall" }
     let wall = canal?.surfaces.first { $0.name == "Cobbler's Wall" }
     #expect(wall?.surface == .cobbles)
@@ -86,6 +87,16 @@ struct RoadSurfaceTests {
     #expect(cobbles.resistance(speed: 11, grade: 0) > lumped.resistance(speed: 11, grade: 0))
     // Smooth surfaces don't shake.
     #expect(RoadSurface.asphalt.vibrationCrr == 0 && RoadSurface.boardwalk.vibrationCrr == 0)
+  }
+
+  @Test func eachGravelGradeHasItsOwnChip() {
+    let grades: [RoadSurface] = [.hardpack, .gravel, .chunky, .sand, .forest]
+    #expect(grades.map(\.title) == ["Hardpack", "Fine gravel", "Chunky gravel", "Sand", "Forest dirt"])
+    #expect(Set(grades.map(\.symbol)).count == grades.count)
+    #expect(grades.allSatisfy(\.isGravel) && !RoadSurface.cobbles.isGravel)
+    // Rougher grades roll harder; sand hardest of all.
+    #expect(RoadSurface.hardpack.crr < RoadSurface.gravel.crr && RoadSurface.gravel.crr < RoadSurface.chunky.crr)
+    #expect(RoadSurface.chunky.crr < RoadSurface.sand.crr)
   }
 }
 

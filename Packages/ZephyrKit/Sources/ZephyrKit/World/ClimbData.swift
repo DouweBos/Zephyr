@@ -143,7 +143,11 @@ extension RoadSurface {
   static func named(_ name: String) -> RoadSurface? {
     switch name {
     case "cobbles": .cobbles
-    case "gravel": .gravel
+    case "gravel", "fine": .gravel
+    case "hardpack": .hardpack
+    case "chunky": .chunky
+    case "sand": .sand
+    case "forest": .forest
     case "bricks": .bricks
     case "worn": .worn
     case "boardwalk": .boardwalk

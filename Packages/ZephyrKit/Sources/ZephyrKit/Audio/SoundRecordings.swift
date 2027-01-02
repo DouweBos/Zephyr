@@ -213,7 +213,7 @@ extension SynthState {
     has.rain = on(.rain, l.rain > 0 || rainGain.value > quiet)
     let tyres = l.tyres > 0 || tyreGain.value > quiet
     func pace(_ r: SoundRecording) -> Double { min(1.35, max(0.75, l.speed / r.recordedSpeed)) }
-    has.gravel = on(.gravel, tyres && (l.surface == .gravel || surfaceMix[3].value > quiet), rate: pace(.gravel),
+    has.gravel = on(.gravel, tyres && (l.surface.isGravel || surfaceMix[3].value > quiet), rate: pace(.gravel),
                     stereo: false)
     has.cobbles = on(.cobbles, tyres && (l.surface == .cobbles || surfaceMix[2].value > quiet), rate: pace(.cobbles),
                      stereo: false)

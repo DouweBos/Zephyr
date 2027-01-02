@@ -156,7 +156,9 @@ nonisolated public enum Soundscape {
     case .worn, .concrete: 0.5
     case .bricks: 0.6
     case .boardwalk: 0.7
-    case .gravel: 0.8
+    case .gravel, .hardpack, .forest: 0.8
+    case .chunky: 0.95
+    case .sand: 0.55
     case .cobbles: 1
     }
   }
