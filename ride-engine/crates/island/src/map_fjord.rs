@@ -1,10 +1,16 @@
 //! fjord: a long, narrow, steep-walled glacial inlet along a path, with a sill at its mouth, a basin deepening
-//! inland and shallowing at its head, side arms and hanging valleys; the coast, wall ridges and a design basin.
+//! inland and shallowing at its head, curving side arms and hanging valleys: the coast and design basins, whose
+//! walls rise straight from the water into high ground that falls back to the land's own over several km.
 use crate::edit::R;
 use crate::json::Json;
 use crate::lookup::{append, list};
 use crate::map_apply::{coast_path, coast_rows, ends, int, num, splice};
 use crate::map_roughen::{fractal, hash, row, self_crossing};
+
+/// A seeded number in 0..1.
+fn unit(seed: i64, salt: u64, n: usize) -> f64 {
+    (hash(seed, salt, n as i64) + 1.0) / 2.0
+}
 use std::f64::consts::PI;
 
 type V = (f64, f64);
@@ -36,13 +42,8 @@ fn smooth(e0: f64, e1: f64, x: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// A wall ridge's distance back from the shore, km: close, so a dipped crest still stands well above the water.
-const WALL_BACK: f64 = 0.15;
-/// How far a wall falls from its crest, km, before meeting the ground below.
-const WALL_FALL: f64 = 0.7;
-/// The high country behind the walls: its crest line's distance back from the shore, and its gentler fall, km.
-const BACK: f64 = 0.7;
-const BACK_FALL: f64 = 3.5;
+/// How far the high ground the fjord is cut into reaches from it before falling back to the land's own, km.
+const REACH: f64 = 7.0;
 
 pub fn check(a: &Json) -> R<()> {
     let c = "fjord";
@@ -149,13 +150,18 @@ struct Arm {
 
 /// An arm from the shore: out along one bank, round a rounded end and back along the other, the first bank on the
 /// `first` side, each bank flaring out to meet the main shore at `joins`; its centre line, for the basin and walls.
-fn arm(base: V, dir: V, length: f64, width: f64, first: V, joins: (V, V), seed: i64, n: i64) -> (Vec<V>, Vec<V>) {
+#[allow(clippy::too_many_arguments)]
+fn arm(base: V, dir: V, length: f64, width: f64, first: V, head: V, joins: (V, V), seed: i64, n: i64) -> (Vec<V>, Vec<V>) {
     let side = perp(dir);
     let sign = if dot(side, first) >= 0.0 { 1.0 } else { -1.0 };
     let steps = ((length / 0.1).ceil() as usize).max(6);
-    let bend = |u: f64| fractal(seed + 40 + n, u * length * 1000.0, length * 1500.0, length * 700.0) * length * 0.08 * u;
+    // It curves one way as it runs, more toward its end, and tapers to a third of its width.
+    let curve = 0.45 + 0.1 * hash(seed, 45, n);
+    // Away from the fjord's head, so it opens out from the fjord rather than hooking back along it.
+    let turn = if dot(side, head) >= 0.0 { -1.0 } else { 1.0 };
+    let bend = |u: f64| fractal(seed + 40 + n, u * length * 1000.0, length * 1500.0, length * 700.0) * length * 0.06 * u + turn * curve * length * u * u;
     let centre = |u: f64| add(add(base, mul(dir, length * u)), mul(side, bend(u)));
-    let half = |u: f64| width / 2.0 * (1.0 - 0.2 * u);
+    let half = |u: f64| width / 2.0 * (1.0 - 0.65 * u.powf(1.3));
     let bank = |u: f64, s: f64, join: V| {
         let b = add(centre(u), mul(side, s * half(u)));
         add(join, mul(sub(b, join), smooth(0.0, 0.25, u)))
@@ -169,16 +175,21 @@ fn arm(base: V, dir: V, length: f64, width: f64, first: V, joins: (V, V), seed: 
     (out, line)
 }
 
-fn ridge(name: &str, slope: f64, line: &[(V, f64)]) -> Json {
-    let r = |v: f64, k: f64| (v * k).round() / k;
-    let pts = line.iter().map(|(p, h)| Json::numbers(&[r(p.0, 1e4), r(p.1, 1e4), r(*h, 1.0)])).collect();
-    Json::object(vec![("name", Json::str(name)), ("slope", Json::num(slope.round())), ("line", Json::array(pts))])
+fn rd(v: f64, k: f64) -> f64 {
+    (v * k).round() / k
 }
 
-fn basin(name: &str, width: f64, line: &[(V, f64)]) -> Json {
-    let r = |v: f64, k: f64| (v * k).round() / k;
-    let pts = line.iter().map(|(p, d)| Json::numbers(&[r(p.0, 1e4), r(p.1, 1e4), r(*d, 1.0)])).collect();
-    Json::object(vec![("name", Json::str(name)), ("width", Json::num(r(width, 100.0))), ("line", Json::array(pts))])
+/// A basin along `line` (x, y and the floor's depth), with walls [at the mouth, at the head, reach km] and valleys.
+fn basin(name: &str, width: f64, line: &[(V, f64)], walls: Option<[f64; 3]>, hanging: Vec<Json>) -> Json {
+    let pts = line.iter().map(|(p, d)| Json::numbers(&[rd(p.0, 1e4), rd(p.1, 1e4), rd(*d, 1.0)])).collect();
+    let mut fields = vec![("name", Json::str(name)), ("width", Json::num(rd(width, 100.0))), ("line", Json::array(pts))];
+    if let Some(w) = walls {
+        fields.push(("walls", Json::numbers(&[w[0].round(), w[1].round(), w[2]])));
+    }
+    if !hanging.is_empty() {
+        fields.push(("hanging", Json::array(hanging)));
+    }
+    Json::object(fields)
 }
 
 fn taken(doc: &Json, key: &str, name: &str) -> bool {
@@ -188,8 +199,8 @@ fn taken(doc: &Json, key: &str, name: &str) -> bool {
 pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let c = "fjord";
     let name = a.str_at("name").unwrap_or_default().trim().to_string();
-    if taken(doc, "ridges", &name) || taken(doc, "basins", &name) {
-        return Err(format!("{c}: ridges or a basin called {name} already exist"));
+    if taken(doc, "basins", &name) {
+        return Err(format!("{c}: a basin called {name} already exists"));
     }
     let cpath = coast_path(a, doc)?;
     let rows = coast_rows(doc, &cpath).to_vec();
@@ -252,11 +263,11 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
                     done[b] = true;
                     let arm_at = &arms[b];
                     let outward = mul(perp(centre.along(arm_at.s)), side);
-                    let dir = norm(add(mul(outward, 0.85), mul(centre.along(arm_at.s), 0.35)));
+                    let dir = norm(add(mul(outward, 0.95), mul(centre.along(arm_at.s), 0.15)));
                     let first = mul(centre.along(arm_at.s), if inland { -1.0 } else { 1.0 });
                     let (near, far) = if inland { (-gap(arm_at), gap(arm_at)) } else { (gap(arm_at), -gap(arm_at)) };
                     let joins = (shore(arm_at.s + near, side), shore(arm_at.s + far, side));
-                    let (bank, line) = arm(shore(arm_at.s, side), dir, arm_at.length, arm_at.width, first, joins, seed, b as i64);
+                    let (bank, line) = arm(shore(arm_at.s, side), dir, arm_at.length, arm_at.width, first, centre.along(arm_at.s), joins, seed, b as i64);
                     out.extend(bank);
                     arm_lines[b] = line;
                 }
@@ -272,7 +283,8 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     new.extend((1..12).map(|k| k as f64 / 12.0 * PI).map(|t| add(tip, add(mul(perp(ahead), from_side * r * t.cos()), mul(ahead, r * t.sin())))));
     new.extend(walk(-from_side, false));
     let kind = a.str_at("kind").unwrap_or("cliff");
-    let height = Some(num(a, "height").unwrap_or(60.0));
+    // A low cliff at the water: the basin's walls rise from it.
+    let height = Some(num(a, "height").unwrap_or(20.0));
     let next = splice(&rows, from, to, new.iter().map(|p| row(p.0, p.1, kind, height)).collect());
     if self_crossing(&next) {
         return Err(format!("{c}: the fjord would cross the coast or itself; straighten its path, narrow it or take fewer arms"));
@@ -294,88 +306,47 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
             let side = if v % 2 == 0 { -from_side } else { from_side };
             (0..8)
                 .map(|j| (0.2 + 0.65 * ((v as f64 + 0.5) / hanging_n as f64 + 0.137 * j as f64 + 0.03 * hash(seed, 41, v as i64)).rem_euclid(1.0)) * length)
-                .find(|s| arms.iter().all(|a| a.side != side || (s - a.s).abs() > gap(a) + 0.8))
+                .find(|s| {
+                    // Clear of every arm, so its floor never runs along one's wall.
+                    let (lip, out) = (shore(*s, side), mul(perp(centre.along(*s)), side));
+                    arms.iter().all(|a| a.side != side || (s - a.s).abs() > gap(a) + 0.8)
+                        && arm_lines.iter().flatten().all(|p| (0..=6).all(|k| len(sub(*p, add(lip, mul(out, 0.5 * k as f64)))) > 1.2))
+                })
                 .map(|s| (s, side))
         })
         .collect();
-    let crest = |s: f64, side: f64| {
-        let base = walls * (0.85 + 0.15 * fractal(seed + 50, s * 1000.0, 3000.0, 1000.0)) * (0.55 + 0.45 * smooth(0.0, 1.5, s));
-        let dip = valleys.iter().filter(|v| v.1 == side).map(|v| smooth(0.55, 0.15, (s - v.0).abs())).fold(0.0, f64::max);
-        base * (1.0 - 0.5 * dip)
-    };
-    let mut ridges: Vec<Json> = Vec::new();
-    // The walls along each shore, and behind them the high country the fjord is cut into, broken at arms (and the
-    // back at hanging valleys, whose floors run out through it).
-    let near_arm = |s: f64, side: f64, margin: f64| arms.iter().any(|a| a.side == side && (s - a.s).abs() < gap(a) + margin);
-    let near_valley = |s: f64, side: f64| valleys.iter().any(|v| v.1 == side && (s - v.0).abs() < 0.9);
-    for (label, back, step, fall) in [("wall", WALL_BACK, 0.25, WALL_FALL), ("fjell", BACK, 0.5, BACK_FALL)] {
-        let mut count = 0;
-        for side in [from_side, -from_side] {
-            let mut run: Vec<(V, f64)> = Vec::new();
-            let mut flush = |run: &mut Vec<(V, f64)>| {
-                if run.len() >= 2 {
-                    count += 1;
-                    ridges.push(ridge(&format!("{name} {label} {count}"), walls / fall, run));
-                }
-                run.clear();
-            };
-            for k in 0..=(length / step).ceil() as usize {
-                let s = (k as f64 * step).min(length);
-                let skip = if label == "wall" { near_arm(s, side, 0.3) } else { s < 0.8 || near_arm(s, side, 1.0) || near_valley(s, side) };
-                if skip {
-                    flush(&mut run);
-                    continue;
-                }
-                let p = add(centre.at(s), mul(perp(centre.along(s)), side * (half(s) + back)));
-                run.push((p, if label == "wall" { crest(s, side) } else { crest(s, 0.0) * 0.9 }));
-            }
-            flush(&mut run);
-        }
-        // Round the head they meet in a cirque.
-        let cirque: Vec<(V, f64)> = (0..=8)
-            .map(|k| k as f64 / 8.0 * PI)
-            .map(|t| (add(tip, add(mul(perp(ahead), from_side * (r + back) * t.cos()), mul(ahead, (r + back) * t.sin()))), walls * if label == "wall" { 1.0 } else { 0.9 }))
-            .collect();
-        ridges.push(ridge(&format!("{name} {label} head"), walls / fall, &cirque));
-    }
-    // A hanging valley: a notch in the wall between two broad spurs, whose flanks meet well above the water to make
-    // its floor; the high country behind is left open for it.
-    for (v, &(s, side)) in valleys.iter().enumerate() {
-        let out = mul(perp(centre.along(s)), side);
-        for (j, ds) in [-0.7, 0.7].into_iter().enumerate() {
-            let lip = add(centre.at(s + ds), mul(out, half(s + ds) + WALL_BACK));
-            let spur: Vec<(V, f64)> = (0..=5).map(|k| k as f64 / 5.0).map(|u| (add(lip, mul(out, 2.5 * u)), walls * (0.95 - 0.1 * u))).collect();
-            ridges.push(ridge(&format!("{name} hanging {} {}", v + 1, if j == 0 { "a" } else { "b" }), walls / 1.8, &spur));
-        }
-    }
-    // Arms get their own walls, lower, and shallower basins.
-    let mut basins = vec![basin(&name, width, &(0..=(length / 0.25).ceil() as usize).map(|k| (k as f64 * 0.25).min(length)).map(|s| (centre.at(s), floor(s))).collect::<Vec<_>>())];
+    // The walls rise toward the head; each hanging valley's floor breaks off about halfway up them.
+    let (low, high) = (walls * 0.75, walls * 1.15);
+    let wall_at = |s: f64| low + (high - low) * smooth(0.0, 1.0, s / length);
+    let hanging: Vec<Json> = valleys
+        .iter()
+        .enumerate()
+        .map(|(v, &(s, side))| {
+            let out = mul(perp(centre.along(s)), side);
+            let lip = shore(s, side);
+            let run = 1.4 + 0.6 * unit(seed, 42, v);
+            let swing = 0.5 * hash(seed, 43, v as i64);
+            let line: Vec<Json> = (0..=6)
+                .map(|k| k as f64 / 6.0)
+                .map(|u| add(add(lip, mul(out, run * u)), mul(centre.along(s), swing * run * u * u)))
+                .map(|p| Json::numbers(&[rd(p.0, 1e4), rd(p.1, 1e4)]))
+                .collect();
+            let w = 1.4 + 0.4 * unit(seed, 44, v);
+            Json::object(vec![("width", Json::num(rd(w, 100.0))), ("floor", Json::num((wall_at(s) * (0.55 + 0.15 * unit(seed, 47, v))).round())), ("line", Json::array(line))])
+        })
+        .collect();
+    let mut basins = vec![basin(&name, width, &(0..=(length / 0.25).ceil() as usize).map(|k| (k as f64 * 0.25).min(length)).map(|s| (centre.at(s), floor(s))).collect::<Vec<_>>(), Some([low, high, REACH]), hanging)];
+    // Arms are shallower basins; the fjord's walls rise along their shores too, lower toward their ends.
     for (b, line) in arm_lines.iter().enumerate().filter(|(_, l)| l.len() >= 2) {
         let w = arms[b].width;
         let at_join = -floor(arms[b].s);
         let d: Vec<(V, f64)> = line.iter().enumerate().map(|(k, p)| (*p, -(at_join * (1.0 - 0.6 * k as f64 / (line.len() - 1) as f64)).max(head))).collect();
-        basins.push(basin(&format!("{name} arm {}", b + 1), w, &d));
-        for (label, back, skip, fall, high) in [("wall", WALL_BACK, 3, WALL_FALL, 1.0), ("fjell", BACK, 6, BACK_FALL, 0.9)] {
-            for side in [1.0, -1.0] {
-                let run: Vec<(V, f64)> = line
-                    .windows(2)
-                    .enumerate()
-                    .skip(skip)
-                    .map(|(k, q)| (add(q[0], mul(perp(norm(sub(q[1], q[0]))), side * (w / 2.0 + back))), walls * 0.8 * high * (1.0 - 0.3 * k as f64 / line.len() as f64)))
-                    .collect();
-                if run.len() >= 2 {
-                    ridges.push(ridge(&format!("{name} arm {} {label} {}", b + 1, if side > 0.0 { "a" } else { "b" }), walls / fall, &run));
-                }
-            }
-        }
+        basins.push(basin(&format!("{name} arm {}", b + 1), w, &d, None, vec![]));
     }
     doc.modify(&cpath, |v| {
         *v = Json::array(next);
         Ok(())
     })?;
-    for r in ridges {
-        append(r, "ridges", doc)?;
-    }
     for b in basins {
         append(b, "basins", doc)?;
     }

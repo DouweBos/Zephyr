@@ -56,6 +56,7 @@ pub struct Shaper<'a> {
     shapes: Vec<&'a Polygon>,
     blended_seabed: bool,
     basins: Vec<Basin>,
+    walls: Vec<crate::basin_walls::Walls>,
 }
 
 /// A design basin in metres: its line, the floor's depth at each point and half its width.
@@ -106,6 +107,7 @@ impl<'a> Shaper<'a> {
                     half: b.width * 500.0,
                 })
                 .collect(),
+            walls: land.design.basins.iter().filter_map(crate::basin_walls::Walls::new).collect(),
         }
     }
 
@@ -282,7 +284,10 @@ impl<'a> Shaper<'a> {
         let steep = (if coast.kinds[edge] == CoastKind::Cliff { 1.0 - t } else { 0.0 })
             + (if coast.kinds[next] == CoastKind::Cliff { t } else { 0.0 });
         if d >= 0.0 {
-            return (-1.0 + (on_land + 1.0) * smoothstep(0.0, 50.0 - 42.0 * steep, d), d, narrow);
+            let h = -1.0 + (on_land + 1.0) * smoothstep(0.0, 50.0 - 42.0 * steep, d);
+            // A fjord's walls rise from the water as it is drawn, over the coast's own cliff, then its valleys cut in.
+            let h = self.walls.iter().fold(h, |h, w| w.raise(x, y, d, h));
+            return (self.walls.iter().fold(h, |h, w| w.carve(x, y, h)), d, narrow);
         }
         let steep = if self.blended_seabed && -d < 1600.0 { blended_steepness(coast, x, y, edge, -d) } else { steep };
         let depth = smoothstep(0.0, 1600.0 - 1200.0 * steep, -d);

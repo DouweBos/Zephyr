@@ -404,6 +404,19 @@ pub struct Basin {
     pub name: String,
     pub width: f64,
     pub line: Vec<Vec<f64>>,
+    /// Walls rising from its shores into high ground: [height at the mouth m, at the head m, reach km], the ground
+    /// falling back to its own over the reach; none leaves the coast as it is.
+    pub walls: Option<[f64; 3]>,
+    /// Side valleys whose floors end high on the walls.
+    pub hanging: Vec<Hanging>,
+}
+
+/// A hanging valley, km: its line from the fjord's shore inland, `width` across, its floor `floor` metres up at the lip.
+#[derive(Clone, Debug)]
+pub struct Hanging {
+    pub width: f64,
+    pub floor: f64,
+    pub line: Vec<Vec<f64>>,
 }
 
 pub const DEFAULT_MAX_GRADE: f64 = 0.10;

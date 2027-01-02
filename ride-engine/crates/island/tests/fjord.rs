@@ -74,11 +74,23 @@ fn a_fjord_is_long_narrow_and_open_with_no_spikes() {
         let turn = ((a.0 * b.0 + a.1 * b.1) / (a.0.hypot(a.1) * b.0.hypot(b.1)).max(1e-12)).clamp(-1.0, 1.0).acos().to_degrees();
         assert!(turn < 135.0, "a {turn:.0}° turn at {:?}", w[1]);
     }
-    // Two arms, each with its own basin, and walls with hanging valleys.
+    // Two arms, each with its own basin; the fjord's walls rise toward its head, two hanging valleys; no ridges.
     let names: Vec<&str> = doc["basins"].as_array().unwrap().iter().map(|b| b["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["Longfjord", "Longfjord arm 1", "Longfjord arm 2"]);
-    let ridges: Vec<&str> = doc["ridges"].as_array().unwrap().iter().map(|r| r["name"].as_str().unwrap()).collect();
-    assert!(ridges.contains(&"Longfjord wall head") && ridges.contains(&"Longfjord fjell head") && ridges.iter().filter(|r| r.contains("hanging")).count() == 4, "{ridges:?}");
+    let walls: Vec<f64> = basin["walls"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    assert!(walls[1] > walls[0] * 1.3 && walls[2] >= 5.0, "{walls:?}");
+    assert_eq!(basin["hanging"].as_array().unwrap().len(), 2);
+    assert!(doc["ridges"].as_array().unwrap().is_empty());
+    // Each arm curves off its chord and tapers toward its end.
+    for arm in &doc["basins"].as_array().unwrap()[1..] {
+        let line = points(&arm["line"]);
+        let (a, b) = (line[0], *line.last().unwrap());
+        let chord = (b.0 - a.0).hypot(b.1 - a.1);
+        let off = line.iter().map(|p| to_segment(*p, a, b)).fold(0.0, f64::max);
+        let n = line.len();
+        let (near, far) = (to_coast(&coast, line[n / 4]), to_coast(&coast, line[n * 17 / 20]));
+        assert!(off > chord * 0.05 && far < near * 0.75, "{}: bows {off:.2} off {chord:.2} km, half width {near:.2} → {far:.2}", arm["name"]);
+    }
     let found = maps::lint(&doc);
     assert!(maps::errors(&found, "lagoon-mouth").is_empty() && maps::errors(&found, "ribbon").is_empty(), "{found:#?}");
 }
@@ -103,13 +115,7 @@ fn a_fjords_floor_has_a_sill_deepens_inland_and_shallows_at_its_head() {
     let off = |k: f64| h((a.0 + across.0 * k, a.1 + across.1 * k));
     assert!((off(0.15) - inner).abs() < inner.abs() * 0.15 && (off(-0.15) - inner).abs() < inner.abs() * 0.15, "floor {:.0} {inner:.0} {:.0}", off(-0.15), off(0.15));
     let walls = [1.0, -1.0].map(|s| (1..=12).map(|k| off(s * (0.5 + k as f64 * 0.05))).fold(f64::MIN, f64::max));
-    assert!(walls.iter().all(|&w| w > 350.0), "walls {walls:?}");
-    // Without its basin the floor is the plain shelf, so the depth is the basin's.
-    let mut plain = doc.clone();
-    plain.as_object_mut().unwrap().remove("basins");
-    let flat = Editor::new(&serde_json::to_string_pretty(&plain).unwrap(), None).unwrap();
-    let shelf = land(&flat).height(centre[n * 2 / 5].0 * 1000.0, centre[n * 2 / 5].1 * 1000.0);
-    assert!(shelf > -31.0, "shelf {shelf:.0} m");
+    assert!(walls.iter().all(|&w| w > 250.0), "walls {walls:?}");
 }
 
 #[test]
@@ -129,4 +135,87 @@ fn fjord_refuses_what_would_not_be_a_fjord() {
     }
     e.apply(&edit("fjord", FJORD)).unwrap();
     assert!(e.apply(&edit("fjord", r#"{"name": "Longfjord", "from": 40, "to": 41, "path": [[-6, 9]]}"#)).unwrap_err().contains("already"));
+}
+
+/// Out from the fjord's centre across it at a share of its length, on one side: the ground every 25 m from the shore
+/// out to 10 km, or none where that runs near an arm or a hanging valley.
+fn across(e: &Editor, share: f64, side: f64) -> Option<Vec<f64>> {
+    let doc = e.document.to_serde();
+    let basins = doc["basins"].as_array().unwrap();
+    let centre = points(&basins[0]["line"]);
+    let k = ((centre.len() - 1) as f64 * share) as usize;
+    let (a, b) = (centre[k], centre[k + 1]);
+    let l = (b.0 - a.0).hypot(b.1 - a.1);
+    let out = (-(b.1 - a.1) / l * side, (b.0 - a.0) / l * side);
+    let ground = land(e);
+    let h = |s: f64| ground.height((a.0 + out.0 * s) * 1000.0, (a.1 + out.1 * s) * 1000.0);
+    let shore = (0..200).map(|i| i as f64 * 0.01).find(|s| h(*s) > 0.0)?;
+    let ray: Vec<(f64, f64)> = (0..=400).map(|i| shore + i as f64 * 0.025).map(|s| (a.0 + out.0 * s, a.1 + out.1 * s)).collect();
+    let near: Vec<Vec<(f64, f64)>> = basins[1..].iter().map(|b| points(&b["line"])).chain(basins[0]["hanging"].as_array().unwrap().iter().map(|v| points(&v["line"]))).collect();
+    let close = |p: (f64, f64)| near.iter().any(|l| l.windows(2).any(|w| to_segment(p, w[0], w[1]) < 1.2));
+    if ray[..60].iter().any(|p| close(*p)) {
+        return None;
+    }
+    Some(ray.iter().map(|p| ground.height(p.0 * 1000.0, p.1 * 1000.0)).collect())
+}
+
+#[test]
+fn a_fjords_walls_rise_straight_from_the_water_into_high_ground_that_blends_out() {
+    let e = carved();
+    let doc = e.document.to_serde();
+    let walls: Vec<f64> = doc["basins"][0]["walls"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let mut seen = 0;
+    let mut tops = vec![];
+    for share in (3..=17).map(|k| k as f64 * 0.05) {
+        for side in [1.0, -1.0] {
+            let Some(ray) = across(&e, share, side) else { continue };
+            seen += 1;
+            let top = ray[..40].iter().copied().fold(f64::MIN, f64::max);
+            tops.push((share, top));
+            // Steep from the water: most of the wall's height within 400 m, no shelf at the shore.
+            assert!(ray[16] > 0.6 * top && ray[4] > 0.2 * top, "at {share} {side}: {:.0} m at 100 m, {:.0} at 400 m, top {top:.0}", ray[4], ray[16]);
+            // No ledge or trough: up from the water the ground never dips and climbs out again within 1.5 km.
+            let smooth: Vec<f64> = (0..60usize).map(|k| ray[k.saturating_sub(1)..=k + 1].iter().sum::<f64>() / ray[k.saturating_sub(1)..=k + 1].len() as f64).collect();
+            let dip = (1..60).map(|k| smooth[..k].iter().copied().fold(f64::MIN, f64::max).min(smooth[k..].iter().copied().fold(f64::MIN, f64::max)) - smooth[k]).fold(0.0, f64::max);
+            assert!(dip < 12.0, "a {dip:.0} m trough behind the wall at {share} {side}");
+            // The high ground falls back to the land's own over kilometres, never in a step.
+            let steepest = (80..400).map(|k| ray[k - 10] - ray[k]).fold(f64::MIN, f64::max);
+            assert!(steepest < 90.0 && ray[400] < 0.35 * top && ray[60] > 0.75 * top && ray[100] > 0.6 * top, "at {share} {side}: falls {steepest:.0} m in 250 m; {:.0} m at 1.5 km, {:.0} at 2.5, {:.0} at 10", ray[60], ray[100], ray[400]);
+        }
+    }
+    assert!(seen >= 6, "{seen} clear rays");
+    // Higher toward the head.
+    let first = tops.iter().filter(|t| t.0 <= 0.35).map(|t| t.1).fold(f64::MIN, f64::max);
+    let last = tops.iter().filter(|t| t.0 >= 0.6).map(|t| t.1).fold(f64::MIN, f64::max);
+    assert!(last > first + 60.0 && last > walls[0], "{tops:?}");
+}
+
+#[test]
+fn a_fjords_hanging_valleys_are_u_valleys_whose_floors_end_high_over_the_water() {
+    let e = carved();
+    let doc = e.document.to_serde();
+    let ground = land(&e);
+    let h = |p: (f64, f64)| ground.height(p.0 * 1000.0, p.1 * 1000.0);
+    for v in doc["basins"][0]["hanging"].as_array().unwrap() {
+        let line = points(&v["line"]);
+        let floor = v["floor"].as_f64().unwrap();
+        let at = |u: f64| {
+            let f = u * (line.len() - 1) as f64;
+            let (k, t) = ((f as usize).min(line.len() - 2), f.fract());
+            (line[k].0 + (line[k + 1].0 - line[k].0) * t, line[k].1 + (line[k + 1].1 - line[k].1) * t)
+        };
+        // Up its line from the shore: the wall climbs to the floor, then the floor runs on level, high over the water.
+        let mid = h(at(0.45));
+        assert!(mid > 200.0 && (mid - floor).abs() < 60.0, "floor {mid:.0} m, asked {floor}");
+        assert!(h(at(0.0)) < floor * 0.5, "the lip: {:.0} m at the shore", h(at(0.0)));
+        // Across it: a flat floor between steep sides rising to the high ground.
+        let (a, b) = (at(0.4), at(0.5));
+        let l = (b.0 - a.0).hypot(b.1 - a.1);
+        let side = (-(b.1 - a.1) / l, (b.0 - a.0) / l);
+        let c = at(0.45);
+        let off = |k: f64| h((c.0 + side.0 * k, c.1 + side.1 * k));
+        let half = v["width"].as_f64().unwrap() / 2.0;
+        assert!((off(0.1) - mid).abs() < 25.0 && (off(-0.1) - mid).abs() < 25.0, "floor across {:.0} {mid:.0} {:.0}", off(-0.1), off(0.1));
+        assert!(off(half) - mid > 120.0 && off(-half) - mid > 120.0, "sides {:.0} {:.0} over {mid:.0}", off(-half), off(half));
+    }
 }

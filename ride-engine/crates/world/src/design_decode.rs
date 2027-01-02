@@ -377,7 +377,18 @@ impl AeoliaDesign {
             },
             basins: match opt(v, "basins") {
                 Some(_) => list(v, "basins", |b, at| {
-                    Ok(Basin { name: string(get(b, "name", at)?, at)?, width: num(get(b, "width", at)?, at)?, line: points(get(b, "line", at)?, at)? })
+                    Ok(Basin {
+                        name: string(get(b, "name", at)?, at)?,
+                        width: num(get(b, "width", at)?, at)?,
+                        line: points(get(b, "line", at)?, at)?,
+                        walls: fixed::<3>(opt(b, "walls"), &format!("{at}.walls"))?,
+                        hanging: match opt(b, "hanging") {
+                            Some(_) => list(b, "hanging", |h, at| {
+                                Ok(Hanging { width: num(get(h, "width", at)?, at)?, floor: num(get(h, "floor", at)?, at)?, line: points(get(h, "line", at)?, at)? })
+                            })?,
+                            None => vec![],
+                        },
+                    })
                 })?,
                 None => vec![],
             },
