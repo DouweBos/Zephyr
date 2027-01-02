@@ -81,7 +81,8 @@ fn an_escarpment_raises_a_table_with_a_steep_notched_edge() {
     let doc = e.document.to_serde();
     let table = doc["regions"].as_array().unwrap().iter().find(|r| r["name"] == "Tableland").unwrap().clone();
     assert_eq!((table["base"].as_f64(), table["weight"].as_f64()), (Some(260.0), Some(2.0)));
-    assert!(doc["ridges"].as_array().unwrap().iter().any(|r| r["name"] == "Tableland rim"));
+    assert!(table["edge"]["cliff"].as_f64().unwrap() >= 60.0 && table["edge"]["lines"][0].as_array().unwrap().len() > 20, "a sharp edge along the foot");
+    assert!(!doc["ridges"].as_array().unwrap().iter().any(|r| r["name"] == "Tableland rim"), "no rim ridge to stand as a lip");
     let land = ground(&e);
     let h = |x: f64, y: f64| land.height(x * 1000.0, y * 1000.0);
     // The table lies on the line's left (north here): high a kilometre and a half in, low as far out.
@@ -109,7 +110,7 @@ fn an_escarpment_edge_only_reshapes_just_a_regions_rim() {
     let after = regions(&e);
     assert_eq!(after.len(), before.len());
     let (old, new) = (before.iter().find(|r| r["name"] == "Mesa").unwrap(), after.iter().find(|r| r["name"] == "Mesa").unwrap());
-    for k in ["base", "biome", "relief", "weight"] {
+    for k in ["base", "biome", "relief", "weight", "surface"] {
         assert_eq!(old.get(k), new.get(k), "{k} kept");
     }
     let poly: Vec<(f64, f64)> = new["polygon"].as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect();
@@ -118,10 +119,36 @@ fn an_escarpment_edge_only_reshapes_just_a_regions_rim() {
     let west: Vec<&(f64, f64)> = poly.iter().filter(|p| p.0 < 2.0).collect();
     assert!(west.len() > 20 && west.iter().all(|p| p.0 > -0.05), "{west:?}");
     assert!(west.iter().filter(|p| p.0 > 0.4).count() > 3, "re-entrants cut back");
-    // The rim ridge takes the region's base as the table's height.
-    let rim = e.document.to_serde()["ridges"].as_array().unwrap().iter().find(|r| r["name"] == "Mesa rim").cloned().unwrap();
-    assert_eq!(rim["line"][0][2].as_f64(), Some(315.0));
+    // The west stretch turns sharp (a cliff and talus instead of the soft blend); no ridge is added.
+    let edge = &new["edge"];
+    assert_eq!((edge["cliff"].as_f64(), edge["talus"].as_f64()), (Some(90.0), Some(225.0)));
+    assert!(edge["lines"][0].as_array().unwrap().iter().all(|p| p[0].as_f64().unwrap() < 2.0));
+    assert!(e.document.to_serde()["ridges"].as_array().map_or(true, |r| r.iter().all(|r| r["name"] != "Mesa rim")));
     assert!(e.apply(&edit("escarpment", r#"{"name": "Nowhere", "line": [[0, 0], [0, 1]], "edgeOnly": true}"#)).is_err());
+}
+
+/// A table's west rim: its outline points west of x=1.5 (the escarpment's stretch), in order.
+fn west_rim(e: &Editor, name: &str) -> Vec<(f64, f64)> {
+    let doc = e.document.to_serde();
+    let r = doc["regions"].as_array().unwrap().iter().find(|r| r["name"] == name).unwrap().clone();
+    r["polygon"].as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect()
+}
+
+#[test]
+fn an_escarpments_rim_breaks_straight_into_the_drop_with_no_lip() {
+    let mut e = open();
+    e.apply(&edit("paint-region", r#"{"name": "Mesa", "biome": "heath", "base": 400, "relief": 20, "weight": 2, "polygon": [[0, -3], [5, -3], [5, 3], [0, 3]]}"#)).unwrap();
+    e.apply(&edit("escarpment", r#"{"name": "Mesa", "line": [[0, 2.8], [0, -2.8]], "edgeOnly": true, "seed": 3}"#)).unwrap();
+    let land = ground(&e);
+    let ring = west_rim(&e, "Mesa");
+    // No wall on the cliff top with a trough behind it, anywhere along the rim.
+    let (dip, at) = maps::lip(&land, &ring, 3);
+    assert!(dip < 12.0, "a {dip:.0} m trough behind the rim at {at:?}");
+    // The top holds its height to the edge and the drop starts there: most of it within 300 m outside.
+    let h = |x: f64, y: f64| land.height(x * 1000.0, y * 1000.0);
+    let (x0, y0) = ring.iter().filter(|p| p.0 < 0.2 && p.1.abs() < 1.5).copied().next().unwrap();
+    let (top, foot, below) = (h(x0 + 0.08, y0), h(x0 - 1.5, y0), h(x0 - 0.3, y0));
+    assert!(top > 380.0 && (top - below) > 0.55 * (top - foot), "top {top:.0}, 300 m out {below:.0}, foot {foot:.0}");
 }
 
 /// The steepest 150 m of a road as built, between shares of its length.

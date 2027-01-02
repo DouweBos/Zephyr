@@ -61,6 +61,19 @@ fn region(v: &Value, at: &str) -> R<Region> {
         weight: opt_num(v, "weight", at)?.unwrap_or(1.0),
         climate: opt_str(v, "climate", at)?,
         surface: opt(v, "surface").map(|s| surface(s, &format!("{at}.surface"))).transpose()?,
+        edge: opt(v, "edge")
+            .map(|e| -> R<RegionEdge> {
+                let at = format!("{at}.edge");
+                Ok(RegionEdge {
+                    cliff: num(get(e, "cliff", &at)?, &at)?,
+                    talus: num(get(e, "talus", &at)?, &at)?,
+                    lines: match opt(e, "lines") {
+                        Some(l) => array(l, &at)?.iter().map(|l| points(l, &at)).collect::<R<_>>()?,
+                        None => vec![],
+                    },
+                })
+            })
+            .transpose()?,
     })
 }
 

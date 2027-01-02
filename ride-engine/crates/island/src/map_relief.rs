@@ -164,14 +164,11 @@ pub fn check_escarpment(a: &Json) -> R<()> {
     int(a, "seed", c).map(|_| ())
 }
 
-/// A table: a region at the height on the line's left, its edge ragged, notched by forked re-entrants, and a rim ridge
-/// just inside it steep enough to make a scarp rather than the 1.4 km ramp a region's border blends over.
+/// A table: a region at the height on the line's left, its edge ragged, notched by forked re-entrants, and sharp along
+/// the foot, so the top keeps its height to the edge and drops there rather than ramping over 1.4 km.
 pub fn escarpment(a: &Json, doc: &mut Json) -> R<()> {
     let c = "escarpment";
     let name = a.str_at("name").unwrap_or_default().to_string();
-    if taken(doc, "ridges", &format!("{name} rim")) {
-        return Err(format!("{c}: there are ridges called {name} rim already"));
-    }
     let edge_only = a.get("edgeOnly").and_then(Json::as_bool).unwrap_or(false);
     let existing = list(doc, "regions").iter().position(|r| r.str_at("name") == Some(&name));
     if edge_only && existing.is_none() {
@@ -216,10 +213,7 @@ pub fn escarpment(a: &Json, doc: &mut Json) -> R<()> {
         back.push(0);
     }
     polygon.extend(back.into_iter().map(|k| left(base[k].1, k, depth)));
-    let rim: Vec<P3> = edge.iter().enumerate().step_by(2).map(|(k, p)| {
-        let q = left((p.0, p.1, 0.0), k, 0.12);
-        (q.0, q.1, height + 15.0)
-    }).collect();
+    let sharp: Vec<(f64, f64)> = edge.iter().map(|p| (p.0, p.1)).collect();
     let r4 = |v: f64| (v * 1e4).round() / 1e4;
     for p in &polygon {
         check_point(doc, p.0, p.1).map_err(|e| format!("{c}: the table reaches {e}"))?;
@@ -234,9 +228,10 @@ pub fn escarpment(a: &Json, doc: &mut Json) -> R<()> {
         let poly = Json::array(new.iter().map(|p| Json::numbers(&[r4(p.0), r4(p.1)])).collect());
         doc.modify(&[key("regions"), Step::Index(i)], |r| {
             r.put("polygon", poly);
+            sharpen(r, &sharp, height);
             Ok(())
         })?;
-        return append(ridge_row(&format!("{name} rim"), (height / 0.25).max(300.0), &rim), "ridges", doc);
+        return Ok(());
     }
     let poly = Json::array(polygon.iter().map(|p| Json::numbers(&[r4(p.0), r4(p.1)])).collect());
     let biome = a.str_at("biome").unwrap_or("heath");
@@ -244,6 +239,7 @@ pub fn escarpment(a: &Json, doc: &mut Json) -> R<()> {
         Some(i) => doc.modify(&[key("regions"), Step::Index(i)], |r| {
             r.put("base", Json::num(height));
             r.put("polygon", poly);
+            sharpen(r, &sharp, height);
             Ok(())
         })?,
         None => append(
@@ -261,8 +257,27 @@ pub fn escarpment(a: &Json, doc: &mut Json) -> R<()> {
             doc,
         )?,
     }
-    // Steep enough to fall the table's height in 250 m.
-    append(ridge_row(&format!("{name} rim"), (height / 0.25).max(300.0), &rim), "ridges", doc)
+    let i = list(doc, "regions").iter().position(|r| r.str_at("name") == Some(&name)).unwrap_or(0);
+    doc.modify(&[key("regions"), Step::Index(i)], |r| {
+        if r.get("edge").is_none() {
+            sharpen(r, &sharp, height);
+        }
+        Ok(())
+    })
+}
+
+/// A region made sharp along `line` (km): its edge gets the stretch, the cliff's width from the table's height (60 to
+/// 220 m) and talus beyond it, so the top holds its height to the edge and drops straight from there.
+pub fn sharpen(region: &mut Json, line: &[(f64, f64)], height: f64) {
+    let r4 = |v: f64| (v * 1e4).round() / 1e4;
+    // Sharp all round already (an edge without lines): nothing to add.
+    if region.get("edge").is_some_and(|e| e.get("lines").is_none()) {
+        return;
+    }
+    let cliff = (height * 0.3).clamp(60.0, 220.0).round();
+    let mut lines: Vec<Json> = region.get("edge").and_then(|e| e.get("lines")).and_then(Json::as_array).cloned().unwrap_or_default();
+    lines.push(Json::array(line.iter().map(|p| Json::numbers(&[r4(p.0), r4(p.1)])).collect()));
+    region.put("edge", Json::object(vec![("cliff", Json::num(cliff)), ("talus", Json::num((cliff * 2.5).round())), ("lines", Json::array(lines))]));
 }
 
 /// `ring` with the stretch running along `edge` (between its points nearest the edge's ends, the way round that keeps

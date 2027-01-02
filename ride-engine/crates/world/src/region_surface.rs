@@ -1,6 +1,6 @@
 //! A region's own surface over its rolling relief, opt-in from the design's `surface`: a gentle tilt, low dunes and
 //! washes cut into it (dry channels up to canyons), each weighted by the region's share so it fades at its border.
-use crate::design::{RegionSurface, Wash};
+use crate::design::{RegionEdge, RegionSurface, Wash};
 use crate::land::km_line;
 use crate::noise;
 use crate::shapes::Polyline;
@@ -58,5 +58,54 @@ impl Surface {
             h -= depth * (0.7 * smoothstep(*half, half * 0.35, d) + 0.3 * smoothstep(half * 2.4, *half, d));
         }
         h
+    }
+}
+
+/// A region's sharp edge: how much of a point's ground the region takes over, from its signed distance to the border.
+pub struct Edge {
+    cliff: f64,
+    talus: f64,
+    lines: Vec<Polyline>,
+}
+
+/// Past this far from an edge's line the border blends as usual, metres; within `SHARP_NEAR` it's wholly sharp.
+const SHARP_FAR: f64 = 900.0;
+const SHARP_NEAR: f64 = 300.0;
+
+impl Edge {
+    pub fn new(plan: &RegionEdge) -> Self {
+        Self { cliff: plan.cliff.max(10.0), talus: plan.talus.max(0.0), lines: plan.lines.iter().filter(|l| l.len() >= 2).map(|l| km_line(l)).collect() }
+    }
+
+    /// How far out from the border it reaches, metres.
+    pub fn reach(&self) -> f64 {
+        1.5 * self.cliff + 1.4 * self.talus
+    }
+
+    /// How sharp the border is at a point `d` from it (inside positive): 1 along the edge's lines and straight in or out
+    /// from them (everywhere without any lines), 0 far from them.
+    pub fn sharpness(&self, x: f64, y: f64, d: f64) -> f64 {
+        if self.lines.is_empty() {
+            return 1.0;
+        }
+        // Judged from the border point nearest: a point straight in from the line is as sharp however deep it lies.
+        let reach = SHARP_FAR + d.abs();
+        let near = self.lines.iter().filter(|l| !l.is_far(x, y, reach)).map(|l| l.nearest(x, y).0).fold(f64::MAX, f64::min);
+        smoothstep(SHARP_FAR, SHARP_NEAR, near - d.abs())
+    }
+
+    /// The region's share of the ground at signed distance `d` (inside positive): all of it inside, so the top keeps
+    /// its height to the border and breaks straight into the drop; outside, a steep cliff then a concave talus, the
+    /// cliff's width changing along the edge from sheer to broken.
+    pub fn share(&self, x: f64, y: f64, d: f64) -> f64 {
+        if d >= 0.0 {
+            return 1.0;
+        }
+        let vary = noise::fbm(x / 1200.0, y / 1200.0, 2, 0xED6E) * 0.5 + 0.5;
+        let cliff = self.cliff * (0.4 + 1.1 * vary);
+        let talus = self.talus * (0.6 + 0.8 * (1.0 - vary));
+        let face = (1.0 + d / cliff).clamp(0.0, 1.0);
+        let apron = if talus > 0.0 { (1.0 + (d + cliff) / talus).clamp(0.0, 1.0) } else { 0.0 };
+        0.72 * face + 0.28 * apron * apron
     }
 }

@@ -101,6 +101,18 @@ pub struct Region {
     pub climate: Option<String>,
     /// Its own surface over the relief (a tilt, dunes, washes); none leaves the relief as it rolls.
     pub surface: Option<RegionSurface>,
+    /// A sharp edge: the region holds its own height right to its border and drops from there in a cliff and talus,
+    /// rather than blending over 700 m either side; none blends.
+    pub edge: Option<RegionEdge>,
+}
+
+/// `"edge"`: the cliff's and the talus's widths outside the border, metres, and optionally the stretches (`lines`, km)
+/// where it's sharp; elsewhere the border blends as usual.
+#[derive(Clone, Debug)]
+pub struct RegionEdge {
+    pub cliff: f64,
+    pub talus: f64,
+    pub lines: Vec<Vec<Vec<f64>>>,
 }
 
 /// `"surface"`: `tilt` [bearing the ground falls toward, m a km], `dunes` [height m, wavelength km, bearing the wind

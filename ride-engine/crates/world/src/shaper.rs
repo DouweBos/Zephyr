@@ -38,6 +38,7 @@ struct FlatRegion {
     biome: usize,
     weight: f64,
     surface: Option<crate::region_surface::Surface>,
+    edge: Option<crate::region_surface::Edge>,
 }
 
 /// Sea this near the shore (metres) is probed for narrow water: inlets up to about 250 m across.
@@ -89,6 +90,7 @@ impl<'a> Shaper<'a> {
                     biome: r.biome,
                     weight: r.plan.weight,
                     surface: r.plan.surface.as_ref().map(|s| crate::region_surface::Surface::new(s, &r.plan.polygon)),
+                    edge: r.plan.edge.as_ref().map(crate::region_surface::Edge::new),
                 })
                 .collect(),
             shapes: land.regions.iter().map(|r| &r.shape).collect(),
@@ -107,18 +109,32 @@ impl<'a> Shaper<'a> {
         }
     }
 
+    /// A region's own height at a point: its base, rolling relief and surface.
+    fn region_height(&self, k: usize, x: f64, y: f64) -> f64 {
+        let r = &self.flat[k];
+        let roll = noise::fbm(x / r.scale, y / r.scale, 4, SEED.wrapping_add(1).wrapping_add(k as u64)) * 0.5 + 0.5;
+        r.base + r.relief * roll + r.surface.as_ref().map_or(0.0, |s| s.at(x, y))
+    }
+
     pub fn cell(&self, x: f64, y: f64, out: &mut [f32]) {
         let seed = SEED;
         let (mut total, mut h, mut detail_sum, mut forest) = (0.0, 0.0, 0.0, 0.0);
+        // Sharp-edged regions take their share over the blend after it, in order, so a later one (a butte) wins.
+        let mut over: Vec<(usize, f64)> = Vec::new();
         for (k, r) in self.flat.iter().enumerate() {
             let d = self.shapes[k].distance(x, y, REGION_BLEND * 2.0);
-            let w = smoothstep(-REGION_BLEND, REGION_BLEND, d) * r.weight;
+            let sharp = r.edge.as_ref().map_or(0.0, |e| e.sharpness(x, y, d));
+            if let Some(e) = r.edge.as_ref().filter(|_| sharp > 0.0) {
+                let share = if d < -e.reach() { 0.0 } else { e.share(x, y, d) * sharp };
+                if share > 0.0 {
+                    over.push((k, share));
+                }
+            }
+            let w = smoothstep(-REGION_BLEND, REGION_BLEND, d) * r.weight * (1.0 - sharp);
             if w <= 0.0 {
                 continue;
             }
-            let roll = noise::fbm(x / r.scale, y / r.scale, 4, seed.wrapping_add(1).wrapping_add(k as u64)) * 0.5 + 0.5;
-            let own = r.surface.as_ref().map_or(0.0, |s| s.at(x, y));
-            h += w * (r.base + r.relief * roll + own);
+            h += w * self.region_height(k, x, y);
             detail_sum += w * r.detail;
             forest += w * r.forest;
             out[channel::BIOMES + r.biome] += w as f32;
@@ -140,6 +156,16 @@ impl<'a> Shaper<'a> {
         forest /= total;
         for b in 0..9 {
             out[channel::BIOMES + b] /= total as f32;
+        }
+        for (k, e) in over {
+            let r = &self.flat[k];
+            h += (self.region_height(k, x, y) - h) * e;
+            detail_sum += (r.detail - detail_sum) * e;
+            forest += (r.forest - forest) * e;
+            for b in 0..9 {
+                out[channel::BIOMES + b] *= (1.0 - e) as f32;
+            }
+            out[channel::BIOMES + r.biome] += e as f32;
         }
         let wander = 1.0 + 0.28 * noise::fbm(x / 650.0, y / 650.0, 3, seed.wrapping_add(3));
         for ridge in self.ridges {
