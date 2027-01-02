@@ -309,3 +309,27 @@ fn a_natural_lake_shore_is_calm_and_reedy() {
         assert!(land.detail(x, y).abs() < 0.3, "relief {} at the shore ({x}, {y})", land.detail(x, y));
     }
 }
+
+#[test]
+fn nothing_woody_stands_in_a_lake() {
+    let w = world_of(&fixture::shipped());
+    let size = tiles::SIZES[0];
+    let mut wet = Vec::new();
+    for lake in w.waters().1 {
+        let p = &lake.shape.points;
+        let (x0, x1) = p.iter().fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q.x), b.max(q.x)));
+        let (y0, y1) = p.iter().fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q.y), b.max(q.y)));
+        for ty in (y0 / size).floor() as i64..=(y1 / size).floor() as i64 {
+            for tx in (x0 / size).floor() as i64..=(x1 / size).floor() as i64 {
+                for i in tiles::scenery(TileKey::new(0, tx, ty), &w).instances {
+                    let o = i.transform.origin();
+                    let woody = matches!(i.kind, SceneryKind::Broadleaf | SceneryKind::Conifer | SceneryKind::Poplar | SceneryKind::Shrub);
+                    if woody && lake.shore(o.x as f64, -o.z as f64, 20.0) > 0.0 {
+                        wet.push((i.kind, o.x.round(), (-o.z).round()));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wet.is_empty(), "standing in a lake: {wet:?}");
+}

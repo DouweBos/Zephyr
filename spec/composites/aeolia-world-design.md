@@ -298,6 +298,7 @@ Status: observed
 - [Mac] Given locks, sluices and weirs on a river, when the world reads them, then each sits on its river's line at its point, across the water, with the levels either side. test `rivers.rs#structures_sit_on_their_river` (observed)
 - [Mac] Given a lock on a banked river, when the world builds it, then it is a schutsluis to scale: a chamber 40 m long and 7 m wide (unless the design sets its size) walled in brick under stone coping, with bollards and a ladder, mitre gates with white balance beams at both heads, the water stepping at the upper gate, the dyke held at the upper level round the chamber and ramped down beyond it, and a lock-keeper's house beside it. test `rivers.rs#locks_and_weirs_are_built_across_the_water` (observed)
 - [Mac] Given a lake with a natural shore, when the world builds it, then the shore runs in slow curves with no knob of fine relief breaking it and reed beds a few to twenty metres long stand in irregular patches in its shallows, thick at their hearts and thinning out, with open shore and water between. test `rivers.rs#a_natural_lake_shore_is_calm_and_reedy` (observed)
+- [Mac] Given a lake, when the world places its scenery, then no tree or shrub stands inside its waterline; a lone tree may stand on its shore. test `rivers.rs#nothing_woody_stands_in_a_lake` (observed)
 - [Mac] Given a flowing beck, when the world builds it, then stones lie along its edges, half in the water, with a few out in the stream. test `rivers.rs#a_flowing_beck_has_its_stones` (observed)
 
 ### Decided
