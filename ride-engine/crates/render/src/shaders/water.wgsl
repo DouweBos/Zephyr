@@ -8,6 +8,8 @@ const SHALLOW = vec3<f32>(0.0100, 0.1065, 0.1065);
 const INLAND = vec3<f32>(0.030, 0.058, 0.050);
 // The bed seen through a shoal: silt and peat.
 const BED = vec3<f32>(0.085, 0.082, 0.050);
+// A natural lake's clear shallows over sand and weed: green-blue, not mud.
+const CLEAR = vec3<f32>(0.045, 0.095, 0.085);
 
 // Sum of travelling waves' slopes: `count` waves from `length0` metres down, fanned about the wind.
 fn wave_slope(p: vec2<f32>, t: f32, down: vec2<f32>, length0: f32, count: i32, steep: f32, fade_px: f32) -> vec2<f32> {
@@ -70,6 +72,8 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     }
     // Toward its banks or shore (normal.x over normal.y, 1 at the waterline) water shoals, with a broken foam line.
     let edge = clamp(in.normal.x / max(in.normal.y, 1e-3), 0.0, 1.0);
+    // A natural lake's shallows (normal.z over normal.y, 1 at its shore).
+    let shoal = clamp(in.normal.z / max(in.normal.y, 1e-3), 0.0, 1.0);
     let n = normalize(vec3<f32>(-grad.x, 1.0, -grad.y));
     let to_eye = g.camera.xyz - in.world;
     let dist = length(to_eye);
@@ -78,10 +82,11 @@ fn fs_water(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let inland = in.color.r < 0.9;
     // Inland water shows its bed through the shoals, a peaty olive going dark over the deep, with a wet, dark line
     // along the waterline itself.
-    let bed = mix(INLAND * 0.8, BED, edge * edge) * (0.85 + 0.3 * noise(p * 0.15));
-    var albedo = select(mix(DEEP, SHALLOW, (1.0 - facing) * 0.25), bed * (1.0 - 0.45 * smoothstep(0.9, 1.0, edge)), inland);
+    let shore = max(edge, shoal);
+    let bed = mix(mix(INLAND * 0.8, CLEAR, sqrt(shoal)), BED, edge * edge) * (0.85 + 0.3 * noise(p * 0.15));
+    var albedo = select(mix(DEEP, SHALLOW, (1.0 - facing) * 0.25), bed * (1.0 - 0.45 * smoothstep(0.9, 1.0, shore)), inland);
     let lap = select(0.35, 0.12, inland && speed <= 0.002);
-    let foam = smoothstep(0.86, 1.0, edge) * smoothstep(0.45, 0.7, noise(p * 0.9 - flow * t * 0.9)) * lap;
+    let foam = smoothstep(0.86, 1.0, shore) * smoothstep(0.45, 0.7, noise(p * 0.9 - flow * t * 0.9)) * lap;
     albedo = mix(albedo, vec3<f32>(0.62, 0.66, 0.64), clamp(foam + fleck * 0.25, 0.0, 1.0));
     let rough = mix(0.04, 0.16, clamp(dist / 1500.0, 0.0, 1.0));
     // Seen from either side it's lit from above, by Godot's standard BRDF: GGX sun glint, the sky by its env BRDF.

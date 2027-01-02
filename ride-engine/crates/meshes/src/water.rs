@@ -28,8 +28,8 @@ pub fn water(key: TileKey, w: &World) -> WorldMesh {
     let sectioned = waters.iter().any(|w| w.sectioned());
     let still: Vec<world::land::Water> = if sectioned { waters.iter().filter(|w| !w.sectioned()).cloned().collect() } else { vec![] };
     // The sea's plane covers estuaries; water at its level would flicker against it.
-    // How shallow a natural lake is over its bed (1 at the waterline, 0 from SHOAL_M down), in the normal's x as rivers
-    // carry their bank's nearness, for `water.wgsl`'s shoals and shores.
+    // How shallow a natural lake is over its bed (1 at the waterline, 0 from SHOAL_M down), in the normal's z (rivers carry
+    // their bank's nearness in x), for `water.wgsl`'s clear shallows.
     let natural: Vec<&world::land::Lake> = lakes.iter().filter(|l| l.natural).collect();
     let shoal = |level: Option<f64>, x: f64, y: f64| match level {
         Some(l) if natural.iter().any(|lake| lake.shore(x, y, 60.0) > -40.0) => (1.0 - (l - w.map.height(x, y)) / SHOAL_M).clamp(0.0, 1.0),
@@ -60,7 +60,7 @@ pub fn water(key: TileKey, w: &World) -> WorldMesh {
                 .iter()
                 .map(|&k| {
                     let (x, y) = at(k);
-                    mesh.vertex0(world(x, y, levels[k].unwrap_or(fill)), v3(shoal(levels[k], x, y) as f32, 1.0, 0.0))
+                    mesh.vertex0(world(x, y, levels[k].unwrap_or(fill)), v3(0.0, 1.0, shoal(levels[k], x, y) as f32))
                 })
                 .collect();
             mesh.triangle(ids[0], ids[1], ids[2]);
