@@ -42,6 +42,7 @@ Status: observed
 - **Inside, the sun and the sky go:** a surface in the bore gets the daylight that reaches in at the portals, falling from full at the portal to nothing over about 30 m for the sky's fill and 8 m for the sun, and the lamps' light beside it, a pool under each fitting and a glint in the glossy panels, each fitting.
 - **Exposure follows the eye** going in and coming out: it opens up towards the lamps' level over about 1.5 s riding in and closes down over about 0.6 s riding out, as eyes adapt (eased from where the camera is, not from the picture, so it never pumps).
 - The daylight reaching in is the sky's at that hour and weather; at night the lamps are all there is.
+- Far from every tunnel (over 600 m) a frame does no tunnel work: no light gathered, no cull to the portals.
 
 ### Culling
 
@@ -112,7 +113,7 @@ Status: observed
 - [Mac] [iPhone] [iPad] Given an old masonry tunnel, when its near tiles are built, then it is lined in stone at its ends with refuges every 50 m and a bare rock vault between. test `tunnels.rs#an_old_bore_is_lined_at_its_ends_with_refuges_and_bare_rock_between`
 - [Mac] [iPhone] [iPad] Given a tunnel on a pass road, when its scenery is built, then no snow pole, parapet, wall, lamp post or marker stands in it. test `tunnels.rs#no_roadside_scenery_stands_in_a_tunnel`
 - [Mac] [iPhone] [iPad] Given the portal, lining and lamp files, when they're checked, then each has its levels and stays in its category's budget. test `assets.rs#the_tunnel_models_pass_their_checks`
-- [Mac] [iPhone] [iPad] Given the camera near a tunnel, when the light is gathered, then the bore's segments and lamps near it are handed to the shaders, the daylight falls from the portal inward and the lamps are closer at the entrances. test `tunnel_light.rs#daylight_falls_off_into_the_bore_and_the_lamps_take_over`
+- [Mac] [iPhone] [iPad] Given the camera near a tunnel, when the light is gathered, then the bore's segments and lamps near it are handed to the shaders, the daylight falls from the portal inward and the lamps are closer at the entrances; far from every bore nothing is gathered. test `tunnel_light.rs#daylight_falls_off_into_the_bore_and_the_lamps_take_over`
 - [Mac] [iPhone] [iPad] Given a ride into and out of a tunnel, when exposure adapts, then it eases up going in and down coming out, faster out, with no overshoot frame to frame. test `tunnel_light.rs#exposure_eases_in_slowly_and_out_quickly_without_pumping`
 - [Mac] [iPhone] [iPad] Given the camera deep in a tunnel, when the frame is culled, then the world outside is cut to the view through a portal on screen, and to nothing with no portal in view. test `tunnel_light.rs#the_world_outside_is_culled_to_the_portals_in_view`
 - [Mac] [iPhone] [iPad] Given the chase camera in a tunnel, when it's placed, then it stays under the crown and within the walls. test `camera_tests.rs#the_chase_camera_stays_under_a_tunnels_roof`

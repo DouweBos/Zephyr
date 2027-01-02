@@ -63,10 +63,12 @@ impl Renderer {
         }
         let rider_lights = lights::gather(scene, eye, look.weather.x);
         // In a tunnel: the bores' light, the eye adapting to their dark, and the world outside cut to the portals.
-        let bores = tunnel_light::gather(&scene.tunnels, eye);
-        self.adapted = tunnel_light::adapt(self.adapted, tunnel_light::darkness(&scene.tunnels, eye), 1.0 / 60.0, cut);
+        let near = tunnel_light::near(&scene.tunnels, eye);
+        let bores = if near { tunnel_light::gather(&scene.tunnels, eye) } else { tunnel_light::Gathered::NONE };
+        let dark = if near { tunnel_light::darkness(&scene.tunnels, eye) } else { 0.0 };
+        self.adapted = tunnel_light::adapt(self.adapted, dark, 1.0 / 60.0, cut);
         let exposure = tunnel_light::exposure(look.exposure, self.adapted);
-        let outside = tunnel_light::outside_view(&scene.tunnels, eye, clip_from_world);
+        let outside = if near { tunnel_light::outside_view(&scene.tunnels, eye, clip_from_world) } else { None };
         let sealed = outside.as_ref().is_some_and(|o| o.sealed);
         let globals = Globals {
             view_proj: jittered.to_cols_array_2d(),

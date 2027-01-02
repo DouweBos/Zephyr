@@ -88,6 +88,16 @@ pub struct Gathered {
     pub segments: [[f32; 4]; SEGMENTS * 3],
 }
 
+/// Whether any bore lies within `REACH_M` of `eye`: far from every tunnel a frame does no tunnel work at all.
+pub fn near(bores: &[Bore], eye: Vec3) -> bool {
+    bores.iter().any(|b| b.line.windows(2).any(|w| point_to_segment(eye, w[0].0, w[1].0) < REACH_M))
+}
+
+impl Gathered {
+    /// No bore in reach: the shaders' tunnel light loops over nothing.
+    pub const NONE: Gathered = Gathered { header: [0.0; 4], segments: [[0.0; 4]; SEGMENTS * 3] };
+}
+
 /// The bores' lamp-to-lamp spans nearest `eye`, merged farther off, at most `SEGMENTS`.
 pub fn gather(bores: &[Bore], eye: Vec3) -> Gathered {
     let mut spans: Vec<(f32, [[f32; 4]; 3])> = vec![];
@@ -266,6 +276,9 @@ mod tests {
         assert!(lamps.windows(2).any(|w| (w[1] - w[0] - 12.0).abs() < 1e-4));
         // Nothing for a camera far from any bore.
         assert_eq!(gather(std::slice::from_ref(&b), Vec3::new(5000.0, 100.0, 0.0)).header[0], 0.0);
+        // The frame skips its tunnel work there, and does it near one.
+        assert!(!near(std::slice::from_ref(&b), Vec3::new(5000.0, 100.0, 0.0)));
+        assert!(near(std::slice::from_ref(&b), b.at(0.0) + Vec3::new(0.0, 0.0, REACH_M - 10.0)));
     }
 
     #[test]
