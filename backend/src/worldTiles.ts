@@ -1,5 +1,5 @@
 // The baked level served by hash under versioned manifests (spec/composites/world-tiles.md). R2 holds `tiles/<hash>`,
-// `manifests/<version>.json`, `current` (the version clients get) and `latest` (the highest published). Publishing
+// `packs/<id>` (each 4 km block's files gzipped together), `manifests/<version>.json`, `current` (the version clients get) and `latest` (the highest published). Publishing
 // and rollback run only from backend/scripts/world-publish.ts, never through a route.
 import { WorldFileHash, WorldManifest } from "@zephyr/api";
 import type { Ctx } from "./context";
@@ -16,6 +16,9 @@ export interface WorldBucket {
 }
 
 const tileKey = (hash: string) => `tiles/${hash}`;
+const packKey = (id: string) => `packs/${id}`;
+/** Level tiles to a pack's block side; the engine's `level::packs` groups the same way. */
+const BLOCK_TILES = 4;
 const manifestKey = (version: number) => `manifests/${version}.json`;
 
 export async function sha256(bytes: Uint8Array): Promise<string> {
@@ -41,11 +44,41 @@ export async function readManifest(bucket: WorldBucket, version: number): Promis
   return body ? WorldManifest.parse(JSON.parse(body)) : undefined;
 }
 
+/** The pack a level path goes in: `level` for the level-wide files, `<bx>_<by>` for a tile's 4 km block. */
+export function packGroup(filePath: string): string {
+  const tile = /^[^/]+\/(-?\d+)_(-?\d+)\./.exec(filePath);
+  if (!tile) return "level";
+  return `${Math.floor(Number(tile[1]) / BLOCK_TILES)}_${Math.floor(Number(tile[2]) / BLOCK_TILES)}`;
+}
+
+/** Each pack's id (the SHA-256 of its members' hashes in order) to its members as path and length, in path order. */
+export async function packsOf(files: Map<string, Uint8Array>, hashes: Record<string, string>): Promise<Record<string, [string, number][]>> {
+  const groups = new Map<string, string[]>();
+  for (const p of Object.keys(hashes).sort()) {
+    const g = packGroup(p);
+    groups.set(g, [...(groups.get(g) ?? []), p]);
+  }
+  const packs: Record<string, [string, number][]> = {};
+  for (const members of [...groups.keys()].sort().map((g) => groups.get(g)!)) {
+    const id = await sha256(new TextEncoder().encode(members.map((p) => hashes[p]).join("")));
+    packs[id] = members.map((p) => [p, files.get(p)!.length]);
+  }
+  return packs;
+}
+
+/** A pack's bytes: its members' bytes concatenated, gzipped. */
+export async function packBytes(members: Uint8Array[]): Promise<Uint8Array> {
+  const stream = new Blob(members as BlobPart[]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 export interface Published {
   /** The version now current; the same as before when nothing changed. */
   version: number;
   /** The paths whose bytes went up. */
   uploaded: string[];
+  /** The packs that went up, by id. */
+  packed?: string[];
   changed: boolean;
 }
 
@@ -57,8 +90,9 @@ export async function publish(bucket: WorldBucket, level: string, files: Map<str
   const hashes: Record<string, string> = {};
   for (const [path, bytes] of [...files].sort(([a], [b]) => a.localeCompare(b))) hashes[path] = await sha256(bytes);
   const [current, latest] = [await currentVersion(bucket), await latestVersion(bucket)];
+  const packs = await packsOf(files, hashes);
   const live = current ? await readManifest(bucket, current) : undefined;
-  if (live && live.level === level && sameFiles(live.files, hashes)) return { version: current!, uploaded: [], changed: false };
+  if (live && live.level === level && sameFiles(live.files, hashes) && samePacks(live.packs, packs)) return { version: current!, uploaded: [], changed: false };
   const newest = latest && latest !== current ? await readManifest(bucket, latest) : undefined;
   const known = new Set([...Object.values(live?.files ?? {}), ...Object.values(newest?.files ?? {})]);
   const uploaded: string[] = [];
@@ -69,12 +103,24 @@ export async function publish(bucket: WorldBucket, level: string, files: Map<str
     sent.add(hash);
     uploaded.push(path);
   }
+  const knownPacks = new Set([...Object.keys(live?.packs ?? {}), ...Object.keys(newest?.packs ?? {})]);
+  const packed: string[] = [];
+  for (const [id, members] of Object.entries(packs)) {
+    if (knownPacks.has(id) || (await bucket.head(packKey(id)))) continue;
+    await bucket.put(packKey(id), await packBytes(members.map(([p]) => files.get(p)!)), { httpMetadata: { contentType: "application/octet-stream" } });
+    packed.push(id);
+  }
   const version = Math.max(latest ?? 0, current ?? 0) + 1;
-  const manifest: WorldManifest = { version, level, publishedAt: now.toISOString(), files: hashes };
+  const manifest: WorldManifest = { version, level, publishedAt: now.toISOString(), files: hashes, packs };
   await bucket.put(manifestKey(version), JSON.stringify(manifest), { httpMetadata: { contentType: "application/json" } });
   await bucket.put("latest", String(version));
   await bucket.put("current", String(version));
-  return { version, uploaded, changed: true };
+  return { version, uploaded, packed, changed: true };
+}
+
+function samePacks(a: Record<string, unknown> | undefined, b: Record<string, unknown>): boolean {
+  const keys = Object.keys(a ?? {});
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b);
 }
 
 function sameFiles(a: Record<string, string>, b: Record<string, string>): boolean {
@@ -124,14 +170,19 @@ export async function getWorldManifest(ctx: Ctx): Promise<Response> {
 }
 
 /** `GET /api/world/tiles/<hash>`: a level file by the SHA-256 of its bytes, immutable, from the edge cache when it's there. */
-export async function getWorldTile(ctx: Ctx): Promise<Response> {
+export const getWorldTile = (ctx: Ctx) => immutable(ctx, tileKey, "tile");
+
+/** `GET /api/world/packs/<id>`: a pack of files by its id, the same way. */
+export const getWorldPack = (ctx: Ctx) => immutable(ctx, packKey, "pack");
+
+async function immutable(ctx: Ctx, key: (hash: string) => string, what: string): Promise<Response> {
   const hash = ctx.params[0] ?? "";
-  if (!HASH.test(hash) || !WorldFileHash.safeParse(hash).success) throw new HttpError("bad_request", "A tile is asked for by its SHA-256, 64 hex digits");
+  if (!HASH.test(hash) || !WorldFileHash.safeParse(hash).success) throw new HttpError("bad_request", `A ${what} is asked for by its SHA-256, 64 hex digits`);
   const cache = typeof caches === "undefined" ? undefined : (caches as unknown as { default: Cache }).default;
   const hit = await cache?.match(ctx.request);
   if (hit) return hit;
-  const object = await world(ctx).get(tileKey(hash));
-  if (!object) throw new HttpError("not_found", "No such tile");
+  const object = await world(ctx).get(key(hash));
+  if (!object) throw new HttpError("not_found", `No such ${what}`);
   const response = new Response(await object.arrayBuffer(), {
     headers: { "content-type": "application/octet-stream", "cache-control": IMMUTABLE, etag: `"${hash}"` },
   });

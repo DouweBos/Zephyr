@@ -85,7 +85,7 @@ async function main() {
       const files = await levelFiles(path.resolve(root));
       const result = await publish(bucket, path.basename(path.resolve(root)), files, new Date());
       if (!result.changed) console.log(`Nothing changed: manifest ${result.version} is current in ${where}`);
-      else console.log(`${flag("--dry-run") ? "Would publish" : "Published"} manifest ${result.version} to ${where}: ${result.uploaded.length} of ${files.size} files uploaded`);
+      else console.log(`${flag("--dry-run") ? "Would publish" : "Published"} manifest ${result.version} to ${where}: ${result.uploaded.length} of ${files.size} files and ${result.packed?.length ?? 0} packs uploaded`);
       for (const p of result.uploaded.slice(0, 20)) console.log(`  ${p} ${await sha256(files.get(p)!)}`);
       if (result.uploaded.length > 20) console.log(`  and ${result.uploaded.length - 20} more`);
     } else if (command === "rollback") {

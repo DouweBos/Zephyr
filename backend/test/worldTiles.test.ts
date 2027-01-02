@@ -1,6 +1,7 @@
 import { WorldManifest } from "@zephyr/api";
 import { describe, expect, it } from "vitest";
-import { manifests, publish, rollback, sha256 } from "../src/worldTiles";
+import { gunzipSync } from "node:zlib";
+import { manifests, packGroup, publish, rollback, sha256 } from "../src/worldTiles";
 import { MemoryR2 } from "./fakes";
 import { makeService } from "./helpers";
 
@@ -60,7 +61,7 @@ describe("world tiles", () => {
     edited.set("terrain/2_0.bin", bytes("new ground"));
     const second = await publish(bucket, "aeolia", edited, NOW);
     // terrain/1_0.bin now holds bytes R2 already has, under terrain/0_0.bin's hash.
-    expect(second).toEqual({ version: 2, uploaded: ["terrain/2_0.bin"], changed: true });
+    expect(second).toEqual({ version: 2, uploaded: ["terrain/2_0.bin"], packed: [expect.any(String)], changed: true });
     expect(bucket.objects.get("current")).toBeDefined();
     expect(new TextDecoder().decode(bucket.objects.get("current")!.bytes)).toBe("2");
   });
@@ -73,11 +74,41 @@ describe("world tiles", () => {
     fixed.set("terrain/0_0.bin", bytes("fixed ground"));
     const result = await publish(bucket, "aeolia", fixed, NOW);
     expect(result.uploaded).toEqual(["terrain/0_0.bin"]);
+    expect(result.packed).toHaveLength(1);
     const added = [...bucket.objects.keys()].filter((k) => !before.has(k)).sort();
-    expect(added).toEqual(["manifests/2.json", `tiles/${await sha256(bytes("fixed ground"))}`]);
+    expect(added).toEqual(["manifests/2.json", `packs/${result.packed![0]}`, `tiles/${await sha256(bytes("fixed ground"))}`]);
     const [one, two] = [1, 2].map((v) => JSON.parse(new TextDecoder().decode(bucket.objects.get(`manifests/${v}.json`)!.bytes)).files);
     const differing = Object.keys(two).filter((p) => one[p] !== two[p]);
     expect(differing).toEqual(["terrain/0_0.bin"]);
+  });
+
+  it("packs each block and repacks only the fixed tile's", async () => {
+    expect([packGroup("terrain/-1_7.bin"), packGroup("instances/3_-4.jsonl"), packGroup("roads.json")]).toEqual(["-1_1", "0_-1", "level"]);
+    const { bucket, service } = world();
+    const bake = new Map(BAKE);
+    bake.set("cover/0_0.bin", bytes("cover"));
+    bake.set("terrain/5_0.bin", bytes("far ground"));
+    const first = await publish(bucket, "aeolia", bake, NOW);
+    const one = WorldManifest.parse((await service.call("GET", "/api/world/manifest")).json);
+    // The level-wide files, block 0_0 and block 1_0.
+    expect(Object.values(one.packs!).map((m) => m.map(([p]) => p))).toEqual(
+      expect.arrayContaining([["level.json", "roads.json"], ["cover/0_0.bin", "terrain/0_0.bin", "terrain/1_0.bin"], ["terrain/5_0.bin"]]),
+    );
+    expect(first.packed).toHaveLength(3);
+    const [id, members] = Object.entries(one.packs!).find(([, m]) => m[0][0] === "cover/0_0.bin")!;
+    const pack = await service.call("GET", `/api/world/packs/${id}`);
+    expect(pack.status).toBe(200);
+    expect(pack.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(new TextDecoder().decode(gunzipSync(pack.bytes))).toBe("coverground" + "more ground");
+    expect(members.map(([, l]) => l)).toEqual([5, 6, 11]);
+    expect((await service.call("GET", `/api/world/packs/${"0".repeat(64)}`)).status).toBe(404);
+    // Fixing one tile repacks its block only; the level's and the far block's packs keep their ids.
+    const fixed = new Map(bake);
+    fixed.set("terrain/1_0.bin", bytes("fixed"));
+    const second = await publish(bucket, "aeolia", fixed, NOW);
+    expect(second.packed).toHaveLength(1);
+    const two = WorldManifest.parse((await service.call("GET", "/api/world/manifest")).json);
+    expect(Object.keys(two.packs!).filter((k) => !(k in one.packs!))).toEqual(second.packed);
   });
 
   it("rolls back to an earlier manifest and forward again", async () => {

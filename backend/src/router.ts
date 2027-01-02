@@ -24,7 +24,7 @@ import { pushActivity, pushNotify, registerToken, unregisterToken } from "./push
 import { clientIp, enforce, type Limit, LIMITS } from "./ratelimit";
 import { deleteRoute, getRoute, listRoutes, putRoute } from "./importedRoutes";
 import { getSegments } from "./segments";
-import { getWorldManifest, getWorldTile } from "./worldTiles";
+import { getWorldManifest, getWorldPack, getWorldTile } from "./worldTiles";
 import { getEvents, getLobby, getWorldClimbs, getWorldEvents, getWorldRoutes, postEventSignup, postKudos } from "./world";
 import {
   deleteActivity,
@@ -71,9 +71,10 @@ export const ROUTES: Route[] = [
   { method: "GET", pattern: /^\/api\/world\/segments$/, handler: getSegments, auth: true },
   { method: "GET", pattern: /^\/api\/me$/, handler: me, auth: true },
   // Zephyr Ride's world as its server answers it: routes and the day's events for everyone, sign-ups per rider.
-  // The level by hash under a versioned manifest; tiles have no IP limit (a route asks for thousands) and are edge-cached.
+  // The level by hash under a versioned manifest; tiles and packs have no IP limit (a route asks for hundreds) and are edge-cached.
   { method: "GET", pattern: /^\/api\/world\/manifest$/, handler: getWorldManifest, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/world\/tiles\/([^/]+)$/, handler: getWorldTile, auth: false },
+  { method: "GET", pattern: /^\/api\/world\/packs\/([^/]+)$/, handler: getWorldPack, auth: false },
   { method: "GET", pattern: /^\/api\/world\/routes$/, handler: getWorldRoutes, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/world\/climbs$/, handler: getWorldClimbs, auth: false, ipLimit: PUBLIC },
   { method: "GET", pattern: /^\/api\/world\/events$/, handler: getWorldEvents, auth: false, ipLimit: PUBLIC },

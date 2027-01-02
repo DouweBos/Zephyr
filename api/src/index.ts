@@ -516,6 +516,8 @@ export const WorldManifest = z.object({
   level: z.string(),
   publishedAt: z.string(),
   files: z.record(z.string(), WorldFileHash),
+  /** Each pack's id to its members as path and length, in the order the pack's bytes hold them. */
+  packs: z.record(z.string(), z.array(z.tuple([z.string(), z.number().int().nonnegative()]))).optional(),
 });
 export type WorldManifest = z.infer<typeof WorldManifest>;
 
