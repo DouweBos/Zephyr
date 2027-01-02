@@ -32,7 +32,7 @@ The rules a map pass is judged against: read before drawing, and check each rend
 - **Real windows blend out.** A real 1:1 piece blends into invented coast over a band (500 m or more) at its edges, so its window's box never shows.
 - **Real windows keep apart:** at least 1 km between any two real pieces, so each can blend out.
 - **Check real coasts against landmarks** (for San Francisco: Fort Point, Lands End, Ocean Beach) after every splice; splices can silently drop real land.
-- **Clashing climates get a buffer** of at least 3 km of in-between country (tropical next to temperate).
+- **Clashing climates get a buffer** of at least 3 km of in-between country (tropical next to temperate). Dry country may meet ice directly in a range's rain shadow: lint lets arid cells with a crest of 500 m or more within 8 km upwind (the prevailing wind from 250°) touch cold ones.
 - **Marsh and kwelder lie on sheltered water** (a lagoon or estuary), never on an exposed coast.
 - **Region shapes follow the terrain.** A region's border runs along a ridge, valley, river, contour or escarpment, not a smooth rounded blob or an even band of colour; a later region painted over an older one mustn't leave the older edge showing.
 - **No ribbons.** Land between two waters is wide enough to carry relief and more than one road, or it's a real spit, causeway or dyke.
@@ -41,6 +41,12 @@ The rules a map pass is judged against: read before drawing, and check each rend
 - **Real 1:1 roads keep clear** of high regions and ridge cones by about 1 km, so generated relief doesn't bend their grades.
 - **Lagoons have a mouth** at least 500 m wide.
 - **A real coast keeps its own kind;** never merge it into its neighbours' coast kinds.
+
+## How the ground reads regions
+
+- **A weight under 1 still shapes the ground.** Each region adds its height in proportion to its weight (ramped over 700 m either side of its border), and the default region only fills what's left when the weights there sum to under 1. A region at weight 0.5 alone is half its own height and half the default's, not none of it; a backstop region meant to leave the shape to others needs a weight near 0 (0.01).
+- **Overlaps blend; list order picks the owner.** Where regions overlap, the ground and climate blend by weight whatever their order. Everything that picks one region for a point takes the last in the list: lint's checks, grow-regions and the settings a new paint-region starts from (the render colours by the blended ground). `paint-region` appends, so a newly painted region wins every overlap it makes, even at a lower weight. To reshape a region without changing who wins, edit its outline in place (`insert-region-point`, `move-region-point`, `remove-region-point`, or `grow-regions within=`) rather than removing and repainting it.
+- **Reach for the relief tools** rather than stacking regions: `escarpment` (with `edgeOnly` to redraw just a rim), `badlands` for mesa country (a table broken into spurs, canyons and buttes, its top tilted and washed), `fjord` for glacial inlets (a sill, a deep basin and walls), `add-range` for hill country.
 
 ## Variety and riding
 
