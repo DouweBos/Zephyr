@@ -5,6 +5,8 @@ use island::editor::Editor;
 use island::json::Json;
 use serde_json::{json, Value};
 
+mod maps;
+
 fn edit(command: &str, args: &str) -> Edit {
     Edit::new(command, &Json::parse(args).unwrap()).unwrap()
 }
@@ -86,24 +88,27 @@ fn badlands_break_a_plateau_edge_into_spurs_canyons_and_buttes() {
     // Spurs stand out past the old edge; canyons cut back over a kilometre into the table.
     assert!(new.iter().any(|p| !inside(&old, *p) && to_ring(&old, *p) > 0.4));
     assert!(new.iter().any(|p| inside(&old, *p) && to_ring(&old, *p) > 1.0));
-    // A rim that isn't one terrace: pieces of differing steepness, with gaps where the edge is plain slope.
-    let rims = names(&doc, "ridges", "badlands rim");
-    let mut slopes: Vec<i64> = rims.iter().map(|r| r["slope"].as_f64().unwrap() as i64).collect();
-    slopes.sort();
-    slopes.dedup();
-    assert!(rims.len() >= 6 && slopes.len() >= 4, "{} rims, slopes {slopes:?}", rims.len());
-    assert!(!names(&doc, "ridges", "badlands apron").is_empty());
-    // Buttes stand off the edge, each on open ground, with a talus cone.
-    let buttes = names(&doc, "flats", "badlands butte");
-    assert!(buttes.len() >= 2 && names(&doc, "ridges", "talus").len() >= 2);
+    // The edge is the region's own and sharp all round (the track stays on the top); no ridge is laid along it.
+    let edge = &doc["regions"][0]["edge"];
+    assert!(edge["cliff"].as_f64().unwrap() >= 60.0 && edge["talus"].as_f64().unwrap() > edge["cliff"].as_f64().unwrap());
+    assert!(edge.get("lines").is_none());
+    assert!(doc["ridges"].as_array().unwrap().is_empty());
+    // Buttes stand off the edge on open ground, each a small sharp-edged table of the plateau's country.
+    let buttes = names(&doc, "regions", "badlands butte");
+    assert!(buttes.len() >= 2);
     for b in &buttes {
-        let p = (b["x"].as_f64().unwrap(), b["y"].as_f64().unwrap());
-        assert!(!inside(&new, p) && to_ring(&new, p) > b["inner"].as_f64().unwrap(), "{b}");
+        let outline = ring(&b["polygon"]);
+        assert!(outline.iter().all(|p| !inside(&new, *p) && to_ring(&new, *p) > 0.3), "{}", b["name"]);
+        assert_eq!(b["biome"], "dunes");
+        assert!(b["edge"]["cliff"].as_f64().unwrap() >= 50.0 && b["edge"].get("lines").is_none());
     }
     // The top: a tilt, dunes and washes, at least one a canyon's.
     let surface = &doc["regions"][0]["surface"];
     let num = |v: &Value| v.as_f64().unwrap();
-    assert_eq!((num(&surface["tilt"][0]), num(&surface["tilt"][1]), num(&surface["dunes"][0])), (0.0, 10.0, 5.0));
+    assert_eq!((num(&surface["tilt"][0]), num(&surface["tilt"][1]), num(&surface["dunes"][0])), (0.0, 10.0, 6.0));
+    // Washes make a network: more than one per canyon, some joining others, deep enough to show.
+    let washes = surface["washes"].as_array().unwrap();
+    assert!(washes.len() >= 8 && washes.iter().filter(|w| w["line"][0][2].as_f64().unwrap() < 200.0).all(|w| w["line"].as_array().unwrap().iter().any(|q| q[2].as_f64().unwrap() >= 12.0)));
     assert!(surface["washes"].as_array().unwrap().iter().any(|w| w["line"][0][2].as_f64().unwrap() > 200.0));
     // Seeded: the same seed makes the same country, another a different one.
     assert_eq!(broken().document.to_serde(), doc);
@@ -124,11 +129,47 @@ fn badlands_carve_canyons_raise_buttes_and_tilt_the_top_but_keep_the_road_graded
     let line = ring(&canyon["line"]);
     let floor = h(line[line.len() / 2]);
     assert!(floor < 330.0, "canyon floor {floor:.0} m");
-    // A butte's top stands near the table's height, far over the ground round it.
-    let b = names(&doc, "flats", "badlands butte")[0];
-    let p = (b["x"].as_f64().unwrap(), b["y"].as_f64().unwrap());
-    let (crown, below) = (h(p), h((p.0 + b["inner"].as_f64().unwrap() + 1.2, p.1)).min(h((p.0 - b["inner"].as_f64().unwrap() - 1.2, p.1))));
-    assert!(crown > 440.0 && crown - below > 250.0, "butte {crown:.0} m over {below:.0} m");
+    // Canyons cut back several hundred metres deep, the top standing straight over the floor.
+    let rim = ring(&doc["regions"][0]["polygon"]);
+    let mid = line[line.len() / 2];
+    let beside = rim.iter().map(|p| (p.0 - mid.0).hypot(p.1 - mid.1)).fold(f64::MAX, f64::min);
+    let top = (0..16).map(|k| { let a = k as f64 * std::f64::consts::TAU / 16.0; (mid.0 + (beside + 0.35) * a.cos(), mid.1 + (beside + 0.35) * a.sin()) }).filter(|p| inside(&rim, *p)).map(h).fold(f64::MIN, f64::max);
+    assert!(top - floor > 250.0, "canyon {floor:.0} m under a top of {top:.0} m");
+    // Each butte is a solid table: flat over its whole top, no hollow in the middle, and a skirt falling away round it.
+    for b in names(&doc, "regions", "badlands butte") {
+        let outline = ring(&b["polygon"]);
+        let n = outline.len() as f64;
+        let c = (outline.iter().map(|p| p.0).sum::<f64>() / n, outline.iter().map(|p| p.1).sum::<f64>() / n);
+        let level = b["base"].as_f64().unwrap();
+        let tops: Vec<f64> = outline.iter().step_by(4).flat_map(|p| [0.0, 0.4, 0.8].map(|t| h((c.0 + (p.0 - c.0) * t, c.1 + (p.1 - c.1) * t)))).collect();
+        assert!(tops.iter().all(|t| (t - level).abs() < 25.0), "{}: top {tops:?} at {level}", b["name"]);
+        let out = |k: f64| outline.iter().step_by(4).map(|p| { let (dx, dy) = (p.0 - c.0, p.1 - c.1); let l = dx.hypot(dy); h((p.0 + dx / l * k, p.1 + dy / l * k)) }).collect::<Vec<f64>>();
+        let (near, far) = (out(0.15), out(0.6));
+        let low = |v: &[f64]| v.iter().copied().fold(f64::MAX, f64::min);
+        assert!(near.iter().all(|h| level - h > 80.0) && low(&near) > low(&far), "{}: {level} then {near:?}, {far:?}", b["name"]);
+    }
+    // Nor a bank at the foot: out from the rim the ground only falls, over cliff and talus to the plain.
+    let others: Vec<Vec<(f64, f64)>> = std::iter::once(rim.clone()).chain(names(&doc, "regions", "badlands butte").iter().map(|b| ring(&b["polygon"]))).collect();
+    let n = rim.len();
+    for i in (0..n).step_by(2) {
+        let (a, b) = (rim[(i + n - 1) % n], rim[(i + 1) % n]);
+        let l = (b.0 - a.0).hypot(b.1 - a.1);
+        let out = ((b.1 - a.1) / l, -(b.0 - a.0) / l);
+        let ray: Vec<(f64, f64)> = (1..=28).map(|k| k as f64 * 0.025).map(|s| (rim[i].0 + out.0 * s, rim[i].1 + out.1 * s)).collect();
+        // Only rays out onto open plain: none heading for another stretch of the rim (across a canyon) or a butte.
+        let open = ray.iter().enumerate().all(|(k, p)| !inside(&rim, *p) && to_ring(&rim, *p) > 0.025 * (k + 1) as f64 * 0.7 - 0.02 && others[1..].iter().all(|o| to_ring(o, *p) > 0.9));
+        if !open {
+            continue;
+        }
+        let hs: Vec<f64> = ray.iter().map(|p| h(*p)).collect();
+        let rise = hs.iter().scan(f64::MAX, |low, v| { *low = low.min(*v); Some(v - *low) }).fold(0.0, f64::max);
+        assert!(rise < 8.0, "a {rise:.0} m bank out from the rim at {:?}: {:?}", rim[i], hs.iter().map(|v| v.round()).collect::<Vec<_>>());
+    }
+    // No wall on the rim with a trough behind it, anywhere round the plateau.
+    // Washes are channels cut on purpose, kept off the rim but where they pour over, so rays across them are left out.
+    let channels: Vec<(Vec<(f64, f64)>, f64)> = doc["regions"][0]["surface"]["washes"].as_array().unwrap().iter().map(|w| (ring(&w["line"]), w["width"].as_f64().unwrap() * 1.3)).collect();
+    let (dip, at) = maps::lip_off(&land, &rim, 2, &channels);
+    assert!(dip < 12.0, "a {dip:.0} m trough behind the rim at {at:?}");
     // Tilted north-down 10 m a km: four km apart across the middle, the north end stands lower, about 40 m.
     let mean = |y: f64| (-10..=10).map(|k| h((k as f64 * 0.15, y))).sum::<f64>() / 21.0;
     let fall = mean(-2.0) - mean(2.0);
@@ -141,13 +182,10 @@ fn badlands_carve_canyons_raise_buttes_and_tilt_the_top_but_keep_the_road_graded
     };
     let (was, now) = (steepest(&before), steepest(&e));
     assert!(now < 0.06 && now < was + 0.03, "Mesa Track {was:.3} → {now:.3}");
-    // No rim, apron or butte comes near it.
+    // No butte comes near it.
     let road = [(-4.0, 0.5), (-2.0, 1.0), (0.0, 0.2), (2.0, -0.6), (4.0, -0.5)];
-    for r in names(&doc, "ridges", "badlands") {
-        for q in r["line"].as_array().unwrap() {
-            let q = (q[0].as_f64().unwrap(), q[1].as_f64().unwrap());
-            assert!(to_ring(&road, q) > 0.3, "{} at {q:?}", r["name"]);
-        }
+    for b in names(&doc, "regions", "badlands butte") {
+        assert!(ring(&b["polygon"]).iter().all(|q| to_ring(&road, *q) > 0.3), "{}", b["name"]);
     }
 }
 
