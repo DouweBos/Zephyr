@@ -26,11 +26,16 @@ struct FreeRideStartTests {
         let spot = try #require(app.freeRideMemory.last)
         #expect(spot.roadName() != nil)
 
-        // The next free ride starts at that same point on the island.
+        // The next free ride starts on that road, that way, at that point: or short of it where it stopped near the
+        // junction, far enough back (the engine's 400 m look-ahead and 50 m) to still choose the first turn.
         app.startZephyrRide(route: AppSession.freeRideStart.route)
         let next = try #require(app.zephyrRide)
         let start = next.route.point(at: next.distance)
-        #expect(hypot(start.x - ended.x, start.y - ended.y) < 15)
+        #expect(next.freeRide?.traversals.first == Traversal(road: spot.road, forward: spot.forward))
+        let roadEnd = next.route.lengthM
+        let expected = min(spot.metres, max(roadEnd - 450, 0))
+        #expect(abs(next.distance - expected) < 1)
+        #expect(spot.metres < roadEnd - 450 ? hypot(start.x - ended.x, start.y - ended.y) < 15 : true)
 
         // Market Square, asked for, starts at the foot of Market Lane.
         app.startZephyrRide(route: AppSession.freeRideStart.route, fromMarketSquare: true)
