@@ -522,11 +522,14 @@ fn turf_faces(w: vec3<f32>, k: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>) -> vec3<
     return t;
 }
 
-// Triplanar weights by the smooth normal, summing to 1, each under 2% dropped so flat ground pays for the plan alone.
+// Triplanar weights by the smooth normal, summing to 1, sharp and eased to nothing under 6%, so only walls steeper
+// than about 35 degrees pay for a side projection and ordinary hillsides for the plan alone.
 fn face_weights(n: vec3<f32>) -> vec3<f32> {
-    var k = pow(abs(n), vec3<f32>(4.0));
+    let a = abs(n) * abs(n);
+    var k = a * a;
+    k = k * k;
     k /= k.x + k.y + k.z;
-    k = select(k, vec3<f32>(0.0), k < vec3<f32>(0.02));
+    k = max(k - vec3<f32>(0.06), vec3<f32>(0.0));
     return k / max(k.x + k.y + k.z, 1e-4);
 }
 

@@ -358,7 +358,12 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     }
 
     if (kind == 3) {
-        let gv = turf_paint(in.world.xz, verge_tone(in.world), dist, 1.0, 0.0, vec4<f32>(0.86, 0.8, 0.3, 0.16), tex, ground).color;
+        // The verge's painted grass only where it shows: a doubletrack's crown and the creep and shoulder at the edges.
+        let grass_from = select(select(1.75, 0.6, track == 1), 0.35, track == 2);
+        var gv = vec3<f32>(0.0);
+        if (across > grass_from || (track == 1 && across < 0.45)) {
+            gv = turf_paint(in.world.xz, verge_tone(in.world), dist, 1.0, 0.0, vec4<f32>(0.86, 0.8, 0.3, 0.16), tex, ground).color;
+        }
         // A pixel's true footprint, not fwidth's sum of both axes: gravel's grit keeps its finest octaves that much
         // closer in, where the eye reads the surface.
         let px_sharp = max(length(duv1), length(duv2));
@@ -464,7 +469,8 @@ fn gravel_track(grade: i32, track: i32, x: f32, across: f32, along: f32, rp: vec
     let tone = noise(rp * 0.35) * 0.6 + noise(rp * 1.3 + 4.0) * 0.4;
     let g = grit(rp, px);
     let gk = fade(px, 29.0);
-    let gn = (vec2<f32>(fine_noise(rp * 29.0 + 17.0), fine_noise(rp * 29.0 + 41.0)) - 0.5) * gk;
+    var gn = vec2<f32>(0.0);
+    if (gk > 0.0) { gn = (vec2<f32>(fine_noise(rp * 29.0 + 17.0), fine_noise(rp * 29.0 + 41.0)) - 0.5) * gk; }
     var a = base * mix(0.88, 1.06, tone);
     var r = 0.92;
     var n = normalize(vec3<f32>(gn * 0.4, 1.0)) * 0.5 + 0.5;
@@ -598,11 +604,20 @@ fn gravel_track(grade: i32, track: i32, x: f32, across: f32, along: f32, rp: vec
 // Grit and grains down to a few millimetres, each octave kept only while a pixel is well under its grain, so the
 // near metres hold crisp detail and nothing shimmers further out. Centred on 0.
 fn grit(p: vec2<f32>, px: f32) -> f32 {
+    // Past the coarsest layer's fade there's nothing left to paint: far track skips it all.
+    if (px * 11.0 >= 0.5) {
+        return 0.0;
+    }
     var g = (fine_noise(p * 11.0) - 0.5) * 0.5 * fade(px, 11.0);
-    g += (fine_noise(p * 29.0 + 7.0) - 0.5) * 0.4 * fade(px, 29.0);
-    g += (fine_noise(p * 71.0 + 3.0) - 0.5) * 0.35 * fade(px, 71.0);
-    g += (fine_noise(p * 160.0 + 9.0) - 0.5) * 0.3 * fade(px, 160.0);
-    g += grains(p * 24.0 + 2.0, px * 24.0) * 0.8 + grains(p * 45.0 + 5.0, px * 45.0) * 0.6 + grains(p * 110.0 + 9.0, px * 110.0) * 0.4;
+    if (px * 24.0 < 0.7) {
+        g += (fine_noise(p * 29.0 + 7.0) - 0.5) * 0.4 * fade(px, 29.0) + grains(p * 24.0 + 2.0, px * 24.0) * 0.8;
+    }
+    if (px * 45.0 < 0.7) {
+        g += (fine_noise(p * 71.0 + 3.0) - 0.5) * 0.35 * fade(px, 71.0) + grains(p * 45.0 + 5.0, px * 45.0) * 0.6;
+    }
+    if (px * 110.0 < 0.7) {
+        g += (fine_noise(p * 160.0 + 9.0) - 0.5) * 0.3 * fade(px, 160.0) + grains(p * 110.0 + 9.0, px * 110.0) * 0.4;
+    }
     return g;
 }
 
