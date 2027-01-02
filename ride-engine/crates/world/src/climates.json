@@ -77,11 +77,11 @@
     },
     {
       "name": "mediterranean", "label": "Riviera",
-      "grass": "#a2914f", "dry": "#c9a660", "soil": "#b59a76", "rock": "#d2cab8", "sand": "#e2cfa4",
-      "aridity": 0.5, "outcrops": 0.22, "stand": 0.7, "snowline": null,
+      "grass": "#7d7753", "dry": "#8a7f5e", "soil": "#6b4535", "rock": "#a9a59c", "sand": "#e2cfa4",
+      "aridity": 0.38, "outcrops": 0.22, "stand": 0.7, "snowline": null,
       "species": { "broadleaf": ["olive_0", "olive_1"], "conifer": ["stone_pine_0", "stone_pine_1", "cypress_0"], "shrub": ["maquis_0"] },
       "air": { "clouds": -0.25, "rain": 0.4, "sun": 1.1, "haze": 1.55, "shimmer": 0.35, "gust": 0.8 },
-      "grade": { "warmth": 0.18, "saturation": 1.06, "contrast": 1.02 },
+      "grade": { "warmth": 0.1, "saturation": 0.97, "contrast": 1.04 },
       "ambience": { "birds": 0.4, "insects": 0.9, "frogs": 0, "water": 0.1, "wind": 0.2 }
     },
     {
