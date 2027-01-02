@@ -25,6 +25,7 @@ pub mod preview;
 pub mod map_apply;
 pub mod map_edit;
 mod map_grow;
+pub mod map_import;
 mod map_relief;
 mod map_ria;
 mod map_roughen;

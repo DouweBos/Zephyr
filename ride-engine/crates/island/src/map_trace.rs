@@ -119,7 +119,8 @@ pub fn simplify(ring: &[(f64, f64)], tolerance: f64) -> Vec<(f64, f64)> {
     a
 }
 
-fn line(p: &[(f64, f64)], tolerance: f64) -> Vec<(f64, f64)> {
+/// Douglas–Peucker on an open line, its ends kept.
+pub fn line(p: &[(f64, f64)], tolerance: f64) -> Vec<(f64, f64)> {
     if p.len() < 3 {
         return p.to_vec();
     }

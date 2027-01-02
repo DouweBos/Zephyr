@@ -378,6 +378,7 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         map("grow-regions", r#"{"rules": [{"region": "X", "minHeight": 200, "aspect": "ne"}], "margin": 1}"#),
         map("add-range", r#"{"name": "Hills", "line": [[0, 0, 300], [3, 1, 400]], "spurs": 2, "seed": 2}"#),
         map("ria-bay", r#"{"from": 4, "to": 5, "head": [1, 2], "branches": 1, "kind": "beach"}"#),
+        map("import-coast", r#"{"source": "osm:37.812,-122.535,37.835,-122.475", "window": "Golden Gate", "from": 3, "to": 9, "origin": [-122.5, 37.82], "at": [2, 3], "rotate": 30, "landmarks": [{"name": "Hawk Hill", "lon": -122.4994, "lat": 37.8262}]}"#),
         map("escarpment", r#"{"name": "Table", "line": [[0, 0], [3, 0]], "height": 200, "biome": "heath"}"#),
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();

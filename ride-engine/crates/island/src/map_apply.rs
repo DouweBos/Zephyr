@@ -17,6 +17,7 @@ pub fn check(command: &str, a: &Json) -> R<()> {
         "add-range" => crate::map_relief::check_range(a),
         "escarpment" => crate::map_relief::check_escarpment(a),
         "ria-bay" => crate::map_ria::check(a),
+        "import-coast" => crate::map_import::check(a),
         _ => Ok(()),
     }
 }
@@ -30,6 +31,7 @@ pub fn apply(edit: &MapEdit, doc: &mut Json) -> R<()> {
         "add-range" => crate::map_relief::range(a, doc),
         "escarpment" => crate::map_relief::escarpment(a, doc),
         "ria-bay" => crate::map_ria::apply(a, doc),
+        "import-coast" => crate::map_import::apply(a, doc),
         other => Err(format!("no edit called {other}")),
     }
 }
