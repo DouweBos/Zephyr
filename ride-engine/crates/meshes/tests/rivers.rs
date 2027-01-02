@@ -262,3 +262,28 @@ fn a_dyke_is_mown_grass_down_both_faces() {
     }).count();
     assert_eq!(trees, 0, "trees on the dyke");
 }
+
+#[test]
+fn a_natural_lake_shore_is_calm_and_reedy() {
+    let valley = world_of(&fixture::design("valley-river"));
+    // Reed beds along the pool's shore, standing in its shallows.
+    let lakes = valley.waters().1;
+    let pool = &lakes[lakes.len() - 1];
+    let (sx, sy) = (3640.0, 4300.0);
+    let mut out = TileScenery::default();
+    river_works(key(0, sx, sy), &valley, &mut out);
+    let reeds: Vec<_> = out.instances.iter().filter(|i| i.kind == SceneryKind::Tussock).map(|i| i.transform.origin()).collect();
+    eprintln!("{} reeds", reeds.len());
+    assert!(reeds.len() > 40);
+    assert!(reeds.iter().all(|o| (-9.0..1.0).contains(&world::land::lake_distance(lakes, o.x as f64, -o.z as f64, 20.0))));
+    // No knobs of fine relief break the shore: it runs in the outline's slow curves.
+    let land = valley.map.land();
+    for k in 0..60 {
+        let a = k as f64 * std::f64::consts::TAU / 60.0;
+        let (mut x, mut y) = (3680.0, 4440.0);
+        while pool.shore(x, y, 400.0) > 0.0 {
+            (x, y) = (x + a.cos() * 2.0, y + a.sin() * 2.0);
+        }
+        assert!(land.detail(x, y).abs() < 0.3, "relief {} at the shore ({x}, {y})", land.detail(x, y));
+    }
+}

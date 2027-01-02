@@ -40,7 +40,7 @@ The same table (`island::commands::all()`) drives the CLI's `help` and MCP's `to
 | Flats and lakes | add-flat (ground eased to a level round a point, for a town or harbour), remove-flat, add-lake (still water at a level in a polygon), remove-lake (observed) |
 | Islets | add-islet (a name and a ring of coast points of its own, each beach, cliff with its height, dyke, dune or flat), remove-islet; `list islets`. The land is the union of the coast and every islet, so an islet laid over the shore joins the island, as a causeway's strip does (observed) |
 | Ridges | add-ridge (a crest line or a knoll, with how steeply its flanks fall), remove-ridge (observed) |
-| Rivers | add-river, set-river, remove-river, move-river-point, insert-river-point, remove-river-point, set-river-point, add-structure, remove-structure, set-road-bridge, set-lake-outflow; queries show-river and `profile river=` ([Rivers](#rivers)) (observed) |
+| Rivers | add-river, set-river, remove-river, move-river-point, insert-river-point, remove-river-point, set-river-point, add-structure, remove-structure, set-road-bridge, set-lake-outflow, set-lake-shore; queries show-river and `profile river=` ([Rivers](#rivers)) (observed) |
 | Placed models | add-instance, move-instance, turn-instance, scale-instance, remove-instance, duplicate-instance, lock-instance, set-junction-piece, paint-cover; queries instances, instance-at, show-instance, junction-piece, cover-at: the [Island level](island-level.md)'s step 2, by the level's ids, written into its instance files and `roads.json` (records over the generator where it isn't baked) (observed) |
 | Queries | summary, list, show-road, show-river, routes, profile, coast (the points round the island with their indexes), validate, diff, render |
 | Session | batch (several edits, all or none), undo, redo, history, save, reload |
@@ -58,14 +58,14 @@ Rivers and canals are edited in the tool, from a mountain brook falling through 
   - `banks`: `freeboard` (crest above the water, m), `crest` (width, m), `slope` (land side, 1:n), `inner` (water side, 1:n) and `sides` (`both`, `left` or `right` of the way the line runs), for water held above the land;
   - `flow`: metres a second down the line (negative: against it), drawn on the water and read by rowing later;
   - `structures`: `{at, kind, name, chamber?}` at a point of the line (`at` is a point index plus a share toward the next): `lock` (a chamber `[length, width]` m), `sluice`, `weir` or `pont`, where the level may step.
-- **A lake** may name its `outflow`, the river draining it, whose first point must sit at the lake's level.
+- **A lake** may name its `outflow`, the river draining it, whose first point must sit at the lake's level, and may have a natural shore (`natural`), wandering and shelving into reed beds rather than drawn to its outline.
 - **A road** may set `bridges: [{water, kind, clearance}]` for the rivers it crosses: `stone` (today's default), `fixed`, `bascule` or `wooden`; the list stays open for later phases (`arch`, `suspension`, `high`).
 - **Commands:**
   - `add-river name [kind] line [valley] [banks] [flow]`; `level=ground` sets each point's level a metre under the ground (its fine detail calmed, as beside the water), adding points where the land bends more than half a metre from a straight run and never letting the level rise downstream, for sketching;
   - `set-river river` (name, kind, valley, banks, flow; `null` clears one), `remove-river` (its lake outflows and bridges with it);
   - `move-river-point`, `insert-river-point`, `remove-river-point` (it keeps two), `set-river-point` (level, width);
   - `add-structure river at kind name [chamber]`, `remove-structure river index`;
-  - `set-road-bridge road water [kind] [clearance]` (`kind=none` drops it), `set-lake-outflow lake river` (`river=null` drops it).
+  - `set-road-bridge road water [kind] [clearance]` (`kind=none` drops it), `set-lake-outflow lake river` (`river=null` drops it), `set-lake-shore lake natural` (`natural=false` gives back the drawn outline).
 - **Queries:** `show-river` (length, fall, levels, width range, banks, flow, structures, the roads crossing it and their bridges) and `profile river=<name>` (water, bed, crest and ground along it every `step` metres).
 - **Validation** (each code tested):
   - `water-spills` (error): the land just outside the waterline more than 0.3 m under the water (a raised river without banks, or a gap in them); an unbanked side keeps a natural lip over dips of up to a metre, and the ground's fine detail is calmed beside the water;
@@ -127,6 +127,7 @@ Status: observed
 - [Mac] Given a river with banks and flow, when the ground is built, then the water stands above the polder behind its crest and set-river clears them again (observed). test `rivers.rs#banks_raise_the_water_above_the_polder`
 - [Mac] Given a river sketched with `level=ground`, when it's added, then each point's level follows the ground under it (observed). test `rivers.rs#level_ground_snaps_to_the_land`
 - [Mac] Given structures, bridges and a lake's outflow, when they're set and removed, then the design holds them and unknown kinds, rivers and roads are refused (observed). test `rivers.rs#structures_bridges_and_outflows_are_set_and_removed`
+- [Mac] Given a lake, when its shore is set natural and back, then the design writes `natural: true` and then nothing, the shipped lakes never carrying it. test `rivers.rs#a_lake_takes_a_natural_shore_and_gives_it_back` (observed)
 - [Mac] Given each river validation, when a design breaks it and when it doesn't, then the code is raised only for the broken one. test `rivers.rs#each_river_validation_fails_and_passes`
 - [Mac] Given the test designs `raised-canal.json` and `valley-river.json`, when they're validated, then the raised canal, its dyke road, lock and bascule bridge pass, the valley beck falling 300 m into its pool and the pool draining by its outflow into Stillmere pass, and a rising river, one ending inland and an outflow 2 m below its lake fail. test `rivers.rs#the_test_designs_pass_and_their_breakages_fail`
 - [Mac] Given a river, when `show-river` and `profile river=` are asked for, then they give its length, fall, levels, banks, flow, structures and crossings, and its water, bed, crest and ground along it (observed). test `rivers.rs#show_river_and_its_profile`

@@ -1,5 +1,6 @@
 //! What stands along and across a banked or flowing river (`world::river`): stone revetment at the waterline where
-//! the bank is hard, a reed fringe where it's soft, and its locks, sluices and weirs built across the water.
+//! the bank is hard, a reed fringe where it's soft, and its locks, sluices and weirs built across the water; reed beds
+//! along lake shores.
 
 use crate::place::bridges::{beam, in_tile};
 use crate::scenery::{place, SceneryKind, TileScenery};
@@ -21,6 +22,9 @@ const GATE_LEAF: f64 = 4.0;
 const MITRE: f64 = 0.32;
 /// The lock-keeper's house stands this far back from the chamber's edge, metres, facing it.
 const HOUSE_BACK: f64 = 9.0;
+/// Lake reeds: one chance in each cell of this grid, metres, out to this far into the water from the shore.
+const REED_GRID: f64 = 1.6;
+const REED_DEPTH_M: f64 = 9.0;
 
 /// Hard or soft bank by stretches of a hundred metres or so.
 fn hard(x: f64, y: f64) -> bool {
@@ -39,6 +43,9 @@ pub fn river_works(key: TileKey, w: &World, out: &mut TileScenery) {
         return;
     }
     let (cx, cy) = key.center();
+    if key.level == 0 {
+        lake_reeds(key, w, out);
+    }
     for water in w.waters().0.iter().filter(|w| w.sectioned()) {
         if water.line.is_far(cx, cy, key.size() / 2.0 + water.reach()) {
             continue;
@@ -99,6 +106,34 @@ fn banks(key: TileKey, w: &World, water: &Water, out: &mut TileScenery) {
                     out.place(SceneryKind::Tussock, 0, place(rx, ry, h, (unit(seed + 3) * std::f64::consts::TAU) as f32, (0.8 + unit(seed + 4) * 0.5) as f32));
                 }
             }
+        }
+    }
+}
+
+/// Reed beds in the shallows along a natural lake's shore, in patches with open shore between.
+fn lake_reeds(key: TileKey, w: &World, out: &mut TileScenery) {
+    let lakes: Vec<world::land::Lake> = w.waters().1.iter().filter(|l| l.natural).cloned().collect();
+    let lakes = lakes.as_slice();
+    let (cx, cy) = key.center();
+    if world::land::lake_distance(lakes, cx, cy, key.size()) >= key.size() * 0.75 {
+        return;
+    }
+    let cells = (key.size() / REED_GRID) as i64;
+    for j in 0..cells {
+        for i in 0..cells {
+            let seed = (key.x * cells + i) as u64 ^ ((key.y * cells + j) as u64).wrapping_mul(0x9E37);
+            let x = key.min_x() + (i as f64 + unit(seed)) * REED_GRID;
+            let y = key.min_y() + (j as f64 + unit(seed + 1)) * REED_GRID;
+            let out_m = world::land::lake_distance(lakes, x, y, 10.0);
+            if !(-REED_DEPTH_M..1.0).contains(&out_m) || world::noise::fbm(x / 45.0, y / 45.0, 3, 0x4EED) < 0.05 {
+                continue;
+            }
+            let Some(level) = lakes.iter().find(|l| l.shore(x, y, 10.0) > -1.5).map(|l| l.level) else { continue };
+            let h = w.map.height(x, y);
+            if !(h > level - 0.75 && h < level + 0.15) || w.map.nearest_road(x, y).is_some_and(|r| r.roadside_m() < 4.0) {
+                continue;
+            }
+            out.place(SceneryKind::Tussock, 0, place(x, y, h.max(level - 0.3), (unit(seed + 2) * std::f64::consts::TAU) as f32, (0.8 + unit(seed + 3) * 0.6) as f32));
         }
     }
 }

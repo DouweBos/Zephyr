@@ -9,6 +9,10 @@ use crate::swift::{smax, smoothstep};
 
 /// Regions blend into each other over this far either side of their edge, metres.
 pub const REGION_BLEND: f64 = 700.0;
+/// Out to here from a natural lake's shore, metres, the ground's fine relief fades in.
+const LAKE_CALM: f64 = 80.0;
+/// A natural lake's shallow shelf along its shore, metres wide.
+const SHELF_M: f64 = 18.0;
 
 /// Fine relief by biome, metres: flat polders and marsh, hummocky dunes, broken rock up high.
 pub fn detail(b: Biome) -> f64 {
@@ -129,7 +133,10 @@ impl<'a> Shaper<'a> {
         let (shaped, inland, narrow) = self.shore(x, y, h);
         out[channel::NARROW] = narrow as f32;
         out[channel::HEIGHT] = shaped as f32;
-        out[channel::DETAIL] = (detail_sum * smoothstep(-20.0, 120.0, inland)) as f32;
+        // Fine relief calms toward a lake, so its shore runs in the outline's curves rather than every knob's.
+        let shore = self.lakes.iter().filter(|l| l.natural).map(|l| -l.shore(x, y, LAKE_CALM)).fold(LAKE_CALM, f64::min);
+        let calm = if shore < LAKE_CALM { smoothstep(8.0, LAKE_CALM, shore) } else { 1.0 };
+        out[channel::DETAIL] = (detail_sum * smoothstep(-20.0, 120.0, inland) * calm) as f32;
         out[channel::COAST] = inland as f32;
         out[channel::FOREST] = forest as f32;
     }
@@ -154,12 +161,14 @@ impl<'a> Shaper<'a> {
     fn lakes_and_flats(&self, x: f64, y: f64, ground: f64) -> f64 {
         let mut h = ground;
         for lake in self.lakes {
-            let d = lake.shape.distance(x, y, 300.0);
+            let d = lake.shore(x, y, 300.0);
             if d <= -300.0 {
                 continue;
             }
             if d > 0.0 {
-                h = crate::swift::smin(h, lake.level - 1.0 - 6.0 * smoothstep(0.0, 220.0, d));
+                // A natural shore shelves, where reeds stand, before the bed falls away.
+                let shelf = if lake.natural { 0.75 - 0.75 * smoothstep(0.0, SHELF_M, d) } else { 0.0 };
+                h = crate::swift::smin(h, lake.level - 1.0 + shelf - 6.0 * smoothstep(0.0, 220.0, d));
             } else {
                 h = crate::swift::smin(smax(h, lake.level + 0.5 - d * 0.02), lake.level + 0.8 + d * d * 0.0011);
             }

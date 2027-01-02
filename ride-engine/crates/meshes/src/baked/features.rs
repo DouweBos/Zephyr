@@ -123,7 +123,7 @@ fn river_row(r: &world::design::River) -> River {
 }
 
 fn lake_row(l: &world::design::Lake) -> Lake {
-    Lake { name: l.name.clone(), level: l.level, polygon: l.polygon.clone(), outflow: l.outflow.clone() }
+    Lake { name: l.name.clone(), level: l.level, polygon: l.polygon.clone(), outflow: l.outflow.clone(), natural: l.natural }
 }
 
 pub fn rivers(f: &WaterFile) -> Vec<world::design::River> {
@@ -160,7 +160,7 @@ pub fn rivers(f: &WaterFile) -> Vec<world::design::River> {
 pub fn lakes(f: &WaterFile) -> Vec<world::design::Lake> {
     f.lakes
         .iter()
-        .map(|l| world::design::Lake { name: l.name.clone(), level: l.level, polygon: l.polygon.clone(), outflow: l.outflow.clone() })
+        .map(|l| world::design::Lake { name: l.name.clone(), level: l.level, polygon: l.polygon.clone(), outflow: l.outflow.clone(), natural: l.natural })
         .collect()
 }
 

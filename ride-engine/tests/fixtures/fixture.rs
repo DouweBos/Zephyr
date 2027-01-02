@@ -51,6 +51,9 @@ pub fn design(name: &str) -> String {
             "set-lake-outflow" => {
                 named(&mut d["lakes"], "name", a["lake"].as_str().unwrap()).insert("outflow".into(), a["river"].clone());
             }
+            "set-lake-shore" => {
+                named(&mut d["lakes"], "name", a["lake"].as_str().unwrap()).insert("natural".into(), a["natural"].clone());
+            }
             other => panic!("the fixtures' patcher doesn't know {other}"),
         }
     }

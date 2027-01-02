@@ -305,6 +305,13 @@ pub fn apply(edit: &RiverEdit, doc: &mut Json) -> R<()> {
                 Ok(())
             })?;
         }
+        SetLakeShore { lake, natural } => {
+            let i = picked(lake, doc, "lakes", "lake")?;
+            doc.modify(&[key("lakes"), Step::Index(i)], |l| {
+                l.set("natural", natural.then(|| Json::bool(true)));
+                Ok(())
+            })?;
+        }
     }
     Ok(())
 }

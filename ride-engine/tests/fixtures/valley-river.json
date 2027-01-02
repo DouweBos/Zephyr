@@ -1,5 +1,5 @@
 {
-  "comment": "A mountain beck down a trough off the Vent ridge, falling 300 m into a pool in the basin above Stillmere (its levels as add-river level=ground sketched them), the pool draining by a second beck into the mere, currents drawn on both: edits applied to a copy of the shipped design (spec/composites/island-editor.md, Rivers).",
+  "comment": "A mountain beck down a trough off the Vent ridge, falling 300 m into a pool in the basin above Stillmere (its levels as add-river level=ground sketched them), the pool draining by a second beck into the mere, currents drawn on both, the pool's shore natural: edits applied to a copy of the shipped design (spec/composites/island-editor.md, Rivers).",
   "edits": [
     {"command": "add-lake", "args": {"name": "Beck Pool", "level": 60.5, "polygon": [[3.55, 4.56], [3.75, 4.58], [3.83, 4.43], [3.73, 4.3], [3.6, 4.3], [3.53, 4.43]]}},
     {"command": "add-river", "args": {"name": "Vent Beck", "valley": [30, 250], "flow": 2.0, "line": [
@@ -29,6 +29,7 @@
       [3.62, 4.5, 58, 8]
     ]}},
     {"command": "add-river", "args": {"name": "Pool Beck", "line": [[3.67, 4.32, 60.5, 6], [3.7, 3.6, 60.3, 8], [3.72, 3.0, 60.2, 8], [3.8, 2.45, 60, 10]], "valley": [40, 200], "flow": 0.4}},
-    {"command": "set-lake-outflow", "args": {"lake": "Beck Pool", "river": "Pool Beck"}}
+    {"command": "set-lake-outflow", "args": {"lake": "Beck Pool", "river": "Pool Beck"}},
+    {"command": "set-lake-shore", "args": {"lake": "Beck Pool", "natural": true}}
   ]
 }

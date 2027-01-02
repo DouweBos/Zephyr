@@ -247,6 +247,7 @@ impl AeoliaDesign {
                     level: num(get(l, "level", at)?, at)?,
                     polygon: points(get(l, "polygon", at)?, at)?,
                     outflow: opt_str(l, "outflow", at)?,
+                    natural: l.get("natural").and_then(|v| v.as_bool()).unwrap_or(false),
                 })
             })?,
             clearings: points(get(v, "clearings", "design")?, "clearings")?,

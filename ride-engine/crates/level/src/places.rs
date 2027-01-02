@@ -123,6 +123,8 @@ pub struct Lake {
     pub polygon: Vec<Vec<f64>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outflow: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub natural: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

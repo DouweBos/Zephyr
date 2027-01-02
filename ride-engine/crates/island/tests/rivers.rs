@@ -150,6 +150,17 @@ fn structures_bridges_and_outflows_are_set_and_removed() {
 }
 
 #[test]
+fn a_lake_takes_a_natural_shore_and_gives_it_back() {
+    let mut e = fixture("valley-river");
+    let natural = |e: &Editor, name: &str| list(e, "lakes").iter().find(|l| l.str_at("name") == Some(name)).unwrap().get("natural").and_then(|v| v.as_bool());
+    assert_eq!(natural(&e, "Beck Pool"), Some(true));
+    assert_eq!(natural(&e, "Stillmere"), None, "the shipped lakes keep their drawn shore");
+    edit(&mut e, "set-lake-shore", json!({"lake": "Beck Pool", "natural": false})).unwrap();
+    assert_eq!(natural(&e, "Beck Pool"), None, "a drawn shore writes nothing");
+    assert!(edit(&mut e, "set-lake-shore", json!({"lake": "Beck Pool"})).is_err());
+}
+
+#[test]
 fn each_river_validation_fails_and_passes() {
     let canal = fixture("raised-canal");
     let valley = fixture("valley-river");

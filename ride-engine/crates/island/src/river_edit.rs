@@ -40,6 +40,7 @@ pub enum RiverEdit {
     /// `kind` "none" drops the road's bridge over that water back to the default.
     SetRoadBridge { road: String, water: String, kind: Option<String>, clearance: Option<f64> },
     SetLakeOutflow { lake: Pick, river: Option<String> },
+    SetLakeShore { lake: Pick, natural: bool },
 }
 
 fn river_settings() -> Vec<Param> {
@@ -104,13 +105,27 @@ pub fn commands() -> Vec<Command> {
         command("set-lake-outflow", E, "Name the river draining a lake (its first point must sit at the lake's level), or null for none.", vec![
             req("lake", Pick, "The lake's index or name."), req("river", NullableString, "The river's name, or null."),
         ]),
+        command("set-lake-shore", E, "Give a lake a natural shore (wandering in slow curves, the ground calm and shelving into reed beds) or its drawn one.", vec![
+            req("lake", Pick, "The lake's index or name."), req("natural", Boolean, "true for a natural shore, false for the drawn outline."),
+        ]),
     ]
 }
 
-pub const NAMES: [&str; 11] = [
+pub const NAMES: [&str; 12] = [
     "add-river", "set-river", "remove-river", "move-river-point", "insert-river-point", "remove-river-point", "set-river-point",
-    "add-structure", "remove-structure", "set-road-bridge", "set-lake-outflow",
+    "add-structure", "remove-structure", "set-road-bridge", "set-lake-outflow", "set-lake-shore",
 ];
+
+fn lake(a: &Json, command: &str) -> R<Pick> {
+    Ok(match a.get("lake") {
+        Some(v) if v.as_num().is_some_and(|n| n == n.round()) => Pick::Index(v.as_num().unwrap_or(0.0) as i64),
+        Some(v) if v.as_str().is_some() => {
+            let s = v.as_str().unwrap_or_default();
+            crate::edit::swift_int(s).map(Pick::Index).unwrap_or_else(|| Pick::Name(s.into()))
+        }
+        _ => return Err(format!("{command} needs lake (an index or a name)")),
+    })
+}
 
 fn string(a: &Json, key: &str, command: &str) -> R<String> {
     a.str_at(key).map(String::from).ok_or_else(|| format!("{command} needs {key} (a string)"))
@@ -238,15 +253,11 @@ impl RiverEdit {
                 if !has(a, "river") {
                     return Err("set-lake-outflow needs river (a name, or null)".into());
                 }
-                let lake = match a.get("lake") {
-                    Some(v) if v.as_num().is_some_and(|n| n == n.round()) => Pick::Index(v.as_num().unwrap_or(0.0) as i64),
-                    Some(v) if v.as_str().is_some() => {
-                        let s = v.as_str().unwrap_or_default();
-                        crate::edit::swift_int(s).map(Pick::Index).unwrap_or_else(|| Pick::Name(s.into()))
-                    }
-                    _ => return Err("set-lake-outflow needs lake (an index or a name)".into()),
-                };
-                SetLakeOutflow { lake, river: opt_string(a, "river", c)? }
+                SetLakeOutflow { lake: lake(a, c)?, river: opt_string(a, "river", c)? }
+            }
+            "set-lake-shore" => {
+                let natural = a.get("natural").and_then(|v| v.as_bool()).ok_or("set-lake-shore needs natural (true or false)")?;
+                SetLakeShore { lake: lake(a, c)?, natural }
             }
             _ => return Err(format!("no edit called {command}")),
         })
@@ -266,6 +277,7 @@ impl RiverEdit {
             RemoveStructure { .. } => 8,
             SetRoadBridge { .. } => 9,
             SetLakeOutflow { .. } => 10,
+            SetLakeShore { .. } => 11,
         }]
     }
 
@@ -351,6 +363,16 @@ impl RiverEdit {
                     },
                 );
                 o.put("river", river.as_ref().map_or_else(Json::null, |r| s(r)));
+            }
+            SetLakeShore { lake, natural } => {
+                o.put(
+                    "lake",
+                    match lake {
+                        Pick::Index(i) => num(*i as f64),
+                        Pick::Name(n) => s(n),
+                    },
+                );
+                o.put("natural", Json::bool(*natural));
             }
         }
         o

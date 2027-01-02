@@ -369,6 +369,7 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         Edit::River(RiverEdit::SetLakeOutflow { lake: Pick::Name(s("L")), river: None }),
         Edit::SetClimate { name: s("salt"), from: Some(s("canyon")), fields: vec![(s("aridity"), Json::num(0.9)), (s("conifer"), Json::array(vec![]))] },
         Edit::RemoveClimate { name: s("salt") },
+        Edit::River(RiverEdit::SetLakeShore { lake: Pick::Index(0), natural: true }),
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();
     let table: BTreeSet<&str> = commands::all().iter().filter(|c| c.kind == Kind::Edit).map(|c| c.name.as_str()).collect();

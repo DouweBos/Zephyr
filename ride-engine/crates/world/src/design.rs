@@ -136,6 +136,8 @@ pub struct Lake {
     pub polygon: Vec<Vec<f64>>,
     /// The river draining it.
     pub outflow: Option<String>,
+    /// A natural shore: wandering, with a reedy shelf, rather than drawn to its outline (unset on the shipped lakes).
+    pub natural: bool,
 }
 
 #[derive(Clone, Debug)]

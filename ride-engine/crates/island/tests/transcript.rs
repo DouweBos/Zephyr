@@ -87,7 +87,7 @@ fn the_tool_answers_as_swift_did() {
 
 /// Commands added since Swift's tool (Summit Isle's hub, road decks, the extent and surfaces, rivers, climates), left out of listings
 /// before comparing.
-const NEWER: [&str; 40] = [
+const NEWER: [&str; 42] = [
     "remove-bridge",
     "set-hub",
     "remove_bridge",
@@ -109,6 +109,7 @@ const NEWER: [&str; 40] = [
     "remove-structure",
     "set-road-bridge",
     "set-lake-outflow",
+    "set-lake-shore",
     "show-river",
     "add_river",
     "set_river",
@@ -121,6 +122,7 @@ const NEWER: [&str; 40] = [
     "remove_structure",
     "set_road_bridge",
     "set_lake_outflow",
+    "set_lake_shore",
     "show_river",
     "set-climate",
     "remove-climate",

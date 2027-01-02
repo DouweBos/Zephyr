@@ -114,6 +114,24 @@ impl Water {
 pub struct Lake {
     pub shape: Polygon,
     pub level: f64,
+    /// Its shore wanders and shelves (`design::Lake::natural`).
+    pub natural: bool,
+}
+
+/// How far a lake's shore wanders either side of its drawn outline, metres, and over what length.
+const SHORE_WANDER: f64 = 18.0;
+const SHORE_WANDER_M: f64 = 120.0;
+
+impl Lake {
+    /// Metres in from its shore (negative outside), up to `beyond`: a natural shore wanders in slow curves, not a ruler
+    /// line from corner to corner.
+    pub fn shore(&self, x: f64, y: f64, beyond: f64) -> f64 {
+        if !self.natural {
+            return self.shape.distance(x, y, beyond);
+        }
+        let d = self.shape.distance(x, y, beyond + SHORE_WANDER);
+        (d + noise::fbm(x / SHORE_WANDER_M, y / SHORE_WANDER_M, 2, SEED.wrapping_add(11)) * SHORE_WANDER).max(-beyond)
+    }
 }
 
 /// The rivers, canals and lakes on their own, as a baked level keeps them: where water stands and how high.
@@ -138,7 +156,7 @@ impl Waters {
                 extras: r.extras.clone(),
             })
             .collect();
-        let lakes = lakes.iter().map(|l| Lake { shape: Polygon::km(&l.polygon), level: l.level }).collect();
+        let lakes = lakes.iter().map(|l| Lake { shape: Polygon::km(&l.polygon), level: l.level, natural: l.natural }).collect();
         Self { waters, lakes }
     }
 
@@ -153,7 +171,7 @@ impl Waters {
 
 /// Metres out from the nearest lake's edge (negative in it), up to `beyond`.
 pub fn lake_distance(lakes: &[Lake], x: f64, y: f64, beyond: f64) -> f64 {
-    lakes.iter().map(|l| -l.shape.distance(x, y, beyond)).reduce(smin).unwrap_or(beyond)
+    lakes.iter().map(|l| -l.shore(x, y, beyond)).reduce(smin).unwrap_or(beyond)
 }
 
 /// The water's surface where a river, canal or lake lies, metres; None on dry land and at sea.

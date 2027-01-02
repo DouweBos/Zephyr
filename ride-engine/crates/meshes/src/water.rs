@@ -15,6 +15,8 @@ use world::route::SPACING;
 use world::surface::RoadSurface;
 
 const UP: crate::simd::V3 = v3(0.0, 1.0, 0.0);
+/// Still water shallower than this over its bed shoals toward its shore, metres.
+const SHOAL_M: f64 = 2.5;
 
 pub fn water(key: TileKey, w: &World) -> WorldMesh {
     let mut mesh = WorldMesh::default();
@@ -26,6 +28,13 @@ pub fn water(key: TileKey, w: &World) -> WorldMesh {
     let sectioned = waters.iter().any(|w| w.sectioned());
     let still: Vec<world::land::Water> = if sectioned { waters.iter().filter(|w| !w.sectioned()).cloned().collect() } else { vec![] };
     // The sea's plane covers estuaries; water at its level would flicker against it.
+    // How shallow a natural lake is over its bed (1 at the waterline, 0 from SHOAL_M down), in the normal's x as rivers
+    // carry their bank's nearness, for `water.wgsl`'s shoals and shores.
+    let natural: Vec<&world::land::Lake> = lakes.iter().filter(|l| l.natural).collect();
+    let shoal = |level: Option<f64>, x: f64, y: f64| match level {
+        Some(l) if natural.iter().any(|lake| lake.shore(x, y, 60.0) > -40.0) => (1.0 - (l - w.map.height(x, y)) / SHOAL_M).clamp(0.0, 1.0),
+        _ => 0.0,
+    };
     let levels: Vec<Option<f64>> = (0..n * n)
         .map(|k| {
             let (x, y) = at(k);
@@ -51,7 +60,7 @@ pub fn water(key: TileKey, w: &World) -> WorldMesh {
                 .iter()
                 .map(|&k| {
                     let (x, y) = at(k);
-                    mesh.vertex0(world(x, y, levels[k].unwrap_or(fill)), UP)
+                    mesh.vertex0(world(x, y, levels[k].unwrap_or(fill)), v3(shoal(levels[k], x, y) as f32, 1.0, 0.0))
                 })
                 .collect();
             mesh.triangle(ids[0], ids[1], ids[2]);
