@@ -132,7 +132,7 @@ fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
         let y = view.max_y - (row as f64 + 0.5) * mpp;
         for (column, out) in line.iter_mut().enumerate() {
             let x = view.min_x + (column as f64 + 0.5) * mpp;
-            let g = p.ground(x, y);
+            let g = crate::render_shore::drawn(p, x, y);
             let c = match p.water_level(x, y) {
                 Some(level) if level >= g - 0.05 && g > SEA_LEVEL - 0.5 => water,
                 _ if g < SEA_LEVEL => mix(shallow, sea, (-g / 25.0).min(1.0)),
@@ -150,15 +150,15 @@ fn ground(p: &Preview, view: &View, canvas: &mut Canvas) {
                     // Relief reads at every zoom: slopes measured over a wider step, exaggerated when zoomed out.
                     let step = mpp.max(15.0) * 1.5;
                     let ez = (mpp / 8.0).clamp(1.0, 4.0);
-                    let gx = (p.ground(x + step, y) - p.ground(x - step, y)) * ez / (2.0 * step);
-                    let gy = (p.ground(x, y + step) - p.ground(x, y - step)) * ez / (2.0 * step);
+                    let gx = (crate::render_shore::drawn(p, x + step, y) - crate::render_shore::drawn(p, x - step, y)) * ez / (2.0 * step);
+                    let gy = (crate::render_shore::drawn(p, x, y + step) - crate::render_shore::drawn(p, x, y - step)) * ez / (2.0 * step);
                     let n = [-gx, 1.0, -gy];
                     let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
                     let shade = 0f64.max((n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / len);
                     let mut k = 0.35 + 0.85 * shade;
                     c = mix(c, [0.93, 0.90, 0.82], smooth(150.0, 1100.0, g) * 0.22);
                     // Contours every 100 m, stronger every 500 m.
-                    let (ex, ey) = (p.ground(x + mpp, y), p.ground(x, y + mpp));
+                    let (ex, ey) = (crate::render_shore::drawn(p, x + mpp, y), crate::render_shore::drawn(p, x, y + mpp));
                     let band = |h: f64, m: f64| (h / m).floor();
                     if g > 3.0 && (band(g, 500.0) != band(ex, 500.0) || band(g, 500.0) != band(ey, 500.0)) {
                         k *= 0.62;
@@ -180,13 +180,13 @@ fn contours(p: &Preview, view: &View, step: f64, canvas: &mut Canvas) {
         let y = view.max_y - (row as f64 + 0.5) * mpp;
         for (column, out) in line.iter_mut().enumerate() {
             let x = view.min_x + (column as f64 + 0.5) * mpp;
-            let g = p.ground(x, y);
+            let g = crate::render_shore::drawn(p, x, y);
             if g < SEA_LEVEL {
                 continue;
             }
             let band = (g / step).floor();
             let crosses = [(mpp, 0.0), (0.0, mpp)].iter().find_map(|&(dx, dy)| {
-                let n = (p.ground(x + dx, y + dy) / step).floor();
+                let n = (crate::render_shore::drawn(p, x + dx, y + dy) / step).floor();
                 (n != band).then_some(n.max(band))
             });
             if let Some(n) = crosses {

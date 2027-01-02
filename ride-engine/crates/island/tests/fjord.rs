@@ -386,3 +386,27 @@ fn a_fjords_shores_taper_near_roads_and_landmarks_and_a_road_it_would_break_is_n
     assert!(err.contains("Head Road (into the sea)"), "{err}");
     assert!(e.document.to_serde()["basins"].as_array().is_none_or(|b| b.is_empty()));
 }
+
+#[test]
+fn the_render_draws_a_rough_shore_where_the_coast_is_not_a_post_apart_off_it() {
+    let e = carved();
+    let p = island::preview::make(&e.document).unwrap();
+    // Within 60 m of the coast, the ground drawn is land on the land side and water on the sea side, a few metres
+    // from the line at most; the grid's posts read alone step a post apart off it along the rough shore.
+    let (mut drawn, mut posts, mut near) = (0, 0, 0);
+    for i in 0..=800 {
+        for j in 0..=400 {
+            let (x, y) = (1000.0 + i as f64 * 10.0, -3000.0 + j as f64 * 10.0);
+            let d = p.land.inland(x, y);
+            if !(8.0..60.0).contains(&d.abs()) {
+                continue;
+            }
+            near += 1;
+            drawn += usize::from((island::render_shore::drawn(&p, x, y) > 0.0) != (d > 0.0));
+            posts += usize::from((p.ground(x, y) > 0.0) != (d > 0.0));
+        }
+    }
+    assert!(near > 1000, "{near} points by the shore");
+    assert_eq!(drawn, 0, "{drawn} of {near} points drawn on the wrong side of the coast");
+    assert!(posts > 20, "the posts alone put {posts} of {near} on the wrong side: the test no longer bites");
+}
