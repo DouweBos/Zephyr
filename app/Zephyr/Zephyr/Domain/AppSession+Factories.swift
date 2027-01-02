@@ -62,7 +62,8 @@ final class SharedDevice {
         let api = ZephyrAPI(baseURL: AppSession.mockBaseURL, transport: transport) { "mock-token" }
         return SharedDevice(
             auth: MockAccountAuth(signedIn: signedIn, riders: riders), api: api, catalog: AppSession.mockCatalog(api: api),
-            trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
+            trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors,
+                                 roadFeel: LaunchOptions.mockRoadFeel),
             shifters: HardwareShifters(defaults: nil), fan: MockFan(connected: LaunchOptions.mockSensors),
             location: MockLocation(),
             placeSearch: MockPlaceSearch(), isMock: true, mockCheckpointFolder: checkpointFolder)
@@ -140,7 +141,8 @@ extension AppSession {
             connections: ConnectionsStore(providers: mockProviders(api), training: training, zwiftDirectory: mockZwiftDirectory),
             location: MockLocation(),
             account: AccountStore(auth: MockAccountAuth(signedIn: signedIn), api: api, fitDirectory: fitDirectory),
-            trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors),
+            trainer: MockTrainer(connected: LaunchOptions.mockSensors, sensors: LaunchOptions.mockSensors,
+                                 roadFeel: LaunchOptions.mockRoadFeel),
             isMock: true, checkpoints: checkpoints, calendar: calendar, claudeAccount: claudeAccount, telemetry: telemetry)
         session.mockBackend = mock.transport
         session.account.readSession()

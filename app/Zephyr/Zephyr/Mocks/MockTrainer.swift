@@ -203,6 +203,9 @@ final class MockTrainer: TrainerControlling {
                 draft = share
                 draftWrites += 1
             case let .roadFeel(surface, intensity):
+                if roadFeel != (surface, intensity) {
+                    Self.log.notice("road feel \(surface, privacy: .public) \(intensity, privacy: .public)")
+                }
                 roadFeel = (surface, intensity)
             case let .matched(asked, trainer):
                 trainerTarget = trainer

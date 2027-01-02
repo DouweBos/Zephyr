@@ -45,6 +45,8 @@ enum LaunchOptions {
     /// `-ZephyrRideWorkout today|<template id>` starts that workout 30 s into a `-ZephyrRoute` ride, as from the controls.
     /// `-ZephyrMockSensors YES`: the mock trainer, power meter and cadence sensor start paired (and every mock ride pairs them).
     static var mockSensors: Bool { defaults.bool(forKey: "ZephyrMockSensors") }
+    /// `-ZephyrMockRoadFeel YES`: the mock trainer shakes like a NEO, logging each road feel it's sent.
+    static var mockRoadFeel: Bool { defaults.bool(forKey: "ZephyrMockRoadFeel") }
     /// `-ZephyrRideQuality full|balanced|saver` (Debug) holds an iPad or iPhone ride at that tier, as heat would set it.
     static var rideQuality: RideQuality? {
         #if DEBUG
