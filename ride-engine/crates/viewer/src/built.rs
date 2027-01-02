@@ -70,6 +70,12 @@ pub fn chase_frame(spot: (f64, f64, f64, f64)) -> Vec<u8> {
     camera_frame(spot, 7.0, 2.6)
 }
 
+/// The spot on the road in the renderer's space.
+pub fn ground((x, y, elevation, _): (f64, f64, f64, f64)) -> glam::Vec3 {
+    let at = tiles::world(x, y, elevation);
+    glam::Vec3::new(at.x, at.y, at.z)
+}
+
 /// A frame whose camera stands `back` metres behind the spot and `rise` above it, looking down the road ahead.
 pub fn camera_frame((x, y, elevation, heading): (f64, f64, f64, f64), back: f32, rise: f32) -> Vec<u8> {
     let at = tiles::world(x, y, elevation);

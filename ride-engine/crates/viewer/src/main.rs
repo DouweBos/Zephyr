@@ -135,12 +135,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let world = args.design.as_ref().map(|d| built::world(d)).transpose()?;
     // The gate the camera looks into, if it's near one: its far side is built too, for its window.
     let mut way = None;
+    let mut spot = None;
     let bytes = match &world {
         None => recorded.clone().ok_or("no recording")?,
         Some(w) => {
             match (&args.route, &recorded) {
                 (Some((id, km)), None) => {
                     let at = built::position(&w, id, *km)?;
+                    spot = Some(at);
                     // A --look camera streams the tiles round itself, to look anywhere on the island.
                     let (x, y) = args.look.map_or((at.0, at.1), |l| (l[0] as f64, l[1] as f64));
                     let mut keys = built::wanted(&w, x, y);
@@ -186,6 +188,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         scene.apply(device, queue, message);
         count += 1;
+    }
+    // The --high and --drone cameras frame the route's spot, riders or none: only riders set the scene's focus.
+    if let Some(at) = spot {
+        scene.focus = built::ground(at);
     }
     if let (Some(w), Some((id, km)), true) = (&world, &args.route, args.riders > 0) {
         viewer::riders::add(&mut scene, device, queue, w, id, *km, args.riders, args.bunch)?;
