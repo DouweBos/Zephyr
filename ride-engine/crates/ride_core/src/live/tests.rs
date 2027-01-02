@@ -211,7 +211,8 @@ fn world_riders_come_into_view_far_off() {
     let routes = world_routes();
     let route = routes.iter().find(|r| r.id == "harbour-loop").unwrap().clone();
     let slots = sim::world_riders::DRAWN;
-    let options = RideOptions { start_m: 400.0, day: 9506, ..Default::default() };
+    // A day whose lobby has someone cross between your road and theirs in these twelve minutes.
+    let options = RideOptions { start_m: 400.0, day: 9500, ..Default::default() };
     let mut ride = LiveRide::new(route, options, &vec![1.0; slots + 1]);
     ride.session.second_of_day = 18.5 * 3600.0;
     ride.session.populate(routes);

@@ -169,8 +169,10 @@ fn the_drone_circles_high_over_the_road() {
     for k in 1..=600 {
         later = shot(&mut rig, &hills, 6000.0 + k as f64 * 0.1, 8.0, dt).from;
     }
-    let a = flat(start - road(&hills, 6000.0)).normalize();
-    let b = flat(later - road(&hills, 6060.0)).normalize();
+    // Round the rider as posed (on the drawn curve), which a bend can set a metre or two off the route's samples.
+    let seat = |d: f64| subject(&hills, d, 8.0, 85.0, 0.0, 0.0).position;
+    let a = flat(start - seat(6000.0)).normalize();
+    let b = flat(later - seat(6060.0)).normalize();
     let turned = a.dot(b).clamp(-1.0, 1.0).acos();
     assert!((turned - 2.0 * std::f32::consts::PI * 10.0 / 120.0).abs() < 0.05, "a twelfth of a lap in 10 s: {turned}");
 }
