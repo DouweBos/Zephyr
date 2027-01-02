@@ -17,6 +17,8 @@ pub mod editor;
 pub mod ground;
 pub mod instances;
 pub mod json;
+pub mod lint;
+pub mod locks;
 pub mod lookup;
 pub mod mcp;
 pub mod preview;

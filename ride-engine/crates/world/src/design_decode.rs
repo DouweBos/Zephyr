@@ -185,7 +185,7 @@ impl AeoliaDesign {
                 "flat" => CoastKind::Flat,
                 k => return Err(format!("{at}: no coast kind {k}")),
             };
-            Ok(CoastPoint { x: num(&p[0], at)?, y: num(&p[1], at)?, kind, height: p.get(3).map(|h| num(h, at)).transpose()?.unwrap_or(0.0) })
+            Ok(CoastPoint { x: num(&p[0], at)?, y: num(&p[1], at)?, kind, height: p.get(3).filter(|h| !h.is_object()).map(|h| num(h, at)).transpose()?.unwrap_or(0.0) })
         };
         let coast = list(v, "coast", coast_point)?;
         let islets = if v.get("islets").is_some_and(|i| !i.is_null()) {

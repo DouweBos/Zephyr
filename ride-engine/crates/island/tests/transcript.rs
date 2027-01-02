@@ -98,7 +98,7 @@ fn the_tool_answers_as_swift_did() {
 
 /// Commands added since Swift's tool (Summit Isle's hub, road decks, the extent and surfaces, rivers, climates, tunnels), left out of listings
 /// before comparing.
-const NEWER: [&str; 48] = [
+const NEWER: [&str; 49] = [
     "remove-bridge",
     "set-hub",
     "remove_bridge",
@@ -147,13 +147,16 @@ const NEWER: [&str; 48] = [
     "set_tunnel",
     "remove-tunnel",
     "remove_tunnel",
+    "lint",
 ];
 
 /// Arguments and summary keys added since, taken out of ours.
 const NEWER_KEYS: [&str; 10] = ["deck", "sectors", "extent", "river", "labels", "climate", "sunken", "style", "contours", "tunnels"];
 
-/// Wording re-decided since: walls went from 14% to 22% (aeolia-world-design.md, 2027-01-01). Ours, then Swift's.
-const REDECIDED: [(&str, &str); 3] = [
+/// Wording re-decided since: walls went from 14% to 22% (aeolia-world-design.md, 2027-01-01); lint exits as validate
+/// does. Ours, then Swift's.
+const REDECIDED: [(&str, &str); 4] = [
+    ("3 validate or lint found errors.", "3 validate found errors."),
     ("walls 22% at most, past 16% only on lanes", "walls 14% at most"),
     ("walls stay at 22% at most: maxGrade is 0 to 0.22", "walls stay at 14% at most: maxGrade is 0 to 0.14"),
     ("walls stay at 0.22 at most (past 0.16 only on lanes, for 1.5 km at most).", "walls stay at 0.14 at most."),

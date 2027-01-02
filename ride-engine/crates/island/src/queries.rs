@@ -14,11 +14,21 @@ pub fn run(command: &str, args: &Json, editor: &Editor) -> R<Json> {
         "routes" => routes(editor),
         "profile" => profile(args, editor),
         "validate" => Ok(validate(editor)),
+        "lint" => lint(args, editor),
         "coast" => coast(editor),
         "show-river" => crate::river_queries::show(args.str_at("river"), editor),
         "show-climate" => crate::climates::show(args.str_at("name").unwrap_or(""), editor),
         _ => Err(format!("no query called {command}")),
     }
+}
+
+fn lint(args: &Json, editor: &Editor) -> R<Json> {
+    let only: Option<Vec<String>> = args.get("checks").and_then(|c| c.as_array()).map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect());
+    if let Some(bad) = only.iter().flatten().find(|c| !crate::lint::CHECKS.iter().any(|(n, _)| n == c)) {
+        return Err(format!("no check {bad}; the checks are {}", crate::lint::CHECKS.map(|c| c.0).join(", ")));
+    }
+    let found = crate::lint::lint(decode(&editor.document)?, editor.document.to_serde(), only.as_deref());
+    Ok(crate::lint::report(&found))
 }
 
 fn m(v: f64) -> Json {

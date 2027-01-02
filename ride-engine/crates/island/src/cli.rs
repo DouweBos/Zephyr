@@ -22,7 +22,7 @@ pub const USAGE: &str = "zephyr-island: edit Aeolia's design (aeolia.json) from 
 Values in key=value are JSON where they parse (x=-3.1, path=[[1,2]], patched=true) and strings otherwise.
 Edits save the file straight away (not with --dry-run) and print what they changed; undo and redo work between
 runs. The design is --design, $ZEPHYR_ISLAND_DESIGN, or the repository's own found from the current folder.
-Exit codes: 0 done, 1 the command failed, 2 bad usage, 3 validate found errors.
+Exit codes: 0 done, 1 the command failed, 2 bad usage, 3 validate or lint found errors.
 ";
 
 const ASSET_OPTIONS: [&str; 11] =
@@ -156,7 +156,7 @@ pub fn main(arguments: &[String]) -> i32 {
     if output.is_error {
         return 1;
     }
-    if command == "validate" && output.json.get("ok").and_then(|o| o.as_bool()) == Some(false) {
+    if (command == "validate" || command == "lint") && output.json.get("ok").and_then(|o| o.as_bool()) == Some(false) {
         return 3;
     }
     0

@@ -280,6 +280,9 @@ fn queries() -> Vec<Command> {
         ]),
         command("coast", Q, "The coast's points in order round the island: index, [x, y] km, kind and cliff height.", vec![]),
         command("validate", Q, "Check the design: roads joined and rideable, routes resolving, climbs intact, landmarks clear.", vec![]),
+        command("lint", Q, "Check the map against docs/MAP-DESIGN.md's checklist: straight coasts and borders, appendages, ribbons, shares of the land, climate buffers, real windows' spacing, blobs, gravel dead ends and lagoon mouths; each finding with its place and a fix.", vec![
+            p("checks", Strings, "Only these checks: straight-coast, straight-edge, appendage, ribbon, share, climate-buffer, window-spacing, blob, gravel, lagoon-mouth (all if unset)."),
+        ]),
         command("diff", Q, "The lines of aeolia.json the edits changed, as a unified diff against the design as opened.", vec![]),
         command("render", Q, "Draw the design (relief, land cover, water, roads, junctions, landmarks) as a PNG; MCP returns the image.", vec![
             p("out", String, "PNG path to write (a temporary file if unset)."),
