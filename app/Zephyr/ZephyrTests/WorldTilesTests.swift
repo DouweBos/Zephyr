@@ -68,6 +68,9 @@ struct WorldTilesTests {
         let cache = scratch("pick")
         await streamFromNothing(cache)
         #expect(EngineTiles.mayNeedFetch(route))
+        // `-ZephyrRoute` picks before the first availability is worked out: it still fetches first.
+        EngineTiles.setAvailability(streaming: false, online: true, onDevice: nil)
+        #expect(EngineTiles.mayNeedFetch(route))
         var sawCard = false
         let watcher = Task { @MainActor in
             while !Task.isCancelled {

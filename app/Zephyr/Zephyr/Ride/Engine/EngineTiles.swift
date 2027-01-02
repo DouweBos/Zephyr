@@ -179,10 +179,11 @@ nonisolated enum EngineTiles {
         return !m.streaming || m.online || m.onDevice?.contains(id) == true
     }
 
-    /// Whether picking `route` may have to fetch tiles first: a library route not known to be on the device.
+    /// Whether picking `route` may have to fetch tiles first: a library route not known to be on the device. Asks the
+    /// engine whether it streams, since `-ZephyrRoute` picks before the first availability is worked out.
     static func mayNeedFetch(_ route: Route) -> Bool {
-        let m = mirror.withLock { $0 }
-        return m.streaming && RouteBook.all.contains { $0.id == route.id } && m.onDevice?.contains(route.id) != true
+        let onDevice = mirror.withLock { $0.onDevice }
+        return isStreaming && RouteBook.all.contains { $0.id == route.id } && onDevice?.contains(route.id) != true
     }
 
     /// Fetches every file a ride on `route` wants, silently, while Zephyr Ride's loading card shows; true once
