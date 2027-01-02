@@ -136,9 +136,15 @@ struct ZephyrRideTests {
         let ride = setup.ride
         setup.trainer.simulate(power: watts)
         ride.start()
-        for _ in 1...1200 { ride.tick(dt: 0.05) }
-        #expect(ride.draft > 0.05)
-        #expect(ride.draftWatts > 5)
+        // Read the badge while you sit in: at a steady W/kg you can roll off the front where the pacer eases down a
+        // descent, and where that is depends on the hour the pacer's group is placed at.
+        var best = (draft: 0.0, watts: 0.0)
+        for _ in 1...400 {
+            ride.tick(dt: 0.05)
+            if ride.draft > best.draft { best = (ride.draft, ride.draftWatts) }
+        }
+        #expect(best.draft > 0.05)
+        #expect(best.watts > 5)
         let remote = RideRemoteStatus(title: "", phase: .riding, speed: 36, distance: 0, elapsedSec: 0, grade: 0, draft: 0.3)
         #expect(abs((remote.draftWatts ?? 0) - RidePhysics(riderKg: 60).draftSaving(speed: 10, draft: 0.3)) < 0.001)
     }
