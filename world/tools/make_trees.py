@@ -123,6 +123,12 @@ SPECIES = {
                           clump_level=3, clump_radius=(1.25, 1.55), clump_flat=0.5, clump_low=-0.55, clump_cards=30.0,
                           clump_inner=9.0, clump_gap=1.0, spacing=0.45, grow=1.15, holes=0.02, lobes=1, lift=1.5,
                           squash=0.55, flare=1.35, bark_levels=2),
+    # Maquis and garrigue: a low, dense, rounded cushion of small dark evergreen leaves (mastic, kermes oak, myrtle),
+    # many stems from the ground hidden under it.
+    "maquis": Species(height=0.0, trunk_radius=0.05, levels=2, children=(9, 5), angle=(64, 45), length=(1.15, 0.55),
+                      start=(0.0, 0.3), droop=(0.0, 0.05, 0.1), up=(0.12, 0.2, 0.1), leaf_size=(0.36, 0.5),
+                      leaf_every=0.17, leaf_levels=(1, 2), crown=(0, 0, 0.6), foliage="clumps", clump_level=2,
+                      clump_radius=(0.36, 0.5), clump_flat=0.8, clump_cards=110.0, clump_low=-0.65, bark_levels=1),
     # Undergrowth: several stems from the ground, leafy throughout.
     "shrub": Species(height=0.0, trunk_radius=0.05, levels=2, children=(7, 5), angle=(40, 45),
                      length=(1.8, 0.8), start=(0.0, 0.2), droop=(0.0, 0.08, 0.15), up=(0.3, 0.3, 0.1),
@@ -138,6 +144,7 @@ PLAN = [
     ("shrub_0", "shrub", 1), ("shrub_1", "shrub", 2),
     ("conifer_0", "conifer", 1), ("conifer_1", "conifer", 2), ("fir_0", "fir", 1), ("pine_0", "pine", 1),
     ("olive_0", "olive", 7), ("olive_1", "olive", 4), ("cypress_0", "cypress", 1), ("stone_pine_0", "stone_pine", 1),
+    ("maquis_0", "maquis", 1),
 ]
 
 
