@@ -231,16 +231,16 @@ nonisolated enum EngineTiles {
         thread.start()
     }
 
-    /// Carries the engine's fetches, a few at a time, for as long as the app runs.
+    /// Carries the engine's fetches (files and packs), a few at a time, for as long as the app runs.
     private static func pump() {
         let slots = DispatchSemaphore(value: 16)
         while true {
             guard let text = ride_tiles_next(250) else { continue }
             guard let fetch = (try? JSONSerialization.jsonObject(with: Data(String(cString: text).utf8))) as? [String: Any],
-                  let id = (fetch["id"] as? NSNumber)?.uint64Value, let hash = fetch["hash"] as? String else { continue }
+                  let id = (fetch["id"] as? NSNumber)?.uint64Value, let path = fetch["path"] as? String else { continue }
             slots.wait()
             let wasOnline = ride_tiles_is_online() == 1
-            get("api/world/tiles/\(hash)") { data, status, _ in
+            get(path) { data, status, _ in
                 defer { slots.signal() }
                 data.withUnsafeBytes { ride_tiles_respond(id, Int32(status ?? 0), $0.bindMemory(to: UInt8.self).baseAddress, data.count) }
                 if (ride_tiles_is_online() == 1) != wasOnline { Task.detached { await refreshAvailability() } }

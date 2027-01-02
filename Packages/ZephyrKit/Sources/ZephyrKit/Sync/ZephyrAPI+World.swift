@@ -26,4 +26,12 @@ extension ZephyrAPI {
     let (data, response) = try await transport.send(request)
     return (data, response.statusCode)
   }
+
+  /// One pack of level files by its id, gzipped as published, with its status.
+  public func worldPack(id: String) async throws -> (data: Data, status: Int) {
+    var request = try await request("GET", "api/world/packs/\(id)", authenticated: false)
+    request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
+    let (data, response) = try await transport.send(request)
+    return (data, response.statusCode)
+  }
 }

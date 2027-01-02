@@ -43,6 +43,12 @@ struct WorldTilesTests {
         #expect(tile.status == 200 && hex(tile.data) == hash)
         #expect(try await api.worldManifest(etag: manifest.etag) == nil, "unchanged, it answers 304")
         #expect(try await api.worldTile(hash: String(repeating: "0", count: 64)).status == 404)
+        // Packs too: the level-wide files' pack unzips to its members' bytes.
+        let packs = try #require((try JSONSerialization.jsonObject(with: manifest.data) as? [String: Any])?["packs"] as? [String: [[Any]]])
+        let (id, members) = try #require(packs.first { $0.value.contains { $0.first as? String == "roads.json" } })
+        let pack = try await api.worldPack(id: id)
+        #expect(pack.status == 200 && pack.data.starts(with: [0x1f, 0x8b]), "gzip")
+        #expect(members.count >= 5 && packs.count > 20)
     }
 
     @Test func offlineOnlyRoutesWhoseTilesAreHereAreOffered() async throws {
