@@ -28,7 +28,7 @@ Status: observed
 | Allround frame (standard, free) | ΔCdA 0, 6.50 kg | unreviewed |
 | Ascent frame (climbing) | ΔCdA +0.002 m², 5.85 kg; 30,000 drops from level 6 | unreviewed |
 | Gale frame (aero) | ΔCdA −0.008 m², 6.90 kg; 40,000 drops from level 10 | unreviewed |
-| Gravel frame (gravel) | ΔCdA +0.010 m² (wider tyres, a taller front), 7.60 kg; gravel tyres (Crr by surface, [Ride simulation](ride-simulation.md)): about 0.75× the road tyres' on hardpack, fine and forest, 0.7× on chunky and sand, 1.25× on paved surfaces; 20,000 drops from level 3 | unreviewed (observed) |
+| Gravel frame (gravel) | ΔCdA +0.020 m² (wider tyres, a taller front), 7.60 kg; gravel tyres (Crr by surface, [Ride simulation](ride-simulation.md)): about 0.75× the road tyres' on hardpack, fine and forest, 0.7× on chunky and sand, 1.25× on paved surfaces; 20,000 drops from level 3 (observed) | ΔCdA: 40 mm tyres about +0.012–0.013 m² over 25–28 mm [E1] [E3], a tread about +0.005 [E2]; the taller front not counted (see Open questions); tyre factors [Ride simulation](ride-simulation.md) [E3]; mass and price unreviewed |
 | Alloy 30 wheels (free, 30 mm) | ΔCdA +0.003 m², 1.85 kg | unreviewed |
 | Carbon 50 wheels (standard, free, 50 mm) | ΔCdA 0, 1.50 kg | unreviewed |
 | Climb 30 wheels (30 mm) | ΔCdA +0.002 m², 1.25 kg; 18,000 drops from level 4 | unreviewed |
@@ -61,14 +61,20 @@ Status: observed
 
 Last reviewed: never
 
-None yet: every value is unreviewed and listed in the README's TODO to review for the maintainer to tune.
+Only the Gravel frame's row has been reviewed (2027-01-02, [E1]–[E4]); every other value is unreviewed and listed in the README's TODO to review for the maintainer to tune.
 
-Disagreements and gaps: no source has been checked for the amateur hoods CdA the deltas add to, nor for any frame's or wheel's wind-tunnel saving.
+- [E1] Swiss Side. Aero tip: gravel tyre width effect. https://www.swissside.com/blogs/aero-tips/swiss-side-aero-tip-aerodynamics-of-gravel-riding. Supports: in the wind tunnel, each 10 mm of gravel tyre width added about 3.6 W at 30 km/h and almost 12 W at 45 km/h (about 0.010 m² of CdA), consistent across two brands. Grade: practice (a wheel maker's tunnel data)
+- [E2] Klötzer J (2023). Aerodynamic gravel bikes in the wind tunnel: are aero gravel bikes the future? TOUR, 2023-12-09. https://www.tour-magazin.de/en/aero-road-bike/aerodynamic-gravel-bikes-in-the-wind-tunnel-are-aero-gravel-bikes-the-future/. Supports: at 35 km/h slick tyres saved about 3 W over knobbly ones of the same width (about 0.005 m²), 40 to 34 mm about 2 W more; a typical gravel bike needs almost 40 W more than a fast aero road bike at 30 km/h, half of it air. Grade: practice (magazine tunnel test)
+- [E3] Croxton J (2025). Lab tested: 40mm road tyres are faster for nearly everyone, and here's why. Cyclingnews, 2025-03-17. https://www.cyclingnews.com/features/lab-tested-40mm-road-tyres-are-faster-for-nearly-everyone-and-heres-why. Supports: a 40 mm tyre cost 5.7 W of drag at 9 m/s over a 28 mm one on the same rim (about 0.013 m², bike only), and rolled easier on cobbles and a little harder on tarmac. Grade: practice (magazine lab test)
+- [E4] Bertucci WM, Rogier S, Reiser RF (2013). Evaluation of aerodynamic and rolling resistances in mountain-bike field conditions. J Sports Sci 31(14):1606–1613. https://doi.org/10.1080/02640414.2013.792945. Supports: seated mountain-bike riders' CdA 0.357 ± 0.023 m², above a road rider on the hoods, so a more upright front adds drag; knobby tyres roll about 21% harder than smooth ones. Grade: limited (field study, mountain bikes)
+
+Disagreements and gaps: no source has been checked for the amateur hoods CdA the deltas add to, nor for any road frame's or wheel's wind-tunnel saving. The Gravel frame's ΔCdA was raised from +0.010 to +0.020 m², as the tyres alone cost more than 0.010 [E1] [E3]; no study isolates a gravel bike's taller front, and its 7.60 kg sits past the frames' 7.0 kg one-star end.
 
 ## Open questions
 
 - Should the bike count in races and events, as in Zwift (built that way), or should events ride everyone on the standard bike so only legs count? Owner: the maintainer.
 - Are the stage ladder, the drop rates and the prices about right (a 40,000-drop frame is about 33 hours of riding)? Owner: the maintainer.
+- The Gravel frame's ΔCdA: +0.020 m² counts the wider, treaded tyres [E1] [E2] [E3] but not a taller, wider front; an upright position could add another 0.01–0.03 m² [E4]. At +0.020 the gravel bike is only about 0.6% faster than the road bike on hardpack at 250 W (about 2% on fine, 7% on chunky). Keep +0.020, or count the position too and accept it losing on hardpack? Owner: the maintainer.
 
 ## Implementations
 
