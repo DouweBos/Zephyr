@@ -5,15 +5,25 @@ import init, { WorldBuilder } from "../pkg/ride_web.js";
 
 const loaded = init();
 let builder = null;
-let levelBase = null;
+let level = null;
+
+// Where a level file is served: by its hash through the pinned manifest when published, else by path; null for a
+// file the published level hasn't got.
+function levelUrl(path) {
+  if (!level) return null;
+  if (!level.files) return level.base + path;
+  const hash = level.files[path];
+  return hash ? level.tileBase + hash : null;
+}
 
 // The level files a tile reads, fetched before it's built; a file the server hasn't got stands empty.
 async function fetchLevelFiles(key) {
-  if (!levelBase) return;
+  if (!level) return;
   const paths = builder.level_files(...key);
   await Promise.all(paths.map(async path => {
-    const r = await fetch(levelBase + path);
-    builder.add_level_file(path, r.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array());
+    const url = levelUrl(path);
+    const r = url ? await fetch(url) : null;
+    builder.add_level_file(path, r?.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array());
   }));
 }
 
@@ -29,9 +39,10 @@ onmessage = async ({ data }) => {
       builder = new WorldBuilder(data.design, data.climbs, data.islands ?? []);
       if (data.level) {
         builder.use_level(data.level.manifest);
-        levelBase = data.level.base;
+        level = data.level;
         // roads.json names the junctions' pieces the author picked.
-        const roads = await fetch(levelBase + "roads.json").then(r => (r.ok ? r.arrayBuffer() : null), () => null);
+        const url = levelUrl("roads.json");
+        const roads = url ? await fetch(url).then(r => (r.ok ? r.arrayBuffer() : null), () => null) : null;
         if (roads) builder.add_level_file("roads.json", new Uint8Array(roads));
       }
       postMessage({ type: "ready", sight: builder.sight(), routes: data.lead ? builder.routes() : null, ms: performance.now() - started });

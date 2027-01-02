@@ -5,16 +5,27 @@
 // Jobs each worker holds at once, so it never waits on a round trip between tiles.
 const DEPTH = 2;
 
-async function fetchDesign(base, useLevel) {
+// The published level (spec/composites/world-tiles.md): its manifest once, pinned for this world, each file by hash.
+async function fetchTiles(tiles) {
+  const manifest = await fetch(tiles.manifest).then(r => (r.ok ? r.json() : null), () => null);
+  if (!manifest?.files?.["level.json"]) return null;
+  const base = new URL(tiles.base, location.href).href;
+  const text = await fetch(base + manifest.files["level.json"]).then(r => (r.ok ? r.text() : null), () => null);
+  return text ? { manifest: text, files: manifest.files, tileBase: base, version: manifest.version } : null;
+}
+
+async function fetchDesign(base, useLevel, tiles) {
   const ok = r => { if (!r.ok) throw new Error(`${r.url}: ${r.status}`); return r; };
   // The baked level (design/level/, laid out by build.sh once baked) when served; the design builds the rest.
   const levelBase = new URL(base + "level/", location.href).href;
-  const [design, climbNames, manifest] = await Promise.all([
+  const [design, climbNames, streamed] = await Promise.all([
     fetch(base + "aeolia.json").then(ok).then(r => r.text()),
     fetch(base + "climbs.json").then(ok).then(r => r.json()),
-    useLevel ? fetch(levelBase + "level.json").then(r => (r.ok ? r.text() : null), () => null) : null,
+    useLevel && tiles ? fetchTiles(tiles) : null,
   ]);
-  const level = manifest ? { manifest, base: levelBase } : null;
+  // Before anything is published, the level served beside the page, by path.
+  const manifest = streamed || !useLevel ? null : await fetch(levelBase + "level.json").then(r => (r.ok ? r.text() : null), () => null);
+  const level = streamed ?? (manifest ? { manifest, base: levelBase } : null);
   // Sorted by name, as the Mac reads its Climbs folder: the islands moor in that order.
   const climbs = await Promise.all(climbNames.sort().map(n => fetch(base + "climbs/" + n).then(ok).then(r => r.arrayBuffer()).then(b => new Uint8Array(b))));
   return { design, climbs, level };
@@ -22,8 +33,9 @@ async function fetchDesign(base, useLevel) {
 
 export class World {
   // `base`: where aeolia.json, climbs.json (the climb files' names), climbs/ and level/ are served; `workers`: how many
-  // builders; `useLevel: false` builds everything from the design, even with a level served.
-  constructor({ base = "design/", workers, useLevel = true } = {}) {
+  // builders; `useLevel: false` builds everything from the design, even with a level served; `tiles`: `{manifest,
+  // base}`, where the published level's manifest and its files by hash are served, read in place of level/ once there.
+  constructor({ base = "design/", workers, useLevel = true, tiles = null } = {}) {
     this.count = workers ?? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
     this.workers = [];
     this.engine = null;
@@ -31,8 +43,9 @@ export class World {
     this.timings = {};
     this.pendingRoutes = new Map();
     const t0 = performance.now();
-    this.ready = fetchDesign(base, useLevel).then(({ design, climbs, level }) => {
+    this.ready = fetchDesign(base, useLevel, tiles).then(({ design, climbs, level }) => {
       this.level = level !== null;
+      this.manifestVersion = level?.version ?? null;
       this.timings.fetched = performance.now() - t0;
       return new Promise((resolve, reject) => {
         for (let k = 0; k < this.count; k++) {
