@@ -97,3 +97,71 @@ fn roughen_coast_checks_its_arguments() {
     let err = open(&square()).apply(&edit("roughen-coast", r#"{"from": 0, "to": 99}"#)).unwrap_err();
     assert!(err.contains("0 to 31"), "{err}");
 }
+
+/// The square halved down x = 0 into Downs and Highwood, with a ridge across it under a small Tops.
+fn ridged() -> Value {
+    let mut d = square();
+    let region = |name: &str, biome: &str, base: f64, poly: Value| json!({"name": name, "biome": biome, "base": base, "relief": 60, "scale": 1.5, "forest": 0.2, "polygon": poly});
+    d["regions"] = json!([
+        region("Downs", "meadow", 40.0, json!([[-9, -9], [0, -9], [0, 9], [-9, 9]])),
+        region("Highwood", "forest", 40.0, json!([[0, -9], [9, -9], [9, 9], [0, 9]])),
+        region("Tops", "alpine", 300.0, json!([[1, 0], [3, -2.5], [5, 0], [3, 2.5]])),
+    ]);
+    d["ridges"] = json!([{"name": "Spine", "line": [[-3, -3, 380], [0, 0, 520], [3, 3, 420]], "slope": 260}]);
+    norm(d)
+}
+
+const GROW: &str = r#"{"rules": [{"region": "Tops", "minHeight": 260, "priority": 2}, {"region": "Highwood", "shadow": "lee", "wind": 250},
+    {"region": "Downs"}], "margin": 2}"#;
+
+fn inside(poly: &Value, x: f64, y: f64) -> bool {
+    let p: Vec<Vec<f64>> = poly.as_array().unwrap().iter().map(|q| vec![q[0].as_f64().unwrap(), q[1].as_f64().unwrap()]).collect();
+    island::lookup::contains(&p, x, y)
+}
+
+#[test]
+fn grow_regions_follows_height_and_rain_shadow() {
+    let before = ridged();
+    let mut e = open(&before);
+    let land = island::ground::land(&e.document, &island::editor::decode(&e.document).unwrap());
+    e.apply(&edit("grow-regions", GROW)).unwrap();
+    let after = doc(&e);
+    let poly = |k: usize| &after["regions"][k]["polygon"];
+    // Tops now runs along the ridge's crest, and everything well inside it is high.
+    for (x, y) in [(-2.0, -2.0), (0.0, 0.0), (2.0, 2.0)] {
+        assert!(inside(poly(2), x, y), "crest at ({x}, {y})");
+    }
+    for k in 0..200 {
+        let (x, y) = (-6.0 + 12.0 * (k % 20) as f64 / 20.0, -6.0 + 12.0 * (k / 20) as f64 / 10.0);
+        if inside(poly(2), x, y) && inside(poly(2), x + 0.3, y) && inside(poly(2), x - 0.3, y) {
+            assert!(land.height(x * 1000.0, y * 1000.0) > 200.0, "({x}, {y}) is low");
+        }
+    }
+    // The wind comes from the west-south-west: the forest lies in the ridge's lee, the meadow to windward.
+    assert!(inside(poly(1), 3.0, -0.5) && !inside(poly(1), -3.0, 1.0));
+    assert!(inside(poly(0), -3.0, 1.0));
+    // The straight border down x = 0 is gone, and each region kept its other settings.
+    let straight = |d: &Value| maps::lint(d).iter().filter(|f| f.check == "straight-edge" && f.error).count();
+    assert!(straight(&before) > 0 && straight(&after) == 0, "{} {}", straight(&before), straight(&after));
+    assert_eq!(after["regions"][2]["base"], json!(300.0));
+    // Same rules, same borders.
+    let mut again = open(&before);
+    again.apply(&edit("grow-regions", GROW)).unwrap();
+    assert_eq!(doc(&again), after);
+}
+
+#[test]
+fn grow_regions_refuses_what_it_cannot_draw() {
+    for args in [r#"{"rules": []}"#, r#"{"rules": [{"region": "Tops", "aspect": "up"}]}"#, r#"{"rules": [{"region": "Tops", "shadow": "west"}]}"#,
+        r#"{"rules": [{"region": "Tops", "height": 3}]}"#, r#"{"rules": [{"region": "Tops"}], "cell": 5}"#] {
+        assert!(Edit::new("grow-regions", &Json::parse(args).unwrap()).is_err(), "{args}");
+    }
+    let mut e = open(&ridged());
+    let err = e.apply(&edit("grow-regions", r#"{"rules": [{"region": "Nowhere"}]}"#)).unwrap_err();
+    assert!(err.contains("no region called Nowhere"), "{err}");
+    let err = e.apply(&edit("grow-regions", r#"{"rules": [{"region": "Tops", "minHeight": 5000}]}"#)).unwrap_err();
+    assert!(err.contains("fits nowhere"), "{err}");
+    e.apply(&edit("set-lock", r#"{"region": "Highwood"}"#)).unwrap();
+    let err = e.apply(&edit("grow-regions", GROW)).unwrap_err();
+    assert!(err.contains("Highwood"), "{err}");
+}

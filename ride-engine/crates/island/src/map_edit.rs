@@ -11,7 +11,7 @@ pub struct MapEdit {
 }
 
 /// The map edits built so far, in the table's order.
-pub const NAMES: &[&str] = &["set-lock", "roughen-coast"];
+pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions"];
 
 pub fn commands() -> Vec<Command> {
     use Kind::Edit as E;

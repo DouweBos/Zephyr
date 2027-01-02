@@ -375,6 +375,7 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         Edit::RemoveTunnel { road: s("R"), index: 0 },
         map("set-lock", r#"{"coast": [2, 5], "real": "Golden Gate"}"#),
         map("roughen-coast", r#"{"from": 3, "to": 9, "amplitude": 200, "seed": 4}"#),
+        map("grow-regions", r#"{"rules": [{"region": "X", "minHeight": 200, "aspect": "ne"}], "margin": 1}"#),
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();
     let table: BTreeSet<&str> = commands::all().iter().filter(|c| c.kind == Kind::Edit).map(|c| c.name.as_str()).collect();
