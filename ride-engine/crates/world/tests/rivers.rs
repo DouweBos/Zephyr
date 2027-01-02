@@ -189,9 +189,17 @@ fn a_narrow_inlet_stays_water() {
 #[test]
 fn structures_sit_on_their_river() {
     let c = water(canal(), "Raised Canal");
-    assert_eq!(c.step_in(1), Some(0.5));
-    assert_eq!(c.level_at(1, 0.45), 4.9);
-    assert_eq!(c.level_at(1, 0.55), 1.8);
+    // The lock's chamber, 40 m long in the middle of its 285 m segment, stands at the lower level: the step is its upper gate.
+    let l = c.lock_in(1).unwrap();
+    let gate = 0.5 - 20.0 / l.segment_m;
+    assert!((c.step_in(1).unwrap() - gate).abs() < 1e-9);
+    assert_eq!(c.level_at(1, gate - 0.01), 4.9);
+    assert_eq!(c.level_at(1, 0.5), 1.8);
+    // Through the lock the water narrows to its 7 m chamber, the island beside it at the upper crest.
+    let s = c.section(1, 0.5);
+    assert_eq!(s.half, 3.5);
+    assert!((s.crest_height().unwrap() - 6.3).abs() < 1e-9);
+    assert!(c.section(1, 0.9).half > 3.5 && c.section(1, 0.9).crest_height().unwrap() < 6.3, "the dyke past the ramp keeps the lower crest");
     assert_eq!(c.step_in(0), None);
     // A pont holds no level: the water slopes across it as before.
     let mut d: Value = serde_json::from_str(&fixture::design("raised-canal")).unwrap();

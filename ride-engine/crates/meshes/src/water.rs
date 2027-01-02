@@ -100,6 +100,8 @@ pub fn ditch_water(key: TileKey, w: &World) -> level::NearDitches {
             && map.nearest_road(x, y).map_or(999.0, |r| r.roadside_m()) > 13.0
             && map.land().water_level(x, y).is_none()
             && map.island(x, y).is_none()
+            // No ditch is dug into a dyke or a lock's island.
+            && w.dyke_face(x, y).is_none_or(|past| past > 0.0)
     };
     let mut out = level::NearDitches::default();
     for (a, b, _) in grid_strips(key) {

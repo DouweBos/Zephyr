@@ -3,7 +3,7 @@
 
 use crate::place::bridges::{beam, in_tile};
 use crate::scenery::{place, SceneryKind, TileScenery};
-use crate::simd::v3;
+use crate::simd::{v3, V4, M4};
 use crate::tiles::TileKey;
 use crate::World;
 use world::land::Water;
@@ -14,6 +14,13 @@ const STEP_M: f64 = 4.0;
 const STONE: usize = 1;
 /// Concrete until the Ronde Hoep's scenery brings timber gates.
 const GATE: usize = 0;
+/// A lock wall module's length, and a gate leaf's width as modelled (`world/tools/scenery_locks.py`).
+const WALL_MODULE: f64 = 5.0;
+const GATE_LEAF: f64 = 4.0;
+/// How far a shut mitre gate's leaves point upstream from square across the chamber, radians (about 18°).
+const MITRE: f64 = 0.32;
+/// The lock-keeper's house stands this far back from the chamber's edge, metres, facing it.
+const HOUSE_BACK: f64 = 9.0;
 
 /// Hard or soft bank by stretches of a hundred metres or so.
 fn hard(x: f64, y: f64) -> bool {
@@ -40,7 +47,11 @@ pub fn river_works(key: TileKey, w: &World, out: &mut TileScenery) {
             banks(key, w, water, out);
         }
         for s in &water.extras.structures {
-            structure(key, water, s, out);
+            if s.kind == StructureKind::Lock {
+                lock(key, w, water, s, out);
+            } else {
+                structure(key, water, s, out);
+            }
         }
     }
 }
@@ -53,8 +64,13 @@ fn banks(key: TileKey, w: &World, water: &Water, out: &mut TileScenery) {
         let length = (p[segment + 1].x - p[segment].x).hypot(p[segment + 1].y - p[segment].y);
         let count = (length / STEP_M).ceil().max(1.0) as usize;
         let (tx, ty) = water.tangent(segment);
+        let lock = water.lock_in(segment);
         for k in 0..count {
             let (t0, t1) = (k as f64 / count as f64, (k + 1) as f64 / count as f64);
+            // A lock's island has masonry, not a bank.
+            if lock.is_some_and(|l| l.holds((t0 + t1) / 2.0)) {
+                continue;
+            }
             let section = water.section(segment, (t0 + t1) / 2.0);
             for side in [1.0, -1.0] {
                 if !banks.sides.holds(side) {
@@ -104,8 +120,77 @@ fn wall(key: TileKey, a: (f64, f64), b: (f64, f64), top: f64, bottom: f64, thick
     }
 }
 
-/// A lock: a stone dam across the river with its chamber through it, gates at either end; a sluice: stone piers at
-/// the banks and a gate between; a weir: a stone sill across at the upper level.
+/// A model standing at map `(x, y)`, height `h`, its +x toward map direction `(dx, dy)` and scaled along its axes.
+#[allow(clippy::too_many_arguments)]
+fn frame(x: f64, y: f64, h: f64, dx: f64, dy: f64, sx: f64, sy: f64, sz: f64) -> M4 {
+    let (xa, za) = (v3(dx as f32, 0.0, -dy as f32), v3(dy as f32, 0.0, dx as f32));
+    M4::new((xa * sx as f32).extend(0.0), V4::new(0.0, sy as f32, 0.0, 0.0), (za * sz as f32).extend(0.0), V4::new(x as f32, h as f32, -y as f32, 1.0))
+}
+
+/// Wall modules from `a` to `b` (map points), their coping at `top`, facing map direction `facing`; `variant` picks
+/// each module's kind of coping by its index.
+fn lock_wall(key: TileKey, a: (f64, f64), b: (f64, f64), top: f64, facing: (f64, f64), variant: &dyn Fn(usize, usize) -> usize, out: &mut TileScenery) {
+    let length = (b.0 - a.0).hypot(b.1 - a.1);
+    let count = (length / WALL_MODULE).ceil().max(1.0) as usize;
+    let stretch = length / (count as f64 * WALL_MODULE);
+    // The modules run along the model's +z, the right of where they face.
+    let (rx, ry) = (facing.1, -facing.0);
+    let forward = ((b.0 - a.0) * rx + (b.1 - a.1) * ry).signum();
+    for k in 0..count {
+        let f = (k as f64 + 0.5) / count as f64;
+        let (x, y) = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
+        if key.contains(x, y) {
+            out.place(SceneryKind::LockWall, variant(k, count), frame(x, y, top, facing.0, facing.1, 1.0, 1.0, stretch * forward));
+        }
+    }
+}
+
+/// A small Dutch lock built to its chamber (`world::river_land::LockSpot`): brick chamber walls under a bluestone
+/// coping at the upper water's crest, bollards and a ladder on them, head walls where the island meets the open water,
+/// a pair of mitre-gate leaves at each end pointing upstream, and the lock-keeper's house on the roomier side.
+fn lock(key: TileKey, w: &World, water: &Water, s: &Structure, out: &mut TileScenery) {
+    let segment = (s.at.floor() as usize).min(water.levels.len().saturating_sub(2));
+    let Some(l) = water.lock_in(segment) else { return };
+    let upper = water.levels[segment].max(water.levels[(segment + 1).min(water.levels.len() - 1)]);
+    let top = upper + water.extras.banks.map_or(1.0, |b| b.freeboard);
+    let (tx, ty) = water.tangent(segment);
+    let (nx, ny) = (-ty, tx);
+    let reach = l.half_length + world::river_land::LOCK_HEAD;
+    for side in [1.0, -1.0] {
+        let inward = (-nx * side, -ny * side);
+        let wall = |along: f64| spot(water, s, along, side * l.half_width);
+        lock_wall(key, wall(-reach), wall(reach), top, inward, &|k, n| if k == n / 2 && side > 0.0 { 2 } else if k % 4 == 1 { 1 } else { 0 }, out);
+        // The head walls, from the chamber out under the open water's bank, facing it.
+        for end in [-1.0, 1.0] {
+            let t = l.at + end * (reach + 0.5) / l.segment_m;
+            let open = water.section(segment, t.clamp(0.0, 1.0)).half + 1.0;
+            let head = |across: f64| spot(water, s, end * reach, side * across);
+            lock_wall(key, head(l.half_width), head(open.max(l.half_width + 1.0)), top, (tx * end, ty * end), &|_, _| 0, out);
+        }
+        // The gates: each leaf hinged at the wall, reaching to the middle and upstream to meet its pair.
+        for gate in [l.upstream, -l.upstream] {
+            let (hx, hy) = spot(water, s, gate * l.half_length, side * l.half_width);
+            let (ux, uy) = (tx * l.upstream, ty * l.upstream);
+            let (dx, dy) = (inward.0 * MITRE.cos() + ux * MITRE.sin(), inward.1 * MITRE.cos() + uy * MITRE.sin());
+            if key.contains(hx, hy) {
+                let leaf = l.half_width / MITRE.cos() / GATE_LEAF;
+                out.place(SceneryKind::LockGate, 0, frame(hx, hy, top, dx, dy, leaf, 1.0, 1.0));
+            }
+        }
+    }
+    // The keeper's house where the island has more room from the roads, its long side to the chamber.
+    let room = |side: f64| {
+        let (x, y) = spot(water, s, 0.0, side * (l.half_width + HOUSE_BACK));
+        w.map.nearest_road(x, y).map_or(999.0, |r| r.roadside_m())
+    };
+    let side = if room(1.0) >= room(-1.0) { 1.0 } else { -1.0 };
+    let (x, y) = spot(water, s, 0.0, side * (l.half_width + HOUSE_BACK));
+    if key.contains(x, y) && room(side) > 8.0 {
+        out.place(SceneryKind::LockHouse, 0, frame(x, y, top, -nx * side, -ny * side, 1.0, 1.0, 1.0));
+    }
+}
+
+/// A sluice: stone piers at the banks and a gate between; a weir: a stone sill across at the upper level.
 fn structure(key: TileKey, water: &Water, s: &Structure, out: &mut TileScenery) {
     let segment = (s.at.floor() as usize).min(water.levels.len().saturating_sub(2));
     let (upper, lower) = (water.levels[segment], water.levels[(segment + 1).min(water.levels.len() - 1)]);
@@ -113,19 +198,7 @@ fn structure(key: TileKey, water: &Water, s: &Structure, out: &mut TileScenery) 
     let (half, bed) = (section.half + 1.5, section.bed() - 0.5);
     let crest = section.crest_height().unwrap_or(upper.max(lower) + 1.0);
     match s.kind {
-        StructureKind::Lock => {
-            let [length, width] = s.chamber.unwrap_or([40.0, 7.0]);
-            let cw = width / 2.0;
-            for side in [1.0, -1.0] {
-                // The dam either side of the chamber, then the chamber's walls along it.
-                wall(key, spot(water, s, 0.0, side * (cw + 0.6)), spot(water, s, 0.0, side * half), crest, bed, 3.0, STONE, out);
-                wall(key, spot(water, s, -length / 2.0, side * (cw + 0.5)), spot(water, s, length / 2.0, side * (cw + 0.5)), crest, bed, 1.0, STONE, out);
-            }
-            for end in [-length / 2.0, length / 2.0] {
-                let top = upper.max(lower) + 0.8;
-                wall(key, spot(water, s, end, cw), spot(water, s, end, -cw), top, bed, 0.5, GATE, out);
-            }
-        }
+        StructureKind::Lock => {}
         StructureKind::Sluice => {
             for side in [1.0, -1.0] {
                 wall(key, spot(water, s, -2.0, side * half), spot(water, s, 2.0, side * half), crest, bed, 2.0, STONE, out);

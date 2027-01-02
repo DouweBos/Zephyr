@@ -207,6 +207,8 @@ pub(crate) mod kind {
     pub const SERAC: u8 = 50;
     pub const PORTAL: u8 = 59;
     pub const PORTAL_VEIL: u8 = 60;
+    pub const LOCK_WALL: u8 = 61;
+    pub const LOCK_GATE: u8 = 62;
 }
 
 /// Each portal gate's light by where it leads (`place::portals::CLIMBS`, then Gate Plaza): the Ventoux's limestone
@@ -248,6 +250,9 @@ pub fn part_paint(k: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
             return ([r, g, b, if k == kind::PORTAL { 255 } else { 40 * variant.min(4) }], Material::Veil);
         }
         ("rock", kind::QUAY) => return (white(STONE_ASHLAR), Material::Stone),
+        // A lock's bluestone coping and concrete, and its gates' white-painted beams and rails.
+        ("rock", kind::LOCK_WALL) => return ([150, 156, 160, STONE_ASHLAR], Material::Stone),
+        ("paint", kind::LOCK_WALL | kind::LOCK_GATE) => return ([236, 236, 230, 255], Material::Plain),
         ("rock", kind::LIGHTHOUSE) => return ([230, 225, 210, 255], Material::Glass),
         ("roof", kind::LIGHTHOUSE) => return ([204, 43, 33, 255], Material::Plaster),
         ("rock", kind::PARAPET) | ("wall", kind::PARAPET) if name == "rock" || variant == 0 => {

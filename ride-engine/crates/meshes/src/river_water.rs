@@ -15,6 +15,10 @@ const INTO_BANK: f64 = 0.4;
 const EDGE_BAND: f64 = 3.0;
 /// Either side of a lock, sluice or weir the water stops this far short, under the structure's wall, metres.
 const STEP_GAP: f64 = 1.2;
+/// At a lock's upper gate the water stops only this short: the gate's leaves stand in the gap.
+const GATE_GAP: f64 = 0.25;
+/// Either side of a lock island's head wall a station this near it, metres, so the water narrows square at the wall.
+const HEAD_EDGE: f64 = 0.02;
 
 #[derive(Clone, Copy)]
 struct Vert {
@@ -47,8 +51,15 @@ fn stations(water: &Water, spacing: f64) -> Vec<Station> {
         let length = (p[segment + 1].x - p[segment].x).hypot(p[segment + 1].y - p[segment].y);
         let count = ((length / spacing).ceil() as usize).max(1);
         let mut ts: Vec<f64> = (0..count).map(|k| k as f64 / count as f64).collect();
+        if let Some(l) = water.lock_in(segment) {
+            for end in [-1.0, 1.0] {
+                let head = l.at + end * (l.half_length + world::river_land::LOCK_HEAD) / length.max(1e-6);
+                ts.extend([head - HEAD_EDGE / length.max(1e-6), head + HEAD_EDGE / length.max(1e-6)].into_iter().filter(|t| (0.0..1.0).contains(t)));
+            }
+            ts.sort_by(f64::total_cmp);
+        }
         if let Some(at) = water.step_in(segment) {
-            let gap = STEP_GAP / length.max(1e-6);
+            let gap = if water.lock_in(segment).is_some() { GATE_GAP } else { STEP_GAP } / length.max(1e-6);
             ts.retain(|t| (t - at).abs() > gap);
             ts.extend([(at - gap).max(0.0), (at + gap).min(1.0)]);
             ts.sort_by(f64::total_cmp);

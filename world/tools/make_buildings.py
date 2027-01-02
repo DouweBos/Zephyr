@@ -80,6 +80,8 @@ HOUSES = {
     "shuttered_house": ("house-3", "Shuttered house", house(7.5, 9, 5.8, pitch=0.4, shutters=True)),
     "cottage": ("house-4", "Cottage", house(6, 9, 3.1, pitch=0.75)),
     "warehouse": ("house-5", "Harbour warehouse", house(12, 16, 9.2, pitch=0.3, finish="brick", warehouse=True)),
+    # A lock-keeper's dyke house: one storey of brick under a steep tiled roof, beside the chamber.
+    "lock_keeper_house": ("lockHouse-0", "Lock-keeper's house", house(6, 8, 3.0, pitch=0.75, finish="brick")),
 }
 
 

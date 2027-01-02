@@ -163,9 +163,23 @@ fn locks_and_weirs_are_built_across_the_water() {
     let (lx, ly) = ((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
     let mut out = TileScenery::default();
     river_works(key(0, lx, ly), w, &mut out);
-    let near: Vec<_> = out.instances.iter().filter(|i| i.kind == SceneryKind::Deck).map(|i| i.transform.origin()).filter(|o| (o.x as f64 - lx).hypot(-o.z as f64 - ly) < 30.0).collect();
-    assert!(near.len() >= 5, "a dam, chamber walls and gates: {}", near.len());
-    assert!(near.iter().any(|o| (o.x as f64 - lx).abs() > 15.0), "gates at the chamber's ends");
+    let of = |kind: SceneryKind| -> Vec<_> {
+        out.instances.iter().filter(|i| i.kind == kind).map(|i| i.transform.origin()).filter(|o| (o.x as f64 - lx).hypot(-o.z as f64 - ly) < 40.0).collect()
+    };
+    // A 40 by 7 m chamber: walls in 5 m modules along both sides and across both heads, a bollard or ladder on some.
+    let walls = of(SceneryKind::LockWall);
+    assert!(walls.len() >= 20, "chamber and head walls: {}", walls.len());
+    let variants: Vec<u8> = out.instances.iter().filter(|i| i.kind == SceneryKind::LockWall).map(|i| i.variant).collect();
+    assert!(variants.contains(&1) && variants.contains(&2), "bollards and a ladder");
+    // Their copings at the upper water's crest, the chamber's faces 3.5 m either side of the line.
+    assert!(walls.iter().all(|o| (o.y - 6.3).abs() < 0.01));
+    assert!(walls.iter().any(|o| ((-o.z as f64) - ly).abs() - 3.5 < 0.01));
+    // Two leaves at each end of the chamber, hinged at its walls.
+    let gates = of(SceneryKind::LockGate);
+    assert_eq!(gates.len(), 4);
+    assert!(gates.iter().all(|o| ((o.x as f64 - lx).abs() - 20.0).abs() < 0.5 && (((-o.z as f64) - ly).abs() - 3.5).abs() < 0.01));
+    assert_eq!(of(SceneryKind::LockHouse).len(), 1);
+    assert!(of(SceneryKind::Deck).is_empty(), "no stone boxes");
     // A weir across a flowing beck where its level steps.
     let mut d: Value = serde_json::from_str(&fixture::design("valley-river")).unwrap();
     let pool = d["rivers"].as_array_mut().unwrap().iter_mut().find(|r| r["name"] == "Pool Beck").unwrap();

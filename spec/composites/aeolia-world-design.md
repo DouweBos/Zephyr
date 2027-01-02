@@ -296,6 +296,7 @@ Status: observed
 - [Mac] Given a river falling through a valley into a lake, and a lake draining by its outflow, when the ground is read, then the water falls with the valley floor, its bed below its water all the way. test `rivers.rs#a_mountain_river_falls_with_its_valley` (observed)
 - [Mac] Given a sea channel 60 m wide where the coast's wander would close it, when the ground is built, then it stays water over a metre deep down its middle, its drawn shores kept. test `rivers.rs#a_narrow_inlet_stays_water` (observed)
 - [Mac] Given locks, sluices and weirs on a river, when the world reads them, then each sits on its river's line at its point, across the water, with the levels either side. test `rivers.rs#structures_sit_on_their_river` (observed)
+- [Mac] Given a lock on a banked river, when the world builds it, then it is a schutsluis to scale: a chamber 40 m long and 7 m wide (unless the design sets its size) walled in brick under stone coping, with bollards and a ladder, mitre gates with white balance beams at both heads, the water stepping at the upper gate, the dyke held at the upper level round the chamber and ramped down beyond it, and a lock-keeper's house beside it. test `rivers.rs#locks_and_weirs_are_built_across_the_water` (observed)
 
 ### Decided
 
@@ -326,7 +327,7 @@ Status: observed
 
 | Platform | Status | Notes |
 | -------- | ------ | ----- |
-| Mac | Leads | Build status above says what's still planned. Drift (observed): bascule, fixed and wooden bridges draw with today's concrete deck, and lock and sluice gates in concrete, until the Ronde Hoep's scenery (phase 4) models them; a road wider than its dyke's crest widens the crest by its shoulders, so a dyke meant to carry a road is given a crest as wide as the road (the test canal's is 6.5 m) |
+| Mac | Leads | Build status above says what's still planned. Drift (observed): bascule, fixed and wooden bridges draw with today's concrete deck, and sluice gates in concrete, until the Ronde Hoep's scenery (phase 4) models them; a road wider than its dyke's crest widens the crest by its shoulders, so a dyke meant to carry a road is given a crest as wide as the road (the test canal's is 6.5 m) |
 | iPhone | Leads | same island, drawn as the companion's map |
 | iPad | Matches | Rides through the ride engine as the Mac ([Riding on iPad and iPhone](ride-on-device.md)); checked on the simulator (observed) |
 | Web | Not applicable | Riding stays on the Mac and iPhone; the web is planning only ([Zephyr for web](web-app.md)) |

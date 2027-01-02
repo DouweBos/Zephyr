@@ -12,7 +12,7 @@ const KINDS: [SceneryKind; KIND_NAMES.len()] = {
         SummitTower, Pier, Deck, Pylon, Cable, Belfry, Chapel, Beacon, Fort, Refuge, MarketHall, SprintBanner, ClimbBanner, Boat,
         FarHouse, SegmentBoard, StartLine, FinishLine, Quay, Parapet, SnowPole, VineBlock, Tussock, Pool, Fan, Cow, Sheep, Sailboat,
         Flag, Bunting, Sails, Horse, Digit, ClimbHouse, FarClimbHouse, ClimbFeature, SnowBank, Serac, HarbourProp, HarbourLight,
-        SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign, Portal, PortalVeil,
+        SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign, Portal, PortalVeil, LockWall, LockGate, LockHouse,
     ]
 };
 
