@@ -255,3 +255,28 @@ fn badlands_refuse_what_they_cannot_make() {
     let west: Vec<_> = old.iter().filter(|p| p.0 < 0.0).collect();
     assert!(west.iter().all(|p| new.contains(p)));
 }
+
+#[test]
+fn badlands_clear_and_run_again_without_hand_editing() {
+    let first = open(&mesa()).document.to_serde()["regions"][0].clone();
+    // Cleared, the plateau is as it was: its outline back, no surface, edge or buttes.
+    let mut e = broken();
+    e.apply(&edit("clear-badlands", r#"{"region": "Red Mesa"}"#)).unwrap();
+    let doc = e.document.to_serde();
+    assert_eq!(doc["regions"].as_array().unwrap().len(), 1);
+    assert_eq!(doc["regions"][0], first);
+    assert!(e.apply(&edit("clear-badlands", r#"{"region": "Red Mesa"}"#)).unwrap_err().contains("isn't badlands"));
+    // replace=true runs it again as if on the plateau as it was: another seed gives what it gives on a fresh one.
+    let mut again = broken();
+    again.apply(&edit("badlands", r#"{"region": "Red Mesa", "seed": 5, "replace": true}"#)).unwrap();
+    let mut fresh = open(&mesa());
+    fresh.apply(&edit("badlands", r#"{"region": "Red Mesa", "seed": 5}"#)).unwrap();
+    assert_eq!(again.document.to_serde(), fresh.document.to_serde());
+    // An edge the region had before (escarpment's) comes back.
+    let mut sharp = mesa();
+    sharp["regions"][0]["edge"] = json!({"cliff": 90, "talus": 200});
+    let mut e = open(&sharp);
+    e.apply(&edit("badlands", BADLANDS)).unwrap();
+    e.apply(&edit("clear-badlands", r#"{"region": "Red Mesa"}"#)).unwrap();
+    assert_eq!(e.document.to_serde()["regions"][0], open(&sharp).document.to_serde()["regions"][0]);
+}

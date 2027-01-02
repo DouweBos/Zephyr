@@ -288,3 +288,23 @@ fn a_town_at_a_fjords_head_keeps_its_level_under_lower_high_ground() {
     let near: Vec<f64> = round(1.0).map(|(x, y)| h(x, y)).filter(|v| *v > 0.0).collect();
     assert!(!near.is_empty() && near.iter().all(|v| *v < 200.0), "{near:?}");
 }
+
+#[test]
+fn remove_basin_takes_a_fjords_basins_off_by_name_or_index() {
+    let names = |e: &Editor| e.document.to_serde()["basins"].as_array().unwrap().iter().map(|b| b["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    // By name, its arms go with it, so the fjord can be carved again under that name.
+    let mut e = carved();
+    e.apply(&edit("remove-basin", r#"{"basin": "Longfjord"}"#)).unwrap();
+    assert!(names(&e).is_empty(), "{:?}", names(&e));
+    // By index, or keeping the arms.
+    let mut e = carved();
+    e.apply(&edit("remove-basin", r#"{"basin": 2}"#)).unwrap();
+    assert_eq!(names(&e), ["Longfjord", "Longfjord arm 1"]);
+    e.apply(&edit("remove-basin", r#"{"basin": "Longfjord", "arms": false}"#)).unwrap();
+    assert_eq!(names(&e), ["Longfjord arm 1"]);
+    for (args, says) in [(r#"{"basin": "Nowhere"}"#, "no basin called"), (r#"{"basin": 7}"#, "no basin 7")] {
+        let err = e.apply(&edit("remove-basin", args)).unwrap_err();
+        assert!(err.contains(says), "{args}: {err}");
+    }
+    assert!(Edit::new("remove-basin", &Json::parse("{}").unwrap()).is_err());
+}

@@ -32,6 +32,7 @@ mod map_ria;
 mod map_fjord;
 mod map_badlands;
 mod map_badlands_geo;
+mod map_clear;
 mod map_roughen;
 mod map_trace;
 pub mod queries;

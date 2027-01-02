@@ -19,6 +19,8 @@ pub fn check(command: &str, a: &Json) -> R<()> {
         "ria-bay" => crate::map_ria::check(a),
         "fjord" => crate::map_fjord::check(a),
         "badlands" => crate::map_badlands::check(a),
+        "remove-basin" => crate::map_clear::check_basin(a),
+        "clear-badlands" => crate::map_clear::check_badlands(a),
         "import-coast" => crate::map_import::check(a),
         "set-crossing" => crate::map_crossing::check(a),
         "set-track" => {
@@ -55,6 +57,8 @@ pub fn apply(edit: &MapEdit, doc: &mut Json) -> R<()> {
         "ria-bay" => crate::map_ria::apply(a, doc),
         "fjord" => crate::map_fjord::apply(a, doc),
         "badlands" => crate::map_badlands::apply(a, doc),
+        "remove-basin" => crate::map_clear::remove_basin(a, doc),
+        "clear-badlands" => crate::map_clear::clear_badlands(a, doc),
         "import-coast" => crate::map_import::apply(a, doc),
         "set-crossing" => crate::map_crossing::apply(a, doc),
         "set-track" => {

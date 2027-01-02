@@ -68,8 +68,17 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let name = a.str_at("region").unwrap_or_default().trim().to_string();
     let k = list(doc, "regions").iter().position(|r| r.str_at("name") == Some(name.as_str())).ok_or_else(|| format!("{c}: no region called {name}"))?;
     let tag = format!("{name} badlands");
-    if list(doc, "regions").iter().any(|r| r.str_at("name").is_some_and(|n| n.starts_with(&tag))) || list(doc, "regions")[k].get("surface").is_some() {
-        return Err(format!("{c}: {name} is already badlands; undo that first"));
+    if crate::map_clear::is_badlands(doc, &name) {
+        if a.get("replace").and_then(Json::as_bool) != Some(true) {
+            return Err(format!("{c}: {name} is already badlands; clear-badlands first, or replace=true"));
+        }
+        let mut cleared = doc.clone();
+        crate::map_clear::clear_badlands(&Json::object(vec![("region", Json::str(&name))]), &mut cleared)?;
+        let mut args = a.clone();
+        args.set("replace", None);
+        apply(&args, &mut cleared)?;
+        *doc = cleared;
+        return Ok(());
     }
     let region = &list(doc, "regions")[k];
     let mut ring: Vec<V> = region.get("polygon").and_then(Json::as_array).into_iter().flatten().filter_map(|p| p.numbers_of()).map(|v| (v[0], v[1])).collect();
@@ -533,6 +542,9 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let mut next = doc.clone();
     let rpath = [key("regions"), Step::Index(k)];
     next.modify(&rpath, |r| {
+        // What clear-badlands puts back.
+        let was: Vec<(&str, Json)> = ["polygon", "edge"].iter().filter_map(|f| r.get(f).cloned().map(|v| (*f, v))).collect();
+        r.set("before", Some(Json::object(was)));
         r.set("polygon", Some(Json::array(polygon.iter().map(|p| Json::numbers(&[r4(p.0), r4(p.1)])).collect())));
         r.set("surface", Some(Json::object(surface)));
         r.set("edge", Some(Json::object(edge)));

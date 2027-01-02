@@ -11,7 +11,7 @@ pub struct MapEdit {
 }
 
 /// The map edits built so far, in the table's order.
-pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "fjord", "escarpment", "badlands", "import-coast", "set-seabed", "set-track", "set-crossing"];
+pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "fjord", "escarpment", "badlands", "clear-badlands", "remove-basin", "import-coast", "set-seabed", "set-track", "set-crossing"];
 
 pub fn commands() -> Vec<Command> {
     use Kind::Edit as E;
@@ -104,6 +104,14 @@ pub fn commands() -> Vec<Command> {
             p("dunes", Number, "The dunes' height, metres (6 if unset; 0 for none)."),
             p("wind", Number, "The bearing the wind blows toward, degrees, the dunes' crests across it (70 if unset)."),
             p("seed", Integer, "The noise's seed (1 if unset)."),
+            p("replace", Boolean, "Clear the region's badlands first (as clear-badlands does) and make them again, rather than refusing."),
+        ]),
+        command("clear-badlands", E, "Take a region's badlands off so they can be made again: its surface, sharp edge and buttes removed, and its outline and edge put back as they were before.", vec![
+            req("region", String, "The plateau's region."),
+        ]),
+        command("remove-basin", E, "Remove a design basin by name or index; a fjord's takes the arms it made (<name> arm N) with it. The coast it was carved into stays.", vec![
+            req("basin", Pick, "The basin's name or index."),
+            p("arms", Boolean, "false keeps a fjord's arms (true if unset)."),
         ]),
         command("import-coast", E, "Splice a real coastline into the coast from GeoJSON (a cached file or OpenStreetMap's coastline), turned, moved and scaled, between two coast points; landmarks it must keep are checked, and the new points are marked real.", vec![
             req("source", String, "A GeoJSON file (LineString or Polygon features, lon/lat) or osm:<south,west,north,east> (fetched once into the cache folder)."),
