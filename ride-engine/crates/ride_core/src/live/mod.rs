@@ -34,6 +34,8 @@ mod spacing_tests;
 mod inside_tests;
 #[cfg(test)]
 mod judder_tests;
+#[cfg(test)]
+mod lane_tests;
 
 use camera::{CameraMode, Ground};
 use pose::Poser;

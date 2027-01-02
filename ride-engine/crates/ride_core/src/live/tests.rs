@@ -194,7 +194,7 @@ fn a_riders_moves_across_the_road_are_drawn_smoothly_between_ticks() {
 
 
 /// The world's riders on their own routes, built from the repository's Aeolia.
-fn world_routes() -> std::sync::Arc<Vec<Route>> {
+pub(super) fn world_routes() -> std::sync::Arc<Vec<Route>> {
     use std::sync::{Arc, OnceLock};
     static ALL: OnceLock<Arc<Vec<Route>>> = OnceLock::new();
     ALL.get_or_init(|| {
@@ -205,14 +205,20 @@ fn world_routes() -> std::sync::Arc<Vec<Route>> {
 }
 
 /// Riders come into view far off (never popping in near you), and glide from frame to frame, through a move
-/// between your road and their own too; a sharp corner's sweep (a junction cut to a point) stays under a pop's size.
+/// between your road and their own too (carried over, not stepped); a sharp corner's sweep (a junction cut to a
+/// point) stays under a pop's size. Days whose lobby crosses between your road and theirs in these twelve minutes.
 #[test]
 fn world_riders_come_into_view_far_off() {
+    for day in [9500, 9510, 9523] {
+        world_riders_come_into_view_far_off_on(day);
+    }
+}
+
+fn world_riders_come_into_view_far_off_on(day: i64) {
     let routes = world_routes();
     let route = routes.iter().find(|r| r.id == "harbour-loop").unwrap().clone();
     let slots = sim::world_riders::DRAWN;
-    // A day whose lobby has someone cross between your road and theirs in these twelve minutes.
-    let options = RideOptions { start_m: 400.0, day: 9500, ..Default::default() };
+    let options = RideOptions { start_m: 400.0, day, ..Default::default() };
     let mut ride = LiveRide::new(route, options, &vec![1.0; slots + 1]);
     ride.session.second_of_day = 18.5 * 3600.0;
     ride.session.populate(routes);
@@ -249,10 +255,10 @@ fn world_riders_come_into_view_far_off() {
             last[k] = Some((d.id, d.key, at));
         }
     }
-    eprintln!("{seen} came into view, the nearest {nearest_new} m off; {switches} switches, worst {worst_switch} m; worst jump {worst_jump} m");
-    assert!(seen >= 3, "only {seen} riders came into view");
-    assert!(nearest_new > 450.0, "a rider came into view {nearest_new} m off");
-    assert!(switches > 0, "nobody moved between your road and their own");
-    assert!(worst_switch < 0.6, "a rider moving between your road and their own jumped {worst_switch} m");
-    assert!(worst_jump < 1.5, "a drawn rider jumped {worst_jump} m in a frame");
+    eprintln!("day {day}: {seen} came into view, the nearest {nearest_new} m off; {switches} switches, worst {worst_switch} m; worst jump {worst_jump} m");
+    assert!(seen >= 3, "day {day}: only {seen} riders came into view");
+    assert!(nearest_new > 450.0, "day {day}: a rider came into view {nearest_new} m off");
+    assert!(switches > 0, "day {day}: nobody moved between your road and their own");
+    assert!(worst_switch < 0.1, "day {day}: a rider moving between your road and their own jumped {worst_switch} m");
+    assert!(worst_jump < 1.5, "day {day}: a drawn rider jumped {worst_jump} m in a frame");
 }

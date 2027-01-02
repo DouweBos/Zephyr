@@ -21,6 +21,8 @@ pub struct Motion {
     /// Where they're drawn along the road and across it (their lane), between the sim's ticks.
     pub glide: Glide,
     pub lane: Glide,
+    /// Their place across the road as drawn, eased onto where their lane puts them.
+    pub across: lanes::Across,
 }
 
 /// The app's WorldScene field of view, which the high and side cameras keep.
@@ -83,7 +85,7 @@ impl Poser {
     /// `frame_scales` are the riders' frame sizes, you first.
     pub fn new(frame_scales: &[f32]) -> Self {
         let scale = |k: usize| frame_scales.get(k).copied().unwrap_or(1.0);
-        let you = Motion { avatar: Avatar::new(scale(0), 0.0), posture: SaddlePosture::new(0.0), lean: CorneringLean::default(), glide: Glide::default(), lane: Glide::default() };
+        let you = Motion { avatar: Avatar::new(scale(0), 0.0), posture: SaddlePosture::new(0.0), lean: CorneringLean::default(), glide: Glide::default(), lane: Glide::default(), across: lanes::Across::default() };
         let pack = (0..frame_scales.len().saturating_sub(1))
             .map(|k| Motion {
                 avatar: Avatar::new(scale(k + 1), k as f32 * 0.9),
@@ -91,6 +93,7 @@ impl Poser {
                 lean: CorneringLean::default(),
                 glide: Glide::default(),
                 lane: Glide::default(),
+                across: lanes::Across::default(),
             })
             .collect();
         Self { rig: CameraRig::new(), you, pack, shake_clock: 0.0, shot: None, subject: None, watched: None, clock: None, last_distance: None, beyond: None, shown: None }
@@ -133,7 +136,10 @@ impl Poser {
         let side = route.portals_m.iter().filter(|&&g| g + world::route::SPACING / 2.0 <= lap).count();
         self.shown = Some(Shown { distance, x: here.x, y: here.y, heading: here.heading, side });
         let (forward, right) = (forward_of(here.heading), right_of(here.heading));
-        let (position, _) = placement(lanes::drawn_pose(route, distance, you_lane, you_rider.lane_speed, speed));
+        let target = lanes::drawn_across(route, distance, you_lane).0;
+        let (you_across, you_across_speed, _) = self.you.across.step(you_rider.id, you_rider.id, route, distance, target, speed, dt as f64);
+        let you_pose = route.rider_pose_across(distance, you_across, you_across_speed, speed);
+        let (position, _) = placement(you_pose);
         let lane = across(position, &here);
         // Rough roads buzz the bike and the camera a few millimetres, harder the rougher and the faster.
         self.shake_clock += dt;
@@ -143,7 +149,7 @@ impl Poser {
         you.lean.update(speed, curvature(route, distance, 6.0), dt as f64);
         you.avatar.pedal(cadence, speed, dt);
         you.posture.update(route.smoothed_grade(distance, 30.0), cadence, power, ftp, dt as f64);
-        let mut riders = vec![rider(lanes::drawn_pose(route, distance, you_lane, you_rider.lane_speed, speed), you, shake)];
+        let mut riders = vec![rider(you_pose, you, shake)];
         // Where each drawn rider is along which route, to carry those in a gate's near half with a carried camera.
         let mut along: Vec<Option<(&Route, f64)>> = vec![Some((route, distance))];
         let drawn = s.drawn();
@@ -152,22 +158,27 @@ impl Poser {
             let Some(bot) = drawn.get(k).copied().flatten() else {
                 motion.glide = Glide::default();
                 motion.lane = Glide::default();
+                motion.across = lanes::Across::default();
                 let hidden = transform(Mat4::from_translation(HIDDEN));
                 riders.push(zwl::FrameRider { pieces: vec![hidden; avatar::PIECES], standing: 0.0, sprint: 0.0 });
                 along.push(None);
                 continue;
             };
-            // On their own route a world rider is drawn on it; the key changes with the route, so it's taken at once.
+            // On their own route a world rider is drawn on it; the key changes with the route, and `across` carries them over.
             let road = bot.route;
             let d = motion.glide.step(bot.key, bot.distance, into, ticked, bot.speed > 0.0);
             let lane = motion.lane.step(bot.key, bot.lane, into, ticked, false);
             motion.lean.update(bot.speed, curvature(road, d, 6.0), dt as f64);
             motion.avatar.pedal(bot.cadence, bot.speed, dt);
             motion.posture.update(road.smoothed_grade(d, 30.0), bot.cadence, Some(bot.power), Some(bot.ftp), dt as f64);
-            riders.push(rider(lanes::drawn_pose(road, d, lane, bot.lane_speed, bot.speed), motion, Vec3::ZERO));
+            let target = lanes::drawn_across(road, d, lane).0;
+            let (across_m, across_speed, ahead) = motion.across.step(bot.id, bot.key, road, d, target, bot.speed, dt as f64);
+            let d = d + ahead;
+            let pose = road.rider_pose_across(d, across_m, across_speed, bot.speed);
+            riders.push(rider(pose, motion, Vec3::ZERO));
             along.push(Some((road, d)));
             if Some(bot.id) == watching {
-                followed = Some((bot, d, lane, *motion));
+                followed = Some((bot, d, pose, *motion));
             }
         }
         if watching != self.watched {
@@ -176,7 +187,7 @@ impl Poser {
         }
         let you = &self.you;
         let subject = match followed {
-            Some((bot, d, lane, m)) => bot_subject(bot, d, lane, &m),
+            Some((bot, d, pose, m)) => bot_subject(bot, d, pose, &m),
             None => Subject {
                 route,
                 distance,
@@ -252,10 +263,10 @@ fn forward_of(heading: f64) -> Vec3 {
 }
 
 /// The rider `bot` as the camera follows them (`WorldScene.watchedSubject`).
-fn bot_subject<'a>(bot: DrawnRider<'a>, d: f64, lane: f64, m: &Motion) -> Subject<'a> {
+fn bot_subject<'a>(bot: DrawnRider<'a>, d: f64, pose: RiderPose, m: &Motion) -> Subject<'a> {
     let route = bot.route;
     let here = route.position(d);
-    let position = placement(lanes::drawn_pose(route, d, lane, bot.lane_speed, bot.speed)).0;
+    let position = placement(pose).0;
     Subject {
         route,
         distance: d,

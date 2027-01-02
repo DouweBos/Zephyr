@@ -53,3 +53,91 @@ pub fn drawn_pose(route: &Route, distance: f64, lane: f64, lane_speed: f64, spee
     let (across, scale) = drawn_across(route, distance, lane);
     route.rider_pose_across(distance, across, lane_speed * scale, speed)
 }
+
+/// Metres of road over which a drawn rider settles back onto their lane after a step in it: the road's span
+/// reshaping under them, or a move between your road and their own, whose lanes are laid out apart.
+pub const SETTLE_M: f64 = 8.0;
+/// The fastest their lane is followed across the road, m/s: the sim's quickest move (`MAX_LANE_SPEED` and a push)
+/// stretched over a narrow road. Anything faster is a step, taken up as an offset that settles away.
+pub const FOLLOW_MPS: f64 = 1.8;
+/// The fastest that offset settles, m/s.
+pub const SETTLE_MPS: f64 = 0.6;
+
+/// A drawn rider's place across the road (metres right of its middle): where their lane puts them, except that a
+/// step in it (faster than `FOLLOW_MPS`) is held as an offset that eases away over `SETTLE_M` of road, so they
+/// never jump sideways yet keep the sim's spacing whenever nothing steps. Moving between routes, the step along the
+/// road (the new route's distance where the old one's glide drew them a tick behind) settles away the same way.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Across {
+    /// The rider it follows, the glide key they were drawn under, their lane's place across at the last frame, the
+    /// offset from it and how fast that is settling, and where they were drawn on the map.
+    last: Option<Last>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Last {
+    id: i64,
+    key: i64,
+    target: f64,
+    offset: f64,
+    settling: f64,
+    /// Metres ahead of their glided distance they're drawn, and how fast that is settling.
+    ahead: f64,
+    closing: f64,
+    placed: (f64, f64),
+}
+
+/// A critically damped settle of `offset` toward nought over SETTLE_M at `speed`, at most SETTLE_MPS, in steps small
+/// enough to stay stable.
+fn settle(offset: &mut f64, rate: &mut f64, speed: f64, dt: f64) {
+    if dt <= 0.0 || (*offset == 0.0 && *rate == 0.0) {
+        return;
+    }
+    let omega = 4.0 * speed.max(2.0) / SETTLE_M;
+    let dt = dt.min(0.1);
+    let n = (omega * dt / 0.5).ceil().max(1.0) as usize;
+    let h = dt / n as f64;
+    for _ in 0..n {
+        *rate = (*rate - (omega * omega * *offset + 2.0 * omega * *rate) * h).clamp(-SETTLE_MPS, SETTLE_MPS);
+        *offset += *rate * h;
+    }
+    if offset.abs() < 1e-4 && rate.abs() < 1e-3 {
+        (*offset, *rate) = (0.0, 0.0);
+    }
+}
+
+impl Across {
+    /// Where to draw rider `id` (under glide `key`) on `route` when glided to `distance`, `dt` seconds on, their lane
+    /// putting them `target` metres across and riding at `speed`: metres across, how fast they move across, and
+    /// metres ahead of `distance`. Moving to a new key (another route) they carry on from where they were drawn.
+    pub fn step(&mut self, id: i64, key: i64, route: &Route, distance: f64, target: f64, speed: f64, dt: f64) -> (f64, f64, f64) {
+        let here = route.position(distance);
+        let (sin, cos) = here.heading.sin_cos();
+        let (mut offset, mut settling, mut ahead, mut closing, moved) = match self.last {
+            Some(l) if l.id == id && l.key == key => {
+                let most = FOLLOW_MPS * dt;
+                let step = target - l.target;
+                (l.offset - (step - step.clamp(-most, most)), l.settling, l.ahead, l.closing, step.clamp(-most, most))
+            }
+            Some(l) if l.id == id => {
+                let (dx, dy) = (l.placed.0 - here.x, l.placed.1 - here.y);
+                // Where they were drawn, on by a frame's riding, as seen from the new road.
+                (dx * sin - dy * cos - target, l.settling, dx * cos + dy * sin + speed * dt, l.closing, 0.0)
+            }
+            _ => (0.0, 0.0, 0.0, 0.0, 0.0),
+        };
+        // A step far off (a rejoin) is taken at once.
+        if offset.abs() > 4.0 || ahead.abs() > 4.0 {
+            (offset, settling, ahead, closing) = (0.0, 0.0, 0.0, 0.0);
+        }
+        let before = offset;
+        settle(&mut offset, &mut settling, speed, dt);
+        settle(&mut ahead, &mut closing, speed, dt);
+        let x = target + offset;
+        let rate = if dt > 0.0 { (moved + offset - before) / dt } else { 0.0 };
+        let at = route.position(distance + ahead);
+        let placed = (at.x + at.heading.sin() * x, at.y - at.heading.cos() * x);
+        self.last = Some(Last { id, key, target, offset, settling, ahead, closing, placed });
+        (x, rate, ahead)
+    }
+}

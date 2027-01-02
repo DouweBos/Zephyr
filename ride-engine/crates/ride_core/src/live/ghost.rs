@@ -32,6 +32,7 @@ impl GhostPoser {
             lean: CorneringLean::default(),
             glide: Default::default(),
             lane: Default::default(),
+            across: Default::default(),
         };
         Self { motion, last: None, speed: 0.0 }
     }
@@ -57,9 +58,11 @@ impl GhostPoser {
         let across = if mine - SIDE_M >= -clear { mine - SIDE_M } else { (mine + SIDE_M).min(clear) };
         let cadence = if self.speed > 0.5 { CADENCE } else { 0.0 };
         let m = &mut self.motion;
+        // Crossing to your other side when the road runs out, it eases over as a rider does.
+        let (across, across_speed, _) = m.across.step(0, 0, route, d, across, self.speed, dt as f64);
         m.lean.update(self.speed, curvature(route, d, 6.0), dt as f64);
         m.avatar.pedal(cadence, self.speed, dt);
         m.posture.update(route.smoothed_grade(d, 30.0), cadence, None, Some(s.ftp), dt as f64);
-        Some(rider(route.rider_pose_across(d, across, 0.0, self.speed), m, Vec3::ZERO))
+        Some(rider(route.rider_pose_across(d, across, across_speed, self.speed), m, Vec3::ZERO))
     }
 }
