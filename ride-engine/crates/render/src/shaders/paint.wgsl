@@ -215,6 +215,13 @@ fn fs_clay(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     let house = hash(cell);
     var roof = select(select(tiles[i + 2u] * mix(0.9, 1.1, house), tiles[i + 1u], house < 0.8),
         mix(tiles[i], tiles[i + 1u], house / 0.55 * 0.5), house < 0.55);
+    // Alpha's 32 marks Limburg: slate grey-blue where palette 2 asks for slate, else pantiles, orange or red by village.
+    if ((a8 & 32u) != 0u) {
+        let village = hash(floor(in.origin.xz / 420.0) + 7.0);
+        let pantile = select(vec3<f32>(0.5500, 0.1500, 0.0420), vec3<f32>(0.4000, 0.0780, 0.0300), village < 0.5);
+        let slate = vec3<f32>(0.0700, 0.0800, 0.1000);
+        roof = select(pantile, slate, palette == 2u) * mix(0.9, 1.08, house);
+    }
     roof = paint_strokes(roof, in.world.xz * vec2<f32>(1.0, 0.5), roof_px);
     let t = in.uv * vec2<f32>(4.0, 3.2);
     let row = floor(t.y);

@@ -138,7 +138,7 @@ Each region's ground, plants and buildings in its own palette, slightly saturate
 | Polders | fresh meadow and a deeper grazed sward, parcels of ripe wheat, potato rows on brown soil, mown hay; ditches dark teal | yellow-green poplars and willows; red-brown brick, terracotta roofs, limewashed fronts in eight soft washes |
 | Dunes | pale warm sand | grey-green marram |
 | Saltmarsh | dark peat | olive reed, teal pools |
-| Heuvelland and the Vale | meadow in broad light and dark drifts | hedgerows a darker green |
+| Heuvelland and the Vale | meadow in broad light and dark drifts | hedgerows a darker green; Heuvelland's roofs in the Limburg palette only: grey-blue slate on the vakwerk houses, churches and chapels, orange or red pantiles on the marl houses and farm courts, the same pantile through a village (about 420 m); turf and scrub on its caves and ruins the meadow's green (observed) |
 | Ridgeway | olive ling flowering muted mauve, rust bracken | dark gorse |
 | Vineyards | warm tilled soil, grass in the alleys | vine green |
 | Pinewood | dark forest floor | blue-green conifers |
@@ -289,6 +289,7 @@ Status: observed
 - [Mac] [iPhone] Given a Limburg village, when its houses are built, then they're the vakwerk and marl houses, and its farmsteads the Limburg farm (observed). test `town.rs#a_limburg_village_is_vakwerk_and_marl`
 - [Mac] [iPhone] Given an orchard, when it's planted, then hoogstam apples and pears stand in rows about 10 m apart, a fifth of them pears, none on the road or in water (observed). test `heuvelland.rs#an_orchard_is_rows_of_hoogstam`
 - [Mac] [iPhone] Given Heuvelland's ground, when its woods are laid, then under a quarter of it is wooded and over half its steep sides are (observed). test `heuvelland.rs#heuvelland_is_open_farmland_with_woods_on_its_steep_sides`
+- [Mac] Given Heuvelland's buildings, when their roofs and turf are painted, then slate is Limburg's grey-blue, pantiles orange or red by village and the same through it, other houses keep their island's tiles, and a cave's turf is the meadow's green. test `modelled.rs#heuvellands_marl_oak_and_slate_keep_their_own_paint_on_a_house`; the village's one pantile: no coverage, checked in viewer stills (observed)
 - [Mac] [iPhone] Given each road class, when its scenery is built, then passes carry snow poles up high, parapets on their drops and a stone wall round the outside of every hairpin, lanes run between hedgerows and walls, coast roads have a wall on the sea side, and every class survives the road mesh's packing. test `road_edges.rs#each_class_has_its_edges`, test `road_edges.rs#hairpins_are_walled_round_their_outside`, test `road_edges.rs#road_classes_pack_into_the_mesh`
 - [Mac] [iPhone] Given a lane's bend, when its scenery is built, then no shrub, hedge or bush stands on the verge inside the bend, so the lane's inside stays clear to see round (observed). test `road_edges.rs#the_inside_of_a_lane_bend_keeps_a_clear_verge`
 - [Mac] [iPhone] Given lanes and polder roads, when their bends are measured, then lanes wind and polder roads turn square. test `AeoliaDesignTests.swift#lanesWindAndPolderRoadsTurnSquare`

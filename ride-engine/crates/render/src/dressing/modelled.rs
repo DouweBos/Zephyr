@@ -130,9 +130,16 @@ impl Levels {
 fn paint(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
     let (mut p, m) = mapped(kind, variant, name);
     if m == Material::Clay {
-        p[3] |= 16;
+        p[3] |= 16 | if limburg(kind, variant) { 32 } else { 0 };
     }
     (p, m)
+}
+
+/// Heuvelland's buildings: the Limburg houses (house 16 to 18, near and far) and the kinds only it has.
+fn limburg(kind: u8, variant: u8) -> bool {
+    let name = KINDS.get(kind as usize).copied().unwrap_or("");
+    (matches!(name, "house" | "farHouse") && (16..=18).contains(&variant))
+        || matches!(name, "farmCourt" | "villageChurch" | "waysideCross" | "castleRuin" | "marlCave")
 }
 
 fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
@@ -146,10 +153,13 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "brick" => part_paint(kind, variant, "roof"),
         "timber" => part_paint(kind, variant, "trunk"),
         "thatch" => ([199, 184, 158, 255], Material::Bark),
-        // Heuvelland's cream marl (never limewashed), tarred vakwerk oak and dark slate-grey tiles (clay's Alps palette).
+        // Heuvelland's cream marl (never limewashed), tarred vakwerk oak, and slate (clay's palette 2; Limburg's is
+        // grey-blue, its pantiles orange or red village by village).
         "marl" => plaster([1.0, 0.97, 0.86]),
         "oak" => ([40, 35, 31, 255], Material::Plain),
         "anthracite" => ([255, 255, 255, 128], Material::Clay),
+        // Turf and ivy on Heuvelland's caves and ruins: the meadow's green, not the stand-in trees' bright leaves.
+        "leaves" | "foliage" if limburg(kind, variant) => ([62, 92, 30, 255], Material::Foliage),
         // A lit lantern or lamp globe: alpha 255 tells the glass to glow.
         "lantern" | "lamp" => ([230, 225, 210, 255], Material::Glass),
         "door" => plaster([0.5, 0.15, 0.12]),
@@ -238,8 +248,15 @@ mod tests {
         assert!(marl[0] > marl[2], "marl is a warm cream");
         let (oak, m) = paint(house, 16, "oak");
         assert!(m == Material::Plain && oak[0] < 60, "vakwerk oak is near black");
-        let (_, m) = paint(house, 16, "anthracite");
+        let (slate, m) = paint(house, 16, "anthracite");
         assert_eq!(m, Material::Clay);
+        assert_eq!((slate[3] / 64, slate[3] & 48), (2, 48), "Limburg slate, the building's own");
+        let (tiles, _) = paint(kind("farmCourt").unwrap(), 0, "brick");
+        assert_eq!(tiles[3] & 32, 32, "a farm court's pantiles are Limburg's");
+        let (plain, _) = paint(house, 3, "roof");
+        assert_eq!(plain[3] & 32, 0, "other houses keep their island's tiles");
+        let (turf, _) = paint(kind("marlCave").unwrap(), 0, "leaves");
+        assert!(turf[1] < 120, "a cave's turf is the meadow's green, not a bright leaf");
     }
 
     #[test]
