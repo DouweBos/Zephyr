@@ -156,7 +156,6 @@ Status: observed
 ## Open questions
 
 - How do tunnels light with the sky's light per region (phase 6's palettes)? Today the daylight reaching in is the island-wide sky's, and the lamps are white in rock tunnels and amber in masonry ones everywhere. Owner: the maintainer.
-- Passing a portal's collar at the exit, the chase camera (held within 3 m of the road's middle) shows a few bright specks in the collar's near face for a frame or two (observed in the 2027-01-01 clip). Pull the camera in further at the collar, or close the collar's inner face? Owner: the maintainer.
 - The far tiles (16 m and coarser) draw the hill whole, so a portal seen from more than about 300 m off the road ahead can sit behind a smeared slope until the near tiles come in; worth a coarser hole? Owner: the maintainer.
 
 ## Implementations
