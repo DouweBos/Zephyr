@@ -85,6 +85,14 @@ nonisolated enum EngineTiles {
         return base ?? URL(string: "https://zephyr.houwert.dev")!
     }
 
+    /// As many connections as the pump has slots, so an HTTP/1.1 server (a local one) carries them all at once, as the
+    /// Worker's HTTP/2 does on one.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.httpMaximumConnectionsPerHost = 16
+        return URLSession(configuration: config)
+    }()
+
     /// One GET, answered through a callback on a queue of its own: never Swift's cooperative pool, whose threads the
     /// engine's build threads may be waiting on for these very files. Nil status when it couldn't be made.
     private static func get(_ path: String, etag: String? = nil, _ done: @escaping @Sendable (Data, Int?, String?) -> Void) {
@@ -96,7 +104,7 @@ nonisolated enum EngineTiles {
             }
             return done(data, response.statusCode, response.value(forHTTPHeaderField: "ETag"))
         }
-        URLSession.shared.dataTask(with: request) { data, response, _ in
+        session.dataTask(with: request) { data, response, _ in
             let http = response as? HTTPURLResponse
             done(data ?? Data(), http?.statusCode, http?.value(forHTTPHeaderField: "ETag"))
         }.resume()
