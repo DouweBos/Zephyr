@@ -133,3 +133,55 @@ pub fn lip_off(land: &world::AeoliaLand, ring: &[(f64, f64)], every: usize, chan
     }
     worst
 }
+
+/// Out from a sharp edge, how its cliff stands: of the rays (every `every`th outline point that `only` takes, clear of the outline on
+/// their way out, falling over 150 m), how many step down in ledges (two or more benches between steep steps) and how
+/// many drop off a caprock (30% of the fall within 80 m, in the first 150 m, with at most one bench).
+#[allow(dead_code)]
+pub fn cliff_styles(land: &world::AeoliaLand, ring: &[(f64, f64)], every: usize, only: impl Fn((f64, f64)) -> bool) -> (usize, usize, usize) {
+    let n = ring.len();
+    let area: f64 = (0..n).map(|i| ring[i].0 * ring[(i + 1) % n].1 - ring[(i + 1) % n].0 * ring[i].1).sum();
+    let sign = if area >= 0.0 { 1.0 } else { -1.0 };
+    let pts: Vec<Vec<f64>> = ring.iter().map(|p| vec![p.0, p.1]).collect();
+    let h = |x: f64, y: f64| land.height(x * 1000.0, y * 1000.0);
+    let (mut ledged, mut caprock, mut seen) = (0, 0, 0);
+    for i in (0..n).step_by(every.max(1)).filter(|&i| only(ring[i])) {
+        let (a, b) = (ring[(i + n - 1) % n], ring[(i + 1) % n]);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l = dx.hypot(dy).max(1e-9);
+        let out = (dy / l * sign, -dx / l * sign);
+        let p = ring[i];
+        let ray: Vec<f64> = (0..=60)
+            .map(|k| k as f64 * 0.01)
+            .take_while(|s| *s < 0.03 || !island::lookup::contains(&pts, p.0 + out.0 * s, p.1 + out.1 * s))
+            .map(|s| h(p.0 + out.0 * s, p.1 + out.1 * s))
+            .collect();
+        let fall = ray[0] - ray.iter().copied().fold(f64::MAX, f64::min);
+        if ray.len() < 50 || fall < 150.0 {
+            continue;
+        }
+        seen += 1;
+        let step: Vec<f64> = (0..ray.len() - 1).map(|k| (ray[k] - ray[k + 1]) / fall).collect();
+        // Benches: a run of 30 m or more falling under 1.2% of the drop every 10 m, below a steep step and with
+        // over 8% of the fall still to come.
+        let (mut benches, mut run, mut steep_seen) = (0, 0, false);
+        for k in 0..step.len() {
+            if step[k] < 0.012 {
+                run += 1;
+                continue;
+            }
+            if steep_seen && run >= 3 && ray[k] - ray[ray.len() - 1] > 0.08 * fall {
+                benches += 1;
+            }
+            run = 0;
+            steep_seen |= step[k] > 0.025;
+        }
+        let sheer = (0..=7).map(|k| ray[k] - ray[k + 8]).fold(f64::MIN, f64::max) / fall;
+        if benches >= 2 {
+            ledged += 1;
+        } else if sheer > 0.3 && benches <= 1 {
+            caprock += 1;
+        }
+    }
+    (ledged, caprock, seen)
+}

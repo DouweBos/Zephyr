@@ -339,7 +339,7 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let plateau = &list(doc, "regions")[k];
     let (biome, forest) = (plateau.str_at("biome").unwrap_or("dunes").to_string(), plateau.get("forest").and_then(Json::as_num).unwrap_or(0.0));
     let mut buttes: Vec<Json> = Vec::new();
-    let mut butte_at: Vec<V> = Vec::new();
+    let mut butte_at: Vec<(V, f64)> = Vec::new();
     let spurs_at: Vec<&Feature> = features.iter().filter(|f| f.kind == Kind::Spur).collect();
     for b in 0..wanted * 6 {
         if butte_at.len() >= wanted {
@@ -349,37 +349,62 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
         let spur = if !spurs_at.is_empty() && unit(seed, 80, b) < 0.65 { Some(spurs_at[b % spurs_at.len()]) } else { None };
         let s = spur.map_or(unit(seed, 81, b) * total, |f| f.s + f.width * 0.4 * hash(seed, 85, b as i64)).clamp(0.0, total);
         let reach = spur.map_or(0.0, |f| f.length) + 0.5 + 1.7 * unit(seed, 82, b).powi(2);
-        let r = 0.2 + 0.3 * unit(seed, 83, b);
-        let p = add(at(&line, s), mul(outward(s), reach + r));
-        let skirt = r + 0.45;
+        // Mostly small, now and then a big one; elongated along a heading, some lobed, some notched.
+        let r = 0.25 + 0.7 * unit(seed, 83, b).powf(1.5);
+        let aspect = 1.0 + 1.6 * unit(seed, 90, b);
+        let (long, short) = (r * aspect.sqrt(), r / aspect.sqrt());
+        // How far its outline can reach from its middle, lobes and all.
+        let extent = long * 1.5;
+        let p = add(at(&line, s), mul(outward(s), reach + extent));
+        let skirt = extent + 0.45;
         let open = clear(p, ROAD_CLEAR + skirt + 0.3)
             && (coast.len() < 3 || inside(&coast, p))
             && !inside(&polygon, p)
             && polygon.windows(2).all(|w| to_segment(p, w[0], w[1]) > skirt + 0.2)
-            && butte_at.iter().all(|q| len(sub(*q, p)) > 3.0 * r + 0.6);
+            && butte_at.iter().all(|(q, e)| len(sub(*q, p)) > extent + e + 2.0 * 0.45 + 0.3);
         if !open {
             continue;
         }
-        butte_at.push(p);
+        butte_at.push((p, extent));
         let level = top * (0.88 + 0.12 * unit(seed, 84, b));
-        // One to three lobes, so its top is no disc: the outline is their union seen from the middle.
-        let lobes = 1 + (unit(seed, 86, b) * 2.99) as usize;
+        // An ellipse with up to two lobes along its long axis, so its top is no disc: the outline is their union seen
+        // from the middle, worn ragged, and a few have a notch cut into one side.
         let heading = unit(seed, 87, b) * 360.0;
-        let centres: Vec<(V, f64)> = (0..lobes)
-            .map(|l| {
-                let off = if l == 0 { 0.0 } else { r * (0.5 + 0.25 * unit(seed, 88, b * 3 + l)) };
-                (mul(rotate((0.0, 1.0), heading + l as f64 * 140.0), off), r * if l == 0 { 1.0 } else { 0.6 + 0.3 * unit(seed, 89, b * 3 + l) })
-            })
+        let axis = rotate((0.0, 1.0), heading);
+        let lobes = (unit(seed, 86, b) * 2.99) as usize;
+        let shapes: Vec<(V, f64, f64)> = std::iter::once(((0.0, 0.0), long, short))
+            .chain((0..lobes).map(|l| {
+                let side = if l == 0 { 1.0 } else { -1.0 };
+                let rl = short * (0.7 + 0.3 * unit(seed, 89, b * 3 + l));
+                (add(mul(axis, side * long * (0.75 + 0.3 * unit(seed, 88, b * 3 + l))), mul(left(axis), short * 0.4 * hash(seed, 91, (b * 3 + l) as i64))), rl, rl)
+            }))
             .collect();
-        let outline: Vec<Json> = (0..32)
+        let notch = (unit(seed, 92, b) > 0.6).then(|| (unit(seed, 93, b) * 360.0, 0.35 + 0.25 * unit(seed, 94, b)));
+        let n_pts = 48;
+        let outline: Vec<Json> = (0..n_pts)
             .map(|j| {
-                let u = rotate((0.0, 1.0), j as f64 * 360.0 / 32.0);
-                let t = centres.iter().filter_map(|(c, rl)| { let cu = c.0 * u.0 + c.1 * u.1; let disc = rl * rl - (c.0 * c.0 + c.1 * c.1) + cu * cu; (disc >= 0.0).then(|| cu + disc.sqrt()) }).fold(r * 0.6, f64::max);
-                let q = add(p, mul(u, t * (1.0 + 0.07 * fractal(seed + 120 + b as i64, j as f64 * 100.0, 900.0, 200.0))));
+                let angle = j as f64 * 360.0 / n_pts as f64;
+                let u = rotate((0.0, 1.0), angle);
+                // How far out along u each shape reaches: an ellipse in its own frame, solved for the ray from the middle.
+                let t = shapes
+                    .iter()
+                    .filter_map(|(c, a, bb)| {
+                        let (cu, cv) = (c.0 * axis.0 + c.1 * axis.1, c.0 * left(axis).0 + c.1 * left(axis).1);
+                        let (du, dv) = (u.0 * axis.0 + u.1 * axis.1, u.0 * left(axis).0 + u.1 * left(axis).1);
+                        let (qa, qb, qc) = (du * du / (a * a) + dv * dv / (bb * bb), -2.0 * (cu * du / (a * a) + cv * dv / (bb * bb)), cu * cu / (a * a) + cv * cv / (bb * bb) - 1.0);
+                        let disc = qb * qb - 4.0 * qa * qc;
+                        (disc >= 0.0).then(|| (-qb + disc.sqrt()) / (2.0 * qa))
+                    })
+                    .fold(short * 0.5, f64::max);
+                let bite = notch.map_or(1.0, |(at, depth)| {
+                    let off = ((angle - at + 540.0) % 360.0 - 180.0).abs();
+                    1.0 - depth * smooth(24.0, 8.0, off)
+                });
+                let q = add(p, mul(u, t * bite * (1.0 + 0.12 * fractal(seed + 120 + b as i64, j as f64 * 100.0, 1600.0, 200.0))));
                 Json::numbers(&[r4(q.0), r4(q.1)])
             })
             .collect();
-        let bc = (cliff * 0.6).clamp(50.0, 1000.0 * r * 0.5).round();
+        let bc = (cliff * 0.6).clamp(50.0, 1000.0 * short * 0.5).round();
         buttes.push(Json::object(vec![
             ("name", Json::str(format!("{tag} butte {}", butte_at.len()))),
             ("biome", Json::str(&biome)),
@@ -388,9 +413,28 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
             ("scale", Json::num(1.0)),
             ("forest", Json::num(forest)),
             ("weight", Json::num(1.0)),
-            ("polygon", Json::array(outline)),
+            ("polygon", Json::array(outline.clone())),
             ("edge", Json::object(vec![("cliff", Json::num(bc)), ("talus", Json::num((bc * 2.2).round()))])),
         ]));
+        // A few of the broader ones keep a caprock step: a smaller, higher table standing on the butte's top, off to
+        // one end, so a bench runs round it.
+        if short > 0.22 && unit(seed, 95, b) > 0.5 {
+            let centre = add(p, mul(axis, long * 0.25 * hash(seed, 96, b as i64)));
+            let shrink = 0.45 + 0.15 * unit(seed, 97, b);
+            let cap: Vec<Json> = outline.iter().filter_map(Json::numbers_of).map(|v| add(centre, mul(sub((v[0], v[1]), centre), shrink))).map(|q| Json::numbers(&[r4(q.0), r4(q.1)])).collect();
+            let step = (30.0 + 35.0 * unit(seed, 98, b)).round();
+            buttes.push(Json::object(vec![
+                ("name", Json::str(format!("{tag} butte {} cap", butte_at.len()))),
+                ("biome", Json::str(&biome)),
+                ("base", Json::num((level + step).round())),
+                ("relief", Json::num(4.0)),
+                ("scale", Json::num(1.0)),
+                ("forest", Json::num(forest)),
+                ("weight", Json::num(1.0)),
+                ("polygon", Json::array(cap)),
+                ("edge", Json::object(vec![("cliff", Json::num(25.0)), ("talus", Json::num(20.0))])),
+            ]));
+        }
     }
 
     // The top: each canyon carved down toward the foot, fed by a branching wash; more washes down the tilt; dunes.
@@ -483,7 +527,7 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
         surface.push(("dunes", Json::numbers(&[h, 0.5, (num(a, "wind").unwrap_or(70.0))])));
     }
 
-    let (lo, hi) = polygon.iter().chain(butte_at.iter()).fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1))));
+    let (lo, hi) = polygon.iter().chain(butte_at.iter().map(|(p, _)| p)).fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1))));
     let area = ((lo.0 - 2.5, lo.1 - 2.5), (hi.0 + 2.5, hi.1 + 2.5));
     let before = steepest_roads(doc, area)?;
     let mut next = doc.clone();

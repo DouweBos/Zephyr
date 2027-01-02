@@ -144,6 +144,9 @@ fn an_escarpments_rim_breaks_straight_into_the_drop_with_no_lip() {
     // No wall on the cliff top with a trough behind it, anywhere along the rim.
     let (dip, at) = maps::lip(&land, &ring, 3);
     assert!(dip < 12.0, "a {dip:.0} m trough behind the rim at {at:?}");
+    // The cliff changes along the rim: a sheer caprock over its talus in places, stepped ledges in others.
+    let (ledged, caprock, seen) = maps::cliff_styles(&land, &ring, 1, |p| p.0 < 1.0);
+    assert!(seen >= 20 && ledged * 7 >= seen && caprock * 7 >= seen, "{ledged} ledged and {caprock} caprock of {seen}");
     // The top holds its height to the edge and the drop starts there: most of it within 300 m outside.
     let h = |x: f64, y: f64| land.height(x * 1000.0, y * 1000.0);
     let (x0, y0) = ring.iter().filter(|p| p.0 < 0.2 && p.1.abs() < 1.5).copied().next().unwrap();

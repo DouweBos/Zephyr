@@ -66,6 +66,9 @@ pub struct Edge {
     cliff: f64,
     talus: f64,
     lines: Vec<Polyline>,
+    /// Points along the region's outline every 100 m, metres, each with its cliff's style (how ledged, how wide):
+    /// a point outside takes them blended from the rim near it, so the profile holds steady down the drop.
+    rim: Vec<(f64, f64, f64, f64)>,
 }
 
 /// Past this far from an edge's line the border blends as usual, metres; within `SHARP_NEAR` it's wholly sharp.
@@ -73,8 +76,20 @@ const SHARP_FAR: f64 = 900.0;
 const SHARP_NEAR: f64 = 300.0;
 
 impl Edge {
-    pub fn new(plan: &RegionEdge) -> Self {
-        Self { cliff: plan.cliff.max(10.0), talus: plan.talus.max(0.0), lines: plan.lines.iter().filter(|l| l.len() >= 2).map(|l| km_line(l)).collect() }
+    pub fn new(plan: &RegionEdge, polygon: &[Vec<f64>]) -> Self {
+        let closed: Vec<Vec<f64>> = polygon.iter().chain(polygon.first()).cloned().collect();
+        let line = km_line(&closed);
+        let mut rim = Vec::new();
+        for w in line.points.windows(2) {
+            let steps = ((w[1].x - w[0].x).hypot(w[1].y - w[0].y) / 100.0).ceil().max(1.0) as usize;
+            for k in 0..steps {
+                let t = k as f64 / steps as f64;
+                let (x, y) = (w[0].x + (w[1].x - w[0].x) * t, w[0].y + (w[1].y - w[0].y) * t);
+                let ledged = smoothstep(-0.12, 0.12, noise::fbm(x / 1300.0 + 0.37, y / 1300.0 + 0.61, 2, 0xED6F));
+                rim.push((x, y, ledged, noise::fbm(x / 1200.0, y / 1200.0, 2, 0xED6E) * 0.5 + 0.5));
+            }
+        }
+        Self { cliff: plan.cliff.max(10.0), talus: plan.talus.max(0.0), lines: plan.lines.iter().filter(|l| l.len() >= 2).map(|l| km_line(l)).collect(), rim }
     }
 
     /// How far out from the border it reaches, metres.
@@ -94,18 +109,50 @@ impl Edge {
         smoothstep(SHARP_FAR, SHARP_NEAR, near - d.abs())
     }
 
+    /// How ledged the cliff is and how wide, blended over the rim points near, nearest most.
+    fn style(&self, x: f64, y: f64, d: f64) -> (f64, f64) {
+        let reach = (d.abs() + 600.0).powi(2);
+        let (mut ledged, mut vary, mut weight) = (0.0, 0.0, 0.0);
+        for &(px, py, l, v) in &self.rim {
+            let d2 = (px - x).powi(2) + (py - y).powi(2);
+            if d2 > reach {
+                continue;
+            }
+            let w = 1.0 / (d2 + 4.0e4).powi(2);
+            ledged += w * l;
+            vary += w * v;
+            weight += w;
+        }
+        if weight > 0.0 { (ledged / weight, vary / weight) } else { (0.0, 0.5) }
+    }
+
     /// The region's share of the ground at signed distance `d` (inside positive): all of it inside, so the top keeps
-    /// its height to the border and breaks straight into the drop; outside, a steep cliff then a concave talus, the
-    /// cliff's width changing along the edge from sheer to broken.
+    /// its height to the border and breaks straight into the drop. Outside, the profile changes along the edge: in
+    /// places a sheer caprock over a concave talus slope, in others stepped ledges with benches between, the cliff's
+    /// width changing too, from sheer to broken.
     pub fn share(&self, x: f64, y: f64, d: f64) -> f64 {
         if d >= 0.0 {
             return 1.0;
         }
-        let vary = noise::fbm(x / 1200.0, y / 1200.0, 2, 0xED6E) * 0.5 + 0.5;
-        let cliff = self.cliff * (0.4 + 1.1 * vary);
+        let u = -d;
+        let (ledged, vary) = self.style(x, y, d);
+        let cliff = self.cliff * (0.5 + 1.0 * vary);
         let talus = self.talus * (0.6 + 0.8 * (1.0 - vary));
-        let face = (1.0 + d / cliff).clamp(0.0, 1.0);
-        let apron = if talus > 0.0 { (1.0 + (d + cliff) / talus).clamp(0.0, 1.0) } else { 0.0 };
-        0.72 * face + 0.28 * apron * apron
+        // A caprock: nearly half the drop in a sheer band, then a slope of fallen rock easing out at its foot.
+        let band = 0.2 * cliff;
+        let caprock = if u < band { 1.0 - 0.45 * smoothstep(0.0, band, u) } else { 0.55 * (1.0 - ((u - band) / (cliff + talus - band)).min(1.0)).powi(2) };
+        // Ledges: three steep steps of unequal width, each ending in a bench, over the cliff and most of the talus,
+        // then the rest of the talus as an apron.
+        let span = cliff + 0.7 * talus;
+        let widths: [f64; 3] = std::array::from_fn(|k| 0.6 + 0.8 * (noise::fbm(x / 1800.0, y / 1800.0, 2, 0xED70 + k as u64) * 0.5 + 0.5));
+        let total: f64 = widths.iter().sum();
+        let (mut start, mut ledges) = (0.0, 1.0);
+        for w in widths {
+            let w = span * w / total;
+            ledges -= 0.24 * smoothstep(start, start + 0.22 * w, u) + 0.05 * ((u - start) / w).clamp(0.0, 1.0);
+            start += w;
+        }
+        let ledges = if u < span { ledges } else { 0.13 * (1.0 - ((u - span) / (0.3 * talus).max(1.0)).min(1.0)).powi(2) };
+        caprock + (ledges - caprock) * ledged
     }
 }

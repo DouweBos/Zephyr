@@ -97,7 +97,7 @@ pub fn commands() -> Vec<Command> {
             p("foot", Number, "The ground below the edge, metres (the default region's base if unset)."),
             p("canyons", Integer, "Canyons cut back into the edge (one per 3.5 km if unset)."),
             p("spurs", Integer, "Spurs standing out from it (one per 4 km if unset)."),
-            p("buttes", Integer, "Buttes off the edge (one per spur, at least two, if unset)."),
+            p("buttes", Integer, "Buttes off the edge, varied in size, elongated, some lobed or notched, a few with a caprock step (one per spur, at least two, if unset)."),
             p("washes", Integer, "Washes draining off the rim on the downhill side, besides each canyon's feeder (5 if unset)."),
             p("tilt", Number, "How far the top falls, metres a km (15 if unset; 0 for none)."),
             p("tiltToward", Number, "The bearing it falls toward, degrees (0, north, if unset)."),

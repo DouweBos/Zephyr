@@ -91,7 +91,7 @@ impl<'a> Shaper<'a> {
                     biome: r.biome,
                     weight: r.plan.weight,
                     surface: r.plan.surface.as_ref().map(|s| crate::region_surface::Surface::new(s, &r.plan.polygon)),
-                    edge: r.plan.edge.as_ref().map(crate::region_surface::Edge::new),
+                    edge: r.plan.edge.as_ref().map(|e| crate::region_surface::Edge::new(e, &r.plan.polygon)),
                 })
                 .collect(),
             shapes: land.regions.iter().map(|r| &r.shape).collect(),
