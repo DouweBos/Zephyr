@@ -27,6 +27,9 @@ struct RoadChunk {
     cells: [u8; PER],
     heights: [f32; PER],
     edges: [f32; PER],
+    /// Metres from a doubletrack's centre line (9 elsewhere) and metres along it, for the grass on its crown.
+    crown: [f32; PER],
+    along: [f32; PER],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -102,7 +105,7 @@ impl Ground {
     }
 
     fn chunk(&mut self, key: (i32, i32)) -> &mut RoadChunk {
-        self.roads.entry(key).or_insert_with(|| Box::new(RoadChunk { cells: [0; PER], heights: [0.0; PER], edges: [1.0; PER] }))
+        self.roads.entry(key).or_insert_with(|| Box::new(RoadChunk { cells: [0; PER], heights: [0.0; PER], edges: [1.0; PER], crown: [9.0; PER], along: [0.0; PER] }))
     }
 
     /// Marks the cells a level 0 tile's road triangles cover, hard surface or verge by the road shader's packed u.
@@ -130,9 +133,11 @@ impl Ground {
                     if u < -0.1 || v < -0.1 || 1.0 - u - v < -0.1 {
                         continue;
                     }
-                    let (packing, across) = match (uvs.get(ia), uvs.get(ib), uvs.get(ic)) {
-                        (Some(ua), Some(ub), Some(uc)) => (Some(ua[0]), ua[0] * u + ub[0] * v + uc[0] * (1.0 - u - v)),
-                        _ => (None, 0.0),
+                    let (packing, across, along) = match (uvs.get(ia), uvs.get(ib), uvs.get(ic)) {
+                        (Some(ua), Some(ub), Some(uc)) => {
+                            (Some(ua[0]), ua[0] * u + ub[0] * v + uc[0] * (1.0 - u - v), ua[1] * u + ub[1] * v + uc[1] * (1.0 - u - v))
+                        }
+                        _ => (None, 0.0, 0.0),
                     };
                     let edge = packing.map(|k| edge(k, across));
                     let mark = edge.map_or(1, |e| if e < 0.0 { 1 } else { 2 });
@@ -145,6 +150,10 @@ impl Ground {
                     chunk.heights[at] = a.y * u + b.y * v + c.y * (1.0 - u - v);
                     if let Some(e) = edge {
                         chunk.edges[at] = if had != 0 { chunk.edges[at].min(e) } else { e };
+                    }
+                    if let Some(c) = packing.and_then(|k| crown_across(k, across)) {
+                        chunk.crown[at] = c;
+                        chunk.along[at] = along;
                     }
                 }
             }
@@ -232,6 +241,21 @@ impl Ground {
         let (tx, tz) = (fx - i as f32, fz - j as f32);
         let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
         lerp(lerp(d(0, 0), d(1, 0), tx), lerp(d(0, 1), d(1, 1), tx), tz)
+    }
+
+    /// Metres from a doubletrack's centre line at x, z (interpolated between cells) and metres along it; None off one.
+    pub fn crown(&self, x: f32, z: f32) -> Option<(f32, f32)> {
+        let fx = x / ROAD_CELL - 0.5;
+        let fz = z / ROAD_CELL - 0.5;
+        let (i, j) = (fx.floor() as i32, fz.floor() as i32);
+        let c = |di: i32, dj: i32| self.cell(i + di, j + dj).map_or((9.0, 0.0), |(c, at)| (c.crown[at], c.along[at]));
+        let (a, b, d, e) = (c(0, 0), c(1, 0), c(0, 1), c(1, 1));
+        if a.0.max(b.0).max(d.0).max(e.0) > 8.0 {
+            return None;
+        }
+        let (tx, tz) = (fx - i as f32, fz - j as f32);
+        let lerp = |p: f32, q: f32, t: f32| p + (q - p) * t;
+        Some((lerp(lerp(a.0, b.0, tx), lerp(d.0, e.0, tx), tz), lerp(lerp(a.1, b.1, tx), lerp(d.1, e.1, tx), tz)))
     }
 
     /// The road mesh's height at x, z, or `ground` where it has none.
@@ -350,6 +374,39 @@ impl Grid {
     }
 }
 
+/// Metres from a doubletrack's centre line at a road point, within its ruts; None on any other road (the packing's
+/// gravel classes, meshes `road_profile::GRAVEL_CLASS`: 20 + 3 x grade + track, doubletrack 1).
+pub fn crown_across(packing: f32, u: f32) -> Option<f32> {
+    let surface = ((packing + 10.0) / 20.0).floor();
+    let class = ((surface + 0.5) / 8.0).floor() as i32;
+    let kind = (surface.rem_euclid(8.0) + 0.5) as i32;
+    let across = (u - 20.0 * surface).abs();
+    (kind == 3 && class >= 20 && (class - 20) % 3 == 1 && across < 1.0).then_some(across)
+}
+
+/// Half the width of a doubletrack's grass strip at metres along it, 0 to 0.3: patchy, running out and back in with
+/// no hard ends. The road shader's `crown_half` draws the same strip.
+pub fn crown_half(along: f32) -> f32 {
+    let wide = strip_noise(along / 6.0, 41) * 0.75 + strip_noise(along / 2.0, 43) * 0.25;
+    0.3 * super::noise::smoothstep(0.25, 0.6, wide)
+}
+
+/// The road shader's `ihash`, an integer hash of a cell to 0–1, and value noise along a line on it.
+fn ihash(x: i32, y: i32) -> f32 {
+    let mut h = (x as u32).wrapping_mul(0x27d4eb2d) ^ (y as u32).wrapping_mul(0x165667b1);
+    h = (h ^ (h >> 15)).wrapping_mul(0x2c1b3c6d);
+    h = (h ^ (h >> 12)).wrapping_mul(0x297a2d39);
+    (h ^ (h >> 15)) as f32 / 4294967295.0
+}
+
+fn strip_noise(t: f32, seed: i32) -> f32 {
+    let i = t.floor();
+    let f = t - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = ihash(i as i32, seed);
+    a + (ihash(i as i32 + 1, seed) - a) * u
+}
+
 /// Metres from a road point to its hard surface's edge, negative on it (road.gdshader's packing: metres across plus
 /// 20 per surface and 160 per class; -1 for a road that's hard all across).
 pub fn edge(packing: f32, u: f32) -> f32 {
@@ -378,6 +435,24 @@ pub fn edge(packing: f32, u: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A doubletrack's grass strip runs out to nothing and back up to 60 cm with no hard ends, and only a doubletrack's
+    /// packing (gravel class 20 + 3 x grade + 1) carries one.
+    #[test]
+    fn a_doubletracks_grass_strip_comes_and_goes() {
+        let widths: Vec<f32> = (0..20_000).map(|i| crown_half(i as f32 * 0.1)).collect();
+        assert!(widths.iter().all(|w| (0.0..=0.3).contains(w)));
+        let gone = widths.iter().filter(|w| **w < 0.01).count() as f32 / widths.len() as f32;
+        let full = widths.iter().filter(|w| **w > 0.25).count() as f32 / widths.len() as f32;
+        assert!((0.1..0.5).contains(&gone) && full > 0.15, "gone {gone} full {full}");
+        assert!(widths.windows(2).all(|w| (w[1] - w[0]).abs() < 0.035), "no hard ends");
+        let hardpack_double = 3.0 + 8.0 * 24.0;
+        let u = 20.0 * hardpack_double + 0.2;
+        assert!((crown_across(u, u).unwrap() - 0.2).abs() < 1e-3);
+        assert_eq!(crown_across(u + 1.0, u + 1.0), None, "past the ruts");
+        let hardpack_none = 20.0 * (3.0 + 8.0 * 23.0) + 0.2;
+        assert_eq!(crown_across(hardpack_none, hardpack_none), None);
+    }
 
     /// A level 0 tile at key (0, 0) of `cells` cells with skirts, its height x + 2 * (north of its south edge).
     fn tile(cells: usize) -> zwl::Tile {

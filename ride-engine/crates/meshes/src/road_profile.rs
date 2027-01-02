@@ -28,8 +28,8 @@ const PATH: (f64, f64) = RoadClass::POLDER_PATH_M;
 const POLDER_PATH: [Column; 8] =
     [(1.5, 0.0), (2.93, 0.0), (3.0, 0.02), (3.5, 0.3), (PATH.0 - 0.3, 0.3), (PATH.0, 0.07), (PATH.1, 0.07), (PATH.1 + 0.4, 0.3)];
 const GRAVEL: [Column; 8] = [(0.7, 0.0), (1.5, 0.01), (2.1, 0.03), (2.5, 0.08), (2.9, 0.16), (3.4, 0.24), (4.0, 0.3), (4.6, 0.34)];
-/// A doubletrack: two ruts a few centimetres down either side of a grass crown, a loose edge into the verge.
-const DOUBLETRACK: [Column; 8] = [(0.5, 0.01), (0.8, 0.035), (1.15, 0.01), (1.8, 0.03), (2.2, 0.08), (2.6, 0.15), (3.2, 0.24), (3.8, 0.3)];
+/// A doubletrack: two ruts 4.5 cm down either side of a grass crown, a loose edge into the verge.
+const DOUBLETRACK: [Column; 8] = [(0.35, 0.012), (0.8, 0.045), (1.15, 0.012), (1.8, 0.03), (2.2, 0.08), (2.6, 0.15), (3.2, 0.24), (3.8, 0.3)];
 /// A narrow track: one worn line, the ground rising off it sooner.
 const NARROW_TRACK: [Column; 8] = [(0.3, 0.005), (0.65, 0.01), (1.0, 0.03), (1.3, 0.08), (1.7, 0.15), (2.2, 0.23), (2.8, 0.29), (3.4, 0.33)];
 const BOARDWALK: [Column; 8] = [(1.0, 0.0), (2.15, 0.0), (2.3, 0.0), (2.34, 0.12), (2.42, 0.6), (4.6, 0.6), (5.6, 0.62), (6.6, 0.85)];

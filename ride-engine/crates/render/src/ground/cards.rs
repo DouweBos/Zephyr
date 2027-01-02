@@ -7,7 +7,7 @@ use glam::{Vec2, Vec3};
 
 use super::blades::REED;
 use super::noise::{lerp, remap, smoothstep, value_noise, Rng};
-use super::terrain::{Ground, Sample};
+use super::terrain::{crown_half, Ground, Sample};
 use super::place::built_up;
 use super::{Cover, Spot, CHUNK};
 
@@ -212,7 +212,42 @@ impl Cover {
                 });
             }
         }
+        if edge {
+            self.crown_tufts(g, origin, &mut rng.fork(77), &mut out);
+        }
         out
+    }
+
+    /// Short, dry tufts on a doubletrack's grass strip, thinning toward the ruts where wheels stray over it; on their
+    /// own fork of the chunk's seed, so the rest of its grass stands where it did.
+    fn crown_tufts(&self, g: &Ground, origin: Vec2, rng: &mut Rng, out: &mut [Vec<Tuft>; 5]) {
+        let steps = (CHUNK / 0.25) as usize;
+        for j in 0..steps {
+            for i in 0..steps {
+                let x = origin.x + (i as f32 + rng.f()) * 0.25;
+                let z = origin.y + (j as f32 + rng.f()) * 0.25;
+                let Some((across, along)) = g.crown(x, z) else { continue };
+                let half = crown_half(along);
+                let inner = 1.0 - across / half.max(1e-3);
+                if half < 0.06 || inner < 0.15 || rng.f() > 0.25 + 0.5 * inner {
+                    continue;
+                }
+                let Some(s) = self.spot(g, x, z, rng, true, None) else { continue };
+                let dryness = rng.range(0.45, 0.85);
+                let d = dryness - 0.3;
+                let tone = self.tone(g, x, z, &s, true, dryness, 0.0, false) * Vec3::new(1.0 + 0.25 * d, 1.0 + 0.04 * d, 1.0 - 0.4 * d);
+                let size = rng.range(0.5, 0.85) * lerp(0.6, 1.0, inner);
+                let root = g.road_height(x, z, s.height);
+                out[MEADOW].push(Tuft {
+                    position: [x, root - 0.01, z],
+                    yaw: rng.f() * std::f32::consts::TAU,
+                    size,
+                    tall: size * rng.range(0.7, 1.0),
+                    tone: tone.into(),
+                    custom: unorm([region_index(g, x, z, &s) as f32 / 3.0, dryness, rng.f(), 0.0]),
+                });
+            }
+        }
     }
 
     /// A town's mown lawn: a few short tufts, none within 2 m of the street's paving, so its sidewalks and the facades

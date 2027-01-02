@@ -358,7 +358,11 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     }
 
     if (kind == 3) {
-        gravel_track(grade, track, x, across, along, rp, px, junction_patch, &albedo, &rough, &nmap);
+        let gv = turf_paint(in.world.xz, verge_tone(in.world), dist, 1.0, 0.0, vec4<f32>(0.86, 0.8, 0.3, 0.16), tex, ground).color;
+        // A pixel's true footprint, not fwidth's sum of both axes: gravel's grit keeps its finest octaves that much
+        // closer in, where the eye reads the surface.
+        let px_sharp = max(length(duv1), length(duv2));
+        gravel_track(grade, track, x, across, along, rp, px_sharp, junction_patch, gv, &albedo, &rough, &nmap);
     }
 
     if (kind == 5) {
@@ -433,50 +437,66 @@ fn fs_road(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     return shade_mirror(in, front, albedo, n, rough, 0.4);
 }
 
-// A gravel track by its grade and class (aeolia-world-design.md, Gravel grades): hardpack compact and pale with tyre
-// lines, fine grit loose over a crowned middle, chunky stones in ruts and washboard, sand soft and pale in drifts,
-// forest dirt dark under litter with roots across; a doubletrack's two ruts round a grass crown, a narrow track's one
-// worn line, today's wide track its two darker wheel tracks.
+// A gravel track by its grade and class (aeolia-world-design.md, Gravel grades): hardpack compact, pale and smooth
+// with polished wheel lines and tyre prints; fine light grey-tan grit, kicked up in windrows beside the wheel lines;
+// chunky stones in scoured ruts and washboard; sand pale and soft, rippled, drifting in from the edges; forest dirt
+// dark loam under leaf litter, roots across. A doubletrack's two ruts round a patchy grass strip, a narrow track's one
+// worn line. Every grade carries grit and small stones that hold crisp in the first metres.
 fn gravel_track(grade: i32, track: i32, x: f32, across: f32, along: f32, rp: vec2<f32>, px: f32, on_patch: bool,
-                albedo: ptr<function, vec3<f32>>, rough: ptr<function, f32>, nmap: ptr<function, vec3<f32>>) {
+                verge_col: vec3<f32>, albedo: ptr<function, vec3<f32>>, rough: ptr<function, f32>, nmap: ptr<function, vec3<f32>>) {
     let flat_n = vec3<f32>(0.5, 0.5, 1.0);
-    var base = GRAVEL;
-    if (grade == 1) { base = vec3<f32>(0.34, 0.30, 0.235); }
+    var base = vec3<f32>(0.27, 0.258, 0.232);
+    if (grade == 1) { base = vec3<f32>(0.31, 0.27, 0.205); }
     if (grade == 2) { base = vec3<f32>(0.17, 0.155, 0.13); }
-    if (grade == 3) { base = vec3<f32>(0.40, 0.34, 0.24); }
-    if (grade == 4) { base = vec3<f32>(0.062, 0.046, 0.030); }
-    var a = paint_strokes(base * mix(0.86, 1.02, noise(rp * 0.35)), rp * 1.5, px) * (1.0 + 0.1 * (noise(rp * 4.0) - 0.5) * fade(px, 4.0));
-    var r = 0.92;
-    var n = flat_n;
+    if (grade == 3) { base = vec3<f32>(0.56, 0.485, 0.345); }
+    if (grade == 4) { base = vec3<f32>(0.068, 0.058, 0.046); }
     let hw = select(select(2.1, 1.8, track == 1), 1.0, track == 2);
     let wobble = (noise(vec2<f32>(along * 0.15, 2.0)) - 0.5) * 0.25;
     let e = across + (noise(vec2<f32>(along * 0.3, x)) - 0.5) * select(0.6, 0.35, track == 2);
-    // Where the wheels run: two ruts, or one line down a narrow track.
-    var ridden = smoothstep(0.32, 0.08, abs(abs(x + wobble) - 0.8));
-    if (track == 1) { ridden = smoothstep(0.26, 0.1, abs(abs(x + wobble) - 0.8)); }
-    if (track == 2) { ridden = smoothstep(0.5, 0.2, abs(x + wobble * 1.4)); }
+    // Where the wheels run: two ruts, or one line down a narrow track; loose stuff thrown up either side of them.
+    var line_d = abs(abs(x + wobble) - 0.8);
+    if (track == 2) { line_d = abs(x + wobble * 1.4); }
+    var ridden = smoothstep(0.32, 0.08, line_d);
+    if (track == 1) { ridden = smoothstep(0.26, 0.1, line_d); }
+    if (track == 2) { ridden = smoothstep(0.5, 0.2, line_d); }
     ridden *= select(1.0, 0.0, on_patch);
+    let berm = smoothstep(0.2, 0.34, line_d) * smoothstep(0.62, 0.42, line_d) * (0.6 + 0.4 * noise(vec2<f32>(along * 0.7, x * 3.0)));
+    let tone = noise(rp * 0.35) * 0.6 + noise(rp * 1.3 + 4.0) * 0.4;
+    let g = grit(rp, px);
+    let gk = fade(px, 29.0);
+    let gn = (vec2<f32>(fine_noise(rp * 29.0 + 17.0), fine_noise(rp * 29.0 + 41.0)) - 0.5) * gk;
+    var a = base * mix(0.88, 1.06, tone);
+    var r = 0.92;
+    var n = normalize(vec3<f32>(gn * 0.4, 1.0)) * 0.5 + 0.5;
     let drifted = smoothstep(0.35, 0.7, noise(vec2<f32>(x * 1.5, along * 0.35)));
     if (grade == 0) {
-        // Fine grit heaped on the crown and drifting to the edges, the ruts swept darker.
-        a = mix(a, a * 0.74, ridden * 0.9);
-        let crown = smoothstep(0.45, 0.1, across) * select(0.8, 0.0, track == 2);
-        let loose = max(crown, smoothstep(hw * 0.65, hw * 0.92, e)) * (1.0 - ridden) * mix(0.55, 1.0, drifted);
-        a = mix(a, base * 1.12, loose * 0.65);
-        let grit = (fine_noise(rp * 18.0) - 0.5) * (1.0 - smoothstep(0.01, 0.04, px));
-        a *= 1.0 + grit * 0.35;
-        r = 0.93 - 0.08 * ridden;
+        // Fine: every grain its own shade, pea gravel through it; dry and pale where the tyres threw it up beside
+        // the lines and drifted to the edges, pressed darker and smoother in the lines.
+        let loose = max(max(berm, smoothstep(0.45, 0.1, across) * select(0.8, 0.0, track != 0)), smoothstep(hw * 0.65, hw * 0.92, e))
+            * (1.0 - ridden) * mix(0.6, 1.0, drifted);
+        a *= 1.0 + g * mix(0.8, 1.2, loose);
+        a = mix(a, a * 1.16 + vec3<f32>(0.012), loose * 0.7);
+        a = stones(a, rp * 17.0 + 5.0, px, 17.0, mix(0.32, 0.55, loose), vec3<f32>(0.33, 0.32, 0.295), &n);
+        a = stones(a, rp * 8.0 + 1.0, px, 8.0, 0.14 * loose, vec3<f32>(0.36, 0.34, 0.3), &n);
+        a = mix(a, base * 0.8 * (1.0 + g * 0.35), ridden * 0.75);
+        n = mix(n, normalize(vec3<f32>(gn * 0.15, 1.0)) * 0.5 + 0.5, ridden);
+        r = 0.94 - 0.1 * ridden;
     } else if (grade == 1) {
-        // Hardpack: pressed smooth and pale in the wheel lines, thin tyre prints along them.
-        a = mix(a, a * 0.9, ridden * 0.5);
+        // Hardpack: pressed smooth, fine pores and the odd embedded stone, the wheel lines polished paler with thin
+        // tyre prints along them.
+        a *= 1.0 + g * 0.6;
+        a = stones(a, rp * 12.0 + 3.0, px, 12.0, 0.12, base * 0.78, &n);
+        a = mix(a, a * 1.07, ridden * 0.7);
         let lane = x * 7.0 + (noise(vec2<f32>(along * 0.04, floor(x * 7.0))) - 0.5) * 2.0;
         let prints = smoothstep(0.08, 0.0, abs(fract(lane) - 0.5) - 0.38) * smoothstep(0.5, 0.75, noise(vec2<f32>(floor(lane), along * 0.08)));
-        a *= 1.0 - 0.13 * prints * fade(px, 7.0) * (0.35 + 0.65 * ridden);
-        r = 0.86 - 0.1 * ridden;
+        let tread = 0.5 + 0.5 * sin(along * 6.2831 / 0.045);
+        a *= 1.0 - (0.1 + 0.06 * tread * fade(px, 22.0)) * prints * fade(px, 7.0) * (0.35 + 0.65 * ridden);
+        n = mix(n, flat_n, 0.5 + 0.3 * ridden);
+        r = 0.84 - 0.12 * ridden;
     } else if (grade == 2) {
-        // Chunky: stones of a hand's size and smaller scattered through the dirt, a few big ones, washboard across the
-        // ruts, the ruts scoured deeper.
-        // Two sizes of rounded stone, each sitting in a dark ring of scoured dirt; grey-brown, lit by its dome.
+        // Chunky: stones of a hand's size and smaller through the dirt, each in a dark ring of scoured dirt,
+        // washboard across the ruts, the ruts scoured deeper.
+        a *= 1.0 + g * 0.5;
         let big = pebbles(rp * 3.2 + 11.0, 0.32);
         let small = pebbles(rp * 7.5 + 3.0, 0.45);
         let fb = fade(px, 3.2);
@@ -486,58 +506,157 @@ fn gravel_track(grade: i32, track: i32, x: f32, across: f32, along: f32, rp: vec
         let sb = big.x * fb;
         let ss = small.x * fs * (1.0 - sb);
         let rock = vec3<f32>(0.22, 0.21, 0.195);
-        a = mix(a, rock * big.w, sb);
-        a = mix(a, rock * small.w, ss);
+        a = mix(a, rock * big.w * (1.0 + g * 0.5), sb);
+        a = mix(a, rock * small.w * (1.0 + g * 0.5), ss);
         let tilt = big.z * sb + small.z * ss;
         let board = 0.5 + 0.5 * sin(along * 6.2831 / 0.7 + noise(vec2<f32>(along * 0.05, x)) * 2.0);
         a *= 1.0 - 0.12 * board * ridden * fade(px, 1.4);
         a = mix(a, a * 0.68, ridden * 0.7);
         let dome = vec2<f32>(fine_noise(rp * 3.2 + 1.3), fine_noise(rp * 7.5 + 9.1)) - 0.5;
-        n = normalize(vec3<f32>(dome * 0.9 * tilt, 1.0)) * 0.5 + 0.5;
+        n = normalize(vec3<f32>(dome * 0.9 * tilt + gn * 0.3, 1.0)) * 0.5 + 0.5;
         r = 0.95;
     } else if (grade == 3) {
-        // Sand: soft ruts and low drifts blown across the track, paler on their crests.
-        let drift = noise(vec2<f32>(x * 0.6 + along * 0.22, along * 0.09));
-        a = mix(a, base * 1.18, smoothstep(0.55, 0.8, drift) * 0.7);
-        a = mix(a, a * 0.82, smoothstep(0.4, 0.55, drift) * smoothstep(0.7, 0.55, drift) * 0.5);
-        a = mix(a, a * 0.86, ridden * 0.6);
-        let ripples = 0.5 + 0.5 * sin((along * 0.8 + x * 0.35) * 6.2831 / 0.18);
-        a *= 1.0 - 0.06 * ripples * fade(px, 5.5) * (1.0 - ridden);
+        // Sand: pale and soft, drifting in from both edges in lobes with a shaded lee, wind ripples a hand apart on
+        // the undisturbed sand, the wheel lines churned and a shade darker.
+        a *= 1.0 + g * 0.22;
+        let side = select(-1.0, 1.0, x > 0.0);
+        let reach = 0.35 + 0.55 * noise(vec2<f32>(along * 0.12, side * 5.0)) + (noise(vec2<f32>(along * 0.6, side * 9.0)) - 0.5) * 0.3;
+        let face = across - (hw - reach);
+        let drift = smoothstep(-0.05, 0.2, face);
+        a = mix(a, base * vec3<f32>(1.2, 1.18, 1.12) * (1.0 + g * 0.1), drift);
+        a *= 1.0 - 0.22 * smoothstep(0.1, 0.0, abs(face + 0.03)) * fade(px, 4.0);
+        let across_drift = noise(vec2<f32>(x * 0.6 + along * 0.22, along * 0.09));
+        a = mix(a, base * 1.1, smoothstep(0.6, 0.82, across_drift) * 0.6);
+        let phase = (along * 0.92 + x * 0.38 + (noise(rp * 0.5) - 0.5) * 1.6) / 0.11;
+        let f = fract(phase);
+        let crest = smoothstep(0.0, 0.7, f) * smoothstep(1.0, 0.72, f);
+        let rk = fade(px, 9.0) * (1.0 - ridden) * (0.55 + 0.45 * noise(rp * 0.7 + 3.0));
+        a *= 1.0 + (crest - 0.5) * 0.14 * rk;
+        let slope = select(-2.2, 0.8, f < 0.7) * rk;
+        n = normalize(vec3<f32>(vec2<f32>(0.38, 0.92) * slope * 0.25 + vec2<f32>(-side * 0.35 * drift * smoothstep(0.25, 0.0, face), 0.0) + gn * 0.15, 1.0)) * 0.5 + 0.5;
+        let churn = 1.0 + (fine_noise(rp * 9.0) - 0.5) * 0.3 * fade(px, 9.0);
+        a = mix(a, base * 0.88 * churn, ridden * 0.75);
         r = 0.97;
     } else {
-        // Forest dirt: dark earth packed in the lines, needles and leaf litter between, roots crossing.
+        // Forest dirt: dark loam packed and a little damp in the lines, leaf litter and needles between, moss at
+        // the edges, roots crossing.
+        a *= 1.0 + g * 0.55;
         a = mix(a, a * 0.78, ridden * 0.7);
-        let litter = smoothstep(0.45, 0.7, noise(rp * 1.1)) * (1.0 - ridden * 0.8);
-        let leaf = smoothstep(0.55, 0.72, fine_noise(rp * 9.0)) * fade(px, 9.0);
-        a = mix(a, vec3<f32>(0.16, 0.085, 0.035) * mix(0.8, 1.2, fine_noise(rp * 4.0)), max(litter * 0.55, leaf * 0.6));
+        let litter = smoothstep(0.38, 0.68, noise(rp * 1.1)) * (1.0 - ridden * 0.85);
+        let leaves = pebbles(rp * 5.5 + 2.0, 0.55);
+        let lk = fade(px, 5.5);
+        let leaf_col = mix(vec3<f32>(0.15, 0.1, 0.05), vec3<f32>(0.2, 0.16, 0.075), fract(leaves.w * 7.0)) * mix(0.75, 1.1, leaves.w);
+        a = mix(a, vec3<f32>(0.12, 0.09, 0.055), litter * 0.55 * (1.0 - lk * 0.6));
+        a = mix(a, leaf_col * (1.0 + g * 0.3), leaves.x * litter * lk * 0.9);
+        let needles = smoothstep(0.62, 0.7, fine_noise(vec2<f32>(rp.x * 48.0 + rp.y * 20.0, rp.y * 7.0))) * fade(px, 48.0);
+        a = mix(a, vec3<f32>(0.13, 0.095, 0.05), needles * 0.5 * (1.0 - ridden));
+        let moss = smoothstep(hw * 0.7, hw * 0.98, e) * smoothstep(0.4, 0.65, noise(rp * 0.9 + 6.0));
+        a = mix(a, vec3<f32>(0.045, 0.062, 0.022) * (1.0 + g * 0.5), moss * 0.7);
         let cell = floor(along / 4.0);
         let root_at = (fract(sin(cell * 91.7) * 4375.5) * 0.6 + 0.2) * 4.0;
         let root_line = along - cell * 4.0 - root_at - sin(x * 2.3 + cell) * 0.35;
         let root = smoothstep(0.07, 0.03, abs(root_line)) * step(0.35, fract(sin(cell * 17.3) * 9123.1)) * fade(px, 8.0);
-        a = mix(a, vec3<f32>(0.11, 0.075, 0.045), root * 0.9);
-        n = normalize(vec3<f32>(0.0, -sign(root_line) * root * 0.6, 1.0)) * 0.5 + 0.5;
-        r = 0.9 + 0.06 * litter;
+        a = mix(a, vec3<f32>(0.15, 0.12, 0.085) * (1.0 + g * 0.3), root * 0.9);
+        n = normalize(vec3<f32>(gn * 0.35 + vec2<f32>(0.0, -sign(root_line) * root * 0.6), 1.0)) * 0.5 + 0.5;
+        r = 0.9 + 0.06 * litter - 0.14 * ridden;
     }
-    // A doubletrack's grass crown between its ruts; a narrow track's grass creeping in either side of its line.
+    let earth = mix(base * 0.55, vec3<f32>(0.07, 0.055, 0.04), 0.5) * (1.0 + g * 0.5);
+    if (track == 1 && !on_patch) {
+        // The grass strip: from nothing to 60 cm wide and back, ragged, rooted in a margin of dark earth, bare in
+        // patches, the verge's grass gone a little dry; tufts stand on it (ground `cards::crown_tufts`).
+        let half = crown_half(along);
+        let rag = (fine_noise(vec2<f32>(x * 8.0, along * 6.0)) - 0.5) * 0.08
+            + (fine_noise(vec2<f32>(x * 40.0, along * 25.0)) - 0.5) * 0.035 * fade(px, 40.0);
+        let margin = 0.03 + 0.12 * fine_noise(vec2<f32>(x * 5.0, along * 3.0) + 9.0);
+        let soil = smoothstep(half + margin, half, across + rag) * smoothstep(0.02, 0.08, half) * 0.6;
+        let cover = smoothstep(half + 0.01, half - 0.07, across + rag) * smoothstep(0.06, 0.13, half);
+        let bare = smoothstep(0.58, 0.74, fine_noise(rp * vec2<f32>(2.5, 1.0) + 5.0)) * 0.85;
+        let clump = smoothstep(0.25, 0.7, fine_noise(rp * vec2<f32>(7.0, 4.0) + 2.0));
+        let grass = cover * (1.0 - bare) * mix(0.5, 1.0, clump);
+        a = mix(a, earth, max(soil, cover * 0.85));
+        let dry = mix(vec3<f32>(1.0), vec3<f32>(1.18, 1.05, 0.72), 0.25 + 0.35 * noise(vec2<f32>(along * 0.3, 11.0)));
+        let blades = (fine_noise(vec2<f32>(x * 60.0, along * 20.0)) - 0.5) * 0.5 * fade(px, 60.0) + (fine_noise(rp * 14.0) - 0.5) * 0.3 * fade(px, 14.0);
+        a = mix(a, mix(earth * 1.3, verge_col * dry * 0.88, 0.8) * (1.0 + blades), grass);
+        r = mix(r, 0.97, max(soil, cover));
+        n = mix(n, normalize(vec3<f32>(gn * 0.6, 1.0)) * 0.5 + 0.5, grass);
+    }
     let tufts = smoothstep(0.45, 0.75, noise(rp * 0.8));
-    if (track == 1) {
-        // Ragged and patchy: tufts on the crown, bare where wheels strayed, never a painted stripe.
-        let edge = 0.3 + (noise(vec2<f32>(along * 0.9, 3.0)) - 0.5) * 0.18 + (fine_noise(rp * vec2<f32>(6.0, 2.0)) - 0.5) * 0.12;
-        let patchy = smoothstep(0.25, 0.55, noise(vec2<f32>(along * 0.35, 7.0)) * 0.6 + fine_noise(rp * 4.0) * 0.4);
-        let crown = smoothstep(edge, edge - 0.12, across) * patchy;
-        let sward = mix(VERGE_GREEN * mix(0.7, 1.05, fine_noise(rp * 7.0)), base * 0.75, 0.3 * (1.0 - patchy));
-        a = mix(a, sward, crown * 0.9 * select(1.0, 0.0, on_patch));
-        r = mix(r, 0.97, crown);
-    }
     if (track != 0) {
+        // Grass creeping in at the outside edges, in runs.
         let creep = smoothstep(hw * 0.55, hw * 0.95, e) * tufts * (1.0 - ridden);
-        a = mix(a, mix(base * 0.8, VERGE_GREEN, 0.6), creep * 0.6 * select(1.0, 0.0, on_patch));
+        a = mix(a, mix(earth, verge_col, 0.7), creep * 0.6 * select(1.0, 0.0, on_patch));
     }
-    let verge = mix(base * 0.82, VERGE_GREEN, 0.4 + tufts * 0.5);
-    let shoulder = smoothstep(hw + 0.05, hw + 0.6, e) * select(1.0, 0.0, on_patch);
+    let verge = mix(earth, verge_col, 0.55 + tufts * 0.45);
+    // A ragged but sharp edge into the verge, not a smear.
+    let edge_rag = (fine_noise(vec2<f32>(along * 3.0, x * 2.0)) - 0.5) * 0.25 + (fine_noise(rp * 12.0) - 0.5) * 0.08 * fade(px, 12.0);
+    let shoulder = smoothstep(hw + 0.16, hw + 0.28, e + edge_rag) * select(1.0, 0.0, on_patch);
     *albedo = mix(a, verge, shoulder);
     *rough = mix(r, 0.97, shoulder);
     *nmap = mix(n, flat_n, shoulder);
+}
+
+// Grit and grains down to a few millimetres, each octave kept only while a pixel is well under its grain, so the
+// near metres hold crisp detail and nothing shimmers further out. Centred on 0.
+fn grit(p: vec2<f32>, px: f32) -> f32 {
+    var g = (fine_noise(p * 11.0) - 0.5) * 0.5 * fade(px, 11.0);
+    g += (fine_noise(p * 29.0 + 7.0) - 0.5) * 0.4 * fade(px, 29.0);
+    g += (fine_noise(p * 71.0 + 3.0) - 0.5) * 0.35 * fade(px, 71.0);
+    g += (fine_noise(p * 160.0 + 9.0) - 0.5) * 0.3 * fade(px, 160.0);
+    g += grains(p * 24.0 + 2.0, px * 24.0) * 0.8 + grains(p * 45.0 + 5.0, px * 45.0) * 0.6 + grains(p * 110.0 + 9.0, px * 110.0) * 0.4;
+    return g;
+}
+
+// Single grains, a round speck in half the cells of `p`, light or dark, edged to a pixel (`pxc`, a pixel in cells)
+// so they read crisp up close; gone before they'd shimmer.
+fn grains(p: vec2<f32>, pxc: f32) -> f32 {
+    let keep = 1.0 - smoothstep(0.35, 0.7, pxc);
+    let cell = floor(p);
+    let h = ihash(cell + 31.0);
+    if (keep <= 0.0 || h > 0.5) {
+        return 0.0;
+    }
+    let c = 0.3 + 0.4 * vec2<f32>(ihash(cell + 7.0), ihash(cell + 13.0));
+    let r = 0.12 + 0.16 * ihash(cell + 3.0);
+    let aa = max(pxc, 0.02);
+    return smoothstep(r + aa, r - aa, length(fract(p) - c)) * (h * 4.0 - 1.0) * keep;
+}
+
+// Small stones of `share` of the cells of `p` (`freq` per metre) over `a`, each its own shade of `col` and domed in
+// the normal; skipped once a pixel is bigger than a stone.
+fn stones(a: vec3<f32>, p: vec2<f32>, px: f32, freq: f32, share: f32, col: vec3<f32>, n: ptr<function, vec3<f32>>) -> vec3<f32> {
+    let k = fade(px, freq);
+    if (k <= 0.0 || share <= 0.0) {
+        return a;
+    }
+    let s = pebbles(p, share);
+    let on = s.x * k;
+    let dome = (vec2<f32>(fine_noise(p * 1.7 + 3.1), fine_noise(p * 1.7 + 8.3)) - 0.5) * s.z;
+    *n = mix(*n, normalize(vec3<f32>(dome * 1.2, 1.0)) * 0.5 + 0.5, on);
+    return mix(a * (1.0 - 0.25 * s.y * k), col * s.w, on);
+}
+
+// Half the width of a doubletrack's grass strip at metres along it, 0 to 0.3 (ground `terrain::crown_half`, which
+// stands its tufts on the same strip): value noise on `ihash` along the line.
+fn crown_half(along: f32) -> f32 {
+    let wide = strip_noise(along / 6.0, 41.0) * 0.75 + strip_noise(along / 2.0, 43.0) * 0.25;
+    return 0.3 * smoothstep(0.25, 0.6, wide);
+}
+
+fn strip_noise(t: f32, seed: f32) -> f32 {
+    let i = floor(t);
+    let f = t - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    return mix(ihash(vec2<f32>(i, seed)), ihash(vec2<f32>(i + 1.0, seed)), u);
+}
+
+// The verge's grass colour at a point, as the paved roads' verges take it: the climate's grass at the verge's own
+// lightness, temperate keeping it exactly.
+fn verge_tone(world: vec3<f32>) -> vec3<f32> {
+    let c_uv = (vec2<f32>(world.x, -world.z) - land.xy) / max(land.zw, vec2<f32>(1e-3));
+    let c_grass = textureSampleLevel(climate, linear_clamp, c_uv, 0, 0.0);
+    let c_dry = textureSampleLevel(climate, linear_clamp, c_uv, 1, 0.0);
+    let c_own = mix(c_grass.rgb, c_dry.rgb, 0.5 * c_dry.a);
+    return art_green(mix(VERGE_GREEN, c_own * clamp(luma(VERGE_GREEN) / max(luma(c_own), 0.02), 0.5, 1.6), c_grass.a));
 }
 
 /// Scattered rounded stones in cells of `p`: x inside the stone (soft edged), y the dark ring round it, z how far from
