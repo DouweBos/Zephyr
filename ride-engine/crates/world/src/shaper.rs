@@ -53,7 +53,18 @@ pub struct Shaper<'a> {
     flat: Vec<FlatRegion>,
     shapes: Vec<&'a Polygon>,
     blended_seabed: bool,
+    basins: Vec<Basin>,
 }
+
+/// A design basin in metres: its line, the floor's depth at each point and half its width.
+struct Basin {
+    line: crate::shapes::Polyline,
+    depths: Vec<f64>,
+    half: f64,
+}
+
+/// How far past a basin's walls its floor blends into the open seabed, metres.
+const BASIN_BLEND: f64 = 400.0;
 
 impl<'a> Shaper<'a> {
     pub fn new(land: &'a AeoliaLand) -> Self {
@@ -80,6 +91,17 @@ impl<'a> Shaper<'a> {
                 .collect(),
             shapes: land.regions.iter().map(|r| &r.shape).collect(),
             blended_seabed: land.design.blended_seabed,
+            basins: land
+                .design
+                .basins
+                .iter()
+                .filter(|b| b.line.len() >= 2)
+                .map(|b| Basin {
+                    line: crate::land::km_line(&b.line),
+                    depths: b.line.iter().map(|q| q.get(2).copied().unwrap_or(SEABED)).collect(),
+                    half: b.width * 500.0,
+                })
+                .collect(),
         }
     }
 
@@ -233,7 +255,28 @@ impl<'a> Shaper<'a> {
         }
         let steep = if self.blended_seabed && -d < 1600.0 { blended_steepness(coast, x, y, edge, -d) } else { steep };
         let depth = smoothstep(0.0, 1600.0 - 1200.0 * steep, -d);
-        (-1.0 + (SEABED + 1.0) * depth, d, narrow)
+        (self.basin_floor(x, y, -d, -1.0 + (SEABED + 1.0) * depth), d, narrow)
+    }
+
+    /// The sea floor where a basin reaches: steep walls off its shores and a flat floor at the line's depth, so its
+    /// cross-section is a U; blended into `sea` past its walls and beyond its ends.
+    fn basin_floor(&self, x: f64, y: f64, out: f64, sea: f64) -> f64 {
+        let mut floor = sea;
+        for b in &self.basins {
+            if b.line.is_far(x, y, b.half + BASIN_BLEND) {
+                continue;
+            }
+            let (r, segment, t) = b.line.nearest(x, y);
+            let w = smoothstep(b.half + BASIN_BLEND, b.half, r);
+            if w <= 0.0 {
+                continue;
+            }
+            let d = &b.depths;
+            let depth = d[segment] + (d[(d.len() - 1).min(segment + 1)] - d[segment]) * t;
+            let bottom = -1.0 + (depth + 1.0) * smoothstep(0.0, (b.half * 0.45).min(450.0), out);
+            floor = floor + (bottom - floor) * w;
+        }
+        floor
     }
 }
 

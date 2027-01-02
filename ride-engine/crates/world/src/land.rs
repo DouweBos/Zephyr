@@ -213,7 +213,7 @@ pub struct AeoliaLand {
     pub grid: Field,
 }
 
-fn km_line(line: &[Vec<f64>]) -> Polyline {
+pub(crate) fn km_line(line: &[Vec<f64>]) -> Polyline {
     Polyline::new(line.iter().map(|q| p(q[0] * 1000.0, q[1] * 1000.0)).collect())
 }
 

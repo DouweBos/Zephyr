@@ -345,6 +345,12 @@ impl AeoliaDesign {
                 Some(Some("nearest")) => false,
                 _ => return Err("seabed is blended or nearest".into()),
             },
+            basins: match opt(v, "basins") {
+                Some(_) => list(v, "basins", |b, at| {
+                    Ok(Basin { name: string(get(b, "name", at)?, at)?, width: num(get(b, "width", at)?, at)?, line: points(get(b, "line", at)?, at)? })
+                })?,
+                None => vec![],
+            },
         })
     }
 

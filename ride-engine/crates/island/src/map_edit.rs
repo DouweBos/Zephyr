@@ -11,7 +11,7 @@ pub struct MapEdit {
 }
 
 /// The map edits built so far, in the table's order.
-pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "escarpment", "import-coast", "set-seabed", "set-track", "set-crossing"];
+pub const NAMES: &[&str] = &["set-lock", "roughen-coast", "grow-regions", "add-range", "ria-bay", "fjord", "escarpment", "import-coast", "set-seabed", "set-track", "set-crossing"];
 
 pub fn commands() -> Vec<Command> {
     use Kind::Edit as E;
@@ -60,6 +60,23 @@ pub fn commands() -> Vec<Command> {
             p("branches", Integer, "Side arms (2 if unset)."),
             p("kind", one_of(&["cliff", "beach", "flat"]), "Its shores' kind (cliff if unset)."),
             p("height", Number, "A cliffed shore's height, metres (40 if unset)."),
+            p("seed", Integer, "The noise's seed (1 if unset)."),
+        ]),
+        command("fjord", E, "Carve a fjord into the coast along a path: a long, narrow, steep-walled inlet with a rounded head, a shallow sill at its mouth and a basin deepening inland then shallowing at its head, side arms and hanging valleys; the coast, wall ridges and design basins.", vec![
+            req("name", String, "The fjord's name, for its ridges and basins."),
+            req("from", Integer, "The coast point where its mouth begins, by index."),
+            req("to", Integer, "Where its mouth ends (the points between are replaced)."),
+            req("path", Path, "Its course inland from the mouth, [[x, y], …] km, 5 to 20 km in all; bends are rounded."),
+            p("width", Number, "Its width, km, 0.5 to 2 (1 if unset)."),
+            p("walls", Number, "The walls' crest, metres (600 if unset)."),
+            p("depth", Number, "The basin's depth, metres (150 if unset)."),
+            p("sill", Number, "The sill's depth at the mouth, metres (15% of the basin's, 150 m's at most, if unset)."),
+            p("head", Number, "The water's depth at its head, metres (8 if unset)."),
+            p("arms", Integer, "Side arms, 0 to 6 (2 if unset)."),
+            p("hanging", Integer, "Hanging valleys, notches in the walls high above the water, 0 to 6 (2 if unset)."),
+            p("kind", one_of(&["cliff", "beach", "flat"]), "Its shores' kind (cliff if unset)."),
+            p("height", Number, "A cliffed shore's height, metres (60 if unset)."),
+            p("islet", String, "Carve into this islet's coast rather than the main one."),
             p("seed", Integer, "The noise's seed (1 if unset)."),
         ]),
         command("escarpment", E, "Raise a table edge: a ragged escarpment along a line, the high side a region at a height with forked re-entrants cut back into it, as a region and ridges.", vec![

@@ -29,6 +29,7 @@ mod map_grow;
 pub mod map_import;
 mod map_relief;
 mod map_ria;
+mod map_fjord;
 mod map_roughen;
 mod map_trace;
 pub mod queries;

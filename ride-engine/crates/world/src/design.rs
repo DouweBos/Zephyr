@@ -364,6 +364,16 @@ pub struct AeoliaDesign {
     /// `"seabed": "blended"`: the seabed's falloff blends the coast's kinds along the shore rather than taking the
     /// nearest edge's, so a cliff beside a beach leaves no wedge; off by default, keeping the shipped ground exact.
     pub blended_seabed: bool,
+    /// Deep water along a line out at sea (a fjord's basin), its floor set by depth rather than distance to shore.
+    pub basins: Vec<Basin>,
+}
+
+/// A sea floor along a line, km: x, y, depth in metres (negative); `width` km across its flat floor and walls.
+#[derive(Clone, Debug)]
+pub struct Basin {
+    pub name: String,
+    pub width: f64,
+    pub line: Vec<Vec<f64>>,
 }
 
 pub const DEFAULT_MAX_GRADE: f64 = 0.10;
