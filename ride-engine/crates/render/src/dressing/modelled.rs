@@ -281,6 +281,24 @@ mod tests {
         assert!((a.w_axis - b.w_axis).length() > 1.0, "a minute on, it has gone round");
     }
 
+    /// The renderer keeps its own copies of the kinds' names and raw values; a kind added to the enum shifts them all.
+    #[test]
+    fn the_kinds_match_the_meshes_crates() {
+        use meshes::scenery::{SceneryKind as K, KIND_NAMES};
+        assert_eq!(KINDS, KIND_NAMES);
+        use crate::mesh::kind;
+        let pinned = [
+            (kind::PORTAL_VEIL, K::PortalVeil),
+            (kind::LOCK_WALL, K::LockWall),
+            (kind::LOCK_GATE, K::LockGate),
+            (kind::TUNNEL_PORTAL, K::TunnelPortal),
+            (kind::TUNNEL_LINING, K::TunnelLining),
+        ];
+        for (raw, k) in pinned {
+            assert_eq!(raw, k as u8, "{k:?}");
+        }
+    }
+
     #[test]
     fn each_ferris_stand_gets_a_wheel_and_its_gondolas() {
         let stand = zwl::Instance { kind: FERRIS_STAND.0, variant: FERRIS_STAND.1, transform: zwl::Transform { basis: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], origin: [10.0, 1.0, 4.0] } };
