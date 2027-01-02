@@ -1,6 +1,7 @@
 # Builds every model the world places that isn't a key building (make_buildings.py) as modelled glTF (decision 112) to
 # assets/models/<category>/: town and climb houses, landmarks, signs, arches, road furniture, boats, the windmill's
-# sails, rocks, the regions' plants and ice, and the tunnels' portals, lining and lamps. Each <id>.glb near, <id>_mid.glb and <id>_far.glb, and <id>.json naming
+# sails, rocks, the regions' plants and ice, the tunnels' portals, lining and lamps, and the gravel tracks' furniture.
+# Each <id>.glb near, <id>_mid.glb and <id>_far.glb, and <id>.json naming
 # the kind and variant it replaces, in that kind's frame (y up, ground at y = 0, as the world places it).
 # Run: blender -b --disable-autoexec -P world/tools/make_scenery.py [-- <id> ...]
 import json
@@ -21,6 +22,7 @@ import scenery_portals as portals  # noqa: E402
 import scenery_locks as locks  # noqa: E402
 import scenery_seafront as seafront  # noqa: E402
 import scenery_tunnels as tunnels  # noqa: E402
+import scenery_tracks as tracks  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "assets", "models"))
@@ -41,7 +43,7 @@ def everything():
         out.append(("buildings", stem, f"climbHouse-{variant}", stem.replace("_", " ").capitalize(),
                     lambda s=stem: houses.climb_house(s), {"far": lambda s=stem: houses.far_climb_house(s),
                                                             **houses.CLIMB_MIDS.get(stem, {})}))
-    models = landmarks.MODELS + props.MODELS + road.MODELS + nature.MODELS + parked.MODELS + seafront.MODELS + portals.MODELS + locks.MODELS + tunnels.MODELS
+    models = landmarks.MODELS + props.MODELS + road.MODELS + nature.MODELS + parked.MODELS + seafront.MODELS + portals.MODELS + locks.MODELS + tunnels.MODELS + tracks.MODELS
     for category, stem, replaces, name, near, *extra in models:
         out.append((category, stem, replaces, name, near, extra[0] if extra else {}))
     return out

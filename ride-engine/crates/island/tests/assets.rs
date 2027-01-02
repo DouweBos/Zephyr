@@ -240,3 +240,20 @@ fn the_tunnel_models_pass_their_checks() {
         assert!(errors.is_empty(), "{}: {errors:?}", a.id);
     }
 }
+
+/// The gravel tracks' modelled furniture (spec/composites/aeolia-world-design.md, Track scenery): the field gates,
+/// cattle grid, ford, signposts, barrier and cairns each have their near, mid and far levels and pass their checks.
+#[test]
+fn the_track_models_pass_their_checks() {
+    let world = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../world");
+    let catalog = Catalog::new(&world);
+    let kinds = ["fieldGate-", "cattleGrid-", "ford-", "trailSign-", "fireBarrier-", "cairn-"];
+    let track: Vec<_> =
+        catalog.assets.iter().filter(|a| a.replaces.as_deref().is_some_and(|r| kinds.iter().any(|k| r.starts_with(k)))).collect();
+    assert_eq!(track.len(), 10, "{:?}", track.iter().map(|a| &a.id).collect::<Vec<_>>());
+    for a in track {
+        assert_eq!(names(&a.levels), ["near", "mid", "far"], "{}", a.id);
+        let errors: Vec<_> = check(a).into_iter().filter(|f| f.error).collect();
+        assert!(errors.is_empty(), "{}: {errors:?}", a.id);
+    }
+}

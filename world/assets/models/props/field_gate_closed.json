@@ -1,0 +1,6 @@
+{
+  "name": "Field gate, closed",
+  "replaces": "fieldGate-0",
+  "frame": "x along the gateway (hinge post -x, latch post +x), the track on its -z side, the field +z; origin mid-gateway",
+  "foundation": 0.45
+}

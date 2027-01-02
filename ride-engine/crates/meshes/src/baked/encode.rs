@@ -15,6 +15,7 @@ const KINDS: [SceneryKind; KIND_NAMES.len()] = {
         SeaLane, Birds, KerbStone, GatewayPost, Bollard, NameSign, Portal, PortalVeil, LockWall, LockGate, LockHouse,
         FarmCourt, VillageChurch, WaysideCross, CastleRuin, MarlCave,
         TunnelPortal, TunnelLining, TunnelLamp,
+        FieldGate, CattleGrid, Ford, TrailSign, FireBarrier, Cairn,
     ]
 };
 

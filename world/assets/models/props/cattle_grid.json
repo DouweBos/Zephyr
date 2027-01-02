@@ -1,0 +1,6 @@
+{
+  "name": "Cattle grid",
+  "replaces": "cattleGrid-0",
+  "frame": "x along the track, z across it (bars run along z); origin at the grid's middle, bars' tops 2 cm over y = 0",
+  "foundation": 0.34
+}

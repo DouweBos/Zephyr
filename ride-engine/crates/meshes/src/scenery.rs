@@ -31,10 +31,12 @@ pub enum SceneryKind {
     FarmCourt, VillageChurch, WaysideCross, CastleRuin, MarlCave,
     /// A road tunnel's headwall at each end, its lining pieces and its lamps, a variant per style (`place::tunnels`).
     TunnelPortal, TunnelLining, TunnelLamp,
+    /// Gravel tracks' furniture: a field gate, a cattle grid, a ford, trail signposts, a fire-road barrier and cairns.
+    FieldGate, CattleGrid, Ford, TrailSign, FireBarrier, Cairn,
 }
 
 /// The kinds by WorldLink byte as the asset files' sidecars name them (`"replaces": "climbHouse-2"`).
-pub const KIND_NAMES: [&str; 72] = [
+pub const KIND_NAMES: [&str; 78] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
@@ -43,13 +45,14 @@ pub const KIND_NAMES: [&str; 72] = [
     "kerbStone", "gatewayPost", "bollard", "nameSign", "portal", "portalVeil", "lockWall", "lockGate", "lockHouse",
     "farmCourt", "villageChurch", "waysideCross", "castleRuin", "marlCave",
     "tunnelPortal", "tunnelLining", "tunnelLamp",
+    "fieldGate", "cattleGrid", "ford", "trailSign", "fireBarrier", "cairn",
 ];
 
 impl SceneryKind {
     /// The kind for its WorldLink byte.
     pub fn from_raw(raw: u8) -> Option<SceneryKind> {
         use SceneryKind::*;
-        const ALL: [SceneryKind; 72] = [
+        const ALL: [SceneryKind; 78] = [
             Broadleaf, Shrub, Conifer, Poplar, Rock, House, Windmill, Lighthouse, LampPost, StoneWall, Railing, KmMarker,
             HairpinSign, SummitTower, Pier, Deck, Pylon, Cable, Belfry, Chapel, Beacon, Fort, Refuge, MarketHall, SprintBanner,
             ClimbBanner, Boat, FarHouse, SegmentBoard, StartLine, FinishLine, Quay, Parapet, SnowPole, VineBlock, Tussock, Pool,
@@ -58,6 +61,7 @@ impl SceneryKind {
             LockWall, LockGate, LockHouse,
             FarmCourt, VillageChurch, WaysideCross, CastleRuin, MarlCave,
             TunnelPortal, TunnelLining, TunnelLamp,
+            FieldGate, CattleGrid, Ford, TrailSign, FireBarrier, Cairn,
         ];
         ALL.get(raw as usize).copied()
     }

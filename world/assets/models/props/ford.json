@@ -1,0 +1,6 @@
+{
+  "name": "Ford",
+  "replaces": "ford-0",
+  "frame": "x along the track, z across it (the brook flows toward +z); origin mid-crossing; bed 0.16 m below y = 0 mid-ford",
+  "foundation": 0.25
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Trail signpost",
+  "replaces": "trailSign-0",
+  "frame": "the post at the origin; fingers point along +x, 135 and 250 degrees round from +x toward +z",
+  "foundation": 0.4
+}

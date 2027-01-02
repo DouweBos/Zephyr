@@ -1,0 +1,6 @@
+{
+  "name": "Cairn 2",
+  "replaces": "cairn-1",
+  "frame": "round; origin at the pile's middle",
+  "foundation": 0.03
+}

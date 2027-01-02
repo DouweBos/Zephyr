@@ -1,0 +1,6 @@
+{
+  "name": "Fire-road barrier, open",
+  "replaces": "fireBarrier-0",
+  "frame": "x along the road, beside it (pivot post -x, rest post +x), arm swung open along the road; origin mid-arm",
+  "foundation": 0.3
+}
