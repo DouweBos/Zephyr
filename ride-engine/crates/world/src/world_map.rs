@@ -82,6 +82,8 @@ pub struct WorldMap {
     pub towns: Vec<Town>,
     pub fit: RoadFit,
     pub banks: RoadBanks,
+    /// The marl caves' quarry cuttings, shaping the ground round them.
+    pub cuttings: Vec<crate::cuttings::Cutting>,
     index: HashMap<i64, Vec<(usize, usize)>>,
 }
 
@@ -132,7 +134,9 @@ impl WorldMap {
             portals = built.portals;
         }
         let towns = Town::all(design);
-        Self::with_index(Some(land), extent, junctions, roads, islands, decks, portals, towns, fit)
+        let mut map = Self::with_index(Some(land), extent, junctions, roads, islands, decks, portals, towns, fit);
+        map.cuttings = crate::cuttings::of(&map);
+        map
     }
 
     /// A world from roads, junctions, climb islands and towns as a baked level holds them, with no design: its ground
@@ -178,7 +182,7 @@ impl WorldMap {
                 }
             }
         }
-        Self { land, extent, junctions, roads, islands, decks, portals, segments, towns, fit, banks, index }
+        Self { land, extent, junctions, roads, islands, decks, portals, segments, towns, fit, banks, cuttings: vec![], index }
     }
 
     /// The portal a traversal's id stands for, when it isn't a road.
@@ -265,6 +269,8 @@ impl WorldMap {
         let w = smoothstep(bank, SHOULDER_M, road.roadside_m());
         let sink = if road.surface == RoadSurface::Boardwalk { 0.85 } else { 0.12 };
         let h = self.harbour_basin(x, y, raw + (road.elevation_m - sink - raw) * w + rise);
+        // A cave's cutting levels its floor through the road's bank too.
+        let h = self.cuttings.iter().fold(h, |h, c| c.height(x, y, h));
         // A road's bank never fills a river's water beside it.
         match self.land().water_floor(x, y) {
             Some(floor) => h.min(floor),
@@ -289,7 +295,7 @@ impl WorldMap {
                 }
             }
         }
-        self.harbour_basin(x, y, h)
+        self.cuttings.iter().fold(self.harbour_basin(x, y, h), |h, c| c.height(x, y, h))
     }
 
     /// The climb island a point is on, if any.

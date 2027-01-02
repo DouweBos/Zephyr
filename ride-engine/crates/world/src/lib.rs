@@ -7,6 +7,7 @@ pub mod climate;
 pub mod climb_data;
 pub mod climb_island;
 pub mod climb_signs;
+pub mod cuttings;
 pub mod design;
 pub mod free_ride;
 pub mod hairpins;

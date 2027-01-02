@@ -471,7 +471,9 @@ pub fn landmarks(key: TileKey, w: &World, out: &mut TileScenery) {
         } else {
             w.map.height(mark.x, mark.y) - if mark.kind.spans_road() { 0.0 } else { 0.3 }
         };
-        let transform = place(mark.x, mark.y, h, mark.heading as f32, 1.0);
+        // A cave's mouth faces its road, at the foot of its cutting (`world::cuttings`).
+        let heading = if mark.kind == L::MarlCave { world::cuttings::cave_heading(mark.heading) } else { mark.heading };
+        let transform = place(mark.x, mark.y, h, heading as f32, 1.0);
         out.place(kind, variant, transform);
         if mark.kind == L::KilometreBoard {
             crate::place::climb::kilometre_numbers(mark, &transform, out);

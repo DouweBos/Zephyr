@@ -211,3 +211,22 @@ fn a_sunken_lanes_banks_are_drawn_finer_than_the_ground() {
     assert!(skin.len() > 2 * 28 * 150, "{} skin vertices", skin.len());
     assert!(extra.len() > skin.len(), "the grid's faces sink under the skin");
 }
+
+#[test]
+fn a_marl_cave_is_cut_into_its_hill() {
+    let m = &world().map;
+    assert_eq!(m.cuttings.len(), 2, "Mergelgrot and Kalkgrot");
+    for c in &m.cuttings {
+        let at = |back: f64, out: f64| m.height(c.x - c.facing.0 * back + c.facing.1 * out, c.y - c.facing.1 * back - c.facing.0 * out) - c.floor;
+        assert!(at(-4.0, 0.0).abs() < 0.3, "a level floor before the face: {:.1}", at(-4.0, 0.0));
+        assert!(at(5.0, 0.0) > 6.5, "the face's top behind it: {:.1}", at(5.0, 0.0));
+        assert!(at(18.0, 0.0) > at(5.0, 0.0) + 2.0, "the hill rising on behind");
+        for out in [-10.0, 10.0] {
+            assert!(at(0.0, out) > 3.0, "a flank past the face's end: {:.1}", at(0.0, out));
+        }
+        // Facing its road: the road lies ahead of the mouth.
+        let road = m.nearest_road(c.x, c.y).unwrap();
+        let ahead = m.nearest_road(c.x + c.facing.0 * 10.0, c.y + c.facing.1 * 10.0).unwrap();
+        assert!(ahead.distance_m < road.distance_m, "the mouth faces its road");
+    }
+}
