@@ -199,7 +199,38 @@ pub struct RoadPlan {
     pub bridges: Vec<crate::river::RoadBridge>,
     /// Stretches that run under the ground (spec/composites/tunnels.md).
     pub tunnels: Vec<crate::tunnel::TunnelPlan>,
+    /// A gravel track's class, which sets its grade cap when `maxGrade` is unset (`Track::max_grade`).
+    pub track: Option<Track>,
+    /// How its gravel rides: hardpack, fine, chunky, sand or forest (data for now; the surface draws one gravel).
+    pub gravel: Option<String>,
 }
+
+/// A track's class: a doubletrack with a grass centre, or a narrow one a mule could take over a pass.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Track {
+    Doubletrack,
+    Narrow,
+}
+
+impl Track {
+    pub const NAMES: [&'static str; 2] = ["doubletrack", "narrow"];
+    pub fn named(name: &str) -> Option<Track> {
+        match name {
+            "doubletrack" => Some(Track::Doubletrack),
+            "narrow" => Some(Track::Narrow),
+            _ => None,
+        }
+    }
+    /// The grade a track may climb at when its road sets none: steeper than the 10% every road class keeps.
+    pub fn max_grade(self) -> f64 {
+        match self {
+            Track::Doubletrack => 0.12,
+            Track::Narrow => 0.15,
+        }
+    }
+}
+
+pub const GRAVEL_GRADES: [&str; 5] = ["hardpack", "fine", "chunky", "sand", "forest"];
 
 #[derive(Clone, Debug)]
 pub struct LandmarkPlan {

@@ -125,11 +125,11 @@ fn references(d: &AeoliaDesign) -> Vec<Issue> {
                 &road.name,
                 format!("{} allows {}; walls stay at 22% at most", road.name, percent(road.max_grade)),
             ));
-        } else if road.max_grade > STEEP_WALL + 1e-9 && road.road_class != RoadClass::Lane {
+        } else if road.max_grade > STEEP_WALL + 1e-9 && road.road_class != RoadClass::Lane && road.track != Some(world::design::Track::Narrow) {
             out.push(warning(
                 "steep-wall",
                 &road.name,
-                format!("{} allows {}; past 16% only lanes may go", road.name, percent(road.max_grade)),
+                format!("{} allows {}; past 16% only lanes and narrow tracks may go", road.name, percent(road.max_grade)),
             ));
         }
         if !road.sunken.is_empty() && !matches!(road.road_class, RoadClass::Lane | RoadClass::Country) {

@@ -137,6 +137,16 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
         }
         None => None,
     };
+    let track = match opt_str(v, "track", at)? {
+        Some(t) => Some(Track::named(&t).ok_or_else(|| format!("{at}: track is doubletrack or narrow"))?),
+        None => None,
+    };
+    let gravel = opt_str(v, "gravel", at)?;
+    if let Some(g) = &gravel {
+        if !GRAVEL_GRADES.contains(&g.as_str()) {
+            return Err(format!("{at}: gravel is {}", GRAVEL_GRADES.join(", ")));
+        }
+    }
     Ok(RoadPlan {
         name: string(get(v, "name", at)?, at)?,
         from: string(get(v, "from", at)?, at)?,
@@ -146,7 +156,7 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
         wiggle: opt_num(v, "wiggle", at)?.unwrap_or(0.0),
         road_class,
         grade,
-        max_grade: opt_num(v, "maxGrade", at)?.unwrap_or(DEFAULT_MAX_GRADE),
+        max_grade: opt_num(v, "maxGrade", at)?.unwrap_or(track.map_or(DEFAULT_MAX_GRADE, Track::max_grade)),
         smoothing: opt(v, "smoothing").map(|s| integer(s, at)).transpose()?.unwrap_or(DEFAULT_SMOOTHING),
         lift: opt_num(v, "lift", at)?.unwrap_or(0.0),
         reach: opt_num(v, "reach", at)?,
@@ -161,6 +171,8 @@ fn road(v: &Value, at: &str) -> R<RoadPlan> {
         },
         bridges: crate::river::decode_bridges(v, at)?,
         tunnels,
+        track,
+        gravel,
     })
 }
 

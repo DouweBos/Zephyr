@@ -97,3 +97,43 @@ fn an_escarpment_raises_a_table_with_a_steep_notched_edge() {
     assert!(poly.iter().take(80).filter(|p| behind(p) > 0.4).count() > 3);
     assert!(Edit::new("escarpment", &Json::parse(r#"{"name": "T", "line": [[0, 0], [1, 0]], "height": 5}"#).unwrap()).is_err());
 }
+
+/// The steepest 150 m of a road as built, between shares of its length.
+fn steepest(e: &Editor, road: &str, from: f64, to: f64) -> f64 {
+    let p = island::preview::make(&e.document).unwrap();
+    let s = &p.road(road).unwrap().samples;
+    let k = (150.0 / world::route::SPACING).round() as usize;
+    let (a, b) = (((s.len() as f64 * from) as usize).max(k), (s.len() as f64 * to) as usize);
+    (a..b).map(|i| (s[i].elevation_m - s[i - k].elevation_m).abs() / 150.0).fold(0.0, f64::max)
+}
+
+#[test]
+fn a_tracks_class_sets_its_grade_cap() {
+    let mut e = open();
+    e.apply(&edit("add-ridge", &format!(r#"{{"name": "Spine", "line": {CREST}, "slope": 260}}"#))).unwrap();
+    e.apply(&edit("add-junction", r#"{"id": "foot", "name": "Foot", "x": -1.0, "y": -3.2}"#)).unwrap();
+    e.apply(&edit("add-junction", r#"{"id": "col", "name": "Col", "x": 0.0, "y": 0.5}"#)).unwrap();
+    e.apply(&edit("add-road", r#"{"name": "Mule Track", "from": "foot", "to": "col", "class": "lane", "sectors": [[0, 1, "gravel"]]}"#)).unwrap();
+    // About 13% is needed: held to 10%, a road meets the col with a wall; a doubletrack's is lower; a narrow track climbs
+    // it whole (built grades run a point or two over the cap where the profile is smoothed).
+    let wall = |e: &Editor| steepest(e, "Mule Track", 0.0, 1.0);
+    let road = wall(&e);
+    e.apply(&edit("set-track", r#"{"road": "Mule Track", "track": "narrow", "gravel": "chunky"}"#)).unwrap();
+    let narrow = wall(&e);
+    e.apply(&edit("set-track", r#"{"road": "Mule Track", "track": "doubletrack"}"#)).unwrap();
+    let double = wall(&e);
+    assert!(road > 0.5 && double > 0.2 && double < road - 0.2 && narrow < 0.17, "road {road:.3}, doubletrack {double:.3}, narrow {narrow:.3}");
+    // Past 16% only lanes, and now narrow tracks, may go.
+    e.apply(&edit("set-road", r#"{"road": "Mule Track", "class": "country", "maxGrade": 0.2}"#)).unwrap();
+    let steep = |e: &Editor| island::validation::check(e).iter().any(|i| i.code == "steep-wall" && i.message.contains("past 16%"));
+    assert!(steep(&e));
+    e.apply(&edit("set-track", r#"{"road": "Mule Track", "track": "narrow"}"#)).unwrap();
+    assert!(!steep(&e));
+    e.apply(&edit("set-track", r#"{"road": "Mule Track", "track": "doubletrack"}"#)).unwrap();
+    let r = e.document.to_serde()["roads"][0].clone();
+    assert_eq!((r["track"].as_str(), r["gravel"].as_str()), (Some("doubletrack"), Some("chunky")));
+    e.apply(&edit("set-track", r#"{"road": "Mule Track", "track": null, "gravel": null}"#)).unwrap();
+    assert!(e.document.to_serde()["roads"][0].get("track").is_none());
+    assert!(Edit::new("set-track", &Json::parse(r#"{"road": "R", "track": "goat"}"#).unwrap()).is_err());
+    assert!(Edit::new("set-track", &Json::parse(r#"{"road": "R", "gravel": "mud"}"#).unwrap()).is_err());
+}

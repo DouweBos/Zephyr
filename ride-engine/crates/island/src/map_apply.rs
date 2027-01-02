@@ -18,6 +18,21 @@ pub fn check(command: &str, a: &Json) -> R<()> {
         "escarpment" => crate::map_relief::check_escarpment(a),
         "ria-bay" => crate::map_ria::check(a),
         "import-coast" => crate::map_import::check(a),
+        "set-track" => {
+            let c = "set-track";
+            if a.str_at("road").is_none() || (a.get("track").is_none() && a.get("gravel").is_none()) {
+                return Err(format!("{c}: name the road and set track, gravel or both"));
+            }
+            match a.get("track") {
+                Some(v) if !v.is_null() && v.as_str().and_then(world::design::Track::named).is_none() => Err(format!("{c}: track is doubletrack, narrow or null")),
+                _ => match a.get("gravel") {
+                    Some(v) if !v.is_null() && !v.as_str().is_some_and(|g| world::design::GRAVEL_GRADES.contains(&g)) => {
+                        Err(format!("{c}: gravel is {} or null", world::design::GRAVEL_GRADES.join(", ")))
+                    }
+                    _ => Ok(()),
+                },
+            }
+        }
         "set-seabed" => match a.str_at("mode") {
             Some("blended" | "nearest") => Ok(()),
             _ => Err("set-seabed: mode is blended or nearest".into()),
@@ -36,6 +51,18 @@ pub fn apply(edit: &MapEdit, doc: &mut Json) -> R<()> {
         "escarpment" => crate::map_relief::escarpment(a, doc),
         "ria-bay" => crate::map_ria::apply(a, doc),
         "import-coast" => crate::map_import::apply(a, doc),
+        "set-track" => {
+            let name = a.str_at("road").unwrap_or_default();
+            let i = crate::lookup::road(name, doc)?;
+            doc.modify(&[key("roads"), Step::Index(i)], |r| {
+                for k in ["track", "gravel"] {
+                    if let Some(v) = a.get(k) {
+                        r.set(k, (!v.is_null()).then(|| v.clone()));
+                    }
+                }
+                Ok(())
+            })
+        }
         "set-seabed" => {
             doc.set("seabed", (a.str_at("mode") == Some("blended")).then(|| Json::str("blended")));
             Ok(())

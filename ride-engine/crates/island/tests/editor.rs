@@ -380,6 +380,7 @@ fn every_edit_reads_back_from_its_command_and_arguments() {
         map("ria-bay", r#"{"from": 4, "to": 5, "head": [1, 2], "branches": 1, "kind": "beach"}"#),
         map("import-coast", r#"{"source": "osm:37.812,-122.535,37.835,-122.475", "window": "Golden Gate", "from": 3, "to": 9, "origin": [-122.5, 37.82], "at": [2, 3], "rotate": 30, "landmarks": [{"name": "Hawk Hill", "lon": -122.4994, "lat": 37.8262}]}"#),
         map("set-seabed", r#"{"mode": "blended"}"#),
+        map("set-track", r#"{"road": "R", "track": "narrow", "gravel": "fine"}"#),
         map("escarpment", r#"{"name": "Table", "line": [[0, 0], [3, 0]], "height": 200, "biome": "heath"}"#),
     ];
     let made: BTreeSet<&str> = edits.iter().map(|e| e.command()).collect();
