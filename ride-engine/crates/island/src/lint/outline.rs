@@ -284,6 +284,8 @@ pub fn ribbons(map: &Map) -> Vec<Finding> {
     let wide = g.open(&dry, RIBBON_M / 2.0);
     let thin: Vec<bool> = dry.iter().zip(&wide).map(|(d, w)| *d && !w).collect();
     let to_water = g.distance(&map.water());
+    let islets = crate::locks::islets(&map.doc);
+    let rings: Vec<&[Point]> = std::iter::once(map.coast.as_slice()).chain(islets.iter().map(|(_, r)| r.as_slice())).collect();
     let mut out = Vec::new();
     for part in g.parts(&thin) {
         let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
@@ -296,8 +298,8 @@ pub fn ribbons(map: &Map) -> Vec<Finding> {
         if length < RIBBON_LENGTH_M {
             continue;
         }
-        // A real spit or a dyke is allowed: most of the coast along it is real, locked or dyke.
-        let near: Vec<&Point> = map.coast.iter().filter(|p| p.0 >= lo.0 - 0.1 && p.0 <= hi.0 + 0.1 && p.1 >= lo.1 - 0.1 && p.1 <= hi.1 + 0.1).filter(|p| g.at(p.0, p.1).is_some_and(|i| thin[i] || near_part(g, &thin, i))).collect();
+        // A real spit or a dyke is allowed: most of the coast along it, main coast or islet, is real, locked or dyke.
+        let near: Vec<&Point> = rings.iter().flat_map(|r| r.iter()).filter(|p| p.0 >= lo.0 - 0.1 && p.0 <= hi.0 + 0.1 && p.1 >= lo.1 - 0.1 && p.1 <= hi.1 + 0.1).filter(|p| g.at(p.0, p.1).is_some_and(|i| thin[i] || near_part(g, &thin, i))).collect();
         if !near.is_empty() && near.iter().filter(|p| p.2 == "dyke" || p.3.locked).count() * 2 >= near.len() {
             continue;
         }

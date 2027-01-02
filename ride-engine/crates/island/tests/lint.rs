@@ -75,6 +75,43 @@ fn sandy_coasts_may_run_long_in_a_gentle_arc() {
 }
 
 #[test]
+fn a_locked_islets_ribbon_is_allowed() {
+    // A sliver islet 3 km long and 300 m wide is a ribbon, unless it's a real one, locked.
+    let islet = |flags: Option<Value>| {
+        let mut ring = vec![json!([-1.5, 11.0, "beach"]), json!([1.5, 11.0, "beach"]), json!([1.5, 11.3, "beach"]), json!([-1.5, 11.3, "beach"])];
+        if let Some(f) = flags {
+            for p in &mut ring {
+                p.as_array_mut().unwrap().push(f.clone());
+            }
+        }
+        let mut d = island();
+        d["islets"] = json!([{"name": "Platia", "coast": ring}]);
+        d
+    };
+    assert_eq!(errors(&lint(&islet(None)), "ribbon").len(), 1);
+    assert!(errors(&lint(&islet(Some(json!({"real": "Argolic Gulf"})))), "ribbon").is_empty());
+    assert!(errors(&lint(&islet(Some(json!({"locked": true})))), "ribbon").is_empty());
+}
+
+#[test]
+fn dry_country_may_meet_ice_in_a_ranges_rain_shadow() {
+    // Alpine country west of a north-south range, canyon country east of it: the wind (from 250°) crosses the range
+    // before the dry side, so a 900 m crest shelters it; a 300 m one doesn't, and neither does the range on the far side.
+    let clash = |crest: f64, ridge_x: f64| {
+        let region = |name: &str, climate: &str, x0: f64, x1: f64| {
+            json!({"name": name, "biome": "meadow", "base": 40, "relief": 30, "scale": 1.2, "forest": 0.1, "climate": climate,
+                   "polygon": [[x0, -11], [x1, -11], [x1, 11], [x0, 11]]})
+        };
+        let mut d = design(arc(0.0, TAU), vec![region("Ice", "alpine", -11.0, 0.0), region("Dry", "canyon", 0.0, 11.0)]);
+        d["ridges"] = json!([{"name": "Sierra", "slope": 300, "line": [[ridge_x, -9, crest], [ridge_x, 9, crest]]}]);
+        errors(&lint(&d), "climate-buffer").len()
+    };
+    assert_eq!(clash(900.0, -0.5), 0);
+    assert_eq!(clash(300.0, -0.5), 1);
+    assert_eq!(clash(900.0, 5.0), 1);
+}
+
+#[test]
 fn an_arm_on_a_narrow_neck_is_an_appendage() {
     let r = radius(0.0);
     let mut coast = arc(0.02, TAU - 0.02);

@@ -166,6 +166,33 @@ fn zone(climates: &Climates, name: &str) -> Zone {
     }
 }
 
+/// The prevailing wind lint reads rain shadows from (grow-regions' default), degrees it blows from.
+const WIND_FROM: f64 = 250.0;
+/// A range this high, within `LEE_M` upwind, puts a place in its rain shadow: dry beside ice there is real (the Sierra's
+/// east side).
+const LEE_CREST_M: f64 = 500.0;
+const LEE_M: f64 = 8000.0;
+
+/// Whether a design ridge's crest at least `LEE_CREST_M` high lies within `LEE_M` upwind of (x, y) km.
+fn in_lee(ridges: &[world::design::Ridge], x: f64, y: f64) -> bool {
+    let (ux, uy) = (WIND_FROM.to_radians().sin(), WIND_FROM.to_radians().cos());
+    let crest_near = |px: f64, py: f64| {
+        ridges.iter().any(|r| {
+            r.line.windows(2).any(|w| {
+                let (a, b) = (&w[0], &w[1]);
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let t = (((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy).max(1e-9)).clamp(0.0, 1.0);
+                let crest = a.get(2).copied().unwrap_or(0.0) + (b.get(2).copied().unwrap_or(0.0) - a.get(2).copied().unwrap_or(0.0)) * t;
+                (a[0] + t * dx - px).hypot(a[1] + t * dy - py) < 0.75 && crest >= LEE_CREST_M
+            })
+        })
+    };
+    (1..=(LEE_M / 500.0) as i32).any(|k| {
+        let d = k as f64 * 0.5;
+        crest_near(x + ux * d, y + uy * d)
+    })
+}
+
 fn clash(a: Zone, b: Zone) -> bool {
     use Zone::*;
     // Wet tropics beside dry country is a believable rain shadow; beside temperate or cold country it isn't.
@@ -196,6 +223,9 @@ pub fn climate_buffers(map: &Map) -> Vec<Finding> {
         .iter()
         .map(|z| (0..map.grid.len()).map(|i| map.land[i] && map.owner[i].map_or(fallback.0, |k| table[k].0) == *z).collect())
         .collect();
+    // Dry country in a range's rain shadow may meet the range's cold heights.
+    let arid = zones.iter().position(|z| *z == Zone::Arid).unwrap();
+    let exposed: Vec<bool> = (0..map.grid.len()).map(|i| masks[arid][i] && !in_lee(&d.ridges, map.grid.km(i).0, map.grid.km(i).1)).collect();
     let mut out = Vec::new();
     for (ai, a) in zones.iter().enumerate() {
         if !masks[ai].iter().any(|m| *m) {
@@ -206,11 +236,14 @@ pub fn climate_buffers(map: &Map) -> Vec<Finding> {
             if !clash(*a, *b) {
                 continue;
             }
+            // Zones run in order, so dry meets cold only as (Arid, Cold): measure from the dry country out of the lee.
+            let from = if (*a, *b) == (Zone::Arid, Zone::Cold) { &exposed } else { &masks[ai] };
+            let dist = if std::ptr::eq(from, &masks[ai]) { dist.clone() } else { map.grid.distance(from) };
             let closest = (0..map.grid.len()).filter(|&i| masks[bi][i]).min_by(|x, y| dist[*x].total_cmp(&dist[*y]));
             let Some(i) = closest.filter(|&i| dist[i] < CLIMATE_BUFFER_M) else { continue };
             let (x, y) = map.grid.km(i);
             let here = region_zone(map.owner[i]).1;
-            let there = (0..map.grid.len()).filter(|&j| masks[ai][j]).min_by(|p, q| {
+            let there = (0..map.grid.len()).filter(|&j| from[j]).min_by(|p, q| {
                 let (px, py) = map.grid.km(*p);
                 let (qx, qy) = map.grid.km(*q);
                 (px - x).hypot(py - y).total_cmp(&(qx - x).hypot(qy - y))
