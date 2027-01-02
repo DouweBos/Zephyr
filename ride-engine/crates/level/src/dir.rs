@@ -9,6 +9,10 @@ use std::sync::RwLock;
 /// Where a level's files are read from, by their path within the level (`terrain/3_-2.bin`).
 pub trait LevelStore: Send + Sync {
     fn read(&self, path: &str) -> Option<Vec<u8>>;
+    /// A file that wasn't there but may come (a world tile still on its way), so a reader mustn't remember it missing.
+    fn may_arrive(&self, _path: &str) -> bool {
+        false
+    }
 }
 
 pub fn terrain_path(x: i64, y: i64) -> String {

@@ -18,6 +18,7 @@ pub mod places;
 pub mod roads;
 pub mod routes;
 pub mod terrain;
+pub mod tiles;
 
 pub use climate::ClimateFile;
 pub use cover::{Class, CoverTile, KEEP_CLEAR, PAINTED};
@@ -30,6 +31,7 @@ pub use places::{PlacesFile, WaterFile};
 pub use roads::RoadsFile;
 pub use routes::RoutesFile;
 pub use terrain::TerrainTile;
+pub use tiles::{sha256_hex, FetchRequest, TileSource, TileStore, WorldManifest};
 
 /// A level tile's side, metres: four of the engine's 256 m tiles, one of its 1 km ones.
 pub const TILE_M: f64 = 1024.0;
