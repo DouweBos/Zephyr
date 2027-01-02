@@ -3,10 +3,11 @@
 //! bundle or the network, the last through fetches the app carries. Nothing here builds a file: it only moves bytes.
 
 use crate::dir::LevelStore;
+use crate::packs::{packs_of, unpack};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, RwLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -17,16 +18,39 @@ fn is_hash(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// One published version of the level: each path to the hash of its bytes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One published version of the level: each path to the hash of its bytes, and the packs they're also served in.
+#[derive(Clone, Debug)]
 pub struct WorldManifest {
     pub version: u64,
     pub level: String,
     pub published_at: String,
     pub files: BTreeMap<String, String>,
+    /// Each pack's id to its members as path and length, in the order its bytes hold them.
+    pub packs: BTreeMap<String, Vec<(String, u64)>>,
+    /// Each packed path to its pack's id.
+    pack_of: OnceLock<HashMap<String, String>>,
 }
 
+impl PartialEq for WorldManifest {
+    fn eq(&self, o: &Self) -> bool {
+        (self.version, &self.level, &self.published_at, &self.files, &self.packs) == (o.version, &o.level, &o.published_at, &o.files, &o.packs)
+    }
+}
+impl Eq for WorldManifest {}
+
 impl WorldManifest {
+    pub fn new(version: u64, level: &str, published_at: &str, files: BTreeMap<String, String>, packs: BTreeMap<String, Vec<(String, u64)>>) -> Self {
+        Self { version, level: level.into(), published_at: published_at.into(), files, packs, pack_of: OnceLock::new() }
+    }
+
+    /// The pack `path` is served in, if any.
+    pub fn pack_of(&self, path: &str) -> Option<&str> {
+        let index = self.pack_of.get_or_init(|| {
+            self.packs.iter().flat_map(|(id, members)| members.iter().map(move |(p, _)| (p.clone(), id.clone()))).collect()
+        });
+        index.get(path).map(String::as_str)
+    }
+
     pub fn parse(text: &str) -> Result<Self, String> {
         let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
         let version = v["version"].as_u64().filter(|&n| n > 0).ok_or("a manifest has a version")?;
@@ -36,25 +60,38 @@ impl WorldManifest {
             let hash = hash.as_str().filter(|h| is_hash(h)).ok_or_else(|| format!("{path}: not a SHA-256"))?;
             out.insert(path.clone(), hash.to_string());
         }
-        Ok(Self {
-            version,
-            level: v["level"].as_str().unwrap_or_default().to_string(),
-            published_at: v["publishedAt"].as_str().unwrap_or_default().to_string(),
-            files: out,
-        })
+        let mut packs = BTreeMap::new();
+        for (id, members) in v["packs"].as_object().into_iter().flatten() {
+            let members = members.as_array().ok_or_else(|| format!("pack {id}: not a list"))?;
+            let members = members
+                .iter()
+                .map(|m| match (m[0].as_str(), m[1].as_u64()) {
+                    (Some(p), Some(l)) if out.contains_key(p) => Ok((p.to_string(), l)),
+                    _ => Err(format!("pack {id}: a member is a listed path and its length")),
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            packs.insert(id.clone(), members);
+        }
+        let (level, published_at) = (v["level"].as_str().unwrap_or_default(), v["publishedAt"].as_str().unwrap_or_default());
+        Ok(Self::new(version, level, published_at, out, packs))
     }
 
     pub fn to_json(&self) -> String {
-        serde_json::json!({"version": self.version, "level": self.level, "publishedAt": self.published_at, "files": self.files}).to_string()
+        let mut v = serde_json::json!({"version": self.version, "level": self.level, "publishedAt": self.published_at, "files": self.files});
+        if !self.packs.is_empty() {
+            v["packs"] = serde_json::json!(self.packs);
+        }
+        v.to_string()
     }
 
     pub fn hash(&self, path: &str) -> Option<&str> {
         self.files.get(path).map(String::as_str)
     }
 
-    /// A baked level's folder as a manifest, as the publish script writes it: for the mock, which serves the checkout.
+    /// A baked level's folder as a manifest, packed as the publish script packs it: for the mock, which serves the
+    /// checkout.
     pub fn of_dir(root: &Path, version: u64, published_at: &str) -> Result<Self, String> {
-        let mut files = BTreeMap::new();
+        let mut files: BTreeMap<String, (String, u64)> = BTreeMap::new();
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {
             for entry in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
@@ -68,23 +105,41 @@ impl WorldManifest {
                 } else {
                     let rel = path.strip_prefix(root).map_err(|e| e.to_string())?;
                     let rel = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
-                    files.insert(rel, sha256_hex(&std::fs::read(&path).map_err(|e| e.to_string())?));
+                    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+                    files.insert(rel, (sha256_hex(&bytes), bytes.len() as u64));
                 }
             }
         }
         if !files.contains_key("level.json") {
             return Err(format!("{} isn't a baked level", root.display()));
         }
-        let level = root.file_name().and_then(|n| n.to_str()).unwrap_or("aeolia").to_string();
-        Ok(Self { version, level, published_at: published_at.to_string(), files })
+        let level = root.file_name().and_then(|n| n.to_str()).unwrap_or("aeolia");
+        let packs = packs_of(&files);
+        Ok(Self::new(version, level, published_at, files.into_iter().map(|(p, (h, _))| (p, h)).collect(), packs))
     }
 }
 
-/// A file the engine wants fetched: `GET /api/world/tiles/<hash>`.
+/// What the engine wants fetched: a file, `GET /api/world/tiles/<hash>`, or a pack, `GET /api/world/packs/<id>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FetchRequest {
     pub id: u64,
+    /// The file's hash, or the pack's id.
     pub hash: String,
+    pub pack: bool,
+}
+
+impl FetchRequest {
+    /// The request's path under the server.
+    pub fn path(&self) -> String {
+        format!("api/world/{}/{}", if self.pack { "packs" } else { "tiles" }, self.hash)
+    }
+}
+
+/// What a request in flight brings.
+enum Asked {
+    File(String),
+    /// Every member as path, hash and length, in the pack's order.
+    Pack(Vec<(String, String, u64)>),
 }
 
 #[derive(Default)]
@@ -92,8 +147,9 @@ struct Fetches {
     online: bool,
     next_id: u64,
     queue: VecDeque<FetchRequest>,
-    /// Hashes queued or in flight, by request id.
-    asked: HashMap<u64, String>,
+    asked: HashMap<u64, Asked>,
+    /// Each missing hash a queued or in-flight request brings, to its request.
+    pending: HashMap<String, u64>,
     /// Bytes that came back not matching their hash, or not found: waiters stop waiting for them.
     refused: HashSet<String>,
 }
@@ -231,41 +287,89 @@ impl TileSource {
                 return None;
             }
             // Asked again if a failed fetch dropped it while online.
-            if !f.asked.values().any(|h| h == hash) {
-                Self::queue(&mut f, hash);
+            if !f.pending.contains_key(hash) {
+                Self::queue_file(&mut f, hash);
                 self.changed.notify_all();
             }
             f = self.changed.wait_timeout(f, deadline - now).unwrap().0;
         }
     }
 
-    fn queue(f: &mut Fetches, hash: &str) {
+    /// `path`'s bytes through `manifest`, fetched in its pack or alone as `ask_path` decides.
+    pub fn read_in(&self, manifest: &WorldManifest, path: &str, wait: Duration) -> Option<Vec<u8>> {
+        let hash = manifest.hash(path)?;
+        if !wait.is_zero() && self.is_online() && !self.is_fetched(hash) {
+            self.ask_path(manifest, path);
+        }
+        self.read(path, hash, wait)
+    }
+
+    fn queue_file(f: &mut Fetches, hash: &str) {
         f.next_id += 1;
-        let request = FetchRequest { id: f.next_id, hash: hash.to_string() };
-        f.asked.insert(request.id, request.hash.clone());
+        let request = FetchRequest { id: f.next_id, hash: hash.to_string(), pack: false };
+        f.pending.insert(request.hash.clone(), request.id);
+        f.asked.insert(request.id, Asked::File(request.hash.clone()));
         f.queue.push_back(request);
     }
 
-    /// Queues a fetch of `hash` unless it's on the device or already asked for.
+    /// Queues a fetch of `hash` alone unless it's on the device or already asked for.
     pub fn ask(&self, hash: &str) {
         if self.is_fetched(hash) {
             return;
         }
         let mut f = self.fetches.lock().unwrap();
-        if f.asked.values().any(|h| h == hash) {
+        if f.pending.contains_key(hash) {
             return;
         }
         f.refused.remove(hash);
-        Self::queue(&mut f, hash);
+        Self::queue_file(&mut f, hash);
         drop(f);
         self.changed.notify_all();
     }
 
-    /// Queues every file of `paths` that isn't on the device; the hashes still missing.
+    /// Queues a fetch of `path` unless it's on the device or coming: its whole pack when at least half of the pack's
+    /// bytes aren't on the device, else the file alone.
+    pub fn ask_path(&self, manifest: &WorldManifest, path: &str) {
+        let Some(hash) = manifest.hash(path) else { return };
+        if self.is_fetched(hash) || self.fetches.lock().unwrap().pending.contains_key(hash) {
+            return;
+        }
+        let Some(id) = manifest.pack_of(path) else { return self.ask(hash) };
+        let members: Vec<(String, String, u64)> =
+            manifest.packs[id].iter().filter_map(|(p, l)| manifest.hash(p).map(|h| (p.clone(), h.to_string(), *l))).collect();
+        let absent: Vec<bool> = members.iter().map(|(p, h, _)| !self.has(p, h)).collect();
+        let total: u64 = members.iter().map(|m| m.2).sum();
+        let missing: u64 = members.iter().zip(&absent).filter(|(_, a)| **a).map(|(m, _)| m.2).sum();
+        if missing * 2 < total {
+            return self.ask(hash);
+        }
+        let mut f = self.fetches.lock().unwrap();
+        if f.pending.contains_key(hash) {
+            return;
+        }
+        f.next_id += 1;
+        let request = FetchRequest { id: f.next_id, hash: id.to_string(), pack: true };
+        for ((_, h, _), _) in members.iter().zip(&absent).filter(|(_, a)| **a) {
+            if !f.pending.contains_key(h) {
+                f.refused.remove(h);
+                f.pending.insert(h.clone(), request.id);
+            }
+        }
+        f.asked.insert(request.id, Asked::Pack(members));
+        f.queue.push_back(request);
+        drop(f);
+        self.changed.notify_all();
+    }
+
+    /// Queues every file of `paths` that isn't on the device, in packs where that pays; the hashes still missing.
     pub fn fetch_missing<'a>(&self, manifest: &WorldManifest, paths: impl IntoIterator<Item = &'a String>) -> Vec<String> {
-        let missing = self.missing(manifest, paths);
-        for h in &missing {
-            self.ask(h);
+        let paths: Vec<&String> = paths.into_iter().collect();
+        let missing = self.missing(manifest, paths.iter().copied());
+        if !missing.is_empty() {
+            let missing: HashSet<&String> = missing.iter().collect();
+            for p in paths.into_iter().filter(|p| manifest.hash(p).is_some_and(|h| missing.contains(&h.to_string()))) {
+                self.ask_path(manifest, p);
+            }
         }
         missing
     }
@@ -302,27 +406,59 @@ impl TileSource {
         }
     }
 
+    fn keep(&self, hash: &str, bytes: &[u8]) {
+        match self.cache_path(hash) {
+            Some(p) => {
+                let _ = std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string()).and_then(|_| write_atomically(&p, bytes));
+            }
+            None => {
+                self.memory.lock().unwrap().insert(hash.to_string(), Arc::new(bytes.to_vec()));
+            }
+        }
+    }
+
     /// A fetch's answer: status 0 when it couldn't be made (offline), else the HTTP status and body. Bytes are kept
-    /// only when they hash to the name asked for.
+    /// only when they hash to the name asked for; a pack's members each to their own, and the members a pack that
+    /// can't be had was to bring are asked for alone.
     pub fn respond(&self, id: u64, status: u16, body: &[u8]) {
-        let Some(hash) = self.fetches.lock().unwrap().asked.remove(&id) else { return };
-        let good = status == 200 && sha256_hex(body) == hash;
-        if good {
-            match self.cache_path(&hash) {
-                Some(p) => {
-                    let _ = std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string()).and_then(|_| write_atomically(&p, body));
+        let Some(asked) = self.fetches.lock().unwrap().asked.remove(&id) else { return };
+        match asked {
+            Asked::File(hash) => {
+                let good = status == 200 && sha256_hex(body) == hash;
+                if good {
+                    self.keep(&hash, body);
                 }
-                None => {
-                    self.memory.lock().unwrap().insert(hash.clone(), Arc::new(body.to_vec()));
+                let mut f = self.fetches.lock().unwrap();
+                f.pending.remove(&hash);
+                f.online = status != 0;
+                if status != 0 && !good {
+                    f.refused.insert(hash);
+                }
+            }
+            Asked::Pack(members) => {
+                let lengths: Vec<u64> = members.iter().map(|m| m.2).collect();
+                let parts = if status == 200 { unpack(body, &lengths) } else { None };
+                let mut kept = HashSet::new();
+                for ((_, hash, _), bytes) in members.iter().zip(parts.iter().flatten()) {
+                    if sha256_hex(bytes) == *hash {
+                        if !self.is_fetched(hash) {
+                            self.keep(hash, bytes);
+                        }
+                        kept.insert(hash);
+                    }
+                }
+                let mut f = self.fetches.lock().unwrap();
+                f.online = status != 0;
+                for (_, hash, _) in &members {
+                    if f.pending.get(hash) == Some(&id) {
+                        f.pending.remove(hash);
+                        if status != 0 && !kept.contains(hash) {
+                            Self::queue_file(&mut f, hash);
+                        }
+                    }
                 }
             }
         }
-        let mut f = self.fetches.lock().unwrap();
-        f.online = status != 0;
-        if status != 0 && !good {
-            f.refused.insert(hash);
-        }
-        drop(f);
         self.changed.notify_all();
     }
 }
@@ -351,7 +487,7 @@ impl TileStore {
 
 impl LevelStore for TileStore {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        self.source.read(path, self.manifest.hash(path)?, self.wait)
+        self.source.read_in(&self.manifest, path, self.wait)
     }
 
     fn may_arrive(&self, path: &str) -> bool {

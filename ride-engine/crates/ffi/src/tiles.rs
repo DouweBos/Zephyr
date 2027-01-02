@@ -96,13 +96,14 @@ pub extern "C" fn ride_tiles_is_online() -> u8 {
     u8::from(source().is_some_and(|t| t.is_online()))
 }
 
-/// The next file to fetch, waiting up to `timeout_ms`, as JSON: {"id", "hash", "path": "api/world/tiles/<hash>"}.
+/// The next fetch, waiting up to `timeout_ms`, as JSON: {"id", "hash", "path"}, the path `api/world/tiles/<hash>` for
+/// a file or `api/world/packs/<id>` for a pack.
 /// NULL when none came in time or nothing is configured. Call from one thread.
 #[unsafe(no_mangle)]
 pub extern "C" fn ride_tiles_next(timeout_ms: u32) -> *const c_char {
     let Some(t) = source() else { return std::ptr::null() };
     match t.next(Duration::from_millis(timeout_ms as u64)) {
-        Some(r) => hand_out(json!({"id": r.id, "hash": r.hash, "path": format!("api/world/tiles/{}", r.hash)}).to_string()),
+        Some(r) => hand_out(json!({"id": r.id, "hash": r.hash, "path": r.path()}).to_string()),
         None => std::ptr::null(),
     }
 }
@@ -151,6 +152,7 @@ fn route_files(world: &World, manifest: &WorldManifest, id: &str) -> Option<Arc<
 }
 
 struct Prefetch {
+    manifest: Option<Arc<WorldManifest>>,
     total: usize,
     missing: Vec<(String, String)>,
     failed: Option<String>,
@@ -176,10 +178,10 @@ pub unsafe extern "C" fn ride_tiles_prefetch_route(route_id: *const c_char) -> u
         return 0;
     }
     let job = NEXT_JOB.fetch_add(1, Ordering::Relaxed);
-    set_job(job, Prefetch { total: 0, missing: vec![], failed: None, ready: false });
+    set_job(job, Prefetch { manifest: None, total: 0, missing: vec![], failed: None, ready: false });
     let _ = std::thread::Builder::new().name("tiles-prefetch".into()).spawn(move || {
         let Some((world, tiles, manifest)) = streamed_world() else {
-            return set_job(job, Prefetch { total: 0, missing: vec![], failed: Some("The world couldn't be built".into()), ready: true });
+            return set_job(job, Prefetch { manifest: None, total: 0, missing: vec![], failed: Some("The world couldn't be built".into()), ready: true });
         };
         set_job(job, prefetch(&world, &tiles, &manifest, &id));
     });
@@ -189,14 +191,12 @@ pub unsafe extern "C" fn ride_tiles_prefetch_route(route_id: *const c_char) -> u
 /// Asks for every file a ride on `id` wants that isn't on the device.
 fn prefetch(world: &World, tiles: &TileSource, manifest: &WorldManifest, id: &str) -> Prefetch {
     let Some(files) = route_files(world, manifest, id) else {
-        return Prefetch { total: 0, missing: vec![], failed: Some(format!("No route {id}")), ready: true };
+        return Prefetch { manifest: None, total: 0, missing: vec![], failed: Some(format!("No route {id}")), ready: true };
     };
     let missing: Vec<(String, String)> =
         files.iter().filter_map(|p| manifest.hash(p).map(|h| (p.clone(), h.to_string()))).filter(|(p, h)| !tiles.has(p, h)).collect();
-    for (_, h) in &missing {
-        tiles.ask(h);
-    }
-    Prefetch { total: files.len(), missing, failed: None, ready: true }
+    tiles.fetch_missing(manifest, missing.iter().map(|(p, _)| p));
+    Prefetch { manifest: Some(Arc::new(manifest.clone())), total: files.len(), missing, failed: None, ready: true }
 }
 
 impl Prefetch {
@@ -209,9 +209,9 @@ impl Prefetch {
                 self.failed = Some("The server hasn't got every file this route needs".into());
             } else if !t.is_online() {
                 self.failed = Some("offline".into());
-            } else {
-                for (_, h) in &self.missing {
-                    t.ask(h);
+            } else if let Some(m) = &self.manifest {
+                for (p, _) in &self.missing {
+                    t.ask_path(m, p);
                 }
             }
         }
@@ -314,4 +314,26 @@ pub unsafe extern "C" fn ride_tiles_manifest_of(level_directory: *const c_char, 
         Ok(m) => hand_out(m.to_json()),
         Err(_) => std::ptr::null(),
     }
+}
+
+thread_local! {
+    static PACK: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The pack of a baked level's files `members` (paths, one a line, in the pack's order) into `*bytes`, valid until
+/// this thread's next call, its length returned; 0 when a member can't be read. For the mock to serve packs.
+///
+/// # Safety
+/// `level_directory` and `members` must be NUL-terminated, `bytes` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ride_tiles_pack_of(level_directory: *const c_char, members: *const c_char, bytes: *mut *const u8) -> usize {
+    let (Some(dir), Some(members), Some(out)) = (text(level_directory), text(members), unsafe { bytes.as_mut() }) else { return 0 };
+    let dir = PathBuf::from(dir);
+    let Ok(files) = members.lines().map(|p| std::fs::read(dir.join(p))).collect::<Result<Vec<_>, _>>() else { return 0 };
+    PACK.with(|pack| {
+        let mut pack = pack.borrow_mut();
+        *pack = level::packs::pack_bytes(files.iter().map(Vec::as_slice));
+        *out = pack.as_ptr();
+        pack.len()
+    })
 }

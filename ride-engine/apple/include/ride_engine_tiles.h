@@ -22,8 +22,8 @@ int64_t ride_tiles_manifest_version(void);
 /// Whether the app reaches the server; every fetch's answer sets it too.
 void ride_tiles_set_online(uint8_t online);
 uint8_t ride_tiles_is_online(void);
-/// The next file to fetch, waiting up to `timeout_ms`: {"id", "hash", "path": "api/world/tiles/<hash>"}; NULL when
-/// none came in time. Call from one thread.
+/// The next fetch, waiting up to `timeout_ms`: {"id", "hash", "path"}, the path `api/world/tiles/<hash>` for a file or
+/// `api/world/packs/<id>` for a pack; NULL when none came in time. Call from one thread.
 const char *ride_tiles_next(uint32_t timeout_ms);
 /// The answer to fetch `fetch_id`: its HTTP status and body, or status 0 when the request couldn't be made.
 void ride_tiles_respond(uint64_t fetch_id, int32_t status, const uint8_t *body, size_t length);
@@ -40,6 +40,9 @@ const char *ride_tiles_routes_on_device(void);
 /// A baked level's folder as a manifest at `version`, for the mock to serve the checkout's level; NULL when it isn't
 /// a level. Hashes every file.
 const char *ride_tiles_manifest_of(const char *level_directory, uint64_t version);
+/// The pack of a baked level's files `members` (paths, one a line, in order) into `*bytes`, valid until this thread's
+/// next call; its length, 0 when a member can't be read. For the mock.
+size_t ride_tiles_pack_of(const char *level_directory, const char *members, const uint8_t **bytes);
 
 #ifdef __cplusplus
 }

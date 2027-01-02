@@ -27,17 +27,25 @@ Status: confirmed by the maintainer, 2027-01-02
 - Every file of the level (`level.json`, `roads.json`, `routes.json`, `places.json`, `water.json`, `land_cover.bin`, `climate.bin` and each `terrain/`, `cover/`, `instances/` and `ditches/` tile) is stored once, under the SHA-256 of its bytes written as 64 lowercase hex digits. A file that didn't change between bakes keeps its hash, so it's never uploaded or downloaded again. (observed)
 - A hash names bytes, never a place: the same bytes at two paths are one object. (observed)
 
+### Packs
+
+Asked for by the maintainer to cut a cold ride's round trips (2027-01-02):
+
+- The files are also served in packs, so a cold route takes tens of requests, not thousands. There is one pack for the level-wide files and one for each 4 km block: the 4×4 level tiles (1 km each) whose `terrain/`, `cover/`, `instances/` and `ditches/` files share `floor(x / 4), floor(y / 4)`. (observed)
+- A pack's bytes are its members' bytes, concatenated in the manifest's order and gzipped. It is stored under its id, which is the SHA-256 of its members' hashes: a block whose files didn't change keeps its pack. A fixed tile makes a new pack for its block only, and the file stays fetchable on its own too. (observed)
+- The instances compress to about a quarter in gzip, so packs also carry fewer bytes than the files they hold. (observed)
+
 ### The manifest
 
-- JSON: `version` (a whole number, one higher per publish), `level` (`aeolia`), `publishedAt` (ISO time), `files` (each level path to its hash). About 3,700 entries, about 350 KB. (observed)
+- JSON: `version` (a whole number, one higher per publish), `level` (`aeolia`), `publishedAt` (ISO time), `files` (each level path to its hash) and `packs` (each pack's id to its members as `[path, length]`, in order). About 3,700 files in about 240 packs (many of the sea's blocks hold only a few small files), about 440 KB. A manifest without `packs` is read as files alone. (observed)
 - `current` names the version clients get. Every manifest ever published is kept, so any earlier one can be made current again. (observed)
 
 ### Backend
 
-- R2 bucket `zephyr-world`, bound as `WORLD`: `tiles/<hash>` for the files, `manifests/<version>.json` for each manifest, `current` for the current version's number. (observed)
+- R2 bucket `zephyr-world`, bound as `WORLD`: `tiles/<hash>` for the files, `packs/<id>` for the packs, `manifests/<version>.json` for each manifest, `current` for the current version's number. (observed)
 - `GET /api/world/manifest` answers the current manifest with an ETag of its version and `cache-control: no-cache`, so a client checks it every time but downloads it only when it changed. `GET /api/world/manifest?v=<n>` answers that version, immutable. Both are public. 404 `not_found` before anything is published. (observed)
-- `GET /api/world/tiles/<hash>` answers the file's bytes, public, `cache-control: public, max-age=31536000, immutable`, through the edge cache. There's no IP limit, since one route asks for thousands. A malformed hash is 400; an unknown one is 404. (observed)
-- **Publishing** is a script run from the repository, never a route: `npm run world:publish -w backend -- <level folder> [--local | --remote]` hashes the baked level, uploads only the files R2 doesn't hold, then writes the next manifest and makes it current. `world:rollback -- [--to <n>]` makes an earlier manifest current (the one before by default), and `world:manifests` lists them. Fixing one tile is a re-bake of that tile and a publish: only its new bytes go up, and the manifest points its path at the new hash. `--local` writes the R2 that `npm run dev:backend` serves; `--remote` writes the real bucket, and is only ever run by the maintainer. (observed)
+- `GET /api/world/tiles/<hash>` answers the file's bytes, public, `cache-control: public, max-age=31536000, immutable`, through the edge cache. There's no IP limit, since one route asks for thousands. A malformed hash is 400; an unknown one is 404. `GET /api/world/packs/<id>` answers a pack the same way. (observed)
+- **Publishing** is a script run from the repository, never a route: `npm run world:publish -w backend -- <level folder> [--local | --remote]` hashes the baked level, uploads only the files and packs R2 doesn't hold, then writes the next manifest and makes it current. `world:rollback -- [--to <n>]` makes an earlier manifest current (the one before by default), and `world:manifests` lists them. Fixing one tile is a re-bake of that tile and a publish: only its new bytes and its block's new pack go up, and the manifest points its path at the new hash. `--local` writes the R2 that `npm run dev:backend` serves; `--remote` writes the real bucket, and is only ever run by the maintainer. (observed)
 
 ### Engine
 
@@ -45,6 +53,7 @@ Status: confirmed by the maintainer, 2027-01-02
   1. the device's cache (`<cache>/tiles/<hash>`), which is filled only with bytes that hash to their name;
   2. the build's bundle (`Resources/WorldLevel/aeolia` in a Release build, or the checkout's level in Debug), read by path and used only when its bytes hash to the manifest's hash;
   3. the network: the app carries the engine's `GET /api/world/tiles/<hash>` over its own transport (as imports carry their downloads), and the engine checks the bytes against the hash before caching them.
+- **Packs or files:** a missing file is fetched in its pack when at least half of the pack's bytes aren't on the device, and on its own otherwise. So a cold device takes whole packs, and a device that already has a block takes a fixed tile alone. Each member of a pack is checked against its own hash and cached under it. A pack that can't be had (not found, or bytes that don't unpack) falls back to its files one by one. (observed)
 - **Manifests:** the app asks for the manifest at launch and when a route is picked, and hands it to the engine, which caches it (`<cache>/manifests/<version>.json` and `current`). Offline, the cached one is used. With no manifest at all (offline at first launch) a build with a bundle reads the bundle by path as before; one without can't ride Aeolia until it has been online. (observed)
 - **Pinning:** a world is built from one manifest and keeps it while it lives. A new manifest (a publish or a rollback) is what the next ride's world is built from, never the running one's. (observed)
 - **What a ride wants:** for a route, the files every tile the stream will want along it needs: the four rings round each point every 128 m of the route (`TileKey::wanted`) and level 0 ahead, each tile's files as `Baked::files_for` lists them. A free ride wants the same along its road so far and along every way on at the next junction. (observed)
@@ -57,7 +66,7 @@ Status: confirmed by the maintainer, 2027-01-02
 
 ### Web
 
-- Zephyr for web's ride fetches `/api/world/manifest` when the ride opens and each file from `/api/world/tiles/<hash>`, pinned to that manifest for the ride; the browser's HTTP cache is the device's cache. Before any manifest is published it reads the level bundled with the site, by path, as before. (observed)
+- Zephyr for web's ride fetches `/api/world/manifest` when the ride opens and each file through its pack from `/api/world/packs/<id>` (or `/api/world/tiles/<hash>` for a file in no pack), pinned to that manifest for the ride; the browser's HTTP cache is the device's cache. Before any manifest is published it reads the level bundled with the site, by path, as before. (observed)
 
 ## States
 
@@ -76,6 +85,8 @@ Status: confirmed by the maintainer, 2027-01-02
 Status: confirmed by the maintainer, 2027-01-02
 
 - [Mac] [iPhone] [Web] Given a file, when it's stored or fetched, then it's addressed by the SHA-256 of its bytes, and bytes that don't hash to the name asked for are refused and never cached. test `world_tiles.rs#a_file_is_read_by_its_hash_and_bytes_that_dont_match_are_refused`, test `worldTiles.test.ts#serves a tile by its hash with long cache headers`
+- [Mac] [iPhone] Given a file missing, when at least half of its pack's bytes aren't on the device, then its whole pack is fetched, unpacked and each member checked against its own hash; otherwise the file comes alone, and a pack that can't be had falls back to its files. test `world_tiles.rs#a_cold_device_fetches_packs_and_a_warm_one_the_fixed_file_alone`, test `world_tiles.rs#a_pack_that_cant_be_had_falls_back_to_its_files`
+- [Mac] [iPhone] [Web] Given a publish, when the level is packed, then each block's files go into one gzipped pack named by its members' hashes, and a fixed tile makes a new pack only for its block. test `worldTiles.test.ts#packs each block and repacks only the fixed tile's`
 - [Mac] [iPhone] Given the cache, the bundle and the network, when a file is read, then the cache answers first, then the bundle when its bytes match the manifest, and the network last. test `world_tiles.rs#the_cache_answers_before_the_bundle_and_the_network`
 - [Mac] [iPhone] [Web] Given the manifest, when a client asks, then the server answers the current one (or `?v=`'s), and the publish script uploads only the files R2 doesn't hold and writes the next version as current. test `worldTiles.test.ts#answers the current manifest, or an earlier one by version`, test `worldTiles.test.ts#publishes only the changed tiles and writes the next manifest`
 - [Mac] [iPhone] [Web] Given one tile fixed and re-baked, when it's published, then only that tile's bytes are uploaded and the new manifest differs from the last only at its path. test `worldTiles.test.ts#republishes a single fixed tile without touching the rest`

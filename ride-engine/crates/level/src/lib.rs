@@ -18,6 +18,7 @@ pub mod places;
 pub mod roads;
 pub mod routes;
 pub mod terrain;
+pub mod packs;
 pub mod tiles;
 
 pub use climate::ClimateFile;

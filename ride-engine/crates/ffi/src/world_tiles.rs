@@ -37,12 +37,18 @@ fn streamed(name: &str) -> (Arc<World>, Arc<TileSource>, Arc<WorldManifest>, Pat
     (world, tiles, manifest, cache)
 }
 
-/// Answers every fetch queued from the checkout's level until none comes for a moment.
+/// Answers every fetch queued from the checkout's level, files and packs, until none comes for a moment; how many.
 fn serve(tiles: &TileSource, manifest: &WorldManifest) -> usize {
     let by_hash: HashMap<&str, &str> = manifest.files.iter().map(|(p, h)| (h.as_str(), p.as_str())).collect();
+    let read = |p: &str| std::fs::read(level_dir().join(p)).unwrap();
     let mut served = 0;
     while let Some(r) = tiles.next(Duration::from_millis(200)) {
-        let bytes = std::fs::read(level_dir().join(by_hash[r.hash.as_str()])).unwrap();
+        let bytes = if r.pack {
+            let members: Vec<Vec<u8>> = manifest.packs[&r.hash].iter().map(|(p, _)| read(p)).collect();
+            level::packs::pack_bytes(members.iter().map(Vec::as_slice))
+        } else {
+            read(by_hash[r.hash.as_str()])
+        };
         tiles.respond(r.id, 200, &bytes);
         served += 1;
     }
@@ -72,8 +78,9 @@ fn a_routes_prefetch_fetches_what_it_wants_and_says_when_its_in() {
     let mut job = prefetch(&world, &tiles, &manifest, &id);
     assert!(job.total > 100 && !job.missing.is_empty() && !job.done());
     let wanted = job.missing.len();
-    // The app carries the fetches; once they're in, the job is done and the route is on the device.
-    assert_eq!(serve(&tiles, &manifest), wanted);
+    // The app carries the fetches, in packs; once they're in, the job is done and the route is on the device.
+    let requests = serve(&tiles, &manifest);
+    assert!(requests > 0 && requests * 10 < wanted, "{requests} requests for {wanted} files");
     job.poll(&tiles);
     assert!(job.done(), "{:?} still missing", job.missing.len());
     assert!(routes_on_device(&world, &tiles, &manifest).contains(&id));

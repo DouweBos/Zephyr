@@ -1,6 +1,7 @@
 //! World tiles (spec/composites/world-tiles.md): files by hash through a manifest, from the cache, the bundle or the
 //! network, and the manifest the server makes current.
 
+use level::packs::{pack_bytes, pack_group, packs_of};
 use level::{sha256_hex, LevelStore, TileSource, TileStore, WorldManifest};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -16,7 +17,7 @@ fn scratch(name: &str) -> PathBuf {
 
 fn manifest(version: u64, files: &[(&str, &[u8])]) -> WorldManifest {
     let files: BTreeMap<String, String> = files.iter().map(|(p, b)| (p.to_string(), sha256_hex(b))).collect();
-    WorldManifest { version, level: "aeolia".into(), published_at: "2027-01-02T10:00:00Z".into(), files }
+    WorldManifest::new(version, "aeolia", "2027-01-02T10:00:00Z", files, BTreeMap::new())
 }
 
 #[test]
@@ -119,6 +120,99 @@ fn a_levels_folder_is_a_manifest_as_the_publish_script_writes_it() {
     std::fs::write(dir.join(".DS_Store"), b"x").unwrap();
     let m = WorldManifest::of_dir(&dir, 1, "now").unwrap();
     assert_eq!(m.files.keys().collect::<Vec<_>>(), ["level.json", "terrain/0_0.bin"]);
+    assert_eq!(m.pack_of("terrain/0_0.bin").map(|id| m.packs[id].clone()), Some(vec![("terrain/0_0.bin".to_string(), 6)]));
+    assert!(m.pack_of("level.json").is_some());
     assert_eq!(WorldManifest::parse(&m.to_json()).unwrap(), m);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A packed manifest of `files`, as the publish script writes one.
+fn packed(version: u64, files: &[(&str, &[u8])]) -> WorldManifest {
+    let sized = files.iter().map(|(p, b)| (p.to_string(), (sha256_hex(b), b.len() as u64))).collect();
+    let packs = packs_of(&sized);
+    WorldManifest::new(version, "aeolia", "now", sized.into_iter().map(|(p, (h, _))| (p, h)).collect(), packs)
+}
+
+/// The server: a file by hash, or a pack by id, from `files`.
+fn serve(m: &WorldManifest, files: &[(&str, &[u8])], request: &level::FetchRequest) -> Vec<u8> {
+    let bytes = |p: &str| files.iter().find(|f| f.0 == p).unwrap().1;
+    if request.pack {
+        pack_bytes(m.packs[&request.hash].iter().map(|(p, _)| bytes(p)))
+    } else {
+        bytes(m.files.iter().find(|f| *f.1 == request.hash).unwrap().0).to_vec()
+    }
+}
+
+#[test]
+fn a_cold_device_fetches_packs_and_a_warm_one_the_fixed_file_alone() {
+    assert_eq!(pack_group("terrain/-1_7.bin"), "-1_1");
+    assert_eq!(pack_group("instances/3_-4.jsonl"), "0_-1");
+    assert_eq!(pack_group("roads.json"), "level");
+    let cache = scratch("packs");
+    let source = TileSource::new(Some(cache.clone()), None);
+    source.set_online(true);
+    let v1: Vec<(&str, &[u8])> = vec![("level.json", b"{}"), ("terrain/0_0.bin", b"ground 0"), ("cover/0_0.bin", b"cover 0"), ("terrain/1_3.bin", b"ground 1"), ("terrain/4_0.bin", b"far")];
+    let m1 = packed(1, &v1);
+    assert_eq!(m1.packs.len(), 3, "the level, block 0_0 and block 1_0");
+    let wanted: Vec<String> = ["level.json", "terrain/0_0.bin", "cover/0_0.bin", "terrain/1_3.bin"].map(String::from).to_vec();
+    assert_eq!(source.fetch_missing(&m1, &wanted).len(), 4);
+    let mut asked = vec![];
+    while let Some(r) = source.next(Duration::ZERO) {
+        asked.push(r.path());
+        source.respond(r.id, 200, &serve(&m1, &v1, &r));
+    }
+    assert_eq!(asked.len(), 2, "two packs for four files: {asked:?}");
+    assert!(asked.iter().all(|p| p.starts_with("api/world/packs/")));
+    assert!(source.missing(&m1, &wanted).is_empty());
+    assert!(source.missing(&m1, &["terrain/4_0.bin".to_string()]).len() == 1, "a block nobody wanted isn't fetched");
+    // One tile fixed: its block's pack is new, but the device has most of it, so the file comes alone.
+    let v2: Vec<(&str, &[u8])> = vec![("level.json", b"{}"), ("terrain/0_0.bin", b"fixed ground 0"), ("cover/0_0.bin", b"cover 0"), ("terrain/1_3.bin", b"ground 1"), ("terrain/4_0.bin", b"far")];
+    let m2 = packed(2, &v2);
+    assert_ne!(m2.pack_of("terrain/0_0.bin"), m1.pack_of("terrain/0_0.bin"));
+    assert_eq!(m2.pack_of("level.json"), m1.pack_of("level.json"), "an unchanged pack keeps its id");
+    let fixed = "terrain/0_0.bin".to_string();
+    source.fetch_missing(&m2, [&fixed]);
+    let r = source.next(Duration::ZERO).unwrap();
+    assert_eq!(r.path(), format!("api/world/tiles/{}", sha256_hex(b"fixed ground 0")));
+    source.respond(r.id, 200, &serve(&m2, &v2, &r));
+    assert!(source.next(Duration::ZERO).is_none());
+    let _ = std::fs::remove_dir_all(cache);
+}
+
+#[test]
+fn a_pack_that_cant_be_had_falls_back_to_its_files() {
+    let source = Arc::new(TileSource::new(None, None));
+    source.set_online(true);
+    let files: Vec<(&str, &[u8])> = vec![("terrain/0_0.bin", b"ground"), ("cover/0_0.bin", b"cover")];
+    let m = Arc::new(packed(1, &files));
+    let store = TileStore { wait: Duration::from_secs(5), ..TileStore::new(source.clone(), m.clone()) };
+    let reader = std::thread::spawn({
+        let store = store.clone();
+        move || store.read("terrain/0_0.bin")
+    });
+    let pack = source.next(Duration::from_secs(5)).unwrap();
+    assert!(pack.pack);
+    // Bytes that don't unpack: each member is asked for alone, and the reader still gets its file.
+    source.respond(pack.id, 200, b"not gzip");
+    let mut singles = vec![];
+    while let Some(r) = source.next(Duration::from_millis(200)) {
+        assert!(!r.pack);
+        singles.push(r.hash.clone());
+        source.respond(r.id, 200, &serve(&m, &files, &r));
+    }
+    singles.sort();
+    let mut want = vec![sha256_hex(b"ground"), sha256_hex(b"cover")];
+    want.sort();
+    assert_eq!(singles, want);
+    assert_eq!(reader.join().unwrap().as_deref(), Some(&b"ground"[..]));
+    // A pack whose one member is wrong keeps the rest.
+    let source = TileSource::new(None, None);
+    source.set_online(true);
+    source.fetch_missing(&m, &["terrain/0_0.bin".to_string(), "cover/0_0.bin".to_string()]);
+    let pack = source.next(Duration::ZERO).unwrap();
+    // Members in path order: cover, then terrain.
+    source.respond(pack.id, 200, &pack_bytes([&b"COVER"[..], &b"ground"[..]]));
+    assert_eq!(source.missing(&m, &["terrain/0_0.bin".to_string()]), Vec::<String>::new());
+    let again = source.next(Duration::ZERO).unwrap();
+    assert_eq!((again.pack, again.hash.as_str()), (false, sha256_hex(b"cover").as_str()));
 }
