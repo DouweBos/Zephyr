@@ -93,13 +93,25 @@ nonisolated enum EngineTiles {
         return URLSession(configuration: config)
     }()
 
+    #if DEBUG
+    /// Tests: the mock's tiles fail as offline, leaving the rest of the mock (which other suites use meanwhile) online.
+    static let tilesOfflineForTests = Mutex(false)
+    #endif
+
+    private static var mockTilesOffline: Bool {
+        #if DEBUG
+        if tilesOfflineForTests.withLock({ $0 }) { return true }
+        #endif
+        return UserDefaults.standard.bool(forKey: "ZephyrMockOffline")
+    }
+
     /// One GET, answered through a callback on a queue of its own: never Swift's cooperative pool, whose threads the
     /// engine's build threads may be waiting on for these very files. Nil status when it couldn't be made.
     private static func get(_ path: String, etag: String? = nil, _ done: @escaping @Sendable (Data, Int?, String?) -> Void) {
         var request = URLRequest(url: baseURL.appendingPathComponent(path))
         if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         if mocked && worldServer == nil {
-            guard !UserDefaults.standard.bool(forKey: "ZephyrMockOffline"), let (data, response) = MockWorldTiles.shared.answer(request) else {
+            guard !mockTilesOffline, let (data, response) = MockWorldTiles.shared.answer(request) else {
                 return done(Data(), nil, nil)
             }
             return done(data, response.statusCode, response.value(forHTTPHeaderField: "ETag"))

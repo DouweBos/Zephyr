@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import RideEngineC
+import Synchronization
 import Testing
 import ZephyrKit
 @testable import Zephyr
@@ -98,9 +99,9 @@ struct WorldTilesTests {
     @Test func offlineTheRidersFreeRideSaysItTurnsRound() async throws {
         let cache = scratch("free-session")
         await streamFromNothing(cache)
-        UserDefaults.standard.set(true, forKey: "ZephyrMockOffline")
+        EngineTiles.tilesOfflineForTests.withLock { $0 = true }
         ride_tiles_set_online(0)
-        defer { UserDefaults.standard.removeObject(forKey: "ZephyrMockOffline") }
+        defer { EngineTiles.tilesOfflineForTests.withLock { $0 = false } }
         let app = AppSession.mock()
         let trainer = try #require(app.trainer as? MockTrainer)
         app.startZephyrRide(route: AppSession.freeRideStart.route)
@@ -122,12 +123,12 @@ struct WorldTilesTests {
         let cache = scratch("free")
         await streamFromNothing(cache)
         // Offline for these lines only (the mock's fetches fail), with nothing of the island on the device.
-        UserDefaults.standard.set(true, forKey: "ZephyrMockOffline")
+        EngineTiles.tilesOfflineForTests.withLock { $0 = true }
         ride_tiles_set_online(0)
         let ride = try #require(EngineFreeRide())
         let first = try #require(ride.traversals.first)
         let extended = ride.extendIfNeeded(at: ride.route.lengthM - 100)
-        UserDefaults.standard.removeObject(forKey: "ZephyrMockOffline")
+        EngineTiles.tilesOfflineForTests.withLock { $0 = false }
         ride_tiles_set_online(1)
         #expect(extended)
         #expect(ride.warning == "Turning round: the road ahead isn't on this device yet. Connect to ride on.")
