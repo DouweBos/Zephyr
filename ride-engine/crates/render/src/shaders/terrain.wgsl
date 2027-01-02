@@ -39,7 +39,7 @@ const PASTURE_TROUGH = vec2<f32>(52.0, 14.0);
 
 // The ground repainted in a climate's palette: its greens take the climate's grass (and dry grass in drifts) at their
 // own lightness, bare soil opens between them by its aridity, rock and sand take its colours; snow stays snow.
-fn climate_ground(color: vec3<f32>, p: vec2<f32>, px: f32, uv: vec2<f32>, rockiness: f32, snow: f32, beach: f32) -> vec3<f32> {
+fn climate_ground(color: vec3<f32>, p: vec2<f32>, px: f32, slope: f32, uv: vec2<f32>, rockiness: f32, snow: f32, beach: f32) -> vec3<f32> {
     let grass = textureSampleLevel(climate, linear_clamp, uv, 0, 0.0).rgb;
     let dry = textureSampleLevel(climate, linear_clamp, uv, 1, 0.0);
     let soil = textureSampleLevel(climate, linear_clamp, uv, 2, 0.0).rgb;
@@ -50,15 +50,20 @@ fn climate_ground(color: vec3<f32>, p: vec2<f32>, px: f32, uv: vec2<f32>, rockin
     let lightness = clamp(sqrt(luma(color) / luma(MEADOW)), 0.5, 1.3);
     var veg = grass * lightness;
     veg = mix(veg, dry.rgb * mix(0.8, 1.05, smoothstep(0.2, 0.8, lightness)), smoothstep(0.5, 0.75, fbm(p * 0.015 + 4.2)) * (0.35 + 0.5 * dry.a));
-    // Bare ground in patches a few metres to tens across, more of it the drier the climate.
     // Dry grass grows in streaky tussocks with shadow between, and stones lie in it, so it never reads as flat sand.
     let tussock = noise(p * vec2<f32>(1.1, 2.3) + 3.1) * 0.6 + noise(p * vec2<f32>(0.4, 0.9) + 8.0) * 0.4;
     veg *= mix(1.0, mix(0.6, 1.1, tussock), clamp(dry.a * 2.2, 0.0, 1.0) * mix(0.35, 1.0, fade(px, 1.1)));
     let stones = smoothstep(0.78, 0.88, noise(p * 0.5 + 7.0) * 0.7 + noise(p * 1.9) * 0.3) * smoothstep(0.1, 0.4, dry.a) * fade(px, 0.5);
     veg = mix(veg, rock * (0.75 + 0.35 * noise(p * 3.1)), stones * 0.85);
-    let patches = fbm(p * 0.03 + 1.7) * 0.7 + noise(p * 0.21) * 0.3;
-    let bare = smoothstep(1.0 - dry.a - 0.08, 1.0 - dry.a + 0.08, patches) * step(0.001, dry.a);
-    veg = mix(veg, soil * (0.82 + 0.3 * noise(p * 0.11)), bare);
+    // Bare ground showing through in fine patches, more of it the drier the climate and the steeper the ground: red
+    // earth on the flatter ground, grey rock on the steeper, speckled with grass so it never reads as painted blobs.
+    let patches = fbm(p * 0.03 + 1.7) * 0.14 + noise(p * 0.09 + 4.0) * 0.3 + noise(p * 0.33 + 2.2) * 0.4 * mix(0.5, 1.0, fade(px, 0.33))
+        + noise(p * 1.1 + 0.7) * 0.2 * fade(px, 1.1) + smoothstep(0.03, 0.3, slope) * 0.4 + 0.11;
+    let bare = smoothstep(1.0 - dry.a - 0.04, 1.0 - dry.a + 0.04, patches) * step(0.001, dry.a)
+        * mix(1.0, mix(0.45, 1.0, noise(p * 0.9 + 6.0)), fade(px, 0.9)) * mix(0.6, 1.0, fade(px, 0.33));
+    let earth_bare = soil * (0.82 + 0.3 * noise(p * 0.11));
+    let rock_bare = rock * (0.78 + 0.3 * noise(p * 0.6 + 1.3));
+    veg = mix(veg, mix(earth_bare, rock_bare, smoothstep(0.1, 0.32, slope + (noise(p * 0.05) - 0.5) * 0.1)), bare);
     // The biome's own bare earth (vineyard soil, ploughed fields) stays earth, in the climate's soil at its lightness.
     let earth = mix(color, soil * clamp(luma(color) / max(luma(soil), 0.02), 0.6, 1.2), 0.7);
     let green = smoothstep(-0.01, 0.05, color.g - max(color.r, color.b));
@@ -364,7 +369,7 @@ fn fs_terrain(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut 
         * (1.0 - beach) * (1.0 - rockiness) * (1.0 - snow_cover) * (1.0 - dunes * 0.65);
     color = mix(color, VERGE_GREEN, kept);
     if (clim_share > 0.0) {
-        color = mix(color, climate_ground(color, p, px, lc_uv, rockiness, snow_cover, beach), clim_share);
+        color = mix(color, climate_ground(color, p, px, slope, lc_uv, rockiness, snow_cover, beach), clim_share);
     }
     // Painted turf wherever it's green, brushwork elsewhere; flowers by land.
     let green = smoothstep(0.02, 0.16, (color.g - max(color.r, color.b)) / max(color.g, 1e-4));
