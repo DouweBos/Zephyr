@@ -312,7 +312,11 @@ fn sunlight(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, world: vec3<f32>, 
     if (riders_cast) {
         shadow = min(shadow, rider_shadow(world, n));
     }
-    let bore = tunnel_light(world, n, view, roughness);
+    // Foliage, grass and birds (crowns) never stand in a bore: their shaders, given the kind as a constant, drop it.
+    var bore = Bore(1.0, 1.0, vec3<f32>(0.0), vec3<f32>(0.0));
+    if (kind != 2u) {
+        bore = tunnel_light(world, n, view, roughness);
+    }
     tunnel_sky = bore.sky;
     shadow *= bore.sun;
     let attenuation = shadow;
