@@ -34,6 +34,8 @@ pub enum Kind {
     Left,
     /// A thumbs-up from `rider`, which a key or click gives back; or one given (no rider).
     ThumbsUp,
+    /// A free ride turning round offline at the edge of the ground on the device (spec/composites/world-tiles.md).
+    TurnRound,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -64,7 +66,7 @@ impl Announcement {
     }
 
     fn is_race(&self) -> bool {
-        !matches!(self.kind, Kind::LevelUp | Kind::Badge | Kind::ThumbsUp)
+        !matches!(self.kind, Kind::LevelUp | Kind::Badge | Kind::ThumbsUp | Kind::TurnRound)
     }
 }
 

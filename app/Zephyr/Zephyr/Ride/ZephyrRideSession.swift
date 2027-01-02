@@ -325,6 +325,7 @@ final class ZephyrRideSession {
         freeRide = ride
         route = ride.route
         command(["do": "route", "route": ride.routeJSON])
+        if let warning = ride.warning { post(RideAnnouncement(kind: .turnRound, message: warning)) }
     }
 
     /// Which way to go at the next junction; the road ahead is fixed once it's within sight.

@@ -116,7 +116,9 @@ extension AppSession {
             RouteTableRow(route: route, world: world, minutes: Int(physics.estimatedSeconds(for: route, power: power) / 60),
                           done: routeBadge(for: route.id)?.isEarned ?? false)
         }
-        return EngineRoutes.aeolia.map { row($0, .aeolia) } + EngineRoutes.classics.map { row($0, .classicClimbs) }
+        // Offline, only routes whose world tiles are on the device.
+        let offered = EngineTiles.status.isOffered
+        return EngineRoutes.aeolia.filter(offered).map { row($0, .aeolia) } + EngineRoutes.classics.filter(offered).map { row($0, .classicClimbs) }
             + importedRoutes.routes.map { row($0, .yourRoutes) }
     }
 }

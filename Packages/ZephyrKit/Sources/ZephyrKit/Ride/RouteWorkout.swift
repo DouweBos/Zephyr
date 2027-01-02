@@ -88,7 +88,7 @@ nonisolated public struct RouteWorkout: Hashable, Sendable {
 
   /// The route and start that fit the workout best (see `suggestions`).
   public static func best(for template: WorkoutTemplate, ftp: Double, physics: RidePhysics,
-                          routes: [Route] = RouteBook.rideable) -> RouteWorkout? {
+                          routes: [Route] = RouteBook.offered) -> RouteWorkout? {
     suggestions(for: template, ftp: ftp, physics: physics, routes: routes, limit: 1).first?.workout
   }
 

@@ -42,6 +42,8 @@ final class EngineFreeRide {
     /// The junction coming up, and the first 600 m of the road the chosen turn takes past it.
     private(set) var nextJunction: Junction?
     private(set) var turnRoad: [RoadSample] = []
+    /// Said while the ride turns round offline at the edge of the ground on the device.
+    private(set) var warning: String?
     /// The turn at the next junction; changeable until the rider is within sight of it.
     var turn: Turn = .straight {
         didSet {
@@ -98,6 +100,7 @@ final class EngineFreeRide {
                                                  y: j["y"] as? Double ?? 0, elevationM: j["elevationM"] as? Double ?? 0) }
         }
         turnRoad = (s["turnRoad"] as? [[Double]] ?? []).filter { $0.count == 3 }.map { RoadSample(x: $0[0], y: $0[1], elevationM: $0[2]) }
+        warning = s["warning"] as? String
     }
 
     /// Where the road ahead ends, so the HUD can count down to the junction.
@@ -107,6 +110,7 @@ final class EngineFreeRide {
     func extendIfNeeded(at distanceM: Double) -> Bool {
         guard ride_free_ride_extend(handle, distanceM) == 1, let road = Self.road(handle) else { return false }
         (route, routeJSON) = road
+        // Setting the turn reads the status again: the road so far and any warning.
         turn = .straight
         return true
     }

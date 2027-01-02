@@ -30,7 +30,7 @@ struct RideAnnouncementToast: View {
         switch announcement.kind {
         case .kom: .negative
         case .sprint: .positive
-        case .attack, .breakaway, .caught, .levelUp, .badge, .joined, .left, .thumbsUp: nil
+        case .attack, .breakaway, .caught, .levelUp, .badge, .joined, .left, .thumbsUp, .turnRound: nil
         }
     }
 }
@@ -56,6 +56,7 @@ struct RideAnnouncementToast: View {
         RideAnnouncementToast(announcement: .init(kind: .thumbsUp, message: "Thumbs-up to Lena Ostrow"))
         RideAnnouncementToast(announcement: .init(kind: .joined, message: "Kenji Morita joins Marit Dahl's group"))
         RideAnnouncementToast(announcement: .init(kind: .left, message: "Ines Duarte drops off Marit Dahl's group"))
+        RideAnnouncementToast(announcement: .init(kind: .turnRound, message: "Turning round: the road ahead isn't on this device yet. Connect to ride on."))
     }
     .padding()
     .background(Theme.World.sky)

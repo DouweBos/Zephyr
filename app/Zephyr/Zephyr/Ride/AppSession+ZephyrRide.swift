@@ -67,16 +67,21 @@ extension AppSession {
         startZephyrRide(route: best.route, workout: best, template: template, session: session)
     }
 
-    /// Returns once the route is ready for the engine, measured off the main thread while Zephyr Ride shows the
-    /// loading card; false if the rider closed the card meanwhile.
+    /// Returns once the route is ready for the engine, measured off the main thread and its world tiles fetched,
+    /// silently, while Zephyr Ride shows the loading card; false if the rider closed the card meanwhile or the tiles
+    /// couldn't come (offline).
     func readyToRide(_ route: Route, title: String? = nil) async -> Bool {
-        guard !EngineRoutes.isRideReady(route) else { return true }
+        let fetches = EngineTiles.mayNeedFetch(route)
+        guard !EngineRoutes.isRideReady(route) || fetches else { return true }
         let id = UUID()
         zephyrRideStarting = ZephyrRideStart(id: id, title: title ?? route.name)
         select(.zephyrRide)
-        await EngineRoutes.prepareRide(route)
+        async let measured: Void = EngineRoutes.prepareRide(route)
+        let fetched = fetches ? await EngineTiles.fetch(route) : true
+        await measured
         guard let starting = zephyrRideStarting, starting.id == id else { return false }
         zephyrRideStarting = nil
+        guard fetched else { return false }
         startsZephyrRideWhenReady = starting.armed
         return true
     }

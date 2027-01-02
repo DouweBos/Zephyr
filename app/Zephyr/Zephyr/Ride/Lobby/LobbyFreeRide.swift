@@ -33,11 +33,11 @@ struct LobbyFreeRide: View {
                 LobbyRouteTable(model: model, filter: filter)
             } else {
                 LazyVGrid(columns: columns, spacing: Theme.Spacing.md) {
-                    ForEach(EngineRoutes.aeolia.filter(filter.matches)) { route in
+                    ForEach(EngineRoutes.aeolia.filter { filter.matches($0) && EngineTiles.status.isOffered($0) }) { route in
                         LobbyRouteCard(route: route, selected: model.isSelected(.route(route))) { model.select(.route(route)) }
                     }
                 }
-                if EngineRoutes.classics.contains(where: filter.matches) { classicClimbs }
+                if EngineRoutes.classics.contains(where: { filter.matches($0) && EngineTiles.status.isOffered($0) }) { classicClimbs }
                 if filter == .all || app.importedRoutes.routes.contains(where: filter.matches) {
                     ImportedRoutesSection(filter: filter, columns: columns)
                 }
@@ -47,7 +47,7 @@ struct LobbyFreeRide: View {
 
     /// The real climbs on their islands in the server's order, each reached through its gate on Summit Isle.
     private var classicClimbs: some View {
-        let classics = EngineRoutes.classics.filter(filter.matches)
+        let classics = EngineRoutes.classics.filter { filter.matches($0) && EngineTiles.status.isOffered($0) }
         let listed = app.worldClimbs.climbs.compactMap { climb in classics.first { $0.id == climb.routeID }.map { (climb, $0) } }
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Classic climbs").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)

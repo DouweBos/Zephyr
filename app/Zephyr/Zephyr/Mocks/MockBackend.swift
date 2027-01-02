@@ -170,6 +170,8 @@ nonisolated struct MockBackendTransport: HTTPTransport {
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         if await LaunchOptions.mockOffline { throw URLError(.notConnectedToInternet) }
+        // The world's tiles are the checkout's level, served without the JavaScript backend.
+        if let tiles = MockWorldTiles.shared.answer(request) { return tiles }
         guard let url = request.url else { throw APIError.badResponse }
         let (status, data) = try await backend.requestAsync(backend: id, method: request.httpMethod ?? "GET", path: Self.path(url),
                                                             body: request.httpBody, userID: userID, now: .now)

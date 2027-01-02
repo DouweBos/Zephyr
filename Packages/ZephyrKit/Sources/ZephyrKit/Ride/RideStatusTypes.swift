@@ -352,7 +352,7 @@ nonisolated public struct RaceWatchStatus: Hashable, Sendable, Codable {
 /// A line about the race round you in a free ride (a rider attacking, the breakaway going or being caught, a sprint
 /// starting, a KOM line coming up), or about the rider's progress in any ride (a new level, a badge).
 nonisolated public struct RideAnnouncement: Hashable, Sendable {
-  public enum Kind: String, Hashable, Sendable { case attack, breakaway, caught, sprint, kom, levelUp, badge, joined, left, thumbsUp }
+  public enum Kind: String, Hashable, Sendable { case attack, breakaway, caught, sprint, kom, levelUp, badge, joined, left, thumbsUp, turnRound }
 
   public let kind: Kind
   public let message: String
@@ -391,6 +391,7 @@ nonisolated public struct RideAnnouncement: Hashable, Sendable {
     case .joined: "person.badge.plus"
     case .left: "person.badge.minus"
     case .thumbsUp: "hand.thumbsup.fill"
+    case .turnRound: "arrow.uturn.backward"
     }
   }
 }

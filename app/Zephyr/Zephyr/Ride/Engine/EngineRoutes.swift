@@ -14,7 +14,10 @@ nonisolated enum EngineRoutes {
     private static let log = Logger(subsystem: "dev.houwert.zephyr", category: "EngineRoutes")
     private static let designLoaded = Mutex(false)
 
-    private static let installed: Void = RouteBook.install { load() }
+    private static let installed: Void = {
+        RouteBook.install { load() }
+        RouteBook.installOffered { EngineTiles.isOffered($0) }
+    }()
 
     /// Makes RouteBook read the engine's library; the routes are built the first time they're asked for.
     static func install() { _ = installed }
@@ -23,6 +26,8 @@ nonisolated enum EngineRoutes {
     static var aeolia: [Route] { install(); return RouteBook.aeolia }
     static var classics: [Route] { install(); return RouteBook.classics }
     static var rideable: [Route] { install(); return RouteBook.rideable }
+    /// The routes that can be ridden now: offline, only those whose world tiles are on the device.
+    static var offered: [Route] { install(); return RouteBook.offered }
     static func route(id: String) -> Route? { install(); return RouteBook.route(id: id) }
 
     /// Points the engine at ZephyrKit's design and climbs (ZEPHYR_AEOLIA_DESIGN's file, if set), once, and at the
@@ -35,10 +40,17 @@ nonisolated enum EngineRoutes {
             guard loaded else { return false }
             if UserDefaults.standard.bool(forKey: "ZephyrDesignWorld") {
                 log.info("The world draws from the design: -ZephyrDesignWorld")
-            } else if let level = levelDirectory {
+                return true
+            }
+            let level = levelDirectory
+            // The level streams by hash once the server has a manifest; the bundle answers until then and after.
+            if ProcessInfo.processInfo.environment["ZEPHYR_AEOLIA_DESIGN"] == nil {
+                EngineTiles.configure(bundle: level)
+            }
+            if let level, EngineTiles.usesBundle {
                 let set = ride_engine_load_level(level.path) == 0
                 log.info("Baked level \(set ? "loaded" : "not loaded", privacy: .public) from \(level.path, privacy: .public)")
-            } else {
+            } else if !EngineTiles.isStreaming {
                 log.info("No baked level: the world draws from the design")
             }
             return true

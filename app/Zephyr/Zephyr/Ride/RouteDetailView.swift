@@ -58,7 +58,7 @@ struct RouteDetailView: View {
             if workout != nil {
                 ToolbarItem {
                     Menu {
-                        ForEach(EngineRoutes.rideable) { option in
+                        ForEach(EngineRoutes.offered) { option in
                             Button(option.name) { Task { await match(on: [option]) } }
                         }
                     } label: {
@@ -74,7 +74,7 @@ struct RouteDetailView: View {
             }
         }
         .task {
-            if workout != nil, matched == nil { await match(on: EngineRoutes.rideable) }
+            if workout != nil, matched == nil { await match(on: EngineRoutes.offered) }
         }
         .task(id: route?.id) { EngineRoutes.prewarm(route) }
     }

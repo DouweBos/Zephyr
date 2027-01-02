@@ -6,6 +6,13 @@ import Synchronization
 nonisolated public enum RouteBook {
   private static let state = Mutex<(load: (@Sendable () -> [Route])?, routes: [Route]?)>((nil, nil))
   private static let imported = Mutex<[Route]>([])
+  private static let offeredRule = Mutex<(@Sendable (String) -> Bool)?>(nil)
+
+  /// Which library routes can be ridden now: offline, only those whose world tiles are on the device
+  /// (spec/composites/world-tiles.md). Every route until one is installed.
+  public static func installOffered(_ isOffered: @escaping @Sendable (String) -> Bool) {
+    offeredRule.withLock { $0 = isOffered }
+  }
 
   /// Where the library comes from; read the first time it's asked for, again after the next install.
   public static func install(_ load: @escaping @Sendable () -> [Route]) {
@@ -34,6 +41,12 @@ nonisolated public enum RouteBook {
 
   /// Every route there is to ride: the library's and the imported routes.
   public static var rideable: [Route] { all + imported.withLock { $0 } }
+
+  /// The routes that can be ridden now: the library's the offered rule lets through, and every imported one.
+  public static var offered: [Route] {
+    let isOffered = offeredRule.withLock { $0 }
+    return (isOffered.map { rule in all.filter { rule($0.id) } } ?? all) + imported.withLock { $0 }
+  }
 
   public static func route(id: String) -> Route? { all.first { $0.id == id } ?? imported.withLock { $0 }.first { $0.id == id } }
 }
