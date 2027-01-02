@@ -7,6 +7,7 @@ The rules a map pass is judged against: read before drawing, and check each rend
 - **Redraw, don't bolt on.** Until the maintainer says the map is frozen, a pass may reshape the whole outline, move regions and retire routes, segments and places. Adding a new rectangular block or peninsula to today's island is the wrong answer (decided 2027-01-02).
 - **Ask how far a pass may go** before starting one, and say what the pass will and won't move.
 - **Work on a copy** (`--design`/`ZEPHYR_ISLAND_DESIGN` under the worktrees folder), never the shipped design, until the pass is agreed.
+- **Iterate fast.** Shape with the [map tools](../spec/composites/island-editor.md#map-tools) rather than point by point, edit with `--quick` (no validation, a fifth of a second) and look with `render fast=true` (about a second); validate and render in full before showing.
 - **Judge your own render first.** Before showing a map, go through the checklist at the end and fix what fails; list what still fails and why.
 - **Size is free.** Area isn't a constraint; the engine streams versioned tiles (decided 2027-01-01). Don't shrink or fold real places to save space.
 - **After release** the map grows without breaking existing routes and segments; that rule isn't in force yet.
@@ -59,6 +60,8 @@ The rules a map pass is judged against: read before drawing, and check each rend
 - **Show the whole island and zooms at every former seam** and at each real piece.
 
 ## Checklist before showing a map
+
+`zephyr-island lint` checks 2, 7 and the spacing, buffer, gravel and lagoon rules as code (exit 3 on errors, each finding with a fix); `set-lock … real=<window>` exempts a real piece. The rest needs eyes on the render.
 
 1. Would someone take the outline for a real island? Any slab, box or arm?
 2. Any straight coast or region edge over 1 km that isn't a real dyke, canal or quay? Any region that's a smooth blob or an even band? Any ribbon of land?
