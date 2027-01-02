@@ -11,7 +11,7 @@ use crate::mesh::{part_paint, GpuMesh, Material};
 use crate::scene::Model;
 
 /// The app's `SceneryKind` by raw value (the meshes crate's `SceneryKind` order).
-const KINDS: [&str; 72] = [
+const KINDS: [&str; 78] = [
     "broadleaf", "shrub", "conifer", "poplar", "rock", "house", "windmill", "lighthouse", "lampPost", "stoneWall", "railing",
     "kmMarker", "hairpinSign", "summitTower", "pier", "deck", "pylon", "cable", "belfry", "chapel", "beacon", "fort", "refuge",
     "marketHall", "sprintBanner", "climbBanner", "boat", "farHouse", "segmentBoard", "startLine", "finishLine", "quay", "parapet",
@@ -20,6 +20,7 @@ const KINDS: [&str; 72] = [
     "kerbStone", "gatewayPost", "bollard", "nameSign", "portal", "portalVeil", "lockWall", "lockGate", "lockHouse",
     "farmCourt", "villageChurch", "waysideCross", "castleRuin", "marlCave",
     "tunnelPortal", "tunnelLining", "tunnelLamp",
+    "fieldGate", "cattleGrid", "ford", "trailSign", "fireBarrier", "cairn",
 ];
 /// The parked cars, camper and bikes the renderer sets behind the crowds (`setpieces`): no level places them, so their
 /// raw value stays clear of the app's kinds.
@@ -154,6 +155,8 @@ fn mapped(kind: u8, variant: u8, name: &str) -> ([u8; 4], Material) {
         "brick" => part_paint(kind, variant, "roof"),
         "timber" => part_paint(kind, variant, "trunk"),
         "thatch" => ([199, 184, 158, 255], Material::Bark),
+        // A ford's sheet over its stones: drawn as still water (uvs (0, 0): no flow, no shoaling).
+        "water" => ([200, 255, 255, 255], Material::Water),
         // Heuvelland's cream marl (never limewashed), tarred vakwerk oak, and slate (clay's palette 2; Limburg's is
         // grey-blue, its pantiles orange or red village by village).
         "marl" => plaster([1.0, 0.97, 0.86]),
