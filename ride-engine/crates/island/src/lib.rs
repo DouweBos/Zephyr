@@ -30,6 +30,7 @@ pub mod map_import;
 mod map_relief;
 mod map_ria;
 mod map_fjord;
+mod map_fjord_arms;
 mod map_badlands;
 mod map_badlands_geo;
 mod map_clear;

@@ -5,6 +5,7 @@ use crate::edit::R;
 use crate::json::Json;
 use crate::lookup::{append, list};
 use crate::map_apply::{coast_path, coast_rows, ends, int, num, splice};
+use crate::map_fjord_arms::{draw, place, Arm, Course};
 use crate::map_roughen::{anchored, fractal, hash, row, self_crossing};
 
 /// A seeded number in 0..1.
@@ -142,40 +143,6 @@ impl Line {
     }
 }
 
-struct Arm {
-    s: f64,
-    side: f64,
-    length: f64,
-    width: f64,
-}
-
-/// An arm from the shore: out along one bank, round a rounded end and back along the other, the first bank on the
-/// `first` side, each bank flaring out to meet the main shore at `joins`; its centre line, for the basin and walls.
-#[allow(clippy::too_many_arguments)]
-fn arm(base: V, dir: V, length: f64, width: f64, first: V, head: V, joins: (V, V), seed: i64, n: i64) -> (Vec<V>, Vec<V>) {
-    let side = perp(dir);
-    let sign = if dot(side, first) >= 0.0 { 1.0 } else { -1.0 };
-    let steps = ((length / 0.1).ceil() as usize).max(6);
-    // It curves one way as it runs, more toward its end, and tapers to a third of its width.
-    let curve = 0.45 + 0.1 * hash(seed, 45, n);
-    // Away from the fjord's head, so it opens out from the fjord rather than hooking back along it.
-    let turn = if dot(side, head) >= 0.0 { -1.0 } else { 1.0 };
-    let bend = |u: f64| fractal(seed + 40 + n, u * length * 1000.0, length * 1500.0, length * 700.0) * length * 0.06 * u + turn * curve * length * u * u;
-    let centre = |u: f64| add(add(base, mul(dir, length * u)), mul(side, bend(u)));
-    let half = |u: f64| width / 2.0 * (1.0 - 0.65 * u.powf(1.3));
-    let bank = |u: f64, s: f64, join: V| {
-        let b = add(centre(u), mul(side, s * half(u)));
-        add(join, mul(sub(b, join), smooth(0.0, 0.25, u)))
-    };
-    let mut out: Vec<V> = (0..steps).map(|k| k as f64 / steps as f64).map(|u| bank(u, sign, joins.0)).collect();
-    let (tip, r) = (centre(1.0), half(1.0));
-    let ahead = norm(sub(centre(1.0), centre(0.98)));
-    out.extend((0..=8).map(|k| k as f64 / 8.0 * PI).map(|a| add(tip, add(mul(perp(ahead), sign * r * a.cos()), mul(ahead, r * a.sin())))));
-    out.extend((0..steps).rev().map(|k| k as f64 / steps as f64).map(|u| bank(u, -sign, joins.1)));
-    let line = (0..=steps).map(|k| centre(k as f64 / steps as f64)).collect();
-    (out, line)
-}
-
 /// A coast corner worn round: point `i` and the fjord's shore points within 600 m of it (after it when `fjord_after`)
 /// replaced by an arc from the open coast, as far along it as 40% of the next point, up to 600 m, to the fjord's
 /// shore as far in. Returns the rows replaced, the arc and the arc's open-coast end.
@@ -267,15 +234,12 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
     let from_side = if dot(sub(m0, mid), perp(centre.along(0.0))) >= 0.0 { 1.0 } else { -1.0 };
     let shore = |s: f64, side: f64| add(centre.at(s), mul(perp(centre.along(s)), side * half(s)));
     let arms_n = int(a, "arms", c)?.unwrap_or(2).max(0) as usize;
-    let arms: Vec<Arm> = (0..arms_n)
-        .map(|b| {
-            let t = 0.25 + 0.5 * (b as f64 + 0.5) / arms_n as f64 + 0.04 * hash(seed, 31, b as i64);
-            let side = if (hash(seed, 32, b as i64) > 0.0) == (b % 2 == 0) { from_side } else { -from_side };
-            let l = (length * 0.22 * (0.75 + 0.25 * (hash(seed, 33, b as i64) + 1.0))).clamp(1.2, 5.0);
-            Arm { s: t * length, side, length: l, width: (width * 0.55).max(0.35) }
-        })
-        .collect();
-    let gap = |arm: &Arm| arm.width / 2.0 / 0.9 + 0.1;
+    // The open coast the arms keep from: the ring round from the mouth's far side to its near one.
+    let open_coast: Vec<V> = crate::map_apply::span(rows.len(), to, from).into_iter().map(at).collect();
+    let along = |s: f64| centre.along(s);
+    let course = Course { length, along: &along, shore: &shore, from_side };
+    let arms: Vec<Arm> = place(arms_n, width, seed, &course, &open_coast, doc)?;
+    let gap = |arm: &Arm| arm.gap();
     let mut arm_lines: Vec<Vec<V>> = vec![vec![]; arms.len()];
     let count = (length / 0.1).ceil() as usize;
     let mut walk = |side: f64, inland: bool| -> Vec<V> {
@@ -288,13 +252,7 @@ pub fn apply(a: &Json, doc: &mut Json) -> R<()> {
             match arms.iter().position(|a| a.side == side && (s - a.s).abs() < gap(a)) {
                 Some(b) if !done[b] => {
                     done[b] = true;
-                    let arm_at = &arms[b];
-                    let outward = mul(perp(centre.along(arm_at.s)), side);
-                    let dir = norm(add(mul(outward, 0.95), mul(centre.along(arm_at.s), 0.15)));
-                    let first = mul(centre.along(arm_at.s), if inland { -1.0 } else { 1.0 });
-                    let (near, far) = if inland { (-gap(arm_at), gap(arm_at)) } else { (gap(arm_at), -gap(arm_at)) };
-                    let joins = (shore(arm_at.s + near, side), shore(arm_at.s + far, side));
-                    let (bank, line) = arm(shore(arm_at.s, side), dir, arm_at.length, arm_at.width, first, centre.along(arm_at.s), joins, seed, b as i64);
+                    let (bank, line) = draw(&arms[b], &course, seed, b);
                     out.extend(bank);
                     arm_lines[b] = line;
                 }

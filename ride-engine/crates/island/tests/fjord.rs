@@ -308,3 +308,47 @@ fn remove_basin_takes_a_fjords_basins_off_by_name_or_index() {
     }
     assert!(Edit::new("remove-basin", &Json::parse("{}").unwrap()).is_err());
 }
+
+/// The square with a road along the fjord's south shore (and a lighthouse on it), or along both.
+fn shored(both: bool) -> Value {
+    let mut d = square();
+    d["junctions"] = json!([{"id": "a", "name": "A", "x": 10.5, "y": -1.7}, {"id": "b", "name": "B", "x": 0.5, "y": -3.2}, {"id": "c", "name": "C", "x": 10.5, "y": 1.6}, {"id": "d", "name": "D", "x": 0.5, "y": 1.6}]);
+    d["roads"] = json!([{"name": "Fjord Shore", "from": "a", "to": "b", "class": "country", "path": [[8, -1.6], [5, -1.5], [3, -2.2], [1.5, -3.0]]}]);
+    if both {
+        d["roads"].as_array_mut().unwrap().push(json!({"name": "North Shore", "from": "c", "to": "d", "class": "country", "path": [[8, 1.6], [5, 1.5], [3, 1.2]]}));
+    }
+    d["landmarks"] = json!([{"kind": "lighthouse", "name": "Fjord Light", "point": [6.5, 1.9], "heading": 0}]);
+    d
+}
+
+#[test]
+fn a_fjords_arms_find_room_clear_of_roads_and_landmarks_or_say_what_is_in_the_way() {
+    let mut e = Editor::new(&serde_json::to_string_pretty(&shored(false)).unwrap(), None).unwrap();
+    e.apply(&edit("fjord", FJORD)).unwrap();
+    let doc = e.document.to_serde();
+    let road = points(&doc["roads"][0]["path"]);
+    let light = (6.5, 1.9);
+    let clearance = |arm: &Value| {
+        let line = points(&arm["line"]);
+        let to_road = line.iter().map(|p| road.windows(2).map(|w| to_segment(*p, w[0], w[1])).fold(f64::MAX, f64::min)).fold(f64::MAX, f64::min);
+        let to_light = line.iter().map(|p| (p.0 - light.0).hypot(p.1 - light.1)).fold(f64::MAX, f64::min);
+        to_road.min(to_light) - arm["width"].as_f64().unwrap() / 2.0
+    };
+    // Where the seed alone puts them, one would run over the road or the light.
+    let free = carved().document.to_serde();
+    assert!(free["basins"].as_array().unwrap()[1..].iter().any(|a| clearance(a) < 0.3));
+    let arms: Vec<&Value> = doc["basins"].as_array().unwrap()[1..].iter().collect();
+    assert_eq!(arms.len(), 2);
+    for arm in arms {
+        let line = points(&arm["line"]);
+        let half = arm["width"].as_f64().unwrap() / 2.0;
+        let to_road = line.iter().map(|p| road.windows(2).map(|w| to_segment(*p, w[0], w[1])).fold(f64::MAX, f64::min)).fold(f64::MAX, f64::min);
+        let to_light = line.iter().map(|p| (p.0 - light.0).hypot(p.1 - light.1)).fold(f64::MAX, f64::min);
+        assert!(to_road > half + 0.3 && to_light > half + 0.3, "{}: {to_road:.2} km from the road, {to_light:.2} from the light", arm["name"]);
+    }
+    // With roads along both shores no arm fits, and it says what is in the way.
+    let mut e = Editor::new(&serde_json::to_string_pretty(&shored(true)).unwrap(), None).unwrap();
+    let err = e.apply(&edit("fjord", FJORD)).unwrap_err();
+    assert!(err.contains("arms=0") && err.contains("Fjord Shore") && err.contains("North Shore"), "{err}");
+    e.apply(&edit("fjord", &FJORD.replace("\"seed\": 3", "\"seed\": 3, \"arms\": 0"))).unwrap();
+}
