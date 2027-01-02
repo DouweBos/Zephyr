@@ -68,7 +68,9 @@ export async function packsOf(files: Map<string, Uint8Array>, hashes: Record<str
 
 /** A pack's bytes: its members' bytes concatenated, gzipped. */
 export async function packBytes(members: Uint8Array[]): Promise<Uint8Array> {
-  const stream = new Blob(members as BlobPart[]).stream().pipeThrough(new CompressionStream("gzip"));
+  const all = new Uint8Array(members.reduce((n, m) => n + m.length, 0));
+  members.reduce((at, m) => (all.set(m, at), at + m.length), 0);
+  const stream = new Response(all).body!.pipeThrough(new CompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
